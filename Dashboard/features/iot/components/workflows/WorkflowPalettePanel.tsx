@@ -1,5 +1,9 @@
 "use client";
 
+import { AnimatePresence, m } from "motion/react";
+import React from "react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import {
   Cpu,
   FolderTree,
@@ -8,10 +12,6 @@ import {
   Workflow,
   X,
 } from "@/components/ui/dashboard-direct-icons";
-import { AnimatePresence, m } from "motion/react";
-import React from "react";
-import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
-import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";
 import { useAndroidBackHandler } from "@/lib/capacitor/useAndroidBackButton";
@@ -153,7 +153,7 @@ export default function WorkflowPalettePanel({
             onChange={(e) => setQuery(e.target.value)}
             aria-label="جستجو در کتابخانه گره‌ها"
             placeholder="جستجو…"
-            className="h-8 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-7 text-[11px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35"
+            className="h-8 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-7 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35"
           />
           {query.length > 0 && (
             <button
@@ -180,7 +180,7 @@ export default function WorkflowPalettePanel({
                 key={id}
                 value={id}
                 icon={<Icon className="size-3 shrink-0" aria-hidden="true" />}
-                className="min-h-7 px-2.5 py-1 text-[11px] font-semibold"
+                className="min-h-7 px-2.5 py-1 text-xs font-semibold"
               >
                 {label}
               </TabsTrigger>

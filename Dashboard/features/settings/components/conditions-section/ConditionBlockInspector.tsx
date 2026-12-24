@@ -106,7 +106,7 @@ function BackToInputHeader({ title, onBack }: { title: string; onBack: () => voi
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[11px] font-semibold text-accent3 hover:underline"
+        className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-xs font-semibold text-accent3 hover:underline"
       >
         <ArrowRight className="size-3" aria-hidden="true" />
         <span>نمای ورودی</span>
@@ -293,7 +293,7 @@ export function ConditionBlockInspector({
               ) : (
                 <>
                   <option value={0}>یک‌بار فشردن (لحظه‌ای)</option>
-                  <option value={RULE_TRIGGER_DOUBLE_CLICK}>دابل‌کلیک سریع</option>
+                  <option value={RULE_TRIGGER_DOUBLE_CLICK}>دو کلیک سریع</option>
                   <option value={3}>نگه‌داشتن به‌مدت ۳ ثانیه</option>
                   <option value={5}>نگه‌داشتن به‌مدت ۵ ثانیه</option>
                   <option value={10}>نگه‌داشتن به‌مدت ۱۰ ثانیه</option>
@@ -347,7 +347,7 @@ export function ConditionBlockInspector({
             </div>
           )}
 
-          <div className="rounded-lg border border-border-color/70 bg-bg-primary/50 p-2.5 text-[11px] text-text-secondary">
+          <div className="rounded-lg border border-border-color/70 bg-bg-primary/50 p-2.5 text-xs text-text-secondary">
             خروجی متصل‌شده: <strong className="text-text-primary">{outgoingEdges.length}</strong> گره
           </div>
 
@@ -420,7 +420,7 @@ export function ConditionBlockInspector({
               role="switch"
               aria-checked={range.enabled}
               onClick={() => updateRange({ enabled: !range.enabled })}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border-color bg-bg-primary px-2 py-1 text-[11px] font-semibold"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border-color bg-bg-primary px-2 py-1 text-xs font-semibold"
             >
               <span>{range.enabled ? "بازه فعال" : "بازه غیرفعال"}</span>
               <GrainToggleEffect
@@ -460,10 +460,10 @@ export function ConditionBlockInspector({
 
           <div className="flex items-start justify-between gap-2 rounded-lg border border-border-color/70 bg-bg-primary/60 p-2">
             <div className="min-w-0 space-y-0.5">
-              <span className="block text-[11px] font-semibold text-text-primary">
+              <span className="block text-xs font-semibold text-text-primary">
                 شرط درون بازه در شروع / ریست
               </span>
-              <p className="text-[10px] leading-relaxed text-text-muted">
+              <p className="text-xs leading-relaxed text-text-muted">
                 وقتی میکرو روشن یا ریست می‌شود و مقدار از قبل درون بازه است، عملیات ورود اجرا شود.
               </p>
             </div>
@@ -473,7 +473,7 @@ export function ConditionBlockInspector({
               aria-checked={range.triggerOnBoot === true}
               aria-label="شرط درون بازه در شروع و ریست"
               onClick={() => updateRange({ triggerOnBoot: !(range.triggerOnBoot === true) })}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-semibold transition-colors ${
                 range.triggerOnBoot === true
                   ? "border-success/50 bg-success/15 text-success"
                   : "border-border-color bg-bg-main text-text-muted"
@@ -491,7 +491,7 @@ export function ConditionBlockInspector({
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor={`${baseId}-tone`} className="text-[11px] text-text-secondary">
+            <Label htmlFor={`${baseId}-tone`} className="text-xs text-text-secondary">
               رنگ گیج هنگام ورود به بازه
             </Label>
             <Select
@@ -635,7 +635,7 @@ export function ConditionBlockInspector({
                       delay: sec,
                     }))
                   }
-                  className={`cursor-pointer rounded-md border px-2 py-1 font-mono text-[11px] font-bold ${
+                  className={`cursor-pointer rounded-md border px-2 py-1 font-mono text-xs font-bold ${
                     tm.delay === sec
                       ? "border-warning bg-warning text-black"
                       : "border-border-color bg-bg-primary text-text-secondary hover:border-warning"
@@ -718,11 +718,11 @@ export function ConditionBlockInspector({
 
       return (
         <div className="space-y-3">
-          <BackToInputHeader title="تنظیمات سگمنت مرجع و عملیات" onBack={handleBackToInput} />
+          <BackToInputHeader title="تنظیمات قطعه مرجع و عملیات" onBack={handleBackToInput} />
 
           {isProportionalMode ? (
             <div className="space-y-3">
-              <div className="rounded-lg border border-accent3/35 bg-accent3/10 p-2.5 text-[11px] font-semibold text-accent3">
+              <div className="rounded-lg border border-accent3/35 bg-accent3/10 p-2.5 text-xs font-semibold text-accent3">
                 نگاشت پیوسته تناسبی به خروجی دیمر / PWM
               </div>
 
@@ -750,7 +750,7 @@ export function ConditionBlockInspector({
 
               <div className="grid grid-cols-3 gap-2">
                 <div className="space-y-1">
-                  <Label htmlFor={`${baseId}-pmin`} className="text-[11px] text-text-secondary">
+                  <Label htmlFor={`${baseId}-pmin`} className="text-xs text-text-secondary">
                     شروع خروجی
                   </Label>
                   <Input
@@ -768,7 +768,7 @@ export function ConditionBlockInspector({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor={`${baseId}-pmax`} className="text-[11px] text-text-secondary">
+                  <Label htmlFor={`${baseId}-pmax`} className="text-xs text-text-secondary">
                     پایان خروجی
                   </Label>
                   <Input
@@ -786,7 +786,7 @@ export function ConditionBlockInspector({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor={`${baseId}-punit`} className="text-[11px] text-text-secondary">
+                  <Label htmlFor={`${baseId}-punit`} className="text-xs text-text-secondary">
                     واحد
                   </Label>
                   <Select
@@ -854,7 +854,7 @@ export function ConditionBlockInspector({
                   }}
                   className="min-h-10 bg-bg-primary text-xs font-semibold"
                 >
-                  <option value="segment">کنترل سگمنت خروجی (ESP32)</option>
+                  <option value="segment">کنترل قطعه خروجی (ESP32)</option>
                   <option value="notify">نمایش پیام اعلان (فقط داشبورد)</option>
                   <option value="http">درخواست وب HTTP (Worker)</option>
                 </Select>
@@ -879,7 +879,7 @@ export function ConditionBlockInspector({
                       id={`${baseId}-out-notify-msg`}
                       type="text"
                       maxLength={200}
-                      placeholder="مثال: درب ورودی باز شد!"
+                      placeholder="درب ورودی باز شد!"
                       value={out.notifyMessage ?? ""}
                       onChange={(e) => updateOut({ notifyMessage: e.target.value })}
                       className="min-h-10 bg-bg-primary text-xs"
@@ -920,7 +920,7 @@ export function ConditionBlockInspector({
                       htmlFor={`${baseId}-out-pin`}
                       className="text-xs font-semibold text-text-secondary"
                     >
-                      سگمنت مرجع خروجی
+                      قطعه مرجع خروجی
                     </Label>
                     <Select
                       id={`${baseId}-out-pin`}
@@ -961,7 +961,7 @@ export function ConditionBlockInspector({
                       }}
                       className="min-h-10 bg-bg-primary text-xs font-semibold"
                     >
-                      <option value="">انتخاب سگمنت خروجی…</option>
+                      <option value="">انتخاب قطعه خروجی…</option>
                       {outputSegments.map((seg) => (
                         <option key={seg.id} value={seg.pin.trim()}>
                           {seg.title} — GPIO {seg.pin} (
@@ -977,7 +977,7 @@ export function ConditionBlockInspector({
                         htmlFor={`${baseId}-out-state`}
                         className="text-xs font-semibold text-text-secondary"
                       >
-                        عملیات روی سگمنت
+                        عملیات روی قطعه
                       </Label>
                       <Select
                         id={`${baseId}-out-state`}
@@ -1100,11 +1100,11 @@ export function ConditionBlockInspector({
         <div className="space-y-1 border-b border-border-color/60 pb-2.5">
           <div className="flex items-center justify-between gap-2">
             <h4 className="heading-subgroup text-text-primary">{segment.title}</h4>
-            <span dir="ltr" className="font-mono text-[11px] tabular-nums text-text-muted">
+            <span dir="ltr" className="font-mono text-xs tabular-nums text-text-muted">
               GPIO {segment.pin}
             </span>
           </div>
-          <p className="text-[11px] text-text-secondary">
+          <p className="text-xs text-text-secondary">
             {getConditionComponentLabel(segment)} ·{" "}
             {isAnalog
               ? `دقت ${resolution}-bit (${displayRange.unit})`
@@ -1115,7 +1115,7 @@ export function ConditionBlockInspector({
         {isAnalog && (
           <div className="flex items-center justify-between gap-2 rounded-lg border border-border-color bg-bg-primary/60 px-3 py-2">
             <div>
-              <div className="text-[10px] text-text-muted">مقدار زنده سنسور</div>
+              <div className="text-xs text-text-muted">مقدار زنده سنسور</div>
               <div dir="ltr" className="font-mono text-sm font-bold tabular-nums text-text-primary">
                 {displayRange.precision > 0
                   ? displayLiveValue.toFixed(displayRange.precision)
@@ -1126,7 +1126,7 @@ export function ConditionBlockInspector({
             <button
               type="button"
               onClick={() => defaultDeviceSyncGateway.readAnalogInput(segment.pin)}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-border-color bg-card-bg-solid px-2.5 py-1 text-[11px] font-semibold text-text-secondary hover:border-accent3 hover:text-text-primary"
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-border-color bg-card-bg-solid px-2.5 py-1 text-xs font-semibold text-text-secondary hover:border-accent3 hover:text-text-primary"
             >
               <RefreshCw className="size-3" aria-hidden="true" />
               <span>خواندن آنی</span>
@@ -1160,13 +1160,13 @@ export function ConditionBlockInspector({
         </div>
 
         <div className="space-y-1.5">
-          <div className="text-[11px] font-bold text-text-secondary">افزودن سریع گره روی بوم:</div>
+          <div className="text-xs font-bold text-text-secondary">افزودن سریع گره روی بوم:</div>
           <div className="grid grid-cols-2 gap-1.5">
             {isAnalog ? (
               <button
                 type="button"
                 onClick={() => onAddFlowNode({ kind: "analog_range" })}
-                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-success/50 bg-success/10 px-2 text-xs font-bold md:text-[11px] text-success hover:bg-success hover:text-white"
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-success/50 bg-success/10 px-2 text-xs font-bold md:text-xs text-success hover:bg-success hover:text-white"
               >
                 <Plus className="size-3" aria-hidden="true" />
                 <span>بازه آستانه</span>
@@ -1175,7 +1175,7 @@ export function ConditionBlockInspector({
               <button
                 type="button"
                 onClick={() => onAddFlowNode({ kind: "digital_state", reqHold: 0 })}
-                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-success/50 bg-success/10 px-2 text-xs font-bold md:text-[11px] text-success hover:bg-success hover:text-white"
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-success/50 bg-success/10 px-2 text-xs font-bold md:text-xs text-success hover:bg-success hover:text-white"
               >
                 <Plus className="size-3" aria-hidden="true" />
                 <span>حالت محرک</span>
@@ -1185,7 +1185,7 @@ export function ConditionBlockInspector({
             <button
               type="button"
               onClick={() => onAddFlowNode({ kind: "timer", actionType: 1, delay: 3 })}
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-warning/50 bg-warning/10 px-2 text-xs font-bold md:text-[11px] text-warning hover:bg-warning hover:text-black"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-warning/50 bg-warning/10 px-2 text-xs font-bold md:text-xs text-warning hover:bg-warning hover:text-black"
             >
               <ClockIcon className="size-3" aria-hidden="true" />
               <span>تایمر</span>
@@ -1194,7 +1194,7 @@ export function ConditionBlockInspector({
             <button
               type="button"
               onClick={() => onAddFlowNode({ kind: "guard", conditionLogic: "and" })}
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-border-color bg-bg-primary px-2 text-xs font-semibold md:text-[11px] text-text-primary hover:border-accent3"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-border-color bg-bg-primary px-2 text-xs font-semibold md:text-xs text-text-primary hover:border-accent3"
             >
               <ShieldCheck className="size-3" aria-hidden="true" />
               <span>شرط کمکی</span>
@@ -1209,16 +1209,16 @@ export function ConditionBlockInspector({
                   targetPin: outputSegments[0]?.pin ?? "",
                 })
               }
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-accent3/50 bg-accent3/10 px-2 text-xs font-bold md:text-[11px] text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-accent3/50 bg-accent3/10 px-2 text-xs font-bold md:text-xs text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
             >
               <Plus className="size-3" aria-hidden="true" />
-              <span>سگمنت خروجی</span>
+              <span>قطعه خروجی</span>
             </button>
           </div>
 
-          <p className="text-[11px] leading-relaxed text-pretty text-text-muted">
-            گره‌ها را روی بوم بکشید و پورت خروجی هر گره را به ورودی گره بعد وصل کنید. تغییر اشتباه را
-            با Ctrl+Z برگردانید.
+          <p className="text-xs leading-relaxed text-pretty text-text-muted">
+            گره‌ها را روی بوم بکش و پورت خروجی هر گره را به ورودی گره بعد وصل کن. تغییر اشتباه را با
+            Ctrl+Z برگردان.
           </p>
         </div>
       </div>
@@ -1248,7 +1248,7 @@ export function ConditionBlockInspector({
               {showRuleFields ? "تنظیمات کامل قاعده" : "تنظیمات گره"}
             </h3>
             {isDirty && (
-              <span className="shrink-0 text-[11px] font-bold text-warning">· ذخیره‌نشده</span>
+              <span className="shrink-0 text-xs font-bold text-warning">· ذخیره‌نشده</span>
             )}
           </div>
           {onClose && (
@@ -1275,7 +1275,7 @@ export function ConditionBlockInspector({
 
         {/* 4-Stage Pipeline Indicator */}
         {!showRuleFields && (
-          <div className="grid grid-cols-4 gap-1 rounded-lg border border-border-color bg-bg-main p-0.5 text-[11px] font-semibold">
+          <div className="grid grid-cols-4 gap-1 rounded-lg border border-border-color bg-bg-main p-0.5 text-xs font-semibold">
             {stageLabels.map((label, idx) => {
               const isCurrent = activeStageIndex === idx;
               const isPast = idx < activeStageIndex;

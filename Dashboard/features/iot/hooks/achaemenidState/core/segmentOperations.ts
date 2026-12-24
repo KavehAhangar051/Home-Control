@@ -1,4 +1,3 @@
-import { isJsonString } from "@/lib/json";
 import type {
   AnalogRangeRule,
   AuxNodeConfig,
@@ -17,9 +16,9 @@ import {
   isAnalogInputType,
   isHoldRepeatTrigger,
   isReadOnlyInputSegment,
-  MAX_ANALOG_RANGE_RULES,
   MAX_ANALOG_RANGE_ACTIONS_PER_EDGE,
   MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS,
+  MAX_ANALOG_RANGE_RULES,
   MAX_HOLD_REPEAT_INTERVAL_MS,
   MAX_RULE_ACTIONS_PER_SIDE,
   MAX_RULE_CONDITIONS_PER_ACTION,
@@ -28,10 +27,6 @@ import {
   normalizeAnalogInputInterpretation,
   RULE_TRIGGER_DOUBLE_CLICK,
 } from "@/features/iot/utils/analogInput";
-import {
-  normalizeDigitalInputConfig,
-  type DigitalInputSegmentOptions,
-} from "@/features/iot/utils/digitalInput";
 import {
   ANALOG_OUTPUT_TYPE,
   type AnalogSegmentOptions,
@@ -43,6 +38,7 @@ import {
   isAnalogOutputType,
   MAX_ANALOG_OUTPUT_VALUE,
 } from "@/features/iot/utils/analogOutput";
+import { getAnalogRangeActions } from "@/features/iot/utils/analogRangeActions";
 import {
   allocateNextVirtualPin,
   getAuxNodeActiveSegmentCount,
@@ -53,7 +49,11 @@ import {
   MAX_TOTAL_SEGMENTS,
 } from "@/features/iot/utils/auxNodeUtils";
 import { validateConditionEntry } from "@/features/iot/utils/conditionValidation";
-import { validateEsp32Pin, validateManagedPin } from "@/features/iot/utils/pinValidation";
+import {
+  type DigitalInputSegmentOptions,
+  normalizeDigitalInputConfig,
+} from "@/features/iot/utils/digitalInput";
+import { normalizeMacroHttpRequest } from "@/features/iot/utils/macroActionHelpers";
 import {
   EFFECT_PEAK_CURRENT,
   isLightingOutputSegment,
@@ -65,8 +65,8 @@ import {
   type OutputDeviceCategory,
   type RuleEffectConfig,
 } from "@/features/iot/utils/outputDevice";
-import { getAnalogRangeActions } from "@/features/iot/utils/analogRangeActions";
-import { normalizeMacroHttpRequest } from "@/features/iot/utils/macroActionHelpers";
+import { validateEsp32Pin, validateManagedPin } from "@/features/iot/utils/pinValidation";
+import { isJsonString } from "@/lib/json";
 
 export interface AddSegmentInput {
   type: string;
@@ -229,7 +229,7 @@ export function planAddSegment(params: {
     if (activeCount >= MAX_TOTAL_SEGMENTS) {
       return {
         ok: false,
-        errorMessage: `حداکثر ${MAX_TOTAL_SEGMENTS} سگمنت فعال (محلی + مجازی) در برد مرکزی پشتیبانی می‌شود.`,
+        errorMessage: `حداکثر ${MAX_TOTAL_SEGMENTS} قطعه فعال (محلی + مجازی) در برد مرکزی پشتیبانی می‌شود.`,
       };
     }
   }
@@ -748,7 +748,8 @@ export function validateRuleActionList(
     }
 
     const isAnalogTarget = isAnalogOutputType(matchedSeg?.type);
-    const isPeriodicDigitalToggle = actionType === 3 && !isAnalogTarget && action.powerToggle === true;
+    const isPeriodicDigitalToggle =
+      actionType === 3 && !isAnalogTarget && action.powerToggle === true;
 
     if (
       segments &&
@@ -1099,7 +1100,12 @@ export function validateAnalogRangeRuleList(
           if (!Number.isInteger(total) || total < interval || total > 3600) {
             return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: مدت کل تایمر دوره‌ای باید حداقل برابر فاصله تکرار و حداکثر ۳۶۰۰ ثانیه باشد.`;
           }
-        } else if (!Number.isInteger(delay) || delay < 0 || delay > 60 || (actionType > 0 && delay < 1)) {
+        } else if (
+          !Number.isInteger(delay) ||
+          delay < 0 ||
+          delay > 60 ||
+          (actionType > 0 && delay < 1)
+        ) {
           return actionType > 0
             ? `${formatRangeActionLabel(indexLabel, actionIndex, label)}: زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد.`
             : `${formatRangeActionLabel(indexLabel, actionIndex, label)}: تأخیر باید بین ۰ تا ۶۰ ثانیه باشد.`;

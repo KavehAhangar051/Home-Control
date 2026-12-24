@@ -136,7 +136,7 @@ export function AnalogRangeProportionalEditor({
                     >
                       <option value="">
                         {analogOutputSegments.length === 0
-                          ? "ابتدا یک خروجی آنالوگ (PWM) بسازید"
+                          ? "اول یک خروجی آنالوگ (PWM) بساز"
                           : "انتخاب خروجی آنالوگ…"}
                       </option>
                       {hasOrphanTarget && (
@@ -272,7 +272,7 @@ export function AnalogRangeProportionalEditor({
         className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md border border-dashed border-accent3/45 px-2 py-1 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-40 sm:text-xs"
       >
         {analogOutputSegments.length === 0
-          ? "ابتدا یک خروجی آنالوگ بسازید"
+          ? "اول یک خروجی آنالوگ بساز"
           : "افزودن عملیات نسبت و تناسب"}
       </button>
     </section>

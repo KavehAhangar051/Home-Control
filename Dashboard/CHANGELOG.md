@@ -1,3 +1,12 @@
+## Dashboard 1.62.0 — Easy Setup second pass: layout, edges, and integrated tabs
+
+- Keep the Easy Setup tab strip on its own row and move quick actions into a drawer until the panel is wide enough, so tabs never clip and buttons no longer crowd the search field.
+- Add a search clear button, Persian-aware search matching, and a canvas empty state with the next action when a search or tab has no nodes; show endpoint names, non-deletable explanations, and a board-rules shortcut in the edge inspector.
+- Send the automation node to the automations workspace instead of the workflow studio, stop macro and voice inspectors from adding duplicate outputs, and show live input readings, ADC range, and PWM precision in the segment inspector.
+- Enlarge node titles, subtitles, badges, and edge labels on the canvas, bump inspector captions to 12px, add missing switch/button semantics, and raise mobile controls to 44px touch targets.
+- Finish the vocabulary and direct-address pass in the board-rules and workflows tabs and the add-segment wizard: قطعه and شرط برد instead of سگمنت and قانون, دو کلیک instead of دابل‌کلیک, تأخیر spelling, real empty states, and no success filler.
+- Remove the duplicate header and close button inside the add-segment modal and keep frame fallbacks and helper text consistent with the new terms.
+
 ## Dashboard 1.61.0 — Clearer Easy Setup copy and typography
 
 - Rename the workspace to «راه‌اندازی سیستم» and unify tab, inspector, and edge labels around one vocabulary: قطعه، شرط برد، گردش کاری، دکمه، فرمان صوتی، رقص نور، گره گروهی.

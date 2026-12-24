@@ -55,6 +55,8 @@ interface SystemNodeInspectorProps {
   selectedFrame?: EasySetupFrame | null;
   selectedFrameEnclosedCount?: number;
   selectedEdge: EasySetupEdge | null;
+  selectedEdgeSourceTitle?: string;
+  selectedEdgeTargetTitle?: string;
   segments: readonly Segment[];
   pinsState: ReadonlyMap<string, boolean>;
   customGroups: readonly EasySetupCustomGroup[];
@@ -95,7 +97,7 @@ interface SystemNodeInspectorProps {
   onDuplicateSelectedBlock: () => void;
   onDeleteSelectedBlock: () => void;
   onOpenBoardRules: (segmentId: string) => void;
-  onOpenWorkflows: () => void;
+  onOpenAutomations: () => void;
   onSyncCloud: () => void;
   onOpenSettingsTab: (tab: string) => void;
 }
@@ -118,18 +120,48 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
 
   const renderContent = () => {
     if (selectedEdge) {
+      const edgeTypeLabel = EDGE_BINDING_LABELS[selectedEdge.bindingKind] ?? "اتصال";
+      const showEdgeLabel = Boolean(selectedEdge.label && selectedEdge.label !== edgeTypeLabel);
       return (
         <div className="space-y-3 text-xs">
-          <div className="rounded-lg border border-border-color bg-bg-primary/60 p-2.5">
-            <div className="text-text-muted">نوع اتصال</div>
-            <div className="mt-0.5 font-bold text-text-primary">
-              {EDGE_BINDING_LABELS[selectedEdge.bindingKind] ?? "اتصال"}
+          <div className="space-y-2 rounded-lg border border-border-color bg-bg-primary/60 p-2.5">
+            <div>
+              <div className="text-text-muted">نوع اتصال</div>
+              <div className="mt-0.5 font-bold text-text-primary">{edgeTypeLabel}</div>
             </div>
-            {selectedEdge.label && (
-              <div className="mt-1 text-accent3">برچسب: {selectedEdge.label}</div>
+            {(props.selectedEdgeSourceTitle || props.selectedEdgeTargetTitle) && (
+              <div className="space-y-1 border-t border-border-color/70 pt-2">
+                {props.selectedEdgeSourceTitle && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="shrink-0 text-text-muted">از</span>
+                    <span
+                      className="min-w-0 truncate font-semibold text-text-primary"
+                      title={props.selectedEdgeSourceTitle}
+                    >
+                      {props.selectedEdgeSourceTitle}
+                    </span>
+                  </div>
+                )}
+                {props.selectedEdgeTargetTitle && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="shrink-0 text-text-muted">به</span>
+                    <span
+                      className="min-w-0 truncate font-semibold text-text-primary"
+                      title={props.selectedEdgeTargetTitle}
+                    >
+                      {props.selectedEdgeTargetTitle}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+            {showEdgeLabel && (
+              <div className="border-t border-border-color/70 pt-2 text-accent3">
+                برچسب اتصال: {selectedEdge.label}
+              </div>
             )}
           </div>
-          {selectedEdge.deletable && (
+          {selectedEdge.deletable ? (
             <Button
               type="button"
               variant="destructive"
@@ -140,6 +172,26 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
               <Scissors className="size-3.5" aria-hidden="true" />
               <span>قطع اتصال</span>
             </Button>
+          ) : selectedEdge.bindingKind === "board_rule" ? (
+            <>
+              <p className="text-xs leading-5 text-pretty text-text-secondary">
+                این اتصال از شرط‌های برد می‌آید. برای تغییر یا حذفش، شرط برد همان قطعه را ویرایش کن.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => props.onOpenBoardRules(selectedEdge.sourceEntityId)}
+                className="min-h-11 w-full gap-1.5 text-xs font-bold"
+              >
+                <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                <span>ویرایش شرط‌های برد</span>
+              </Button>
+            </>
+          ) : (
+            <p className="text-xs leading-5 text-pretty text-text-muted">
+              این اتصال از تنظیمات قطعه یا گروه ساخته شده و از این‌جا قطع نمی‌شود.
+            </p>
           )}
         </div>
       );
@@ -240,7 +292,7 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
           <AutomationSummaryInspector
             automation={auto}
             onToggleEnabled={() => props.onToggleAutomation(auto.id)}
-            onOpenWorkflows={props.onOpenWorkflows}
+            onOpenAutomations={props.onOpenAutomations}
             onDeleteAutomation={() => props.onDeleteAutomation(auto.id)}
           />
         );
@@ -354,10 +406,12 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
             {selectedFrame
               ? selectedFrame.title
               : isMultiSelect
-                ? `انتخاب گروهی (${selectedNodes.length})`
-                : selectedNode
-                  ? selectedNode.title
-                  : "جزئیات اتصال"}
+                ? `${selectedNodes.length} گره انتخاب‌شده`
+                : selectedEdge
+                  ? "جزئیات اتصال"
+                  : selectedNode
+                    ? selectedNode.title
+                    : "جزئیات اتصال"}
           </span>
         </div>
         <Button

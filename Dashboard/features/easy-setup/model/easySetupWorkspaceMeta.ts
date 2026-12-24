@@ -269,7 +269,7 @@ export function parseEasySetupFrames(raw: string | null | undefined): EasySetupF
           : "dashed";
       result.push({
         id: item.id,
-        title: item.title.trim() || "کادر بلوک",
+        title: item.title.trim() || "کادر",
         color,
         lineStyle,
         x: Math.round(Number(item.x)),

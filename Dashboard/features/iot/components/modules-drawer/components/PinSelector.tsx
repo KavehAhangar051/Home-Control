@@ -163,12 +163,12 @@ export default function PinSelector({
           aria-describedby={pinDescribedBy || undefined}
           placeholder={
             isAnalogInput
-              ? "مثال: 1 یا 4…"
+              ? "1 یا 4…"
               : isAnalogOutput
-                ? "مثال: 4 یا 16…"
+                ? "4 یا 16…"
                 : isDigitalInput
-                  ? "مثال: 18 یا 21…"
-                  : "مثال: 14 یا 21…"
+                  ? "18 یا 21…"
+                  : "14 یا 21…"
           }
           value={customPin}
           onChange={(e) => setCustomPin(toAsciiDigits(e.target.value).replace(/[^0-9]/g, ""))}

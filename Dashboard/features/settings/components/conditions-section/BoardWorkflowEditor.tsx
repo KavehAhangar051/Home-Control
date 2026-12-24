@@ -67,10 +67,10 @@ import {
   type ConditionFlowGraph,
   type ConditionPaletteDragPayload,
   canConnectFlowPorts,
-  composeConditionFlowGraphs,
   cloneFlowGraph,
   cloneSegmentRule,
   compileFlowGraphToRule,
+  composeConditionFlowGraphs,
   createFlowId,
   createFlowNodeFromPayload,
   type FlowNode,
@@ -1060,7 +1060,7 @@ export default function BoardWorkflowEditor({
 
         if (unwiredRangeCount > 0) {
           showToast(
-            `${unwiredRangeCount} بازه آستانه به گره ورودی متصل نیست و در قاعده اعمال نشد؛ پورت «سیگنال آنالوگ» را به بازه‌ها وصل کنید.`,
+            `${unwiredRangeCount} بازه آستانه به گره ورودی متصل نیست و در شرط برد اعمال نشد؛ پورت «سیگنال آنالوگ» را به بازه‌ها وصل کن.`,
             "warning",
           );
         }
@@ -1219,7 +1219,7 @@ export default function BoardWorkflowEditor({
         const unwiredRangeCount = countUnwiredAnalogRangeNodes(graph);
         if (unwiredRangeCount > 0) {
           showToast(
-            `«${seg.title}»: ${unwiredRangeCount} بازه آستانه به گره ورودی متصل نیست و در قاعده اعمال نشد؛ پورت «سیگنال آنالوگ» را به بازه‌ها وصل کنید.`,
+            `«${seg.title}»: ${unwiredRangeCount} بازه آستانه به گره ورودی متصل نیست و در شرط برد اعمال نشد؛ پورت «سیگنال آنالوگ» را به بازه‌ها وصل کن.`,
             "warning",
           );
         }
@@ -1469,7 +1469,7 @@ export default function BoardWorkflowEditor({
       if (!source || !target) return false;
       if (source.owner.id !== target.owner.id) {
         showToast(
-          "برای استفاده از ورودی دیگر در شرط، گره شرط مقصد را انتخاب کنید و منبع ورودی را در تنظیمات شرط کمکی مشخص کنید.",
+          "برای استفاده از ورودی دیگر در شرط، گره شرط مقصد را انتخاب کن و منبع ورودی را در تنظیمات شرط کمکی مشخص کن.",
           "info",
         );
         return false;
@@ -1559,7 +1559,7 @@ export default function BoardWorkflowEditor({
       className="@container/board-rules relative flex size-full min-h-0 flex-1 flex-col overflow-clip bg-bg-main"
     >
       <h2 id="board-workflow-heading" className="sr-only">
-        ویرایش شرط‌های روی برد
+        شرط‌های برد
       </h2>
 
       {/* Adaptive studio toolbar — same shell as WorkflowHeaderBar, two rows on narrow panels */}
@@ -1820,8 +1820,8 @@ export default function BoardWorkflowEditor({
             <Settings2 className="mx-auto size-6 text-text-muted opacity-60" />
             <p className="text-sm font-bold text-balance text-text-primary">ورودی‌ای ثبت نشده است</p>
             <p className="text-xs leading-relaxed text-pretty text-text-muted">
-              برای شروع، در بخش «قطعات» یک ورودی دیجیتال یا سنسور آنالوگ بسازید؛ بعد همین‌جا برایش
-              شرط بچینید.
+              برای شروع، از بخش «قطعه‌ها» یک ورودی دیجیتال یا ورودی آنالوگ بساز؛ بعد همین‌جا برایش شرط
+              بچین.
             </p>
           </Effect>
         </div>
@@ -1952,7 +1952,7 @@ export default function BoardWorkflowEditor({
                       <div className="min-w-0 flex-1">
                         <h3 className="heading-group text-balance">برای کدام ورودی شرط بچینیم؟</h3>
                         <p className="mt-1 text-xs leading-relaxed text-pretty text-text-secondary">
-                          ورودی مورد نظر را انتخاب کنید تا مدار شرطش باز شود.
+                          ورودی مورد نظر را انتخاب کن تا مدار شرطش باز شود.
                         </p>
                       </div>
                       <Button
@@ -1997,7 +1997,7 @@ export default function BoardWorkflowEditor({
                                   <bdi>{seg.title}</bdi>
                                 </span>
                               </div>
-                              <div className="mt-1 flex items-center gap-2 text-[11px] text-text-secondary">
+                              <div className="mt-1 flex items-center gap-2 text-xs text-text-secondary">
                                 <span className="font-mono" dir="ltr">
                                   GPIO {seg.pin}
                                 </span>
@@ -2008,13 +2008,13 @@ export default function BoardWorkflowEditor({
                               </div>
                             </div>
                             <span
-                              className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-[10px] font-bold ${
+                              className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold ${
                                 isAnalog
                                   ? "border border-warning/35 bg-warning/15 text-warning"
                                   : "border border-accent3/35 bg-accent3/15 text-accent3"
                               }`}
                             >
-                              {isAnalog ? "AI" : "DI"}
+                              {isAnalog ? "آنالوگ" : "دیجیتال"}
                             </span>
                           </button>
                         );
@@ -2028,7 +2028,7 @@ export default function BoardWorkflowEditor({
                     ورودی‌ای با این فیلترها پیدا نشد
                   </p>
                   <p className="text-xs text-pretty text-text-secondary">
-                    جست‌وجو یا فیلتر وضعیت را تغییر دهید.
+                    جست‌وجو یا فیلتر وضعیت را عوض کن.
                   </p>
                   <Button
                     type="button"
@@ -2078,9 +2078,9 @@ export default function BoardWorkflowEditor({
             <div className="relative flex h-[min(72dvh,900px)] min-h-[420px] flex-col overflow-hidden rounded-xl border border-border-color bg-bg-main @min-[680px]/board-rules:min-h-[560px]">
               {sharedActiveSegment ? (
                 <>
-                  <div className="shrink-0 border-b border-border-color bg-card-bg-solid/90 px-3 py-2 text-[11px] leading-relaxed text-pretty text-text-secondary">
+                  <div className="shrink-0 border-b border-border-color bg-card-bg-solid/90 px-3 py-2 text-xs leading-relaxed text-pretty text-text-secondary">
                     مدار همهٔ ورودی‌ها یک‌جا روی همین بوم است. برای وابسته‌کردن یک شرط به ورودی دیگر،
-                    گره «شرط کمکی» را از همان مدار انتخاب کنید و منبع را در بازرس تنظیم کنید.
+                    گره «شرط کمکی» را از همان مدار انتخاب کن و منبع را در بازرس تنظیم کن.
                   </div>
                   <BoardWorkflowCanvas
                     segment={sharedActiveSegment}

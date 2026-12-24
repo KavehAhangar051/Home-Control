@@ -1,5 +1,7 @@
 import {
+  analogDutyToPercent,
   clampAdcResolution,
+  clampPwmResolution,
   formatSegmentPinLabel,
   getAdcMaxValue,
   getCompositeDeviceMemberIds,
@@ -9,6 +11,7 @@ import {
   isReadOnlyInputSegment,
 } from "@/features/iot";
 import { FLASHER_EFFECT_META } from "@/features/lighting";
+import { normalizePersianSearch } from "@/lib/persianText";
 import type {
   BuildEasySetupGraphInput,
   ConnectPortsDecision,
@@ -20,10 +23,10 @@ import type {
 } from "./easySetupTypes";
 import { summarizeCustomGroup } from "./easySetupWorkspaceMeta";
 
-const NODE_WIDTH = 248;
-const COMPACT_HEIGHT = 108;
-const TALL_HEIGHT = 126;
-const ROW_GAP = 22;
+const NODE_WIDTH = 264;
+const COMPACT_HEIGHT = 116;
+const TALL_HEIGHT = 136;
+const ROW_GAP = 24;
 const START_Y = 36;
 
 export const LIGHTING_STUDIO_NODE_ID = "lighting:studio";
@@ -158,7 +161,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       kind: "macro",
       entityId: macro.id,
       title: macro.title,
-      subtitle: `${macro.actions.length} عملیات`,
+      subtitle: macro.actions.length > 0 ? `${macro.actions.length} عملیات` : "بدون عملیات",
       code: "دکمه",
       tone: "accent",
       active: false,
@@ -184,7 +187,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       kind: "voice",
       entityId: voice.id,
       title: `«${voice.phrase}»`,
-      subtitle: `${voice.matchingMode === "exact" ? "تطابق دقیق" : "تطابق معنایی"} · ${voice.actions.length} عملیات`,
+      subtitle: `${voice.matchingMode === "exact" ? "تطابق دقیق" : "تطابق معنایی"} · ${voice.actions.length > 0 ? `${voice.actions.length} عملیات` : "بدون عملیات"}`,
       code: "صدا",
       tone: "success",
       active: false,
@@ -209,7 +212,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       kind: "automation",
       entityId: automation.id,
       title: automation.title,
-      subtitle: `ساعت ${automation.time} · ${automation.actions.length} عملیات`,
+      subtitle: `ساعت ${automation.time} · ${automation.actions.length > 0 ? `${automation.actions.length} عملیات` : "بدون عملیات"}`,
       code: "زمان",
       tone: automation.enabled ? "success" : "neutral",
       active: automation.enabled,
@@ -231,7 +234,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
     kind: "system_settings",
     entityId: "system",
     title: "تنظیمات سیستم",
-    subtitle: "تم، چیدمان و ذخیره‌سازی",
+    subtitle: "عنوان، تم، نمایش و همگام‌سازی",
     code: "سیستم",
     tone: "neutral",
     active: false,
@@ -296,9 +299,9 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       entityId: seg.id,
       title: seg.title,
       subtitle: isAnalog
-        ? `${formatSegmentPinLabel(seg)} · مقدار ${liveAnalog}/${maxAdc} · ${rangeCount} بازه`
-        : `${formatSegmentPinLabel(seg)} · ${ruleCount} شرط برد`,
-      code: isAnalog ? "AI" : "DI",
+        ? `${formatSegmentPinLabel(seg)} · ${liveAnalog}/${maxAdc} · ${rangeCount > 0 ? `${rangeCount} بازه` : "بدون بازه"}`
+        : `${formatSegmentPinLabel(seg)} · ${ruleCount > 0 ? `${ruleCount} شرط برد` : "بدون شرط"}`,
+      code: isAnalog ? "آنالوگ" : "دیجیتال",
       tone: livePinOn ? "success" : "accent",
       active: livePinOn,
       hasInPort: false,
@@ -324,7 +327,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       kind: "composite_device",
       entityId: device.id,
       title: device.title,
-      subtitle: `${device.group || "عمومی"} · تجهیز ترکیبی`,
+      subtitle: `گروه ${device.group || "عمومی"}`,
       code: "ترکیبی",
       tone: "accent",
       active: false,
@@ -345,14 +348,17 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
     colMiddleY += TALL_HEIGHT + ROW_GAP;
 
     const kindLabel =
-      summary.memberCount === 0 ? "خالی" : summary.allDigital ? "گروه دیجیتال" : "گروه ترکیبی";
+      summary.memberCount === 0 ? "خالی" : summary.allDigital ? "دیجیتال" : "ترکیبی";
 
     allNodes.push({
       id,
       kind: "custom_group",
       entityId: group.id,
       title: group.title,
-      subtitle: `${summary.memberCount} عضو · ${summary.activeCount} روشن`,
+      subtitle:
+        summary.memberCount > 0
+          ? `${summary.memberCount} خروجی · ${summary.activeCount} روشن`
+          : "بدون خروجی",
       code: kindLabel,
       tone: summary.activeCount > 0 ? "success" : "warning",
       active: summary.activeCount > 0,
@@ -382,6 +388,9 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
     const isLight = isLightingOutputSegment(seg);
     const isPinOn = input.pinsState.get(seg.pin) ?? Boolean(seg.state);
     const analogVal = input.pinsAnalog.get(seg.pin) ?? seg.analogValue ?? 0;
+    const analogPercent = isAnalog
+      ? Math.round(analogDutyToPercent(analogVal, clampPwmResolution(seg.pwmResolution)))
+      : 0;
 
     const pos = resolvePos(id, colLeftX, colLeftY, input.savedPositions);
     colLeftY += TALL_HEIGHT + ROW_GAP;
@@ -391,7 +400,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       kind: "segment_output",
       entityId: seg.id,
       title: seg.title,
-      subtitle: `${formatSegmentPinLabel(seg)}${isAnalog ? ` · PWM ${analogVal}` : ""}`,
+      subtitle: `${formatSegmentPinLabel(seg)}${isAnalog ? ` · ${analogPercent}%` : ""}`,
       code: isLight ? "نور" : isAnalog ? "PWM" : "خروجی",
       tone: isPinOn ? "success" : "neutral",
       active: isPinOn,
@@ -442,7 +451,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       kind: "hw_module",
       entityId: hw.id,
       title: hw.title,
-      subtitle: `${hw.channelCount} کانال (${hw.chipCount} آی‌سی)`,
+      subtitle: `${hw.channelCount} کانال · ${hw.chipCount} تراشه`,
       code: `MOD#${hw.moduleId}`,
       tone: "accent",
       active: true,
@@ -705,7 +714,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
     }
   }
 
-  const trimmedQuery = (input.searchQuery ?? "").trim().toLowerCase();
+  const trimmedQuery = normalizePersianSearch(input.searchQuery ?? "");
 
   const lensNodes: EasySetupNode[] = [];
 
@@ -714,9 +723,9 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
 
     if (
       trimmedQuery &&
-      !node.title.toLowerCase().includes(trimmedQuery) &&
-      !node.subtitle.toLowerCase().includes(trimmedQuery) &&
-      !node.code.toLowerCase().includes(trimmedQuery)
+      !normalizePersianSearch(node.title).includes(trimmedQuery) &&
+      !normalizePersianSearch(node.subtitle).includes(trimmedQuery) &&
+      !normalizePersianSearch(node.code).includes(trimmedQuery)
     ) {
       continue;
     }

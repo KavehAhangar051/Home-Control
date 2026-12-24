@@ -38,12 +38,12 @@ import {
   type OutputDeviceCategory,
 } from "@/features/iot/utils/outputDevice";
 import { outputDuty, outputState } from "@/features/iot/utils/outputPolarity";
-import { persistLocalEspConfigSnapshot } from "./core/buildEspConfig";
 import {
   canBridgeUserEditHardwareConfig,
   getActiveAuthUserSnapshot,
   reportAuthAuditEvent,
 } from "@/lib/authSessionBridge";
+import { persistLocalEspConfigSnapshot } from "./core/buildEspConfig";
 import {
   createSegmentId,
   planAddSegment,
@@ -572,7 +572,7 @@ export function useSegmentManagement({
           prev.filter((device) => resolveSegmentGroup(device.group) !== groupId),
         );
         void persistLocalEspConfigSnapshot();
-        store.showToast(`برد کمکی «${auxNode.name}» و سگمنت‌های آن حذف شدند.`, "success");
+        store.showToast(`برد کمکی «${auxNode.name}» و قطعه‌های آن حذف شدند.`, "success");
 
         return;
       }

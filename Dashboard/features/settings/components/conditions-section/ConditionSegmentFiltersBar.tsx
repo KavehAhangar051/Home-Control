@@ -161,7 +161,7 @@ export function ConditionSegmentFilters({
                   }
                 >
                   {option.label}
-                  <span className="font-mono text-[11px] tabular-nums opacity-80">
+                  <span className="font-mono text-xs tabular-nums opacity-80">
                     {formatCount(option.count)}
                   </span>
                 </Button>

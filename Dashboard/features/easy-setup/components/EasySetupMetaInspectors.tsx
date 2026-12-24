@@ -73,15 +73,15 @@ export function EasySetupFrameInspector({
       <div className="rounded-xl border border-border-color bg-bg-primary/60 p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="font-bold text-text-primary">تنظیمات کادر</span>
-          <span className="text-[11px] text-text-muted tabular-nums">
-            {enclosedCount} گره داخل کادر
+          <span className="text-xs text-text-muted tabular-nums">
+            {enclosedCount > 0 ? `${enclosedCount} گره داخل کادر` : "کادر خالی است"}
           </span>
         </div>
 
         <div className="space-y-1">
           <label
             htmlFor="easy-setup-frame-title"
-            className="block text-[11px] font-semibold text-text-secondary"
+            className="block text-xs font-semibold text-text-secondary"
           >
             عنوان کادر
           </label>
@@ -89,18 +89,18 @@ export function EasySetupFrameInspector({
             id="easy-setup-frame-title"
             value={frame.title}
             onChange={(e) => onUpdate({ title: e.target.value })}
-            placeholder="بلوک روشنایی سالن"
+            placeholder="روشنایی سالن"
             className="h-11 bg-card-bg-solid text-base @min-[720px]/easy-setup:h-8 @min-[720px]/easy-setup:text-sm"
           />
         </div>
 
         <div className="space-y-1">
-          <span className="text-[11px] font-semibold text-text-secondary">رنگ کادر</span>
+          <span className="text-xs font-semibold text-text-secondary">رنگ کادر</span>
           <ColorSwatches value={frame.color} onChange={(color) => onUpdate({ color })} />
         </div>
 
         <div className="space-y-1">
-          <span className="text-[11px] font-semibold text-text-secondary">نوع خط</span>
+          <span className="text-xs font-semibold text-text-secondary">نوع خط</span>
           <div className="grid grid-cols-3 gap-1">
             {EASY_SETUP_LINE_STYLES.map((style) => {
               const active = frame.lineStyle === style.id;
@@ -110,8 +110,9 @@ export function EasySetupFrameInspector({
                   type="button"
                   size="sm"
                   variant={active ? "accent" : "outline"}
+                  aria-pressed={active}
                   onClick={() => onUpdate({ lineStyle: style.id as EasySetupFrameLineStyle })}
-                  className="min-h-11 w-full px-2 text-[11px] font-semibold @min-[720px]/easy-setup:min-h-8"
+                  className="min-h-11 w-full px-2 text-xs font-semibold @min-[720px]/easy-setup:min-h-8"
                 >
                   {style.label}
                 </Button>
@@ -123,7 +124,7 @@ export function EasySetupFrameInspector({
         <div className="space-y-1">
           <label
             htmlFor="easy-setup-frame-note"
-            className="block text-[11px] font-semibold text-text-secondary"
+            className="block text-xs font-semibold text-text-secondary"
           >
             یادداشت کوتاه
           </label>
@@ -131,7 +132,7 @@ export function EasySetupFrameInspector({
             id="easy-setup-frame-note"
             value={frame.note ?? ""}
             onChange={(e) => onUpdate({ note: e.target.value })}
-            placeholder="کنار پنجره"
+            placeholder="روشن‌ها کنار پنجره"
             className="h-11 bg-card-bg-solid text-base @min-[720px]/easy-setup:h-8 @min-[720px]/easy-setup:text-sm"
           />
         </div>
@@ -143,7 +144,7 @@ export function EasySetupFrameInspector({
           variant="outline"
           size="sm"
           onClick={onSelectEnclosed}
-          className="min-h-11 w-full px-2 text-[11px] font-semibold @min-[720px]/easy-setup:min-h-9"
+          className="min-h-11 w-full px-2 text-xs font-semibold @min-[720px]/easy-setup:min-h-9"
         >
           انتخاب گره‌های داخل کادر
         </Button>
@@ -152,7 +153,7 @@ export function EasySetupFrameInspector({
           variant="outline"
           size="sm"
           onClick={onFitToEnclosed}
-          className="min-h-11 w-full px-2 text-[11px] font-semibold @min-[720px]/easy-setup:min-h-9"
+          className="min-h-11 w-full px-2 text-xs font-semibold @min-[720px]/easy-setup:min-h-9"
         >
           جا دادن کادر دور گره‌ها
         </Button>
@@ -180,7 +181,7 @@ export function EasySetupFrameInspector({
           <span>حذف کادر</span>
         </Button>
       </div>
-      <p className="text-[11px] leading-relaxed text-text-muted">
+      <p className="text-xs leading-relaxed text-text-muted">
         با حذف کادر، گره‌های داخلش باقی می‌مانند.
       </p>
     </div>
@@ -222,7 +223,7 @@ export function EasySetupCustomGroupInspector({
       <div className="rounded-xl border border-border-color bg-bg-primary/60 p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="font-bold text-text-primary">گره گروهی</span>
-          <span className="rounded-md border border-border-color bg-card-bg-solid px-2 py-0.5 text-[11px] font-bold text-text-secondary">
+          <span className="rounded-md border border-border-color bg-card-bg-solid px-2 py-0.5 text-xs font-bold text-text-secondary">
             {summary.memberCount === 0 ? "خالی" : summary.allDigital ? "دیجیتال" : "ترکیبی"}
           </span>
         </div>
@@ -230,7 +231,7 @@ export function EasySetupCustomGroupInspector({
         <div className="space-y-1">
           <label
             htmlFor="easy-setup-group-title"
-            className="block text-[11px] font-semibold text-text-secondary"
+            className="block text-xs font-semibold text-text-secondary"
           >
             نام گره گروهی
           </label>
@@ -244,7 +245,7 @@ export function EasySetupCustomGroupInspector({
         </div>
 
         <div className="space-y-1">
-          <span className="text-[11px] font-semibold text-text-secondary">رنگ گره</span>
+          <span className="text-xs font-semibold text-text-secondary">رنگ گره</span>
           <ColorSwatches value={group.color} onChange={(color) => onUpdate({ color })} />
         </div>
 
@@ -276,8 +277,8 @@ export function EasySetupCustomGroupInspector({
 
       <div className="rounded-xl border border-border-color bg-bg-primary/60 p-3 space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold text-text-primary">خروجی‌های گروه</span>
-          <span className="text-[11px] text-text-muted tabular-nums">
+          <span className="text-xs font-bold text-text-primary">خروجی‌های گروه</span>
+          <span className="text-xs text-text-muted tabular-nums">
             {summary.activeCount}/{summary.memberCount} روشن
           </span>
         </div>
@@ -303,14 +304,14 @@ export function EasySetupCustomGroupInspector({
                   />
                   <span className="truncate font-semibold text-text-primary">{seg.title}</span>
                 </span>
-                <span className="shrink-0 font-mono text-[10px] text-text-muted" dir="ltr">
+                <span className="shrink-0 font-mono text-xs text-text-muted" dir="ltr">
                   {isAnalog ? "PWM" : "دیجیتال"} · {seg.pin}
                 </span>
               </label>
             );
           })}
           {outputSegments.length === 0 && (
-            <p className="py-2 text-center text-[11px] text-text-muted">
+            <p className="py-2 text-center text-xs text-text-muted">
               هنوز خروجی‌ای نداری. اول یک قطعه خروجی بساز.
             </p>
           )}
@@ -339,7 +340,7 @@ export function EasySetupCustomGroupInspector({
           <span>حذف گره</span>
         </Button>
       </div>
-      <p className="text-[11px] leading-relaxed text-text-muted">
+      <p className="text-xs leading-relaxed text-text-muted">
         دکمه، فرمان صوتی، اتوماسیون یا رقص نوری که به این گره وصل کنی، روی همه اعضای گروه اجرا
         می‌شود.
       </p>
@@ -374,16 +375,16 @@ export function EasySetupMultiSelectionInspector({
   return (
     <div className="space-y-3 text-xs">
       <div className="rounded-xl border border-border-color bg-bg-primary/60 p-3">
-        <div className="font-bold text-text-primary">{selectedNodes.length} گره انتخاب شده</div>
-        <p className="mt-1 text-[11px] leading-relaxed text-text-secondary">
+        <div className="font-bold text-text-primary">{selectedNodes.length} گره انتخاب‌شده</div>
+        <p className="mt-1 text-xs leading-relaxed text-text-secondary">
           این گره‌ها را با هم جابه‌جا کن، دورشان کادر بکش یا خروجی‌هایشان را به یک گره گروهی تبدیل کن.
         </p>
-        <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-text-muted tabular-nums">
+        <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-text-muted tabular-nums">
           <span className="rounded-md border border-border-color bg-card-bg-solid px-2 py-0.5">
             {outputCount} خروجی
           </span>
           <span className="rounded-md border border-border-color bg-card-bg-solid px-2 py-0.5">
-            {duplicableCount} قابل کپی یا حذف
+            {duplicableCount} گره قابل کپی یا حذف
           </span>
         </div>
       </div>
@@ -442,13 +443,13 @@ export function EasySetupMultiSelectionInspector({
           variant="ghost"
           size="sm"
           onClick={onClearSelection}
-          className="min-h-11 w-full px-3 text-[11px] font-semibold text-text-secondary @min-[720px]/easy-setup:min-h-8"
+          className="min-h-11 w-full px-3 text-xs font-semibold text-text-secondary @min-[720px]/easy-setup:min-h-8"
         >
           لغو انتخاب
         </Button>
       </div>
 
-      <p className="text-[11px] leading-relaxed text-text-muted">
+      <p className="text-xs leading-relaxed text-text-muted">
         قطعه‌های سخت‌افزاری کپی یا حذف نمی‌شوند. کپی و حذف فقط روی دکمه‌ها، فرمان‌های صوتی، اتوماسیون‌ها و
         گره‌های گروهی کار می‌کند.
       </p>

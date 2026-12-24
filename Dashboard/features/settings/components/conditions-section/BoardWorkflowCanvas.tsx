@@ -106,7 +106,7 @@ interface BoardWorkflowCanvasProps {
 
 const DIGITAL_SIM_PATTERNS: ReadonlyArray<{ hold: number; label: string }> = [
   { hold: 0, label: "تک‌کلیک" },
-  { hold: RULE_TRIGGER_DOUBLE_CLICK, label: "دابل‌کلیک" },
+  { hold: RULE_TRIGGER_DOUBLE_CLICK, label: "دو کلیک" },
   { hold: 3, label: "۳ ثانیه" },
   { hold: 5, label: "۵ ثانیه" },
   { hold: 10, label: "۱۰ ثانیه" },
@@ -910,7 +910,7 @@ export function BoardWorkflowCanvas({
               className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-accent3/50 bg-accent3/10 px-2.5 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-[11px]"
             >
               <Plus className="size-3.5 shrink-0 @min-[680px]/canvas:size-3" aria-hidden="true" />
-              <span>سگمنت خروجی</span>
+              <span>قطعه خروجی</span>
             </button>
           </div>
         </div>
@@ -1576,7 +1576,7 @@ export function BoardWorkflowCanvas({
                           />
                         }
                       />
-                      <TooltipContent>بکشید یا کلیک کنید: {outPort.label}</TooltipContent>
+                      <TooltipContent>بکش یا کلیک کن: {outPort.label}</TooltipContent>
                     </Tooltip>
                   );
                 })}
@@ -1773,7 +1773,7 @@ export function BoardWorkflowCanvas({
                         className="h-7 w-full cursor-pointer rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-semibold text-text-primary outline-none focus:border-accent3"
                       >
                         <option value={0}>تک‌کلیک لحظه‌ای</option>
-                        <option value={RULE_TRIGGER_DOUBLE_CLICK}>دابل‌کلیک سریع</option>
+                        <option value={RULE_TRIGGER_DOUBLE_CLICK}>دو کلیک سریع</option>
                         <option value={3}>نگه‌داشتن ۳ ثانیه</option>
                         <option value={5}>نگه‌داشتن ۵ ثانیه</option>
                         <option value={10}>نگه‌داشتن ۱۰ ثانیه</option>
@@ -1926,8 +1926,8 @@ export function BoardWorkflowCanvas({
               <p className="text-xs font-bold text-text-primary">مدار مرحله‌به‌مرحله آماده سیم‌کشی</p>
               <p className="mt-1 text-[11px] leading-5 text-text-muted">
                 {isAnalog
-                  ? "از مراحل کنار صفحه یا نوار بالا، گره «بازه آستانه»، «تایمر» و «سگمنت خروجی» را روی بوم بیاورید و خروجی پایه را به آن‌ها وصل کنید."
-                  : "خروجی «فعال (HIGH)» یا «غیرفعال (LOW)» گره ورودی را به «حالت محرک»، «تایمر» یا «سگمنت خروجی» سیم‌کشی کنید."}
+                  ? "از مراحل کنار صفحه یا نوار بالا، گره «بازه آستانه»، «تایمر» و «قطعه خروجی» را روی بوم بیاور و خروجی پایه را به آن‌ها وصل کن."
+                  : "خروجی «فعال (HIGH)» یا «غیرفعال (LOW)» گره ورودی را به «حالت محرک»، «تایمر» یا «قطعه خروجی» وصل کن."}
               </p>
             </div>
           </div>
