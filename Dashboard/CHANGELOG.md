@@ -1,3 +1,10 @@
+## Dashboard 1.60.0 — Clearer Easy Setup copy and typography
+
+- Rename the workspace to «راه‌اندازی سیستم» and unify tab, inspector, and edge labels around one vocabulary: قطعه، شرط برد، گردش کاری، دکمه، فرمان صوتی، رقص نور، گره گروهی.
+- Rewrite toasts, empty states, placeholders, and accessible names to say what happened and what to do next, without «با موفقیت», redundant prose, or Latin badges beside Persian labels.
+- Show a Persian connection type in the edge inspector instead of the raw binding identifier.
+- Raise input text to 16px on mobile, use smart ellipsis and tabular numerals for live counts, and bump the smallest inspector captions for readability.
+
 ## Dashboard 1.59.0 — Responsive Easy Setup & System workspace
 
 - Add container-query breakpoints from 320px up to the Easy Setup workspace: compact tab labels with active-only icons, a mobile tool drawer for secondary canvas actions, and full-bleed canvas height so small screens keep the full drawing area above the dock.
