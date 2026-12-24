@@ -823,6 +823,10 @@ public final class TinyAsrEngine {
         }
     }
 
+    public synchronized void setThreads(int threads) {
+        backend.setThreads(Math.max(1, threads));
+    }
+
     public int engineVersion() {
         return backend.engineVersion();
     }
