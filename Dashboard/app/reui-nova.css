@@ -65,17 +65,20 @@
     transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
     backface-visibility: hidden;
     transition:
-      opacity 125ms var(--ease-out),
-      transform 125ms var(--ease-out);
+      opacity var(--motion-hint-enter) var(--motion-ease),
+      transform var(--motion-hint-enter) var(--motion-ease),
+      scale var(--motion-hint-enter) var(--motion-ease);
   }
 
   .cn-tooltip-content[data-starting-style],
   .cn-tooltip-content[data-ending-style] {
     opacity: 0;
+    scale: var(--scale-small);
   }
 
   .cn-tooltip-content[data-ending-style] {
-    transition-duration: 90ms;
+    scale: var(--scale-tiny);
+    transition-duration: var(--motion-hint-exit);
   }
 
   .cn-tooltip-content[data-instant] {

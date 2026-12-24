@@ -673,8 +673,11 @@
   textarea:-webkit-autofill,
   select:-webkit-autofill {
     -webkit-text-fill-color: var(--text-primary);
+    /* Opaque inset shadow paints over Chrome's autofill yellow; pairing it with
+       text-fill-color keeps the field on-theme without a parked transition. */
     box-shadow: 0 0 0 1000px var(--bg-main) inset;
-    transition: background-color 9999s ease-in-out 0s;
+    caret-color: var(--text-primary);
+    transition: box-shadow var(--motion-hover-in) var(--motion-ease);
   }
 
   a {
@@ -920,17 +923,17 @@
 }
 
 .header-title-marquee .header-title-marquee-track {
-  animation: header-title-marquee 10s linear infinite;
+  animation: header-title-marquee var(--motion-ambient-marquee) linear infinite;
 }
 
 /* Keep continuous indicators contained and calm with Corporate/Premium sine breathing */
 .animate-pulse {
-  animation-duration: 2.4s;
+  animation-duration: var(--motion-ambient-pulse);
   animation-timing-function: var(--ease-ambient);
 }
 
 .animate-ping {
-  animation-duration: 1.6s;
+  animation-duration: var(--motion-ambient-ping);
   animation-timing-function: var(--ease-out);
 }
 
@@ -1014,6 +1017,9 @@ html[data-dashboard-motion="reduced"]
   :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]) * {
   /* biome-ignore lint/complexity/noImportantStyles: Reset interactive scale feedback, including nested icon scales; disabling transitions alone still permits a one-frame transform jump. */
   scale: 1 !important;
+  /* The reset above is instantaneous by design; declaring it keeps the snap
+     from being read as a missing transition. */
+  transition: scale 0s linear !important;
 }
 
 html[data-dashboard-motion="reduced"] [data-starting-style],
@@ -1052,6 +1058,7 @@ html[data-dashboard-motion="reduced"] [data-pressed]::before {
    changing the shared Input, Select, slider or icon picker in other views. */
 [data-wizard-root] :is([data-slot="input"], button[aria-haspopup]) {
   border-color: var(--input);
+  transition: border-color var(--motion-hover-out) var(--motion-ease);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1380,7 +1387,7 @@ html {
   background:
     radial-gradient(42rem 42rem at 80% -10%, rgba(150, 120, 80, 0.05), transparent 60%),
     radial-gradient(36rem 36rem at 4% 16%, rgba(80, 120, 150, 0.04), transparent 60%);
-  animation: ed-drift 26s ease-in-out infinite alternate;
+  animation: ed-drift var(--motion-ambient-drift) ease-in-out infinite alternate;
 }
 
 @keyframes ed-drift {
@@ -1418,7 +1425,7 @@ html {
   color: var(--ed-muted);
   font-size: 0.9rem;
   text-decoration: none;
-  transition: color 0.2s ease;
+  transition: color var(--motion-hover-out) var(--motion-ease);
 }
 .ed-nav__link:hover {
   color: var(--ed-ink);
@@ -1481,9 +1488,9 @@ html {
   cursor: pointer;
   font-family: inherit;
   transition:
-    background 0.2s ease,
-    border-color 0.2s ease,
-    transform 0.12s ease;
+    background var(--motion-hover-out) var(--motion-ease),
+    border-color var(--motion-hover-out) var(--motion-ease),
+    transform var(--motion-press) var(--motion-ease);
 }
 .ed-btn:hover {
   background: #333;
@@ -1496,6 +1503,9 @@ html {
   background: transparent;
   color: var(--ed-ink);
   border-color: var(--ed-border);
+  transition:
+    background var(--motion-hover-out) var(--motion-ease),
+    border-color var(--motion-hover-out) var(--motion-ease);
 }
 .ed-btn--ghost:hover {
   background: var(--ed-surface-alt);
@@ -1544,8 +1554,8 @@ html {
   padding: 1.75rem;
   box-shadow: none;
   transition:
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
+    box-shadow var(--motion-hover-out) var(--motion-ease),
+    border-color var(--motion-hover-out) var(--motion-ease);
 }
 .ed-card:hover {
   box-shadow: var(--ed-shadow);
@@ -1901,7 +1911,7 @@ html {
   color: var(--ed-muted);
   text-decoration: none;
   font-size: 0.85rem;
-  transition: color 0.2s ease;
+  transition: color var(--motion-hover-out) var(--motion-ease);
 }
 .ed-footer__back:hover {
   color: var(--ed-ink);
@@ -1912,9 +1922,9 @@ html {
   opacity: 0;
   transform: translateY(12px);
   transition:
-    opacity 0.6s var(--ease-out),
-    transform 0.6s var(--ease-out);
-  transition-delay: calc(var(--index, 0) * 80ms);
+    opacity var(--duration-very-slow) var(--motion-ease),
+    transform var(--duration-very-slow) var(--motion-ease);
+  transition-delay: calc(var(--index, 0) * var(--duration-micro));
 }
 .ed-reveal.is-visible {
   opacity: 1;
@@ -2053,4 +2063,113 @@ html {
 [data-pin-pending="true"]:not(:focus-visible) {
   outline: 2px dashed currentColor;
   outline-offset: -5px;
+}
+
+/* ==========================================================================
+   Motion system (transitions.dev)
+   --------------------------------------------------------------------------
+   One duration scale, one curve, one pre-scale set. Components should reach
+   for the semantic `--motion-*` tokens; the primitive values mirror
+   `lib/ease.ts` so CSS and JS-driven motion land on the same beats.
+   ========================================================================== */
+:root {
+  /* Primitive durations */
+  --duration-micro: 80ms;
+  --duration-quick: 150ms;
+  --duration-fast: 250ms;
+  --duration-medium: 350ms;
+  --duration-slow: 400ms;
+  --duration-very-slow: 500ms;
+
+  /* Primitive easing */
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
+
+  /* Primitive pre-scale + travel */
+  --scale-large: 0.96;
+  --scale-medium: 0.97;
+  --scale-small: 0.98;
+  --scale-tiny: 0.99;
+  --distance-sm: 4px;
+  --distance-md: 6px;
+  --distance-lg: 8px;
+  --distance-xl: 12px;
+  --distance-2xl: 30px;
+  --blur-sm: 2px;
+  --blur-md: 3px;
+  --blur-lg: 8px;
+
+  /* Semantic: what a motion is for, not how long it happens to be */
+  --motion-ease: var(--ease-smooth-out);
+  --motion-hover-in: 120ms;
+  --motion-hover-out: 200ms;
+  --motion-press: var(--duration-micro);
+  --motion-press-scale: 0.97;
+  --motion-press-scale-icon: 0.95;
+  --motion-overlay-enter: var(--duration-fast);
+  --motion-overlay-exit: var(--duration-quick);
+  --motion-hint-enter: var(--duration-quick);
+  --motion-hint-exit: 50ms;
+  --motion-swap: var(--duration-quick);
+  --motion-list-collapse: 200ms;
+  --motion-feedback-delay: 300ms;
+  --motion-feedback-min: 500ms;
+
+  /* Decorative loops: named so they never pass for UI timing. */
+  --motion-ambient-marquee: 10s;
+  --motion-ambient-pulse: 2.4s;
+  --motion-ambient-ping: 1.6s;
+  --motion-ambient-drift: 26s;
+  --motion-ambient-cycle: 30s;
+}
+
+/* Reduced motion: collapse spatial motion, keep opacity feedback meaningful. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --scale-large: 1;
+    --scale-medium: 1;
+    --scale-small: 1;
+    --scale-tiny: 1;
+    --distance-sm: 0px;
+    --distance-md: 0px;
+    --distance-lg: 0px;
+    --distance-xl: 0px;
+    --distance-2xl: 0px;
+    --blur-sm: 0px;
+    --blur-md: 0px;
+    --blur-lg: 0px;
+    --motion-press-scale: 1;
+    --motion-press-scale-icon: 1;
+  }
+}
+
+/* Chart tooltips mount with the hover, so their entrance is a keyframe rather
+   than a state swap. The reduced-motion blocks above stop it entirely. */
+.gauge-tooltip-enter {
+  animation: gauge-tooltip-enter var(--motion-hint-enter) var(--motion-ease) both;
+}
+
+@keyframes gauge-tooltip-enter {
+  from {
+    opacity: 0;
+    scale: var(--scale-small);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* Overlay motion lives here so popups share one timing pair; the components
+   only own their starting/ending states and their transform origin. */
+[data-slot="dropdown-menu-content"],
+[data-slot="popover-content"] {
+  transition-property: opacity, scale;
+  transition-duration: var(--motion-overlay-enter);
+  transition-timing-function: var(--motion-ease);
+}
+
+[data-slot="dropdown-menu-content"][data-ending-style],
+[data-slot="popover-content"][data-ending-style] {
+  transition-duration: var(--motion-overlay-exit);
 }
