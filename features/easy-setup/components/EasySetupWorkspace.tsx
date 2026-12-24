@@ -878,6 +878,32 @@ export default function EasySetupWorkspace({
               onDeleteSelectedBlock={handleDeleteSelectedBlock}
             />
 
+            {lens === "segments" && graph.nodes.length === 0 && !searchQuery.trim() && (
+              <div
+                className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center p-6"
+                role="status"
+              >
+                <div className="flex max-w-xs flex-col items-center gap-3 rounded-2xl border border-dashed border-border-color/70 bg-card-bg-solid/70 px-6 py-5 text-center backdrop-blur-sm">
+                  <h2 className="text-sm font-bold text-text-primary">هنوز قطعه‌ای ندارید</h2>
+                  <p className="text-xs leading-relaxed text-text-muted">
+                    با «قطعه جدید» اولین سگمنت را بسازید تا در این بوم دیده شود.
+                  </p>
+                  {canEditHardware && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="accent"
+                      className="pointer-events-auto gap-1.5 text-xs font-bold"
+                      onClick={() => setShowAddSegmentModal(true)}
+                    >
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      <span>قطعه جدید</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
             {(selectedNode || selectedEdge || selectedFrame || selectedNodes.length > 1) && (
               <SystemNodeInspector
                 selectedNode={selectedNode}
