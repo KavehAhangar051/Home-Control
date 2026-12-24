@@ -11,6 +11,7 @@
  * for the needle. The value is a NumberTicker (number-ticker.core.ts, installed with it).
  */
 import { getDisplayDpr } from "@/lib/gpuDisplay";
+import { resolveSliderGestureDirection } from "@/lib/touch";
 import { lookupRulerVelocityDecay, lookupRulerWake } from "@/lib/gpuLut";
 import {
   CALM,
@@ -355,6 +356,7 @@ export function createRulerPicker(
           hasLiveUpdate = true;
           onChanging(toValue(i));
         }
+
         buzz(i % p().majorEvery === 0 ? "major" : "step");
       }
     }
@@ -482,6 +484,7 @@ export function createRulerPicker(
     px: number;
     raw: number;
     on: boolean;
+    pointerType: string;
     samples: Sample[];
   } | null = null;
 
@@ -499,7 +502,15 @@ export function createRulerPicker(
     anim = null;
     vel = 0;
     live = true;
-    g = { x0: e.clientX, y0: e.clientY, px: e.clientX, raw: unrubber(off), on: false, samples: [] };
+    g = {
+      x0: e.clientX,
+      y0: e.clientY,
+      px: e.clientX,
+      raw: unrubber(off),
+      on: false,
+      pointerType: e.pointerType,
+      samples: [],
+    };
     sample(g.samples, e.clientX);
   };
 
@@ -510,16 +521,24 @@ export function createRulerPicker(
       dy = e.clientY - g.y0;
 
     if (!g.on) {
-      if (e.pointerType !== "mouse" && Math.abs(dy) > 12 && Math.abs(dx) <= 4) {
+      // Direction lock: a touch holds back until it is clearly horizontal,
+      // so a scroll starting on the ruler (touch-action: pan-y) never pans
+      // the value on sideways drift before the browser takes over the pan.
+      // settle() only snaps back to the untouched offset on a scroll abort.
+      const direction = resolveSliderGestureDirection(g.pointerType, dx, dy);
+
+      if (direction === "scroll") {
         g = null;
         settle();
 
         return;
       }
 
-      if (Math.abs(dx) <= 4) return;
+      if (direction === "undecided") return;
+      // Keep g.px at the press point: the first engaged move pans by the
+      // full travel since the press, so the ruler tracks the finger 1:1
+      // instead of lagging by the direction-lock slop.
       g.on = true;
-      g.px = e.clientX;
 
       try {
         cv.setPointerCapture(e.pointerId);
@@ -563,6 +582,7 @@ export function createRulerPicker(
     cancelWheelSettle();
     wheelT = setTimeout(() => {
       wheelT = undefined;
+
       if (sc.alive) settle();
     }, 140);
   };
