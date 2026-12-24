@@ -6,6 +6,7 @@
 #include <Core/Error/ErrorHandler.h>
 #include <Utilities/SystemDiagnostics.h>
 #include <Utilities/logging.h>
+#include <Utilities/modern_format.h>
 #include <parsers/MqttCommandDispatcher.h>
 #include <parsers/WireV2Dispatcher.h>
 #include <parsers/StateParsers.h>
@@ -124,7 +125,7 @@ void setupErrorHandler() {
                       : info.severity == uniuno::ErrorSeverity::ERROR   ? "ERR"
                       : info.severity == uniuno::ErrorSeverity::WARNING ? "WARN"
                                                                         : "INFO";
-    Serial.printf("[%s] %s: %s\n", sev, info.context, info.message);
+    Serial.print(::fmt::format(FMT_STRING("[{}] {}: {}\n"), sev, info.context, info.message).c_str());
   });
   uniuno::ErrorHandler::getInstance().setThrottle("HTTP", ACHAEMENID_ERROR_THROTTLE_MS);
   uniuno::ErrorHandler::getInstance().setThrottle("MQTT", ACHAEMENID_ERROR_THROTTLE_MS);
