@@ -237,7 +237,7 @@ export function UsersManagementWorkspace() {
     <Container
       size="lg"
       dir="rtl"
-      className="@container/workspace max-w-5xl space-y-fluid-sm text-start"
+      className="@container/workspace max-w-7xl space-y-fluid-sm text-start"
     >
       <header className="flex flex-col gap-fluid-sm border-b border-border-color pb-fluid-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-fluid-sm">

@@ -250,7 +250,7 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
   return (
     <Container
       size="lg"
-      className="@container/workspace max-w-5xl space-y-fluid-sm text-start"
+      className="@container/workspace max-w-7xl space-y-fluid-sm text-start"
       dir="rtl"
     >
       <header className="border-b border-border-color pb-fluid-sm">
