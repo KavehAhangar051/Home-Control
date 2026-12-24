@@ -1406,7 +1406,7 @@ export function ConditionBlockInspector({
           onContextMenu={(e) => e.stopPropagation()}
           className={
             sheetMode
-              ? "absolute inset-x-0 bottom-0 z-30 flex max-h-[min(86dvh,44rem)] w-full flex-col rounded-t-2xl border-t border-border-color bg-card-bg-solid pb-[env(safe-area-inset-bottom,0px)] shadow-2xl"
+              ? "absolute inset-x-0 bottom-0 z-30 flex max-h-[min(86dvh,44rem)] w-full flex-col rounded-t-2xl border-t border-border-color bg-card-bg-solid shadow-2xl"
               : "absolute inset-y-0 right-0 z-30 flex max-h-[100dvh] w-[min(20rem,92vw)] flex-col border-l border-border-color bg-card-bg-solid shadow-xl"
           }
         >
