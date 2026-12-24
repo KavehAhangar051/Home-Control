@@ -7,6 +7,11 @@ export interface ModelStatusInfo {
   sha256: string;
 }
 
+export interface WakeDetectedEvent {
+  wakeEventId: number;
+  timestampNs: number;
+}
+
 export interface WakeWordStatus {
   enabled: boolean;
   phrase: string;
@@ -101,6 +106,7 @@ export interface TinyAsrSimulationStatus {
   models?: RegisteredAsrModelInfo[];
   earlyWakeCount?: number;
   fastNoiseCancelCount?: number;
+  wakeEventCount?: number;
 }
 
 export interface WakeWordConfigResult extends TinyAsrSimulationStatus {
@@ -115,6 +121,11 @@ interface TinyAsrSimulationPluginInterface {
     eventName: "statusChanged",
     listenerFunc: (status: TinyAsrSimulationStatus) => void,
   ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    eventName: "wakeDetected",
+    listenerFunc: (event: WakeDetectedEvent) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+  triggerSoftWakeHaptic?(): Promise<{ vibrated?: boolean }>;
   setWakeWordConfig(options: {
     enabled: boolean;
     phrase: string;
@@ -310,4 +321,40 @@ export async function subscribeTinyAsrSimulationStatus(
 
   const handle = await plugin.addListener("statusChanged", onStatus);
   return () => handle.remove();
+}
+
+/**
+ * Subscribes to the lightweight native wake-detection signal. It is emitted as soon as
+ * the wake phrase is recognized, independently of full status serialization, and never
+ * interrupts the active ASR session that captures the following command.
+ */
+export async function subscribeTinyAsrWakeDetected(
+  onWakeDetected: (event: WakeDetectedEvent) => void,
+): Promise<(() => Promise<void>) | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  const handle = await plugin.addListener("wakeDetected", onWakeDetected);
+
+  return () => handle.remove();
+}
+
+/** Requests the native low-amplitude haptic pulse; false when native haptics are unavailable. */
+export async function triggerSoftWakeHaptic(): Promise<boolean> {
+  const plugin = getPlugin();
+
+  if (!plugin?.triggerSoftWakeHaptic) {
+    return false;
+  }
+
+  try {
+    const result = await plugin.triggerSoftWakeHaptic();
+
+    return result?.vibrated === true;
+  } catch {
+    return false;
+  }
 }

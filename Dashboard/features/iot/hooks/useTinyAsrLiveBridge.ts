@@ -33,6 +33,7 @@ import {
   type SimulatedProposal,
   setTinyAsrContextBiasPhrases,
   subscribeTinyAsrSimulationStatus,
+  subscribeTinyAsrWakeDetected,
   type TinyAsrSimulationStatus,
 } from "@/lib/capacitor/tinyasr-simulation";
 import {
@@ -259,7 +260,7 @@ export function useTinyAsrLiveBridge(): void {
   const latestRef = useRef<BridgeLatestState | null>(null);
   const safetyStateRef = useRef<VoiceSafetyState | null>(null);
   const processedKeysRef = useRef<Set<string>>(new Set());
-  const prevWakeCountsRef = useRef<{ earlyWake: number; wakeOnly: number } | null>(null);
+  const lastWakeEventIdRef = useRef<number | null>(null);
 
   if (safetyStateRef.current === null) {
     safetyStateRef.current = createVoiceSafetyState();
@@ -319,6 +320,7 @@ export function useTinyAsrLiveBridge(): void {
 
     let cancelled = false;
     let unsubscribe: (() => Promise<void>) | null = null;
+    let unsubscribeWake: (() => Promise<void>) | null = null;
 
     const rememberKey = (key: string) => {
       const keys = processedKeysRef.current;
@@ -341,10 +343,12 @@ export function useTinyAsrLiveBridge(): void {
         rememberKey(`${proposal.timestampNs}:${proposal.commandText}`);
       }
 
-      prevWakeCountsRef.current = {
-        earlyWake: status.earlyWakeCount ?? 0,
-        wakeOnly: status.wakeOnlyCount,
-      };
+      if (status.wakeEventCount !== undefined) {
+        lastWakeEventIdRef.current = Math.max(
+          lastWakeEventIdRef.current ?? 0,
+          status.wakeEventCount,
+        );
+      }
 
       const phrase = status.wakeWord?.phrase ?? "";
       setWakePhrase((prev) => (prev === phrase ? prev : phrase));
@@ -537,7 +541,7 @@ export function useTinyAsrLiveBridge(): void {
           reasonCode: decision.reason,
           atMs: nowMs,
         });
-        triggerVoiceFeedback("rejected", ctx.prefs.feedbackEnabled);
+        void triggerVoiceFeedback("rejected", ctx.prefs.feedbackEnabled).catch(() => undefined);
         ctx.showToast(`فرمان صوتی رد شد: ${voiceSafetyReasonLabel(decision.reason)}`, "error");
 
         return;
@@ -601,7 +605,7 @@ export function useTinyAsrLiveBridge(): void {
           reasonCode: "dispatch_failed",
           atMs: nowMs,
         });
-        triggerVoiceFeedback("rejected", ctx.prefs.feedbackEnabled);
+        void triggerVoiceFeedback("rejected", ctx.prefs.feedbackEnabled).catch(() => undefined);
         ctx.showToast("اجرای فرمان صوتی ناموفق بود.", "error");
 
         return;
@@ -614,7 +618,7 @@ export function useTinyAsrLiveBridge(): void {
         outcome: "executed",
         atMs: Date.now(),
       });
-      triggerVoiceFeedback("accepted", ctx.prefs.feedbackEnabled);
+      void triggerVoiceFeedback("accepted", ctx.prefs.feedbackEnabled).catch(() => undefined);
       ctx.showToast(`فرمان صوتی اجرا شد: ${matchedLabel}`, "success");
     };
 
@@ -633,17 +637,6 @@ export function useTinyAsrLiveBridge(): void {
 
       const phrase = status.wakeWord?.phrase ?? "";
       setWakePhrase((prev) => (prev === phrase ? prev : phrase));
-
-      const prevCounts = prevWakeCountsRef.current;
-      const earlyWake = status.earlyWakeCount ?? 0;
-      const wakeOnly = status.wakeOnlyCount;
-
-      if (prevCounts && (earlyWake > prevCounts.earlyWake || wakeOnly > prevCounts.wakeOnly)) {
-        const feedbackEnabled = latestRef.current?.prefs.feedbackEnabled ?? true;
-        triggerVoiceFeedback("wake", feedbackEnabled);
-      }
-
-      prevWakeCountsRef.current = { earlyWake, wakeOnly };
 
       for (const proposal of status.simulatedProposals ?? []) {
         const key = `${proposal.timestampNs}:${proposal.commandText}`;
@@ -665,11 +658,42 @@ export function useTinyAsrLiveBridge(): void {
       })
       .catch(() => undefined);
 
+    // Wake acknowledgment is driven by the dedicated native event: soft haptic fires
+    // immediately when the wake phrase is detected, while the ASR session stays open
+    // for the command. Nothing here waits on status serialization or command matching.
+    void subscribeTinyAsrWakeDetected((event) => {
+      if (cancelled || !event || !Number.isFinite(event.wakeEventId)) {
+        return;
+      }
+
+      const lastId = lastWakeEventIdRef.current;
+
+      if (lastId !== null && event.wakeEventId <= lastId) {
+        return;
+      }
+
+      lastWakeEventIdRef.current = event.wakeEventId;
+      const feedbackEnabled = latestRef.current?.prefs.feedbackEnabled ?? true;
+      void triggerVoiceFeedback("wake", feedbackEnabled).catch(() => undefined);
+    })
+      .then((remove) => {
+        if (cancelled) {
+          void remove?.();
+        } else {
+          unsubscribeWake = remove;
+        }
+      })
+      .catch(() => undefined);
+
     return () => {
       cancelled = true;
 
       if (unsubscribe) {
         void unsubscribe();
+      }
+
+      if (unsubscribeWake) {
+        void unsubscribeWake();
       }
     };
     // The subscription is installed once for the Android host; live values are read
