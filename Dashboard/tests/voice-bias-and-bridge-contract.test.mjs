@@ -107,6 +107,15 @@ describe("TinyASR live bridge contract", () => {
     assert.match(bridge, /liveDispatchUnlocked: ctx\.prefs\.liveDispatchOptIn/);
   });
 
+  it("dispatches PTT and always-on commands directly by default, including macros", () => {
+    const bridge = read(BRIDGE);
+
+    assert.match(bridge, /liveDispatchOptIn: true/);
+    assert.match(bridge, /readStoredPref\(LIVE_DISPATCH_OPT_IN_KEY, true\)/);
+    assert.match(bridge, /requireConfirmationForClasses: \[\]/);
+    assert.match(bridge, /proposal\.commandText \|\| proposal\.finalTranscript/);
+  });
+
   it("exposes setContextBiasPhrases in the native plugin and TS surface", () => {
     const manager = read("scripts/native/tinyasr-model-manager.mjs");
     const simulation = read("lib/capacitor/tinyasr-simulation.ts");

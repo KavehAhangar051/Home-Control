@@ -461,8 +461,15 @@ public final class TinyAsrSimulationController {
 
     private volatile StatusCallback statusCallback = null;
 
-    public void setStatusCallback(StatusCallback callback) {
+    public synchronized void setStatusCallback(StatusCallback callback) {
         this.statusCallback = callback;
+    }
+
+    private void notifyStatus(String reason) {
+        StatusCallback cb = statusCallback;
+        if (cb != null) {
+            cb.onStatusChanged(reason);
+        }
     }
 
     public synchronized long earlyWakeCount() {
@@ -678,6 +685,7 @@ public final class TinyAsrSimulationController {
                 throw error;
             }
             resumeAlwaysOnAfterPtt = true;
+            notifyStatus("ptt_started");
             return;
         }
         if (running.get()) {
@@ -694,6 +702,7 @@ public final class TinyAsrSimulationController {
             throw error;
         }
         startWorker();
+        notifyStatus("ptt_started");
     }
 
     private String pttErrorCode(RuntimeException error) {
@@ -927,8 +936,11 @@ public final class TinyAsrSimulationController {
                 framesProcessed++;
                 if (pttRecording) {
                     ptt.processFrame(reusable);
-                    if (!ptt.isRecording() && onPttEndedInLoop()) {
-                        break;
+                    if (!ptt.isRecording()) {
+                        notifyStatus("ptt_final");
+                        if (onPttEndedInLoop()) {
+                            break;
+                        }
                     }
                     continue;
                 }
@@ -1031,15 +1043,17 @@ public final class TinyAsrSimulationController {
 
     public void stopPtt() {
         boolean stopWorker;
+        boolean hadProposal;
         synchronized (this) {
             PttSessionController ptt = pttController;
             if (ptt == null) {
                 return;
             }
-            ptt.finish(SystemClock.elapsedRealtimeNanos());
+            hadProposal = ptt.finish(SystemClock.elapsedRealtimeNanos()) != null;
             resumeAlwaysOnIfNeeded();
             stopWorker = pttOnlyMode;
         }
+        notifyStatus(hadProposal ? "ptt_final" : "ptt_stopped");
         if (stopWorker) {
             stopSimulation();
         }
@@ -1056,6 +1070,7 @@ public final class TinyAsrSimulationController {
             resumeAlwaysOnIfNeeded();
             stopWorker = pttOnlyMode;
         }
+        notifyStatus("ptt_cancelled");
         if (stopWorker) {
             stopSimulation();
         }

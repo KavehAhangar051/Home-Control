@@ -70,7 +70,7 @@ export interface VoiceLiveOutcomeRecord {
 
 const DEFAULT_PREFS_SNAPSHOT: VoiceLivePrefsSnapshot = {
   feedbackEnabled: true,
-  liveDispatchOptIn: false,
+  liveDispatchOptIn: true,
 };
 
 let prefsSnapshot: VoiceLivePrefsSnapshot | null = null;
@@ -97,7 +97,7 @@ function loadPrefsSnapshot(): VoiceLivePrefsSnapshot {
   if (!prefsSnapshot) {
     prefsSnapshot = {
       feedbackEnabled: readStoredPref(FEEDBACK_ENABLED_KEY, true),
-      liveDispatchOptIn: readStoredPref(LIVE_DISPATCH_OPT_IN_KEY, false),
+      liveDispatchOptIn: readStoredPref(LIVE_DISPATCH_OPT_IN_KEY, true),
     };
   }
 
@@ -358,7 +358,7 @@ export function useTinyAsrLiveBridge(): void {
       }
 
       const key = `${proposal.timestampNs}:${proposal.commandText}`;
-      const text = (proposal.finalTranscript || proposal.commandText || "").trim();
+      const text = (proposal.commandText || proposal.finalTranscript || "").trim();
 
       if (!text) {
         return;
@@ -518,7 +518,10 @@ export function useTinyAsrLiveBridge(): void {
         {
           ...DEFAULT_VOICE_SAFETY_POLICY,
           authorizedTargets,
-          requireConfirmationForClasses: ["high", "critical"],
+          // Voice commands run directly on hardware in both PTT and always-on modes,
+          // including macro phrases. The remaining checks still reject unsafe or
+          // unauthorized commands.
+          requireConfirmationForClasses: [],
           liveDispatchUnlocked: ctx.prefs.liveDispatchOptIn,
         },
         safetyState,

@@ -123,6 +123,20 @@ describe("Phase 7: push-to-talk reuses the shared TinyASR runtime", () => {
     }
   });
 
+  it("notifies status listeners when PTT ends so the WebView bridge receives the proposal", async () => {
+    const { root, files } = await generate();
+
+    try {
+      const controller = files.get("TinyAsrSimulationController.java");
+      assert.match(controller, /private void notifyStatus\(String reason\)/);
+      assert.match(controller, /notifyStatus\("ptt_started"\)/);
+      assert.match(controller, /notifyStatus\("ptt_final"\)/);
+      assert.match(controller, /notifyStatus\("ptt_cancelled"\)/);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("exposes start, stop and cancel PTT methods and a ptt status object in the plugin", async () => {
     const { root, files } = await generate();
 
