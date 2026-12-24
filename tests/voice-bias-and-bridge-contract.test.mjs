@@ -168,6 +168,17 @@ describe("Android voice quick button mounting", () => {
     assert.doesNotMatch(button, /onClick=/);
   });
 
+  it("surfaces native preload state and VAD battery savings in settings", () => {
+    const section = read(
+      "features/settings/components/android-section/VoiceCommandsAndroidSection.tsx",
+    );
+
+    assert.match(section, /status\?\.modelsReady === true/);
+    assert.match(section, /status\?\.modelsLoading === true/);
+    assert.match(section, /status\?\.vadChunksSkipped \?\? 0/);
+    assert.match(section, /تکه‌های سکوت ردشده توسط VAD/);
+  });
+
   it("mounts the live bridge host only on Android with voice permission", () => {
     const main = read("features/dashboard/components/layout/DashboardMain.tsx");
 
