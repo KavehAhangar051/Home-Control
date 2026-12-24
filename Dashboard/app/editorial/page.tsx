@@ -14,10 +14,8 @@ import {
   BoltIcon,
   BulbIcon,
   CheckIcon,
-  GaugeIcon,
   HomeIcon,
   LockIcon,
-  PlugIcon,
   ShieldIcon,
   ThermostatIcon,
   WifiIcon,
@@ -102,17 +100,14 @@ const bento = [
 
 const principles = [
   {
-    icon: HomeIcon,
     title: "One surface",
     body: "Every light, lock, and sensor reports to a single, calm view. No tab-hopping, no noise.",
   },
   {
-    icon: GaugeIcon,
     title: "Read at a glance",
     body: "State is primary. The interface shows what changed, not a wall of controls.",
   },
   {
-    icon: PlugIcon,
     title: "Yours to extend",
     body: "Open device protocols and a typed API. Add a node, and it appears where it belongs.",
   },
@@ -274,19 +269,12 @@ export default function EditorialPage() {
         </div>
 
         <div className="ed-principles">
-          {principles.map((p, i) => {
-            const Icon = p.icon;
-
-            return (
-              <ScrollReveal key={p.title} index={i} className="ed-principle">
-                <span className="ed-principle__icon">
-                  <Icon size={20} />
-                </span>
-                <h3 className="ed-principle__title">{p.title}</h3>
-                <p className="ed-principle__body">{p.body}</p>
-              </ScrollReveal>
-            );
-          })}
+          {principles.map((principle, index) => (
+            <ScrollReveal key={principle.title} index={index} className="ed-principle">
+              <h3 className="ed-principle__title">{principle.title}</h3>
+              <p className="ed-principle__body">{principle.body}</p>
+            </ScrollReveal>
+          ))}
         </div>
 
         <ScrollReveal index={1} className="ed-prose">

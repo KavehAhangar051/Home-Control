@@ -142,7 +142,7 @@ export type AuxChipType =
 
 export const AUX_CHIP_CODE_MAP: Readonly<Record<AuxChipType, number>> = GENERATED_AUX_CHIP_CODES;
 
-/** تنظیمات یک برد کمکی ESP (فاز ۱ سگمنت‌های مجازی) */
+/** تنظیمات یک برد کمکی ESP (فاز 1 سگمنت‌های مجازی) */
 export interface AuxNodeConfig {
 	nodeId?: number;
 	id?: number;

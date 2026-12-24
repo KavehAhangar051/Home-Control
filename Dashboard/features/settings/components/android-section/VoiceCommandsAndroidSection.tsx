@@ -55,6 +55,7 @@ import { cn } from "@/lib/utils";
 import { PlatformHeading, PlatformIcon, UpdateNotice } from "../PlatformSettingsUI";
 import { VoiceCommandList } from "./VoiceCommandList";
 import SettingsSwitchRow from "../SettingsSwitchRow";
+import { formatPersianNumber } from "@/lib/localeFormat";
 
 type PresetId = "AUTO" | "FASTEST" | "BALANCED" | "LOW_POWER";
 
@@ -220,7 +221,7 @@ function friendlyMessage(code: string): string {
 }
 
 function formatPercent(value: number): string {
-  return `${Math.round(value * 100).toLocaleString("fa-IR")}٪`;
+  return `${formatPersianNumber(Math.round(value * 100))}٪`;
 }
 
 export function VoiceCommandsAndroidSection() {

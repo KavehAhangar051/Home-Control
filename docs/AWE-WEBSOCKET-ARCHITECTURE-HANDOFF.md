@@ -5,7 +5,7 @@
 **پروژه هدف:** `KavehAhangar051/Home-Control-Hardwar-Codes`  
 **شاخه توسعه:** فقط `main`  
 **زبان پیاده‌سازی:** C++ سازگار با نسخه‌های واقعی Arduino-ESP32 / ESP-IDF مورد استفاده مخزن  
-**اولویت‌های کیفیت:** ۱) کمینه‌سازی مصرف SRAM داخلی، ۲) صحت و امنیت پروتکل، ۳) سرعت و تأخیر کم، ۴) پایداری و توسعه‌پذیری
+**اولویت‌های کیفیت:** 1) کمینه‌سازی مصرف SRAM داخلی، 2) صحت و امنیت پروتکل، 3) سرعت و تأخیر کم، 4) پایداری و توسعه‌پذیری
 
 ---
 
@@ -148,7 +148,7 @@
 _rxState.payload.resize(static_cast<size_t>(_rxState.payload_len));
 ```
 
-بنابراین Parser با وجود State Machine غیرمسدودکننده، همچنان کل Payload یک Frame را در `WSString` نگهداری می‌کند. حد پیش‌فرض مشاهده‌شده در مسیر بررسی‌شده ۳۲ KiB است، مگر اینکه Macro محدودکننده دیگری تعریف شود.
+بنابراین Parser با وجود State Machine غیرمسدودکننده، همچنان کل Payload یک Frame را در `WSString` نگهداری می‌کند. حد پیش‌فرض مشاهده‌شده در مسیر بررسی‌شده 32 KiB است، مگر اینکه Macro محدودکننده دیگری تعریف شود.
 
 نتیجه: دریافت تدریجی شبکه به معنای مصرف حافظه مستقل از اندازه پیام نیست. `resize()` می‌تواند Heap را درگیر کند و ظرفیت بزرگ‌شده نیز با `clear()` الزاماً آزاد نمی‌شود؛ در نتیجه حافظه ظرفیت قبلی ممکن است در طول عمر Endpoint باقی بماند.
 
@@ -175,11 +175,11 @@ static constexpr size_t kStackFrameLimit = 1536;
 uint8_t frame_buf[kStackFrameLimit + 14];
 ```
 
-برای Payloadهای کوچک، بافر تقریبی ۱۵۵۰ بایتی در Stack رزرو می‌شود. برای Payloadهای بزرگ‌تر، `new[]` و یک کپی کامل از Frame استفاده می‌شود.
+برای Payloadهای کوچک، بافر تقریبی 1550 بایتی در Stack رزرو می‌شود. برای Payloadهای بزرگ‌تر، `new[]` و یک کپی کامل از Frame استفاده می‌شود.
 
 این طراحی نه از نظر Stack برای MCU ایده‌آل است و نه در پیام بزرگ SRAM را مستقل از طول پیام نگه می‌دارد. در سیستم چنداتصالی، Stack بزرگ در هر فراخوانی می‌تواند خطرناک باشد.
 
-**راهکار جدید:** Header حداکثر ۱۴ بایت و Payload در قطعات کوچک ارسال شوند؛ هیچ آرایه بزرگ Stack یا Heap متناسب با طول کامل پیام ساخته نشود.
+**راهکار جدید:** Header حداکثر 14 بایت و Payload در قطعات کوچک ارسال شوند؛ هیچ آرایه بزرگ Stack یا Heap متناسب با طول کامل پیام ساخته نشود.
 
 ### د) لایه Transport نتیجه واقعی Write را گزارش نمی‌کند
 
@@ -234,7 +234,7 @@ uint8_t frame_buf[kStackFrameLimit + 14];
 - RSVها بدون Extension مذاکره‌شده باید صفر باشند.
 - Opcode ناشناخته یا رزروشده باید رد شود.
 - Mask bit باید مطابق نقش Endpoint بررسی شود.
-- Control Frame باید FIN=1 و Payload حداکثر ۱۲۵ بایت داشته باشد.
+- Control Frame باید FIN=1 و Payload حداکثر 125 بایت داشته باشد.
 - Extended Length باید Canonical و از نظر عددی معتبر باشد.
 - بیت پرارزش Length 64-bit باید مطابق RFC صفر باشد.
 - Continuation فقط در زمان وجود Message Fragmented معتبر است.
@@ -278,7 +278,7 @@ uint8_t frame_buf[kStackFrameLimit + 14];
 
 نسخه فعلی در برخی Hot Pathها بهبود گرفته، اما هنوز معماری آن بر پایه `String` کامل، تجمیع Payload، بافر بزرگ Send، Handshake همگام و Contract ناقص Transport شکل گرفته است. این اختلاف با هدف مورد نظر کاربر بنیادی است؛ بنابراین بهتر است موتور جدید از صفر طراحی شود و نسخه فعلی فقط به‌عنوان مرجع رفتاری/مقایسه‌ای باقی بماند.
 
-ادعاهای Performance موجود در README (برای مثال ۴ تا ۸ برابر سرعت Masking یا Zero-Heap تا اندازه مشخص) نتیجه Benchmark مستقل و قابل تکرار برای کتابخانه عمومی محسوب نمی‌شوند. اعداد مصرف RAM Firmware کامل نیز معیار مصرف مستقل AWE نیستند.
+ادعاهای Performance موجود در README (برای مثال 4 تا 8 برابر سرعت Masking یا Zero-Heap تا اندازه مشخص) نتیجه Benchmark مستقل و قابل تکرار برای کتابخانه عمومی محسوب نمی‌شوند. اعداد مصرف RAM Firmware کامل نیز معیار مصرف مستقل AWE نیستند.
 
 ---
 
@@ -349,10 +349,10 @@ Handshake Engine   Frame Decoder       Frame Encoder
 
 Stateهای منطقی پیشنهادی:
 
-1. `NeedBaseHeader` — دریافت ۲ بایت ابتدایی.
-2. `NeedExtendedLength16` — دریافت ۲ بایت طول اضافی، در صورت Length marker برابر 126.
-3. `NeedExtendedLength64` — دریافت ۸ بایت طول اضافی، در صورت marker برابر 127.
-4. `NeedMaskKey` — دریافت ۴ بایت Mask Key، اگر Mask bit فعال باشد.
+1. `NeedBaseHeader` — دریافت 2 بایت ابتدایی.
+2. `NeedExtendedLength16` — دریافت 2 بایت طول اضافی، در صورت Length marker برابر 126.
+3. `NeedExtendedLength64` — دریافت 8 بایت طول اضافی، در صورت marker برابر 127.
+4. `NeedMaskKey` — دریافت 4 بایت Mask Key، اگر Mask bit فعال باشد.
 5. `ValidateFrameHeader` — بررسی FIN/RSV/Opcode/Role/Length/Fragmentation و Policy.
 6. `PayloadStreaming` — دریافت Payload در قطعات محدود.
 7. `FrameComplete` — اعلام پایان Frame و Reset کردن State برای Frame بعدی.
@@ -365,7 +365,7 @@ State واقعی می‌تواند فشرده‌تر یا ترکیبی باشد�
 حداقل داده‌های موردنیاز Parser باید در ساختار ثابت و کم‌حجم نگهداری شوند:
 
 - دو بایت Base Header یا فیلدهای استخراج‌شده.
-- حداکثر ۸ بایت Extended Length.
+- حداکثر 8 بایت Extended Length.
 - چهار بایت Mask Key.
 - Opcode، FIN، RSV، Mask، Role.
 - طول کل Frame در نوع عددی مناسب (برای مثال `uint64_t`).
@@ -382,7 +382,7 @@ State واقعی می‌تواند فشرده‌تر یا ترکیبی باشد�
 Decoder باید هر بار فقط بخشی از داده را از Transport بخواند:
 
 - اندازه Chunk یک پارامتر Compile-Time یا Config ثابت باشد.
-- مقدار اولیه برای آزمایش می‌تواند ۶۴، ۱۲۸، ۲۵۶ و ۵۱۲ بایت باشد؛ مقدار نهایی فقط با Benchmark انتخاب شود.
+- مقدار اولیه برای آزمایش می‌تواند 64، 128، 256 و 512 بایت باشد؛ مقدار نهایی فقط با Benchmark انتخاب شود.
 - داده دریافت‌شده در Buffer Pool محدود قرار گیرد.
 - اگر Mask فعال است، همان Chunk با Offset صحیح Unmask شود؛ Offset باید با طول Chunk قبلی به‌روزرسانی شود.
 - UTF-8 Validator باید وضعیت ناقص کاراکتر چندبایتی را بین Chunkها نگه دارد.
@@ -399,7 +399,7 @@ Decoder باید هر بار فقط بخشی از داده را از Transport �
 - طول Extended باید Canonical باشد؛ اگر طول را می‌توان با قالب کوتاه‌تر بیان کرد، قالب غیرCanonical رد شود.
 - Client ورودی باید Frameهای Server بدون Mask دریافت کند.
 - Server ورودی باید Frameهای Client با Mask دریافت کند.
-- Control Frameها باید FIN=1 داشته باشند و طول آن‌ها حداکثر ۱۲۵ باشد.
+- Control Frameها باید FIN=1 داشته باشند و طول آن‌ها حداکثر 125 باشد.
 - Control Frameها Fragment نمی‌شوند.
 - Continuation فقط وقتی معتبر است که یک Message Fragmented باز وجود داشته باشد.
 - در یک Message Fragmented، Frame داده‌ای جدید با Opcode غیرContinuation قبل از آخرین Fragment مجاز نیست.
@@ -456,11 +456,11 @@ API باید تفاوت این روش‌ها را واضح کند. تابعی ک
 - Mask Key صفر یا ثابت، Default یا Fallback مجاز نیست.
 - حتی اگر مقدار تصادفی خاصی صفر از آب درآمد، منطق Masking نباید بر اساس `key != 0` تصمیم بگیرد؛ معیار، Role و Mask bit است.
 - Mask کردن فقط روی Payload انجام شود؛ Header و خود Mask Key مشمول XOR نیستند.
-- پیاده‌سازی سریع باید برای Alignmentهای ۰ تا ۳ بایت، طول‌های ۰ تا ۳ بایت، Tail و ادامه Mask offset در چند Chunk تست شود.
+- پیاده‌سازی سریع باید برای Alignmentهای 0 تا 3 بایت، طول‌های 0 تا 3 بایت، Tail و ادامه Mask offset در چند Chunk تست شود.
 
 ## 6.4 Control Frameها
 
-Ping/Pong/Close باید مسیر کوتاه و کم‌هزینه داشته باشند. برای Ping/Pong حداکثر ۱۲۵ بایت Payload مجاز است. Ping دریافتی باید در زمان مناسب با Pong دارای همان Payload پاسخ داده شود. صف و Buffer مربوط به Control نباید توسط Data Message بزرگ اشغال و قفل شود.
+Ping/Pong/Close باید مسیر کوتاه و کم‌هزینه داشته باشند. برای Ping/Pong حداکثر 125 بایت Payload مجاز است. Ping دریافتی باید در زمان مناسب با Pong دارای همان Payload پاسخ داده شود. صف و Buffer مربوط به Control نباید توسط Data Message بزرگ اشغال و قفل شود.
 
 ---
 
@@ -472,7 +472,7 @@ Handshake در WebSocket بر پایه HTTP/1.1 Upgrade است. این قسمت 
 
 - URL/Host/Port/Path به‌درستی Parse شوند.
 - درخواست GET و Headerهای اجباری Upgrade ساخته شوند.
-- `Sec-WebSocket-Key` از ۱۶ بایت تصادفی واقعی تولید و Base64 شود.
+- `Sec-WebSocket-Key` از 16 بایت تصادفی واقعی تولید و Base64 شود.
 - `Sec-WebSocket-Version: 13` ارسال شود.
 - پاسخ Status باید 101 باشد.
 - `Upgrade` باید Token مناسب WebSocket را به‌صورت Case-Insensitive داشته باشد.
@@ -591,10 +591,10 @@ Pool را بی‌دلیل پیچیده نکن. اگر برای یک Client تن�
 
 برای RX/TX Chunk این اندازه‌ها را Benchmark کن:
 
-- ۶۴ بایت
-- ۱۲۸ بایت
-- ۲۵۶ بایت
-- ۵۱۲ بایت
+- 64 بایت
+- 128 بایت
+- 256 بایت
+- 512 بایت
 
 هدف این است که بهترین Trade-off بین SRAM، تعداد فراخوانی‌های Transport، Throughput و CPU مشخص شود. هیچ اندازه‌ای را صرفاً به‌خاطر عدد رُند انتخاب نکن.
 
@@ -739,7 +739,7 @@ RFC 6455 مرجع اصلی پروتکل است: https://www.rfc-editor.org/rfc/r
 4. رد RSV غیرمجاز و Opcode ناشناخته.
 5. اعتبارسنجی Length و Extended Length و Overflow.
 6. رعایت FIN/Fragmentation/Continuation.
-7. کنترل کامل Control Frameها و سقف ۱۲۵ بایت.
+7. کنترل کامل Control Frameها و سقف 125 بایت.
 8. پردازش Ping/Pong در حین Fragmentation.
 9. اعتبارسنجی UTF-8 برای Text و Close reason.
 10. Close handshake صحیح و جلوگیری از ارسال Data پس از Close.
@@ -940,20 +940,20 @@ HUB/docs/
 
 حداقل این دسته‌ها:
 
-- Payload Length از ۰ تا ۱۲۵.
-- Marker برابر ۱۲۶ با طول‌های مرزی.
-- Marker برابر ۱۲۷ با طول‌های مرزی و MSB نامعتبر.
+- Payload Length از 0 تا 125.
+- Marker برابر 126 با طول‌های مرزی.
+- Marker برابر 127 با طول‌های مرزی و MSB نامعتبر.
 - Header split در هر مرز بایت.
 - Extended Length split در هر مرز بایت.
 - Mask Key split در هر مرز بایت.
-- Payload split در Chunkهای ۱، ۲، ۳، ۷، ۶۴ و اندازه‌های Pool.
+- Payload split در Chunkهای 1، 2، 3، 7، 64 و اندازه‌های Pool.
 - Masked/Unmasked متناسب با Role.
 - Alignmentهای مختلف Pointer.
-- Payloadهای خالی و Tailهای ۱، ۲ و ۳ بایتی.
+- Payloadهای خالی و Tailهای 1، 2 و 3 بایتی.
 - RSV غیرصفر.
 - Opcode رزروشده.
 - Mask اشتباه برای Client/Server.
-- Control Frame Fragmented یا بزرگ‌تر از ۱۲۵.
+- Control Frame Fragmented یا بزرگ‌تر از 125.
 - Extended Length غیرCanonical.
 - Frame بزرگ‌تر از Policy.
 - Continuation خارج از Fragmented Message.
@@ -970,7 +970,7 @@ HUB/docs/
 - Key تازه و تصادفی برای هر Client Frame در محیط سخت‌افزار.
 - Mask offset در چند Chunk پیوسته.
 - Payloadهای خالی و Control Frameها.
-- Partial Writeهای ۱ تا N بایت.
+- Partial Writeهای 1 تا N بایت.
 - WouldBlock قبل/میانه/بعد از Header و Payload.
 - QueueFull و Memory Pool exhaustion.
 - Close مانع Data Frame بعدی شود.
@@ -1046,10 +1046,10 @@ HUB/docs/
 - بدون اتصال: هزینه Initialization.
 - TCP متصل و Idle.
 - WSS متصل و Idle.
-- پیام‌های ۱۰۰ بایت، ۱ KiB، ۸ KiB و ۳۲ KiB.
+- پیام‌های 100 بایت، 1 KiB، 8 KiB و 32 KiB.
 - پیام بزرگ به‌صورت Streaming، نه Aggregate.
 - پیام Fragmented با تعداد زیادی Frame کوچک.
-- Chunk Size برابر ۶۴/۱۲۸/۲۵۶/۵۱۲.
+- Chunk Size برابر 64/128/256/512.
 - یک Session و چند Session هم‌زمان.
 - ارسال یک‌طرفه و دوطرفه.
 - Peer کند و Backpressure.
@@ -1159,7 +1159,7 @@ AWE باید مستقل بماند؛ اما مرزهای آن نباید طور�
 2. **Client یا Client+Server:** پیشنهاد پیش‌فرض، طراحی مشترک Client و Server از روز اول است؛ برای کاهش ریسک می‌توان ابتدا Client را End-to-End راه انداخت و سپس Server را تکمیل کرد.
 3. **نام و مسیر کتابخانه:** `AchaemenidWebSocketEngine` یا `AchaemenidWSCore` فقط نام موقت است. قبل از ایجاد مسیر، تعارض با `HUB/lib/AchaemenidWebSocket` بررسی شود.
 4. **Transport اولیه:** BSD Socket رسمی ESP-IDF گزینه پایه پیشنهادی است؛ اگر Adapter موجود/AsyncTCP اختصاصی با Contract مناسب و مصرف کمتر اثبات شد، مقایسه و انتخاب شود.
-5. **Chunk Size و Pool:** هیچ مقدار نهایی تصویب نشده؛ ۶۴/۱۲۸/۲۵۶/۵۱۲ بایت باید اندازه‌گیری شوند.
+5. **Chunk Size و Pool:** هیچ مقدار نهایی تصویب نشده؛ 64/128/256/512 بایت باید اندازه‌گیری شوند.
 6. **حداکثر Frame و Message:** محدودیت نهایی باید بر اساس SRAM و نیاز محصول تعیین شود؛ Streaming اجازه می‌دهد اندازه منطقی پیام بزرگ باشد بدون اینکه کل آن در RAM نگهداری شود، اما Policy DoS همچنان ضروری است.
 
 عامل کدنویس نباید این فرض‌ها را به‌عنوان نقل‌قول یا تصمیم قطعی کاربر گزارش کند. آن‌ها مبنای پیش‌فرض برای ادامه طراحی‌اند و باید در Design Note نهایی قابل اصلاح باشند.

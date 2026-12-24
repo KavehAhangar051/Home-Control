@@ -330,7 +330,7 @@ export async function handleAuthRoutes(
 			if (method === "POST") {
 				const parsed = await parseBoundedJsonBody(request, SHARED_PERSONALIZATION_MAX_BYTES);
 				if (parsed.tooLarge) {
-					return jsonResponse({ error: "حجم تنظیمات اشتراکی بیش از ۱۲۸ کیلوبایت است." }, 413);
+					return jsonResponse({ error: "حجم تنظیمات اشتراکی بیش از 128 کیلوبایت است." }, 413);
 				}
 				if (!parsed.body) {
 					return jsonResponse({ error: "ساختار تنظیمات اشتراکی نامعتبر است." }, 400);

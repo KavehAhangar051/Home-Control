@@ -48,7 +48,7 @@ WallTime، Simulation و Memory هم‌ارز نیستند و Environment Differ
 برای claimهای حساس به نسخه/limit، نتیجه Exa را با docs رسمی و Context7 تطبیق بده.
 
 ## 7) Agentic Atlas
-- `atlas_orient` برای کشف الگوی مناسب؛ `atlas_cards` برای مقایسه حداکثر ۸ شناسه؛ `atlas_read` برای متن کامل/بخش دقیق؛ `atlas_links` برای روابط (cursor تا پایان)؛ `atlas_navigate` برای مرور کل درخت/tour.
+- `atlas_orient` برای کشف الگوی مناسب؛ `atlas_cards` برای مقایسه حداکثر 8 شناسه؛ `atlas_read` برای متن کامل/بخش دقیق؛ `atlas_links` برای روابط (cursor تا پایان)؛ `atlas_navigate` برای مرور کل درخت/tour.
 - coherence و ID/slug برگشتی را حفظ کن. Atlas فقط read-only است و جایگزین مستندات رسمی Cloudflare نیست.
 
 ## 8) گردش‌کار DB

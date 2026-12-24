@@ -4,13 +4,13 @@
 
 > **تفکیک مهم پلتفرم‌ها:** مدل Vosk فارسی در Android از مسیر Native و به‌صورت آفلاین اجرا می‌شود. یادداشت Apple Speech در بخش‌های تاریخی iOS مستقل است؛ اگر locale فارسی پردازش on-device را پشتیبانی نکند، ممکن است سرویس Apple از شبکه استفاده کند. این محدودیت iOS را به Android/Vosk تعمیم ندهید.
 
-- آخرین بازبینی تاریخی بخش‌های اولیه: ۲۰ نوامبر ۲۰۲۶
-- آخرین یادداشت‌های تاریخی ثبت‌شده در این دفتر: ۵ دسامبر ۲۰۲۶
+- آخرین بازبینی تاریخی بخش‌های اولیه: 20 نوامبر 2026
+- آخرین یادداشت‌های تاریخی ثبت‌شده در این دفتر: 5 دسامبر 2026
 - مخزن مادر: https://github.com/KavehAhangar051/Home-Control
 - محدوده: اپلیکیشن Android مبتنی بر Dashboard/ و مسیر آینده iOS
 - وضعیت جاری: Capacitor در manifest پروژه ثبت شده؛ ساخت Native و انتشار OTA/APK در معماری و CI جاری مستند شده‌اند. تست فیزیکی دستگاه باید جدا از موفقیت CI ارزیابی شود.
 
-## یادداشت اجرایی جدید — ۵ دسامبر ۲۰۲۶ (Native 1.2.0)
+## یادداشت اجرایی جدید — 5 دسامبر 2026 (Native 1.2.0)
 
 - پشتیبانی فرمان صوتی در اپلیکیشن Native iOS از طریق پلاگین محلی Capacitor و Apple Speech Framework اضافه می‌شود؛ دریافت زنده صدا با `AVAudioEngine` و تشخیص گفتار با `SFSpeechRecognizer` انجام می‌شود.
 - مجوزهای `NSSpeechRecognitionUsageDescription` و `NSMicrophoneUsageDescription` در Info.plist پروژه تولیدشده تنظیم می‌شوند. درخواست مجوز فقط هنگام شروع فرمان صوتی انجام می‌شود.
@@ -18,7 +18,7 @@
 - پروژه iOS در زمان آماده‌سازی از Capacitor 8.6.3 و SPM تولید می‌شود؛ سورس Native تولیدشده در مخزن commit نمی‌شود و CI روی macOS خروجی Simulator را کامپایل می‌کند.
 - این تغییر فقط Native است؛ منطق تشخیص فرمان، MQTT، WebSocket، ESP32، Cloudflare و قراردادهای Backend دست‌نخورده می‌مانند. تست میکروفون و تأیید عملی locale فارسی روی iPhone واقعی لازم است.
 
-## یادداشت اجرایی جدید — ۵ دسامبر ۲۰۲۶ (Native 1.1.10)
+## یادداشت اجرایی جدید — 5 دسامبر 2026 (Native 1.1.10)
 
 - مسیر فرمان صوتی در اپلیکیشن Android از Web Speech API داخل WebView جدا شد؛ WebView اندروید این API را پشتیبانی نمی‌کند.
 - اپلیکیشن Native اکنون از `android.speech.SpeechRecognizer` از طریق متدهای افزوده‌شده به `AndroidRuntimePermissionsPlugin` استفاده می‌کند. مجوز موجود `microphone` و `RECORD_AUDIO` حفظ شده و query سرویس `RecognitionService` داخل عنصر ریشه Manifest برای Android 11+ افزوده می‌شود.
@@ -28,24 +28,24 @@
 
 ## راهنمای سریع این دفتر تاریخی
 
-- [تصمیم‌های قطعی و معماری مشترک Web/Native](#۱-تصمیمهای-قطعی-مالک-پروژه)
-- [وضعیت داشبورد و ارتباط IoT در ممیزی اولیه](#۲-وضعیت-واقعی-داشبورد-در-زمان-ممیزی)
-- [قابلیت‌های Native و ابزارهای Capacitor](#۴-قابلیتهای-نیازمند-native-adapter-یا-تست)
-- [نقشه راه اولیه و snapshot تاریخی وضعیت](#۷-نقشه-راه-مرحلهبهمرحله)
-- [منابع رسمی و تاریخچه ممیزی](#۱۱-منابع-رسمی)
-- [اصلاحیه‌های شبکه، Lifecycle و سازگاری Android](#۱۳-اصلاحیه-ممیزی-وب-و-شبکه-محلی-۲۰۲۶-۱۱-۲۰)
-- [ممیزی Build، Static Export و CI](#۱۵-ممیزی-build-static-export-و-package-manager-۲۰۲۶-۱۱-۲۰)
-- [ممیزی وابستگی‌های Runtime و شبکه Native](#۱۸-runtime-dependency-audit-browser-apis-dynamic-imports-and-environment-۲۰۲۶-۱۱-۲۰)
-- [تغییرات APK و CI ثبت‌شده](#۱۸-انتشار-apk-در-github-releases-۲۰۲۶-۱۱-۲۰)
+- [تصمیم‌های قطعی و معماری مشترک Web/Native](#1-تصمیمهای-قطعی-مالک-پروژه)
+- [وضعیت داشبورد و ارتباط IoT در ممیزی اولیه](#2-وضعیت-واقعی-داشبورد-در-زمان-ممیزی)
+- [قابلیت‌های Native و ابزارهای Capacitor](#4-قابلیتهای-نیازمند-native-adapter-یا-تست)
+- [نقشه راه اولیه و snapshot تاریخی وضعیت](#7-نقشه-راه-مرحلهبهمرحله)
+- [منابع رسمی و تاریخچه ممیزی](#11-منابع-رسمی)
+- [اصلاحیه‌های شبکه، Lifecycle و سازگاری Android](#13-اصلاحیه-ممیزی-وب-و-شبکه-محلی-2026-11-20)
+- [ممیزی Build، Static Export و CI](#15-ممیزی-build-static-export-و-package-manager-2026-11-20)
+- [ممیزی وابستگی‌های Runtime و شبکه Native](#18-runtime-dependency-audit-browser-apis-dynamic-imports-and-environment-2026-11-20)
+- [تغییرات APK و CI ثبت‌شده](#18-انتشار-apk-در-github-releases-2026-11-20)
 - [تحلیل تحویل Bundle در موبایل و دسکتاپ](#19-responsive-client-bundle-delivery-1-december-2026)
 
-> جدول‌ها و وضعیت‌های بخش‌های اولیه snapshot ممیزی ۲۰ نوامبر ۲۰۲۶ هستند. آن‌ها را به‌عنوان وضعیت جاری نخوانید؛ برای تصمیم اجرایی به ARCHITECTURE.md و Workflowهای موجود رجوع کنید.
+> جدول‌ها و وضعیت‌های بخش‌های اولیه snapshot ممیزی 20 نوامبر 2026 هستند. آن‌ها را به‌عنوان وضعیت جاری نخوانید؛ برای تصمیم اجرایی به ARCHITECTURE.md و Workflowهای موجود رجوع کنید.
 
 ---
 
 ---
 
-## ۱. تصمیم‌های قطعی مالک پروژه
+## 1. تصمیم‌های قطعی مالک پروژه
 
 | موضوع | تصمیم |
 |---|---|
@@ -83,11 +83,11 @@ Dashboard (Next.js + React + TypeScript)
 
 ---
 
-## ۲. وضعیت واقعی داشبورد در زمان ممیزی
+## 2. وضعیت واقعی داشبورد در زمان ممیزی
 
 اطلاعات این بخش از سورس مخزن خوانده شده‌اند. در صورت تغییر سورس باید دوباره بررسی شوند.
 
-### ۲.۱ فناوری‌ها
+### 2.1 فناوری‌ها
 
 منبع: [Dashboard/package.json](https://github.com/KavehAhangar051/Home-Control/blob/main/Dashboard/package.json)
 
@@ -104,7 +104,7 @@ Dashboard (Next.js + React + TypeScript)
 
 این‌ها مقادیر manifest هستند، نه الزاماً نسخه دقیق resolve شده در lockfile. برای نسخه دقیق نصب‌شده باید bun.lock بررسی شود. در manifest بررسی‌شده، پکیج‌های Capacitor وجود نداشتند.
 
-### ۲.۲ اسکریپت‌های موجود
+### 2.2 اسکریپت‌های موجود
 
 - `bun run build`: Next.js production build با Turbopack
 - `bun run typecheck`: TypeScript بدون emit
@@ -115,7 +115,7 @@ Dashboard (Next.js + React + TypeScript)
 
 هیچ‌یک از این فرمان‌ها هنگام ممیزی این سند اجرا نشده‌اند.
 
-### ۲.۳ Next.js و Static Export
+### 2.3 Next.js و Static Export
 
 منابع:
 - [next.config.ts](https://github.com/KavehAhangar051/Home-Control/blob/main/Dashboard/next.config.ts)
@@ -135,7 +135,7 @@ Dashboard (Next.js + React + TypeScript)
 
 **وضعیت:** ساختار برای Static Export امیدوارکننده است؛ سازگاری کامل تا اجرای Build و اجرای خروجی در Capacitor تأیید نشده است.
 
-### ۲.۴ فایل‌های کلیدی
+### 2.4 فایل‌های کلیدی
 
 | فایل | نقش |
 |---|---|
@@ -161,11 +161,11 @@ Dashboard (Next.js + React + TypeScript)
 
 ---
 
-## ۳. ارتباط با ESP32 و وضعیت IoT
+## 3. ارتباط با ESP32 و وضعیت IoT
 
 مهاجرت نباید باعث تغییر بی‌دلیل پروتکل ESP32 شود.
 
-### ۳.۱ MQTT
+### 3.1 MQTT
 
 فایل‌ها:
 - [mqtt/client.ts](https://github.com/KavehAhangar051/Home-Control/blob/main/Dashboard/features/iot/services/mqtt/client.ts)
@@ -182,7 +182,7 @@ Dashboard (Next.js + React + TypeScript)
 
 **تصمیم:** MQTT.js حفظ شود و اتصال، reconnect، دریافت پیام و انتشار فرمان روی گوشی واقعی تست شود.
 
-### ۳.۲ Local WebSocket مستقیم ESP32
+### 3.2 Local WebSocket مستقیم ESP32
 
 فایل‌ها:
 - [useConnectionStrategy.ts](https://github.com/KavehAhangar051/Home-Control/blob/main/Dashboard/features/iot/hooks/achaemenidState/useConnectionStrategy.ts)
@@ -202,7 +202,7 @@ Dashboard (Next.js + React + TypeScript)
 
 وجود Controller به معنی اثبات کارکرد آن در Android WebView نیست؛ تست گوشی واقعی الزامی است.
 
-### ۳.۳ ریسک شبکه و امنیت
+### 3.3 ریسک شبکه و امنیت
 
 اتصال Local فعلی از ws:// استفاده می‌کند و رمزنگاری نشده است.
 
@@ -228,9 +228,9 @@ Dashboard (Next.js + React + TypeScript)
 
 ---
 
-## ۴. قابلیت‌های نیازمند Native Adapter یا تست
+## 4. قابلیت‌های نیازمند Native Adapter یا تست
 
-### ۴.۱ Lifecycle
+### 4.1 Lifecycle
 
 فایل: features/iot/hooks/usePageVisibility.ts
 
@@ -243,7 +243,7 @@ Dashboard (Next.js + React + TypeScript)
 - فرض نشود WebSocket یا MQTT در Background حتماً زنده می‌ماند.
 - پس از بازگشت، اتصال و State دستگاه با ESP32 همگام شود.
 
-### ۴.۲ Haptics
+### 4.2 Haptics
 
 فایل: Dashboard/lib/haptics.ts
 
@@ -255,7 +255,7 @@ Dashboard (Next.js + React + TypeScript)
 - تنظیم کاربر، الگوهای فعلی و Reduced Motion رعایت شوند.
 - رفتار Web تغییر نکند.
 
-### ۴.۳ Voice Recognition
+### 4.3 Voice Recognition
 
 فایل‌ها:
 - features/iot/hooks/useVoiceCommand.ts
@@ -276,7 +276,7 @@ Dashboard (Next.js + React + TypeScript)
 
 هیچ پلاگین Voice در این مرحله انتخاب قطعی نشده است.
 
-### ۴.۴ Storage و انتقال تنظیمات
+### 4.4 Storage و انتقال تنظیمات
 
 یافته‌ها:
 - Preferences store از Zustand persist و Local Storage استفاده می‌کند.
@@ -293,7 +293,7 @@ Dashboard (Next.js + React + TypeScript)
 - برای داده حساس، Secure Storage بررسی شود؛ Local Storage محل مناسبی برای secret حساس نیست.
 - انتقال اطلاعات Chrome به اپ Native خودکار فرض نشود؛ Backup/Restore موجود بررسی شود.
 
-### ۴.۵ UI موبایل
+### 4.5 UI موبایل
 
 داشبورد Mobile Navigation از جمله MobileDockNav دارد. موارد تست:
 - Safe Area بالا و پایین
@@ -309,9 +309,9 @@ Dashboard (Next.js + React + TypeScript)
 
 ---
 
-## ۵. Capacitor و ابزارهای توسعه
+## 5. Capacitor و ابزارهای توسعه
 
-### ۵.۱ نسخه هدف
+### 5.1 نسخه هدف
 
 نسخه مبنا: Capacitor 8 پایدار.
 
@@ -323,7 +323,7 @@ Dashboard (Next.js + React + TypeScript)
 - [Capacitor v8 Documentation](https://capacitorjs.com/docs)
 - [Capacitor Releases](https://github.com/ionic-team/capacitor/releases)
 
-### ۵.۲ محیط پیشنهادی
+### 5.2 محیط پیشنهادی
 
 | ابزار | مقدار/نیاز |
 |---|---|
@@ -340,7 +340,7 @@ Dashboard (Next.js + React + TypeScript)
 - [Capacitor Android](https://capacitorjs.com/docs/android)
 - [Capacitor iOS](https://capacitorjs.com/docs/ios)
 
-### ۵.۳ ساختار پوشه پیشنهادی
+### 5.3 ساختار پوشه پیشنهادی
 
 این ساختار هنوز ایجاد نشده و صرفاً پیشنهاد معماری است:
 
@@ -363,7 +363,7 @@ Home-Control/
 
 پروژه Native درون Dashboard نگه داشته می‌شود تا یک کدبیس و یک مخزن حفظ شود. قبل از ایجاد پوشه‌ها، .gitignore بررسی شود.
 
-### ۵.۴ تنظیم Build
+### 5.4 تنظیم Build
 
 Build موبایل باید:
 - در Production اجرا شود.
@@ -384,11 +384,11 @@ Build واقعی باید ثابت کند:
 
 ---
 
-## ۶. استراتژی Update اپلیکیشن
+## 6. استراتژی Update اپلیکیشن
 
 دو نوع Update مستقل‌اند:
 
-### ۶.۱ Native/Binary Update
+### 6.1 Native/Binary Update
 
 تغییرات زیر معمولاً Build و انتشار نسخه جدید Native می‌خواهند:
 - افزودن یا حذف پلاگین Native
@@ -399,7 +399,7 @@ Build واقعی باید ثابت کند:
 
 برای توزیع از Google Play، مسیر استاندارد به‌روزرسانی Binary از طریق Google Play است.
 
-### ۶.۲ Web Asset Update / OTA — پیاده‌سازی اولیه انجام شد
+### 6.2 Web Asset Update / OTA — پیاده‌سازی اولیه انجام شد
 
 راهکار اولیه انتخاب‌شده، پلاگین متن‌باز [Capgo Capacitor Updater](https://github.com/Cap-go/capacitor-updater) در حالت Manual و GitHub Releases به‌عنوان محل توزیع Bundle است. هیچ حساب یا API Key از Capgo لازم نیست.
 
@@ -441,9 +441,9 @@ Build واقعی باید ثابت کند:
 - [Google Play Device and Network Abuse](https://support.google.com/googleplay/android-developer/answer/16559646)
 - [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
 
-## ۷. نقشه راه مرحله‌به‌مرحله
+## 7. نقشه راه مرحله‌به‌مرحله
 
-### فاز ۰ — ممیزی و آماده‌سازی (مرحله فعلی)
+### فاز 0 — ممیزی و آماده‌سازی (مرحله فعلی)
 
 - [x] تصمیم پلتفرم: Android سپس iOS
 - [x] تصمیم UI: ظاهر مشترک با بهینه‌سازی موبایل
@@ -459,7 +459,7 @@ Build واقعی باید ثابت کند:
 - [ ] بررسی فونت‌های Google در Build واقعی
 - [ ] بررسی پوشش تست Local WebSocket controller
 
-### فاز ۱ — تعیین تکلیف ریسک‌های فنی
+### فاز 1 — تعیین تکلیف ریسک‌های فنی
 
 - [ ] طراحی تست ws://<ESP32-IP>:81 در WebView
 - [ ] آزمایش Cleartext و Mixed Content روی گوشی
@@ -470,7 +470,7 @@ Build واقعی باید ثابت کند:
 - [ ] تعیین نیاز Storage و انتقال Backup
 - [ ] تصمیم درباره مجوز شبکه محلی بر اساس Target SDK
 
-### فاز ۲ — آماده‌سازی تغییرات و تأیید مالک
+### فاز 2 — آماده‌سازی تغییرات و تأیید مالک
 
 قبل از تغییر هر فایل موجود، فهرست دقیق فایل‌ها، تغییرات و دلیل فنی به مالک اعلام شود و تأیید صریح گرفته شود.
 
@@ -479,7 +479,7 @@ Build واقعی باید ثابت کند:
 - [x] تأیید مالک برای پیاده‌سازی APK-only
 - [x] انتخاب پیکربندی Capacitor و اسکریپت Build
 
-### فاز ۳ — افزودن Capacitor و Android
+### فاز 3 — افزودن Capacitor و Android
 
 پس از تأیید:
 - [ ] نصب پکیج‌های Capacitor 8 با Bun
@@ -492,7 +492,7 @@ Build واقعی باید ثابت کند:
 - [ ] باز کردن پروژه در Android Studio
 - [ ] ساخت Debug APK و نصب روی گوشی
 
-### فاز ۴ — تست گوشی واقعی
+### فاز 4 — تست گوشی واقعی
 
 - [ ] نصب تازه و اولین اجرا
 - [ ] باز شدن صفحات اصلی
@@ -515,7 +515,7 @@ Build واقعی باید ثابت کند:
 - [ ] تست Haptics
 - [ ] بررسی مصرف باتری و پایداری طولانی‌مدت
 
-### فاز ۵ — تثبیت Android و انتشار
+### فاز 5 — تثبیت Android و انتشار
 
 - [ ] رفع خطاهای بحرانی
 - [ ] اجرای تست‌های رگرسیون
@@ -526,7 +526,7 @@ Build واقعی باید ثابت کند:
 - [ ] مستندسازی Release و Rollback
 - [ ] تصمیم درباره OTA پس از بررسی سیاست فروشگاه
 
-### فاز ۶ — iOS
+### فاز 6 — iOS
 
 - [ ] بررسی Mac و Xcode 26+
 - [ ] افزودن iOS platform
@@ -538,13 +538,13 @@ Build واقعی باید ثابت کند:
 
 ---
 
-## ۸. تست‌ها و کیفیت فعلی پروژه
+## 8. تست‌ها و کیفیت فعلی پروژه
 
 راهنما: [Dashboard/ARCHITECTURE.md](https://github.com/KavehAhangar051/Home-Control/blob/main/Dashboard/ARCHITECTURE.md)
 
 در مستندات معماری، نتیجه ثبت‌شده قبلی تست‌ها 69 از 71 بوده و دو انتظار مرتبط با MQTT binary frame برای بررسی باقی مانده‌اند. این عدد نتیجه اجرای جدید در تاریخ این سند نیست و باید پیش از مهاجرت دوباره Baseline گرفته شود.
 
-در ممیزی اولیه، تست‌های Controller شناسایی نشده بودند؛ بررسی کامل‌تر در بخش ۱۴.۵ نشان داد تست‌های Unit/Contract برای Controller وجود دارند. شکاف اصلی، تست Integration/Device در Android WebView است.
+در ممیزی اولیه، تست‌های Controller شناسایی نشده بودند؛ بررسی کامل‌تر در بخش 14.5 نشان داد تست‌های Unit/Contract برای Controller وجود دارند. شکاف اصلی، تست Integration/Device در Android WebView است.
 
 قواعد:
 - تست‌های موجود حذف یا برای سبز شدن مصنوعی ضعیف نشوند.
@@ -554,7 +554,7 @@ Build واقعی باید ثابت کند:
 
 ---
 
-## ۹. قواعد کار با مخزن و تأیید تغییرات
+## 9. قواعد کار با مخزن و تأیید تغییرات
 
 1. پیش از هر تغییر در فایل‌های موجود، مسیر فایل و شرح دقیق تغییر اعلام شود.
 2. تا زمان تأیید مالک، فایل‌های موجود تغییر نکنند.
@@ -569,7 +569,7 @@ Build واقعی باید ثابت کند:
 
 ---
 
-## ۱۰. وضعیت فعلی در یک نگاه
+## 10. وضعیت فعلی در یک نگاه
 
 | مورد | وضعیت در زمان ایجاد سند |
 |---|---|
@@ -599,7 +599,7 @@ Build واقعی باید ثابت کند:
 
 ---
 
-## ۱۱. منابع رسمی
+## 11. منابع رسمی
 
 ### Capacitor
 - [Capacitor Documentation v8](https://capacitorjs.com/docs)
@@ -625,20 +625,20 @@ Build واقعی باید ثابت کند:
 
 ---
 
-## ۱۲. تاریخچه تغییرات این سند
+## 12. تاریخچه تغییرات این سند
 
 | تاریخ | تغییر |
 |---|---|
-| ۲۰۲۶-۱۱-۲۰ | ایجاد سند اولیه؛ ثبت تصمیم‌های معماری، یافته‌های ممیزی، ریسک‌ها، منابع، نقشه راه و وضعیت شروع پروژه |
+| 2026-11-20 | ایجاد سند اولیه؛ ثبت تصمیم‌های معماری، یافته‌های ممیزی، ریسک‌ها، منابع، نقشه راه و وضعیت شروع پروژه |
 
 
 ---
 
-## ۱۳. اصلاحیه ممیزی وب و شبکه محلی — ۲۰۲۶-۱۱-۲۰
+## 13. اصلاحیه ممیزی وب و شبکه محلی — 2026-11-20
 
-این بخش، جزئیات فنی نسخه‌های ابزار و ارتباط WebSocket محلی را بر اساس مستندات رسمی بررسی‌شده در ۲۰ نوامبر ۲۰۲۶ دقیق‌تر می‌کند.
+این بخش، جزئیات فنی نسخه‌های ابزار و ارتباط WebSocket محلی را بر اساس مستندات رسمی بررسی‌شده در 20 نوامبر 2026 دقیق‌تر می‌کند.
 
-### ۱۳.۱ نسخه واقعی Capacitor
+### 13.1 نسخه واقعی Capacitor
 
 - نسخه پایدار شاخه 8 در زمان این بررسی: **8.6.2**؛ تگ **latest** در npm نیز 8.6.2 است.
 - نسخه 9.0.0-rc.0 در وضعیت Release Candidate قرار دارد و برای شروع پروژه انتخاب نمی‌شود.
@@ -650,7 +650,7 @@ Build واقعی باید ثابت کند:
 - [Capacitor GitHub Releases](https://github.com/ionic-team/capacitor/releases)
 - [Capacitor Environment Setup](https://capacitorjs.com/docs/getting-started/environment-setup)
 
-### ۱۳.۲ اصلاح دقیق Mixed Content برای WebSocket محلی
+### 13.2 اصلاح دقیق Mixed Content برای WebSocket محلی
 
 راهنمای جدید Chrome درباره Local Network Access (LNA) یک نکته مهم دارد:
 
@@ -665,7 +665,7 @@ Build واقعی باید ثابت کند:
 منبع:
 - [Chrome: Local Network Access](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
 
-### ۱۳.۳ Android 17 و دسترسی شبکه محلی
+### 13.3 Android 17 و دسترسی شبکه محلی
 
 مستند رسمی Android اکنون صریحاً مشخص می‌کند:
 
@@ -680,7 +680,7 @@ Build واقعی باید ثابت کند:
 منبع:
 - [Android Developers: Local network permission](https://developer.android.com/privacy-and-security/local-network-permission)
 
-### ۱۳.۴ اصلاح برنامه تست Local WebSocket
+### 13.4 اصلاح برنامه تست Local WebSocket
 
 موارد زیر به تست‌های الزامی اضافه می‌شوند:
 
@@ -692,7 +692,7 @@ Build واقعی باید ثابت کند:
 6. تست خطای ESP32 خاموش، IP اشتباه، گوشی روی Wi-Fi دیگر، قطع و وصل شبکه و برگشت اپ از Background.
 7. عدم فعال‌سازی عمومی Cleartext یا Mixed Content به‌عنوان راه‌حل پیش‌فرض.
 
-### ۱۳.۵ وضعیت این اصلاحیه
+### 13.5 وضعیت این اصلاحیه
 
 | مورد | وضعیت |
 |---|---|
@@ -709,11 +709,11 @@ Build واقعی باید ثابت کند:
 
 ---
 
-## ۱۴. ممیزی عمیق Lifecycle، Voice، Storage و تست‌ها — ۲۰۲۶-۱۱-۲۰
+## 14. ممیزی عمیق Lifecycle، Voice، Storage و تست‌ها — 2026-11-20
 
 این بخش بر اساس بررسی مستقیم فایل‌های جاری main و مستندات رسمی Capacitor، Chromium، Android و MDN اضافه شده است. هیچ فایل اجرایی پروژه در این مرحله تغییر نکرده است.
 
-### ۱۴.۱ چرخه عمر MQTT و Local WebSocket
+### 14.1 چرخه عمر MQTT و Local WebSocket
 
 فایل‌های بررسی‌شده:
 - features/iot/hooks/usePageVisibility.ts
@@ -724,7 +724,7 @@ Build واقعی باید ثابت کند:
 - usePageVisibility رویدادهای visibilitychange و online را گوش می‌کند.
 - هنگام بازگشت صفحه، notifyMqttResume() اجرا می‌شود.
 - هنگام مخفی شدن صفحه، publishPresence(false) اجرا می‌شود.
-- notifyMqttResume() در صورت قطع MQTT، reconnect را آغاز می‌کند؛ در صورت اتصال فعال، فریم‌های Presence و Sync Request را منتشر می‌کند. این عملیات با حداقل فاصله ۳ ثانیه throttle می‌شود.
+- notifyMqttResume() در صورت قطع MQTT، reconnect را آغاز می‌کند؛ در صورت اتصال فعال، فریم‌های Presence و Sync Request را منتشر می‌کند. این عملیات با حداقل فاصله 3 ثانیه throttle می‌شود.
 - Local WebSocket در useConnectionStrategy ساخته می‌شود و فقط در صورت تشخیص window.Capacitor?.isNative اتصال می‌گیرد.
 - Local WebSocket بعد از onopen فقط یک get_state می‌فرستد؛ heartbeat، ping/pong کاربردی یا بررسی سلامت دوره‌ای در Controller مشاهده نشد.
 - هنگام onclose، وضعیت Local خاموش می‌شود و Reconnect با Full Jitter انجام می‌شود.
@@ -744,7 +744,7 @@ Build واقعی باید ثابت کند:
 - [Capacitor App API](https://capacitorjs.com/docs/apis/app)
 - [Android Activity Lifecycle](https://developer.android.com/guide/components/activities/activity-lifecycle)
 
-### ۱۴.۲ وضعیت Web Speech API در Android WebView
+### 14.2 وضعیت Web Speech API در Android WebView
 
 بررسی دقیق‌تر Chromium یک اصلاح مهم نسبت به فرض اولیه ایجاد می‌کند:
 
@@ -757,7 +757,7 @@ Build واقعی باید ثابت کند:
 
 **نتیجه:** در فاز اول، Native Speech Plugin به‌عنوان الزام قطعی انتخاب نمی‌شود. ابتدا API در WebView گوشی واقعی Feature Detect و زبان فارسی تست شود. اگر Recognition کار کرد، همان Adapter وب حفظ شود؛ اگر API غایب یا عملکرد فارسی نامطلوب بود، یک Native Speech Adapter مستقل بررسی شود.
 
-### ۱۴.۳ مجوز Microphone در Capacitor Android
+### 14.3 مجوز Microphone در Capacitor Android
 
 - WebView برای دسترسی به میکروفون، درخواست Permission را از طریق WebChromeClient.onPermissionRequest مطرح می‌کند.
 - سورس جاری Capacitor Android در BridgeWebChromeClient درخواست AUDIO_CAPTURE را به مجوزهای MODIFY_AUDIO_SETTINGS و RECORD_AUDIO نگاشت می‌کند و نتیجه مجوز را به WebView برمی‌گرداند.
@@ -771,7 +771,7 @@ Build واقعی باید ثابت کند:
 - [MDN SpeechRecognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition)
 - [Chromium Android WebView implementation](https://chromium.googlesource.com/chromium/src/+/HEAD/android_webview/lib/aw_main_delegate.cc)
 
-### ۱۴.۴ Storage و مهاجرت داده
+### 14.4 Storage و مهاجرت داده
 
 فایل‌های بررسی‌شده:
 - features/iot/hooks/usePreferencesStore.ts
@@ -795,9 +795,9 @@ Build واقعی باید ثابت کند:
 منابع:
 - [Capacitor Preferences API](https://capacitorjs.com/docs/apis/preferences)
 
-### ۱۴.۵ پوشش تست واقعی در Repository
+### 14.5 پوشش تست واقعی در Repository
 
-بررسی کامل پوشه Dashboard/tests نشان داد که ادعای «نبود تست Controller اصلی Local WebSocket» در بخش ۸ این سند دقیق نبود و باید اصلاح شود.
+بررسی کامل پوشه Dashboard/tests نشان داد که ادعای «نبود تست Controller اصلی Local WebSocket» در بخش 8 این سند دقیق نبود و باید اصلاح شود.
 
 تست‌های موجود:
 - legacy-seams.test.mjs تست می‌کند که خارج از Native هیچ WebSocket ساخته نشود.
@@ -806,7 +806,7 @@ Build واقعی باید ثابت کند:
 - safety-net.test.mjs مسیر ارسال فرمان از Local WebSocket و fallback به MQTT و همچنین Listenerهای Local State را تست می‌کند.
 - domain-contracts.test.mjs منطق معنایی اجرای فرمان‌های صوتی فارسی و Workflowها را تست می‌کند.
 
-**اصلاح متن بخش ۸:** تست‌های Unit/Contract برای Local WebSocket و Voice وجود دارند؛ شکاف اصلی، تست Integration/Device در Android WebView است، نه فقدان کامل تست Controller.
+**اصلاح متن بخش 8:** تست‌های Unit/Contract برای Local WebSocket و Voice وجود دارند؛ شکاف اصلی، تست Integration/Device در Android WebView است، نه فقدان کامل تست Controller.
 
 مواردی که هنوز در تست‌های مشاهده‌شده پوشش صریح ندارند یا باید بررسی تکمیلی شوند:
 - Native App pause/resume و هم‌زمانی رویدادهای App و document visibility.
@@ -816,7 +816,7 @@ Build واقعی باید ثابت کند:
 - Voice Recognition واقعی fa-IR روی System WebView و مجوز میکروفون.
 - رفتار واقعی MQTT و ESP32 روی شبکه Wi-Fi گوشی.
 
-### ۱۴.۶ وضعیت به‌روزشده تصمیم‌ها
+### 14.6 وضعیت به‌روزشده تصمیم‌ها
 
 | موضوع | تصمیم فعلی |
 |---|---|
@@ -834,11 +834,11 @@ Build واقعی باید ثابت کند:
 
 ---
 
-## ۱۵. ممیزی Build، Static Export و Package Manager — ۲۰۲۶-۱۱-۲۰
+## 15. ممیزی Build، Static Export و Package Manager — 2026-11-20
 
 این بخش از روی فایل‌های واقعی package.json، bun.lock و next.config.ts در شاخه main و مستندات رسمی جاری Next.js، Capacitor و Bun تهیه شده است. هیچ فایل اجرایی یا تنظیمات پروژه تغییر نکرده است.
 
-### ۱۵.۱ وضعیت واقعی ابزارها در Dashboard
+### 15.1 وضعیت واقعی ابزارها در Dashboard
 
 مقادیر فعلی مخزن:
 - Next.js: محدوده نسخه در package.json برابر ^16.4.6
@@ -851,7 +851,7 @@ Build واقعی باید ثابت کند:
 - Check: ترکیب lint، typecheck و test
 - Next static export: در production به‌صورت پیش‌فرض فعال است؛ در dev server غیرفعال می‌شود.
 
-### ۱۵.۲ نتیجه مهم: خروجی Capacitor باید از out تغذیه شود
+### 15.2 نتیجه مهم: خروجی Capacitor باید از out تغذیه شود
 
 در next.config.ts:
 - در Build غیر Development، مقدار output برابر export است؛ مگر اینکه DISABLE_HMR=true باشد.
@@ -871,7 +871,7 @@ Build واقعی باید ثابت کند:
 - [Capacitor Configuration: webDir](https://capacitorjs.com/docs/config)
 - [Capacitor: Add to an existing web app](https://capacitorjs.com/docs/getting-started)
 
-### ۱۵.۳ محدودیت‌های Static Export که باید در ممیزی نهایی پوشش داده شوند
+### 15.3 محدودیت‌های Static Export که باید در ممیزی نهایی پوشش داده شوند
 
 مستند رسمی Next.js تأیید می‌کند که Static Export برای قابلیت‌های متکی به سرور محدودیت دارد. مواردی مانند Server Actions، Route Handlers متکی به Request، Cookies، Headers، Proxy، Redirects، Rewrites، ISR و Dynamic Routes بدون پارامترهای قابل تولید در زمان Build پشتیبانی نمی‌شوند.
 
@@ -886,7 +886,7 @@ Build واقعی باید ثابت کند:
 منبع:
 - [Next.js Static Export: Supported and Unsupported Features](https://nextjs.org/docs/app/guides/static-exports)
 
-### ۱۵.۴ Bun و Lifecycle Scriptها: اصلاح برداشت قبلی
+### 15.4 Bun و Lifecycle Scriptها: اصلاح برداشت قبلی
 
 مستند رسمی Bun می‌گوید Bun برخلاف npm به‌طور پیش‌فرض lifecycle script دلخواه dependencyها را اجرا نمی‌کند؛ فقط بسته‌های مورد اعتماد در allowlist داخلی یا trustedDependencies اجرا می‌شوند. این رفتار مستقل از هشدار npm 12 است.
 
@@ -902,7 +902,7 @@ Build واقعی باید ثابت کند:
 - [Bun Install and Frozen Lockfile](https://bun.sh/docs/pm/cli/install)
 - [Capacitor Environment Setup](https://capacitorjs.com/docs/getting-started/environment-setup)
 
-### ۱۵.۵ ترتیب Build و Sync پیشنهادی
+### 15.5 ترتیب Build و Sync پیشنهادی
 
 پس از تأیید فاز پیاده‌سازی، ترتیب قابل تکرار باید چنین باشد:
 
@@ -916,7 +916,7 @@ Build واقعی باید ثابت کند:
 
 این مراحل نقشه پیشنهادی‌اند و هنوز اجرا نشده‌اند.
 
-### ۱۵.۶ وضعیت این ممیزی
+### 15.6 وضعیت این ممیزی
 
 | مورد | وضعیت |
 |---|---|
@@ -933,11 +933,11 @@ Build واقعی باید ثابت کند:
 
 ---
 
-## ۱۶. ممیزی نهایی سازگاری Android پیش از اولین APK — ۲۰۲۶-۱۱-۲۰
+## 16. ممیزی نهایی سازگاری Android پیش از اولین APK — 2026-11-20
 
 این بخش نتایج ممیزی چهارمحوره Browser API، وابستگی Backend، تعاملات لمسی و امنیت شبکه را ثبت می‌کند. یافته‌های سورس از فایل‌های جاری Dashboard استخراج شده‌اند؛ مواردی که به اجرای APK یا گوشی نیاز دارند صریحاً «تأییدنشده» باقی می‌مانند. در این مرحله هیچ فایل اجرایی تغییر نکرده و Build یا تست دستگاه اجرا نشده است.
 
-### ۱۶.۱ Browser APIها و تفاوت‌های احتمالی Android WebView
+### 16.1 Browser APIها و تفاوت‌های احتمالی Android WebView
 
 فایل‌های بررسی‌شده:
 - `lib/haptics.ts`
@@ -975,7 +975,7 @@ Build واقعی باید ثابت کند:
 #### Lifecycle
 `usePageVisibility.ts` از `visibilitychange` و `online` استفاده می‌کند. این رویدادها برای Native lifecycle کافی نیستند. در فاز پیاده‌سازی، رویدادهای `@capacitor/app` به یک مسیر Resume مشترک متصل شوند تا رویداد Native و document visibility باعث Resume تکراری MQTT نشوند.
 
-### ۱۶.۲ وابستگی‌های Backend و سرویس‌های خارجی
+### 16.2 وابستگی‌های Backend و سرویس‌های خارجی
 
 داشبورد خروجی Static دارد، اما برای تمام قابلیت‌های IoT مستقل از سرویس‌های بیرونی نیست. مسیرهای ارتباطی شناسایی‌شده:
 
@@ -1006,7 +1006,7 @@ Build واقعی باید ثابت کند:
 
 هیچ Endpoint جدید یا Backend جدیدی برای Native در این مرحله لازم تشخیص داده نشده است؛ این نتیجه باید با تست Runtime تأیید شود.
 
-### ۱۶.۳ Drag & Drop، Canvas، Trellis و Animation
+### 16.3 Drag & Drop، Canvas، Trellis و Animation
 
 سه دسته تعامل متمایز در داشبورد وجود دارند:
 
@@ -1035,7 +1035,7 @@ Build واقعی باید ثابت کند:
 
 **تصمیم:** در فاز اول هیچ کتابخانه Drag/Animation جایگزین نشود. ابتدا تست دستگاه انجام شود و فقط برای ایراد بازتولیدپذیر، تغییر محدود پیشنهاد شود.
 
-### ۱۶.۴ امنیت WebSocket و Local Network
+### 16.4 امنیت WebSocket و Local Network
 
 اتصال محلی فعلی به شکل `ws://<localIp>:81` رمزنگاری نشده است. این موضوع باید از سه مفهوم مستقل تفکیک شود:
 1. Cleartext network traffic؛
@@ -1075,7 +1075,7 @@ Build واقعی باید ثابت کند:
 - [dnd-kit Documentation](https://dndkit.com/)
 - [Next.js Static Export](https://nextjs.org/docs/app/guides/static-exports)
 
-### ۱۶.۵ چک‌لیست پذیرش اولین APK
+### 16.5 چک‌لیست پذیرش اولین APK
 
 اولین APK فقط زمانی برای ادامه توسعه پذیرفته شود که حداقل موارد زیر روی گوشی واقعی ثبت و تأیید شوند:
 
@@ -1095,7 +1095,7 @@ Build واقعی باید ثابت کند:
 - [ ] بررسی Logcat و WebView console برای خطاهای امنیتی و Runtime
 - [ ] اجرای مجدد typecheck، lint و test موجود
 
-### ۱۶.۶ وضعیت این ممیزی
+### 16.6 وضعیت این ممیزی
 
 | محور | نتیجه سورس | نتیجه دستگاه |
 |---|---|---|
@@ -1108,7 +1108,7 @@ Build واقعی باید ثابت کند:
 
 **وضعیت کلی:** ممیزی سورس چهار محور این مرحله تکمیل شده است؛ تأیید Runtime و Build همچنان باقی است. این مرحله مجوز تغییر کد اجرایی محسوب نمی‌شود.
 
-### ۱۶.۷ گام بعدی
+### 16.7 گام بعدی
 
 گام بعدی، ممیزی نهایی اجرایی و Baseline بدون تغییر سورس است:
 1. بررسی کامل `.gitignore` و وضعیت فایل‌های تولیدی؛
@@ -1122,11 +1122,11 @@ Build واقعی باید ثابت کند:
 
 ---
 
-## ۱۷. Baseline Audit و آمادگی Build — ۲۰۲۶-۱۱-۲۰
+## 17. Baseline Audit و آمادگی Build — 2026-11-20
 
 این بخش نتایج بررسی فایل‌های پیکربندی و Pipeline فعلی Dashboard را ثبت می‌کند. این بررسی از طریق سورس GitHub انجام شده است؛ اجرای فرمان‌ها در محیط واقعی پروژه در این مرحله انجام نشده است. بنابراین هیچ نتیجه‌ای درباره موفقیت فعلی Typecheck، Test یا Production Build ادعا نمی‌شود.
 
-### ۱۷.۱ وضعیت ابزارها و نسخه‌های ثبت‌شده
+### 17.1 وضعیت ابزارها و نسخه‌های ثبت‌شده
 
 بر اساس `Dashboard/package.json` و `Dashboard/bun.lock` بررسی‌شده در شاخه `main`، نسخه‌های ثبت‌شده عبارت‌اند از:
 
@@ -1145,7 +1145,7 @@ Build واقعی باید ثابت کند:
 - [Capacitor 8 Environment Setup](https://capacitorjs.com/docs/getting-started/environment-setup)
 - [Capacitor 8 Android](https://capacitorjs.com/docs/android)
 
-### ۱۷.۲ تنظیمات Next.js و خروجی Static
+### 17.2 تنظیمات Next.js و خروجی Static
 
 در `Dashboard/next.config.ts`، خروجی Static در Build تولیدی فعال می‌شود و در حالت توسعه یا در صورت فعال بودن `DISABLE_HMR`، مقدار `output` متفاوت است.
 
@@ -1160,7 +1160,7 @@ Build واقعی باید ثابت کند:
 
 منبع: [Next.js Static Exports](https://nextjs.org/docs/app/guides/static-exports)
 
-### ۱۷.۳ Routeها و Browser APIها
+### 17.3 Routeها و Browser APIها
 
 در بررسی اولیه، Entry Pointهای `app/page.tsx` و `app/layout.tsx` بررسی شدند و ساختار اصلی به بارگذاری Dashboard و Providerهای ریشه متکی است. این مشاهده به معنی تکمیل جست‌وجوی تمام Routeها، Server Actions یا دسترسی‌های Browser در کل مخزن نیست.
 
@@ -1173,7 +1173,7 @@ Build واقعی باید ثابت کند:
 
 Next.js تصریح می‌کند که Client Componentها نیز در مرحله Build پیش‌رندر می‌شوند؛ بنابراین قرار دادن `window` یا `localStorage` در سطح ماژول یا مسیر اجرای Server Render می‌تواند Build را بشکند. دسترسی باید در زمان اجرای مرورگر محافظت شود.
 
-### ۱۷.۴ Git Ignore و فایل‌های تولیدی
+### 17.4 Git Ignore و فایل‌های تولیدی
 
 در `Dashboard/.gitignore` موارد زیر مشاهده شدند:
 - `node_modules/`
@@ -1183,13 +1183,13 @@ Next.js تصریح می‌کند که Client Componentها نیز در مرحل�
 
 این تنظیم از Commit شدن وابستگی‌ها، خروجی Build و فایل‌های محیطی محلی جلوگیری می‌کند. پیش از افزودن Capacitor باید جداگانه تصمیم بگیریم کدام فایل‌های پروژه Native (مانند تنظیمات Gradle و فایل‌های Android) باید در Git نگهداری شوند؛ نباید کل پوشه Native را بدون بررسی Ignore یا Track کنیم.
 
-### ۱۷.۵ Pipeline فعلی GitHub Actions
+### 17.5 Pipeline فعلی GitHub Actions
 
 Workflow انتشار GitHub Pages در مسیر `Dashboard/.github/workflows/deploy-pages.yml` بررسی شد. ترتیب مشاهده‌شده شامل Checkout، نصب Bun، نصب وابستگی‌ها، Lint، Typecheck، Build و انتشار پوشه `out` است.
 
 نکته: Workflow انتشار فعلی به‌تنهایی اثبات نمی‌کند که تمام تست‌های پروژه در CI اجرا می‌شوند. در بررسی انجام‌شده، اجرای تست‌ها در مراحل فهرست‌شده Workflow مشاهده نشد. اسکریپت‌های package و تست‌ها باید در محیط واقعی اجرا شوند تا پوشش و نتیجه قطعی مشخص شود.
 
-### ۱۷.۶ ریسک Typecheck و فایل‌های تولیدشده Next.js
+### 17.6 ریسک Typecheck و فایل‌های تولیدشده Next.js
 
 در `Dashboard/next-env.d.ts` ارجاع‌هایی به فایل‌های تولیدشده زیر `.next/types` مشاهده شد:
 - `.next/types/routes.d.ts`
@@ -1197,7 +1197,7 @@ Workflow انتشار GitHub Pages در مسیر `Dashboard/.github/workflows/de
 
 از آنجا که Workflow فعلی Typecheck را پیش از Production Build اجرا می‌کند، باید در یک Checkout تمیز بررسی شود که این فایل‌ها در آن لحظه موجودند یا خیر و Typecheck چه نتیجه‌ای می‌دهد. این مورد فعلاً **ریسک قابل بررسی** است، نه باگ اثبات‌شده. تا پیش از مشاهده خروجی واقعی نباید ترتیب CI را تغییر داد.
 
-### ۱۷.۷ ترتیب پیشنهادی اجرای Baseline
+### 17.7 ترتیب پیشنهادی اجرای Baseline
 
 این فرمان‌ها باید در محیط توسعه‌ای که Repository در آن موجود است و بدون تغییر سورس اجرا شوند. مسیر اجرا از پوشه `Dashboard` است:
 
@@ -1211,7 +1211,7 @@ Workflow انتشار GitHub Pages در مسیر `Dashboard/.github/workflows/de
 
 نمونه فرمان‌های موجود در پروژه باید از خود `package.json` تأیید شوند؛ نام اسکریپت‌ها را حدس نزنید. در صورتی که `bun run check` اسکریپت تجمیعی Lint، Typecheck و Test باشد، خروجی کلی آن کافی نیست و هر مرحله باید جداگانه نیز گزارش شود تا منشأ خطا مشخص بماند.
 
-### ۱۷.۸ برنامه Build Verification مخصوص Capacitor
+### 17.8 برنامه Build Verification مخصوص Capacitor
 
 پس از Baseline موفق و پس از تأیید مالک پروژه برای پیاده‌سازی:
 - نسخه Node.js 22+ و Android Studio/SDK بررسی شود؛
@@ -1219,11 +1219,11 @@ Workflow انتشار GitHub Pages در مسیر `Dashboard/.github/workflows/de
 - `webDir` در Capacitor روی پوشه Static Export یعنی `out` تنظیم شود؛
 - ابتدا Web Build تولید و سپس فایل‌های آن با Capacitor به پروژه Android همگام شوند؛
 - APK آزمایشی ساخته و روی گوشی واقعی نصب شود؛
-- مسیرهای Local WebSocket، MQTT، Voice، Haptics، Lifecycle و Touch طبق بخش ۱۶ تست شوند.
+- مسیرهای Local WebSocket، MQTT، Voice، Haptics، Lifecycle و Touch طبق بخش 16 تست شوند.
 
 این مراحل هنوز اجرا نشده‌اند و اضافه کردن Capacitor، ساخت فایل پیکربندی، ایجاد پوشه Android یا تغییر Package Manifest در این مرحله انجام نشده است.
 
-### ۱۷.۹ وضعیت Baseline در پایان بررسی سورس
+### 17.9 وضعیت Baseline در پایان بررسی سورس
 
 | موضوع | وضعیت |
 |---|---|
@@ -1240,7 +1240,7 @@ Workflow انتشار GitHub Pages در مسیر `Dashboard/.github/workflows/de
 
 **نتیجه:** ساختار فعلی Dashboard از نظر معماری Static Export مسیر مناسبی برای بسته‌بندی با Capacitor دارد؛ اما آمادگی Build هنوز تأیید نشده است. موفقیت Baseline فقط پس از اجرای فرمان‌ها در محیط واقعی و ثبت خروجی‌ها قابل اعلام است.
 
-### ۱۷.۱۰ گام بعدی و محدودیت تغییرات
+### 17.10 گام بعدی و محدودیت تغییرات
 
 گام بعدی باید تکمیل فهرست Routeها و جست‌وجوی Browser APIها، سپس اجرای Baseline واقعی در محیط توسعه باشد. اگر دسترسی به محیط اجرای پروژه فراهم نیست، باید خروجی فرمان‌ها از محیط کاربر یا CI دریافت شود؛ بررسی GitHub به‌تنهایی جای اجرای Build را نمی‌گیرد.
 
@@ -1249,11 +1249,11 @@ Workflow انتشار GitHub Pages در مسیر `Dashboard/.github/workflows/de
 
 ---
 
-## ۱۸. Runtime Dependency Audit — Browser APIs، Dynamic Imports و Environment — ۲۰۲۶-۱۱-۲۰
+## 18. Runtime Dependency Audit — Browser APIs، Dynamic Imports و Environment — 2026-11-20
 
 این بخش یافته‌های قابل‌تأیید از فایل‌های مشخص‌شده در شاخه `main` را ثبت می‌کند. جست‌وجوی کد از طریق نمایه GitHub در این نوبت نتیجه قابل اتکایی برای جست‌وجوی سراسری نمادها برنگرداند؛ بنابراین این بخش **ممیزی هدفمند فایل‌های شناخته‌شده است، نه اثبات نبود سایر استفاده‌ها در کل Repository**. اجرای APK یا Build نیز انجام نشده است.
 
-### ۱۸.۱ Entry Point و بارگذاری Dynamic
+### 18.1 Entry Point و بارگذاری Dynamic
 
 فایل بررسی‌شده:
 - `features/dashboard/components/layout/DashboardClientEntry.tsx`
@@ -1262,7 +1262,7 @@ Workflow انتشار GitHub Pages در مسیر `Dashboard/.github/workflows/de
 مشاهدات:
 - `DashboardClientEntry` یک Client Component است.
 - `DashboardShell` با `next/dynamic` بارگذاری می‌شود و گزینه `ssr: false` دارد؛ در زمان انتظار، `DashboardBootSkeleton` نمایش داده می‌شود.
-- بارگذاری از طریق `retryDynamicImport` انجام می‌شود. مقدار پیش‌فرض دو Retry با تأخیر پایه ۲۵۰ میلی‌ثانیه و Backoff خطی دارد.
+- بارگذاری از طریق `retryDynamicImport` انجام می‌شود. مقدار پیش‌فرض دو Retry با تأخیر پایه 250 میلی‌ثانیه و Backoff خطی دارد.
 - در صورت شکست نهایی، Error Boundary پیام خطا و امکان تلاش مجدد ارائه می‌دهد؛ Reset فعلی با `window.location.reload()` صفحه را Reload می‌کند.
 
 **ارزیابی Native:** این الگو از اجرای DashboardShell در SSR جلوگیری می‌کند، اما تضمین نمی‌کند که تمام ماژول‌های import شده در مسیرهای دیگر Browser-safe باشند. همچنین Dynamic Chunkها باید در بسته Static موجود و با مسیر asset صحیح قابل دریافت باشند.
@@ -1277,7 +1277,7 @@ Workflow انتشار GitHub Pages در مسیر `Dashboard/.github/workflows/de
 
 مستند رسمی: [Next.js Lazy Loading](https://nextjs.org/docs/app/guides/lazy-loading)
 
-### ۱۸.۲ Browser APIهای تأییدشده در فایل‌های هدفمند
+### 18.2 Browser APIهای تأییدشده در فایل‌های هدفمند
 
 | API | فایل/کاربرد مشاهده‌شده | رفتار و ریسک Native |
 |---|---|---|
@@ -1307,7 +1307,7 @@ Workflow انتشار GitHub Pages در مسیر `Dashboard/.github/workflows/de
 #### Haptics
 در `lib/haptics.ts`، پشتیبانی از Vibration API، تنظیم کاربر برای Haptics و `prefers-reduced-motion` بررسی می‌شوند و خطای اجرای Vibration به‌صورت بی‌صدا مدیریت می‌شود. این رفتار Fallback مناسبی برای مرورگرهای فاقد API است. اگر `@capacitor/haptics` افزوده شود، باید همان الگوها و Preference کاربر حفظ شوند و فقط لایه اجرای لرزش پشت Adapter تغییر کند.
 
-### ۱۸.۳ Environment Variables و حالت‌های Build
+### 18.3 Environment Variables و حالت‌های Build
 
 در `next.config.ts` متغیرهای زیر به‌صورت مستقیم مشاهده شدند:
 
@@ -1321,7 +1321,7 @@ Workflow انتشار GitHub Pages در مسیر `Dashboard/.github/workflows/de
 
 در فایل‌های بررسی‌شده متغیر `NEXT_PUBLIC_*` مشخصی مشاهده نشد؛ اما به دلیل نبود نتیجه قابل اتکای جست‌وجوی سراسری، **نمی‌توان نبود این متغیرها در تمام پروژه را نتیجه گرفت**. پیش از Build نهایی باید کل Environment مصرف‌شده در کد، اسکریپت‌ها و Workflowها فهرست شود و هیچ Secret در Bundle کلاینت قرار نگیرد.
 
-### ۱۸.۴ Fonts و Build Offline
+### 18.4 Fonts و Build Offline
 
 در `app/layout.tsx` این فونت‌ها مشاهده شدند:
 - `Vazirmatn`
@@ -1343,7 +1343,7 @@ Workflow انتشار GitHub Pages در مسیر `Dashboard/.github/workflows/de
 - [Next.js Font Optimization](https://nextjs.org/docs/app/getting-started/fonts)
 - [Next.js Font API](https://nextjs.org/docs/app/api-reference/components/font)
 
-### ۱۸.۵ Remote Images و درخواست‌های بیرونی
+### 18.5 Remote Images و درخواست‌های بیرونی
 
 در `next.config.ts`، Image Optimization غیرفعال و `remotePatterns` برای `picsum.photos`، `upload.wikimedia.org` و `images.unsplash.com` تعریف شده است. این تنظیم به‌تنهایی ثابت نمی‌کند که همه این دامنه‌ها در مسیرهای اصلی Dashboard استفاده می‌شوند؛ اما اگر تصویر Remote در UI مصرف شود، WebView برای دریافت آن به شبکه و دسترسی دامنه نیاز دارد.
 
@@ -1354,7 +1354,7 @@ Workflow انتشار GitHub Pages در مسیر `Dashboard/.github/workflows/de
 - [ ] عدم استفاده ناخواسته از دامنه‌های آزمایشی در UI تولیدی؛
 - [ ] بررسی اینکه تصاویر مهم رابط کاربری در صورت نیاز محلی بسته‌بندی شوند.
 
-### ۱۸.۶ Dynamic Import و به‌روزرسانی برنامه
+### 18.6 Dynamic Import و به‌روزرسانی برنامه
 
 Dynamic Import باعث می‌شود بخش‌هایی از برنامه در زمان نیاز بارگذاری شوند. در اپ Native، فایل‌ها از بسته محلی WebView دریافت می‌شوند؛ اما پس از به‌روزرسانی APK ممکن است Cache یا نسخه قبلی WebView با فایل‌های جدید هم‌خوان نباشد.
 
@@ -1364,7 +1364,7 @@ Dynamic Import باعث می‌شود بخش‌هایی از برنامه در �
 - خطای Chunk باید پیام قابل فهم و مسیر Recovery داشته باشد؛
 - قابلیت Live Update در Capacitor در این مرحله فعال نشود؛ تا زمانی که سیاست امضا، نسخه‌بندی، امنیت و Rollback جداگانه طراحی شده باشد.
 
-### ۱۸.۷ منابع رسمی مرتبط
+### 18.7 منابع رسمی مرتبط
 
 - [Capacitor Android / WebView](https://capacitorjs.com/docs/android)
 - [Capacitor Plugins](https://capacitorjs.com/docs/plugins)
@@ -1374,7 +1374,7 @@ Dynamic Import باعث می‌شود بخش‌هایی از برنامه در �
 - [Next.js Lazy Loading](https://nextjs.org/docs/app/guides/lazy-loading)
 - [Next.js Font Optimization](https://nextjs.org/docs/app/getting-started/fonts)
 
-### ۱۸.۸ وضعیت این ممیزی و موارد باز
+### 18.8 وضعیت این ممیزی و موارد باز
 
 | موضوع | نتیجه |
 |---|---|
@@ -1391,7 +1391,7 @@ Dynamic Import باعث می‌شود بخش‌هایی از برنامه در �
 
 **نتیجه:** در فایل‌های هدفمند بررسی‌شده، Browser APIهای اصلی عمدتاً داخل Hook، Effect یا تابع و همراه با Feature Detection/Guard استفاده شده‌اند. ریسک‌های باقی‌مانده عمدتاً مربوط به پشتیبانی واقعی Speech Recognition، هماهنگی Native Lifecycle، مسیر و Cache فایل‌های Dynamic Chunk، متغیرهای Build و فونت‌های Google هستند. این نتیجه جایگزین جست‌وجوی سراسری و تست روی گوشی نیست.
 
-### ۱۸.۹ گام بعدی
+### 18.9 گام بعدی
 
 پیش از نصب Capacitor:
 1. تکمیل جست‌وجوی Browser APIها با دسترسی به نمایه کامل یا Clone محلی؛
@@ -1405,11 +1405,11 @@ Dynamic Import باعث می‌شود بخش‌هایی از برنامه در �
 
 ---
 
-## ۱۹. Native Network و Touch Compatibility Audit — ۲۰۲۶-۱۱-۲۰
+## 19. Native Network و Touch Compatibility Audit — 2026-11-20
 
 این بخش بررسی هدفمند مسیرهای ارتباطی و تعامل لمسی Dashboard را ثبت می‌کند. نتایج سورس با مستندات رسمی Android و Capacitor تطبیق داده شده‌اند. هیچ APK یا تستی روی گوشی در این مرحله اجرا نشده است؛ بنابراین موارد مربوط به رفتار واقعی WebView همچنان نیازمند آزمایش هستند.
 
-### ۱۹.۱ معماری ارتباطی مشاهده‌شده
+### 19.1 معماری ارتباطی مشاهده‌شده
 
 در سورس فعلی دست‌کم سه مسیر ارتباطی از نظر نقش قابل تفکیک‌اند:
 
@@ -1425,7 +1425,7 @@ Dynamic Import باعث می‌شود بخش‌هایی از برنامه در �
 
 **نکته امنیتی:** WSS مسیر رمزنگاری‌شده‌ای فراهم می‌کند؛ اما WebSocket محلی با `ws://` رمزنگاری انتقال ندارد. اگر اطلاعات حساس یا فرمان‌های قابل سوءاستفاده روی این مسیر ارسال می‌شوند، مهاجم حاضر در همان شبکه محلی ممکن است امکان مشاهده یا دستکاری ترافیک را داشته باشد. Android cleartext policy نیز جایگزین رمزنگاری پروتکل نیست.
 
-### ۱۹.۲ Cleartext WebSocket در Android WebView
+### 19.2 Cleartext WebSocket در Android WebView
 
 مبدأ محلی WebView در Capacitor معمولاً HTTPS است، در حالی که اتصال ESP32 در سورس با `ws://<device-ip>:81` انجام می‌شود. باید دو لایه را از هم تفکیک کرد:
 
@@ -1446,7 +1446,7 @@ Dynamic Import باعث می‌شود بخش‌هایی از برنامه در �
 - [Android Cleartext Communications Risk](https://developer.android.com/privacy-and-security/risks/cleartext-communications)
 - [Android NetworkSecurityPolicy API](https://developer.android.com/reference/android/security/NetworkSecurityPolicy)
 
-### ۱۹.۳ Local Network Permission و انتخاب Capacitor
+### 19.3 Local Network Permission و انتخاب Capacitor
 
 طبق ماتریس رسمی نسخه‌های Capacitor:
 
@@ -1467,7 +1467,7 @@ Android 17 (API 37) دسترسی شبکه محلی را برای برنامه‌
 - [Android Local Network Permission](https://developer.android.com/privacy-and-security/local-network-permission)
 - [Android ACCESS_LOCAL_NETWORK API](https://developer.android.com/reference/android/Manifest.permission)
 
-### ۱۹.۴ Touch، Pointer و Drag & Drop
+### 19.4 Touch، Pointer و Drag & Drop
 
 فایل‌های Canvas و Workspace در بررسی هدفمند شامل موارد زیر بودند:
 - `CanvasWorkspace.tsx` برای سطح Canvas و World Plane؛
@@ -1493,7 +1493,7 @@ Android 17 (API 37) دسترسی شبکه محلی را برای برنامه‌
 - [MDN: touch-action](https://developer.mozilla.org/en-US/docs/Web/CSS/touch-action)
 - [MDN: Pointer Events](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events)
 
-### ۱۹.۵ Android App Lifecycle و اتصال پایدار
+### 19.5 Android App Lifecycle و اتصال پایدار
 
 Hook فعلی Page Visibility از `visibilitychange` و `online` استفاده می‌کند و برای توقف/ازسرگیری منطق ارتباطی به وضعیت صفحه متکی است. این رویدادها به‌تنهایی معادل چرخه عمر Native نیستند.
 
@@ -1507,7 +1507,7 @@ Hook فعلی Page Visibility از `visibilitychange` و `online` استفاده
 منبع:
 - [Capacitor App API](https://capacitorjs.com/docs/apis/app)
 
-### ۱۹.۶ ماتریس تست اولین APK
+### 19.6 ماتریس تست اولین APK
 
 | سناریو | معیار پذیرش |
 |---|---|
@@ -1522,7 +1522,7 @@ Hook فعلی Page Visibility از `visibilitychange` و `online` استفاده
 | Voice | پشتیبانی واقعی فارسی و مجوز میکروفون روی دستگاه مشخص شود |
 | Offline | رابط اصلی و داده‌های Cache شده طبق انتظار قابل استفاده باشند |
 
-### ۱۹.۷ تصمیم‌های فعلی و مواردی که هنوز مجاز به تغییر نیستند
+### 19.7 تصمیم‌های فعلی و مواردی که هنوز مجاز به تغییر نیستند
 
 | تصمیم | وضعیت |
 |---|---|
@@ -1535,7 +1535,7 @@ Hook فعلی Page Visibility از `visibilitychange` و `online` استفاده
 | افزودن Native Lifecycle Adapter | نیازمند تأیید و پیاده‌سازی جداگانه |
 | تغییر CSS مربوط به Touch | تا پایان تست و تأیید انجام نشود |
 
-### ۱۹.۸ جمع‌بندی و گام بعدی
+### 19.8 جمع‌بندی و گام بعدی
 
 مهم‌ترین ریسک فنی پیش از اولین APK، نه MQTT از مسیر WSS، بلکه اتصال مستقیم `ws://` به ESP32 از مبدأ HTTPS در Android WebView است. این مسیر باید با Logcat و یک گوشی واقعی آزمایش شود. ریسک بعدی، هماهنگی Gestureهای Canvas با Touch و Pointer Events و سپس هماهنگی Page Visibility با Native Lifecycle است.
 
@@ -1549,7 +1549,7 @@ Hook فعلی Page Visibility از `visibilitychange` و `online` استفاده
 
 ---
 
-## ۱۴. پیاده‌سازی اولیه APK-only — ۲۰۲۶-۱۱-۲۰
+## 14. پیاده‌سازی اولیه APK-only — 2026-11-20
 
 ### تغییرات ثبت‌شده در مخزن
 
@@ -1578,7 +1578,7 @@ Hook فعلی Page Visibility از `visibilitychange` و `online` استفاده
 
 ---
 
-## ۱۵. رفع خطای نخستین Android SDK setup — ۲۰۲۶-۱۱-۲۰
+## 15. رفع خطای نخستین Android SDK setup — 2026-11-20
 
 ### علت ریشه‌ای
 
@@ -1609,20 +1609,20 @@ Error: .../sdkmanager failed with exit code 1
 
 **Commit اصلاح:** `50027e2f85643a789567a92e73c0266c3fe63f4e`
 
-**اجرای موفق:** `44773873021` — Job `136418373478`. تمام ۱۳ مرحله موفق شدند و Artifact `home-control-debug-apk-6` با شناسه `14648746694` بارگذاری شد. این اجرا روی Ubuntu 26.04 انجام شد.
+**اجرای موفق:** `44773873021` — Job `136418373478`. تمام 13 مرحله موفق شدند و Artifact `home-control-debug-apk-6` با شناسه `14648746694` بارگذاری شد. این اجرا روی Ubuntu 26.04 انجام شد.
 
 **وضعیت:** اولین APK debug ساخته و به‌عنوان Artifact قابل دریافت است؛ نصب و اجرای واقعی روی گوشی همچنان باید توسط مالک پروژه بررسی شود.
 
 
 ---
 
-## ۱۶. رفع هشدارهای Android APK CI — ۲۰۲۶-۱۱-۲۰
+## 16. رفع هشدارهای Android APK CI — 2026-11-20
 
 ### شواهد اجرای موفق و هشدارها
 
 در Workflow با شناسه `44773873021` و Job `136418373478`:
-- تمام ۱۳ مرحله از Checkout تا Upload موفق بودند.
-- Artifact `home-control-debug-apk-6` با شناسه `14648746694` و حجم تقریبی ۹٫۹ مگابایت تولید شد.
+- تمام 13 مرحله از Checkout تا Upload موفق بودند.
+- Artifact `home-control-debug-apk-6` با شناسه `14648746694` و حجم تقریبی 9٫9 مگابایت تولید شد.
 - APK در مسیر `android/app/build/outputs/apk/debug/app-debug.apk` ساخته شد.
 - هشدارهای مشاهده‌شده شامل Deprecated بودن `setup-java@v4`، اجرای Actionهای Node 20 روی Runtime جدید Node 24، Deprecated بودن `sdkmanager`، هشدار Gradle درباره `flatDir` و چند DeprecationWarning مربوط به وابستگی‌های Node در Actionها بودند.
 
@@ -1661,22 +1661,22 @@ Error: .../sdkmanager failed with exit code 1
 
 ---
 
-## ۱۷. بررسی اجرای Android APK پس از مهاجرت به Android CLI — ۲۰۲۶-۱۱-۲۰
+## 17. بررسی اجرای Android APK پس از مهاجرت به Android CLI — 2026-11-20
 
 ### نتیجه اجرای CI
 
 - Workflow: [Run 44774858108](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/runs/44774858108)
 - Job: [136421942319](https://github.com/KavehAhangar051/Home-Control-Dashboard/actions/runs/44774858108/job/136421942319)
 - Commit مبنا: `50ed225e5c357370af2de0d4e5932e39cba5d489`
-- هر ۱۳ مرحله اصلی از نصب Android CLI تا Upload موفق شدند.
+- هر 13 مرحله اصلی از نصب Android CLI تا Upload موفق شدند.
 - Gradle خروجی `BUILD SUCCESSFUL` داد؛ فایل APK غیرخالی بود و SHA-256 آن `834403ebbaa081dc7c23a7cddb638803ec4d98c71afc84e3bdb0321f52966497` ثبت شد.
-- Artifact: `home-control-debug-apk-11`، شناسه `14648399660`، حجم ۹٬۹۱۴٬۸۳۱ بایت؛ اعتبار Artifact تا ۲۰۲۶-۱۲-۲۰.
+- Artifact: `home-control-debug-apk-11`، شناسه `14648399660`، حجم 9٬914٬831 بایت؛ اعتبار Artifact تا 2026-12-20.
 
 ### وضعیت هشدارها در این اجرا
 
 - هشدارهای قبلی مربوط به `sdkmanager`، Node 20، `punycode` و `url.parse` در لاگ این Job دیده نشدند.
 - دو هشدار Gradle درباره `flatDir` باقی است. این Repository در ماژول Cordova-generated برای سازگاری با افزونه‌های Cordova و کتابخانه‌های محلی JAR/AAR به‌کار می‌رود. حذف آن بدون اثبات نبود افزونه/کتابخانه وابسته می‌تواند سازگاری را بشکند؛ فعلاً حذف یا suppress نمی‌شود. مرجع: [Capacitor issue #5287](https://github.com/ionic-team/capacitor/issues/5287).
-- یک هشدار SDK metadata ثبت شد: parser نسخه XML تا ۳ را می‌شناسد، اما فایل SDK با نسخه ۴ مواجه شده است. این هشدار در این اجرا مانع Build نشد. با توجه به اینکه Capacitor 8.6.2 از Android Gradle Plugin 8.13.0 استفاده می‌کند و شواهد فعلی emitter دقیق هشدار را مشخص نمی‌کند، ارتقای حدسی AGP/Gradle یا downgrade کردن Android CLI انجام نشد. باید در صورت تکرار، منبع دقیق پیام و نسخه‌های واقعی ابزارهای SDK/Gradle استخراج شود.
+- یک هشدار SDK metadata ثبت شد: parser نسخه XML تا 3 را می‌شناسد، اما فایل SDK با نسخه 4 مواجه شده است. این هشدار در این اجرا مانع Build نشد. با توجه به اینکه Capacitor 8.6.2 از Android Gradle Plugin 8.13.0 استفاده می‌کند و شواهد فعلی emitter دقیق هشدار را مشخص نمی‌کند، ارتقای حدسی AGP/Gradle یا downgrade کردن Android CLI انجام نشد. باید در صورت تکرار، منبع دقیق پیام و نسخه‌های واقعی ابزارهای SDK/Gradle استخراج شود.
 
 ### منابع فنی
 
@@ -1696,11 +1696,11 @@ Error: .../sdkmanager failed with exit code 1
 
 ---
 
-## ۱۸. انتشار APK در GitHub Releases — ۲۰۲۶-۱۱-۲۰
+## 18. انتشار APK در GitHub Releases — 2026-11-20
 
 ### رفتار Workflow
 
-- Workflow همان `.github/workflows/android-apk.yml` باقی می‌ماند و پس از Build موفق، APK را هم به‌صورت Actions Artifact با نگهداری ۳۰روزه و هم به‌عنوان Asset یک GitHub Pre-release منتشر می‌کند.
+- Workflow همان `.github/workflows/android-apk.yml` باقی می‌ماند و پس از Build موفق، APK را هم به‌صورت Actions Artifact با نگهداری 30روزه و هم به‌عنوان Asset یک GitHub Pre-release منتشر می‌کند.
 - برای ایجاد Release از GitHub CLI موجود روی runner استفاده می‌شود؛ وابستگی به Action انتشار شخص ثالث اضافه نشده است.
 - Permission مربوط به Workflow از `contents: read` به `contents: write` تغییر می‌کند تا توکن همان اجرا اجازه ساخت Tag و Release داشته باشد.
 - الگوی Tag برابر `android-build-<run-number>-<run-attempt>` و نام Artifact نیز شامل هر دو شماره اجرا و تلاش است. این کار اجرای مجدد همان Workflow را از برخورد با Release یا Artifact قبلی حفظ می‌کند.

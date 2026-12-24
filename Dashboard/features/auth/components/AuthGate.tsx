@@ -276,7 +276,7 @@ export function AuthGate() {
                       : "راه‌اندازی نخستین حساب رئیس سامانه"
                     : status?.workspaceName || "سامانه کنترل هوشمند IoT"}
                 </h1>
-                <p className="mt-fluid-unit text-xs leading-6 text-text-primary/85 sm:text-[13px]">
+                <p className="mt-fluid-unit text-xs leading-6 text-text-primary/85 sm:text-ui">
                   {isBootstrapMode
                     ? status?.localOnly
                       ? "همین‌جا حساب محلی را بساز یا با یک کلیک وارد داشبورد شو تا سگمنت‌هایت را ببینی."

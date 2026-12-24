@@ -1,3 +1,12 @@
+## Dashboard 1.69.0 — Readable controls, one numeral system, no kicker grid
+
+- Give every field a boundary you can see: the shared `Input`, `Select`, `Textarea`, `TimeInput`, `Checkbox` and the morphing select clone now take their resting edge from `--input` (5.3:1 on the dark background, 4.14:1 on the light one) instead of the `--border-color` hairline that measured 1.24:1. `DESIGN.md` records the split: hairlines between surfaces, `--input` for control boundaries.
+- Put every Persian-locale number on Latin digits. `lib/localeFormat.ts` pins `fa-IR` with `numberingSystem: "latn"`, and the sensor readings, mobile status summary, sensor timestamps, audit log times, Android memory/core counts and the voice-training percentage now format through it, so a reading prints `25.7` instead of `۲۵٫۷` while dates stay on the Persian calendar.
+- Sweep the digits that live outside the app: 2,940 Persian-Indic numerals across 57 files — `docs/`, `Hardware/docs/`, the protocol notes, `Database` validation messages, the font preview samples and the audit documents — now read 0–9. The digit tables and the Persian-input normalisers keep their Persian character classes, and vendored third-party READMEs were left alone.
+- Name the last unnamed type step: `text-ui` (13px) replaces 25 arbitrary `text-[13px]` values in 12 files, and the last `text-[15px]` folds into `text-base`; only the 22px emoji glyph size stays literal because an emoji is not a type role.
+- Retire the editorial card grid: the three icon + title + body cards became a hairline column of statements at a 52ch measure, so the page no longer uses the equal-weight icon-card template the craft floor refuses, and the unused `GaugeIcon`/`PlugIcon` imports went with it.
+- Drop a `will-change: transform` that sat on the workflow canvas dot grid for its whole lifetime; the three sibling canvases never needed it.
+
 ## Dashboard 1.68.0 — Phosphor is the dashboard icon default
 
 - Make Phosphor the default icon pack: `DEFAULT_DASHBOARD_ICON_STYLE` is `phosphor`, the picker marks Phosphor as the default and the Hugeicons entry stops calling itself the current set.
@@ -75,7 +84,7 @@
 - Align the studio's container breakpoints with the layout engine: every board-rules control now switches at the same 760px panel width that decides the inspector mode, so no panel renders a "desktop" toolbar above a mobile sheet.
 - Let the input picker list every input; the search, kind, component, and status filters stay inside the palette and the matrix instead of silently hiding inputs from the picker.
 - Keep the narrow canvas usable: the canvas no longer forces a 320px minimum inside short panels, the zoom floor stops shrinking node text, and a newly added node that cannot fit is centred instead of left off-screen.
-- Give the matrix the real filtered set with an explicit empty state, show which outputs each input feeds on phones, and rename the tab from "۲۰×N" to the plain-language "نقشهٔ اتصالها".
+- Give the matrix the real filtered set with an explicit empty state, show which outputs each input feeds on phones, and rename the tab from "20×N" to the plain-language "نقشهٔ اتصالها".
 - Float the node inspector as a dock-clearance-aware sheet with dialog semantics and managed focus, add keyboard navigation to the view tabs, and keep the tiny toolbar strip scrollable instead of wrapping.
 - Reserve space for the floating mobile dock under the matrix and shared-canvas scroll areas, simplify the starter hint, and unify numerals and vocabulary across the section.
 

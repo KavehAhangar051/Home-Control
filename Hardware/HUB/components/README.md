@@ -8,7 +8,7 @@
 
 ## نگاشت مستقیم به کتابخانه‌های پروژه
 
-### ۱. وابستگی‌های C کتابخانه `AsyncTCP` (`Hardware/include/AsyncTCP/`)
+### 1. وابستگی‌های C کتابخانه `AsyncTCP` (`Hardware/include/AsyncTCP/`)
 هدرهای `#include` در `AsyncTCP.h`، `AsyncTCP.cpp` و `AsyncEventRing.h` به کامپوننت **`lwip/`** (نسخه LwIP 2.2.0 در IDF 6.1.1) متصل هستند:
 
 | هدر / API استفاده‌شده در `AsyncTCP` | فایل‌های پیاده‌سازی C در `Hardware/components/lwip/` | نقش در پرفورمنس |
@@ -21,8 +21,8 @@
 
 ---
 
-### ۲. وابستگی‌های C کتابخانه `WiFi` (`Hardware/include/WiFi/WiFiGeneric.cpp`)
-فایل‌های C مورد استفاده توسط پشته WiFi بین ۴ کامپوننت زیر قرار دارند (در IDF 6.1.1 لایه `wlanif.c` داخل `esp_netif/lwip/netif/` منتقل شده است):
+### 2. وابستگی‌های C کتابخانه `WiFi` (`Hardware/include/WiFi/WiFiGeneric.cpp`)
+فایل‌های C مورد استفاده توسط پشته WiFi بین 4 کامپوننت زیر قرار دارند (در IDF 6.1.1 لایه `wlanif.c` داخل `esp_netif/lwip/netif/` منتقل شده است):
 
 | هدر / API | کامپوننت و فایل‌های C در `Hardware/components/` | توضیح |
 | :--- | :--- | :--- |
@@ -31,12 +31,12 @@
 | `esp_netif.h` | **`esp_netif/`**: `esp_netif_handlers.c`, `esp_netif_objects.c`, `esp_netif_defaults.c`, `lwip/esp_netif_lwip.c`, `lwip/esp_netif_lwip_defaults.c`, `lwip/netif/wlanif.c`, `lwip/netif/esp_pbuf_ref.c` | پل اتصال و انتقال بافر پکت‌ها بین درایور WiFi و LwIP (`wlanif.c`) |
 | `dhcpserver/dhcpserver.h`, `lwip/netif.h`, `lwip/dns.h` | **`lwip/`**: `apps/dhcpserver/dhcpserver.c`, `lwip/src/core/netif.c`, `lwip/src/core/ipv4/dhcp.c`, `port/esp32xx/netif/dhcp_state.c` | سرویس DHCP کلاینت/سرور و مدیریت `netif` |
 
-> یادآوری درباره حالت Hybrid (`ACHAEMENID_HYBRID_ESPIDF=1`): کامپوننت `arduino` داخل ESP-IDF فایل‌های C++ کتابخانه `WiFi` (`4.0.0`) خود را در `libarduino.a` کامپایل می‌کند؛ بنابراین `Hardware/include/WiFi/WiFiGeneric.cpp` در حالت hybrid کامپایل نمی‌شود، اما ۴ کامپوننت C داخل `Hardware/components/` لایه مستقیم زیرین پشته WiFi، شبکه و `AsyncTCP` هستند.
+> یادآوری درباره حالت Hybrid (`ACHAEMENID_HYBRID_ESPIDF=1`): کامپوننت `arduino` داخل ESP-IDF فایل‌های C++ کتابخانه `WiFi` (`4.0.0`) خود را در `libarduino.a` کامپایل می‌کند؛ بنابراین `Hardware/include/WiFi/WiFiGeneric.cpp` در حالت hybrid کامپایل نمی‌شود، اما 4 کامپوننت C داخل `Hardware/components/` لایه مستقیم زیرین پشته WiFi، شبکه و `AsyncTCP` هستند.
 
 ---
 
-### ۳. هسته سیستم‌عامل (`Hardware/components/freertos/`)
-کامپوننت **`freertos/`** (۱۱۱ فایل از ESP-IDF 6.1.1) کل هسته زمان‌بندی، صف‌ها و پورت Xtensa ESP32-S3 را پوشش می‌دهد:
+### 3. هسته سیستم‌عامل (`Hardware/components/freertos/`)
+کامپوننت **`freertos/`** (111 فایل از ESP-IDF 6.1.1) کل هسته زمان‌بندی، صف‌ها و پورت Xtensa ESP32-S3 را پوشش می‌دهد:
 
 | بخش | فایل‌های C / اسمبلی در `Hardware/components/freertos/` | نقش در پرفورمنس |
 | :--- | :--- | :--- |
