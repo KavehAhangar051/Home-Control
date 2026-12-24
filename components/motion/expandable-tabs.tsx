@@ -206,7 +206,12 @@ export function ExpandableTabs({
       ref={rootRef}
       dir={dir}
       style={{
-        width: barWidth === null ? undefined : barWidth + (isPanelAttached ? 2 : 0),
+        // The open dock uses a wider surface than the closed bar so quick panels have room to breathe.
+        width: isPanelAttached
+          ? "min(calc(100vw - 1.5rem), 28rem)"
+          : barWidth === null
+            ? undefined
+            : barWidth,
       }}
       className={cn(
         "relative flex flex-col items-center",

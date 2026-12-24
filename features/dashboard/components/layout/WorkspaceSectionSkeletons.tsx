@@ -82,7 +82,7 @@ export function WorkspaceSectionSkeleton() {
     <section
       dir="rtl"
       aria-busy="true"
-      className="mx-auto w-full max-w-5xl space-y-fluid-sm text-start"
+      className="mx-auto w-full max-w-7xl space-y-fluid-sm text-start"
     >
       <header className="flex items-center gap-fluid-sm border-b border-border-color pb-fluid-sm">
         <Skeleton className="hidden size-12 shrink-0 rounded-full bg-text-muted/20 md:block" />
@@ -107,7 +107,7 @@ export function ProfilePageSkeleton() {
       dir="rtl"
       aria-busy="true"
       aria-label="در حال بارگذاری پروفایل"
-      className="mx-auto w-full max-w-5xl space-y-fluid-sm text-start"
+      className="mx-auto w-full max-w-7xl space-y-fluid-sm text-start"
     >
       <div className="rounded-xl border border-border-color bg-card-bg p-fluid-md">
         <div className="flex flex-col items-center gap-fluid-sm text-center">
@@ -151,7 +151,7 @@ export function DataTableSkeleton() {
       dir="rtl"
       aria-busy="true"
       aria-label="در حال بارگذاری جدول داده‌ها"
-      className="mx-auto w-full max-w-5xl rounded-xl border border-border-color bg-card-bg p-fluid-md"
+      className="mx-auto w-full max-w-7xl rounded-xl border border-border-color bg-card-bg p-fluid-md"
     >
       <div className="flex items-center gap-fluid-sm border-b border-border-color pb-fluid-sm">
         <Skeleton className="h-4 w-32 rounded bg-text-muted/20" />
@@ -182,7 +182,7 @@ export function StatsRowSkeleton() {
       dir="rtl"
       aria-busy="true"
       aria-label="در حال بارگذاری آمار"
-      className="mx-auto w-full max-w-5xl text-start"
+      className="mx-auto w-full max-w-7xl text-start"
     >
       <div className="grid grid-cols-1 gap-fluid-sm sm:grid-cols-3">
         {STAT_CARD_SLOTS.map((slot) => (
