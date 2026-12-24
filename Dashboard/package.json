@@ -91,6 +91,8 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@capacitor/android": "8.7.1",
+    "@capacitor/cli": "8.7.1",
     "babel-plugin-react-compiler": "^1.0.0",
     "naga-wasm": "^31.1.0",
     "oxlint": "1.98.0",
