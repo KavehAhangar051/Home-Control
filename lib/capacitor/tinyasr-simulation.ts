@@ -124,7 +124,6 @@ interface TinyAsrSimulationPluginInterface {
   importVadModel(options?: { expectedSha256?: string }): Promise<TinyAsrSimulationStatus>;
   startSimulation(): Promise<TinyAsrSimulationStatus>;
   stopSimulation(): Promise<TinyAsrSimulationStatus>;
-  clearSimulatedLog(): Promise<TinyAsrSimulationStatus>;
   startPtt(): Promise<TinyAsrSimulationStatus>;
   stopPtt(): Promise<TinyAsrSimulationStatus>;
   cancelPtt(): Promise<TinyAsrSimulationStatus>;
@@ -221,16 +220,6 @@ export async function stopTinyAsrSimulation(): Promise<TinyAsrSimulationStatus |
   }
 
   return plugin.stopSimulation();
-}
-
-export async function clearTinyAsrSimulatedLog(): Promise<TinyAsrSimulationStatus | null> {
-  const plugin = getPlugin();
-
-  if (!plugin) {
-    return null;
-  }
-
-  return plugin.clearSimulatedLog();
 }
 
 export async function startTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> {

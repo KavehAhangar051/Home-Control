@@ -50,7 +50,6 @@ import { useIoTStore } from "./useIoTStore";
 
 const FEEDBACK_ENABLED_KEY = "hc_voice_feedback_enabled";
 const LIVE_DISPATCH_OPT_IN_KEY = "hc_voice_live_dispatch_opt_in";
-const MAX_OUTCOME_RECORDS = 30;
 const MAX_PROCESSED_KEYS = 1000;
 
 export interface VoiceLivePrefsSnapshot {
@@ -74,13 +73,11 @@ const DEFAULT_PREFS_SNAPSHOT: VoiceLivePrefsSnapshot = {
   liveDispatchOptIn: false,
 };
 
-const EMPTY_OUTCOMES: readonly VoiceLiveOutcomeRecord[] = [];
-
 let prefsSnapshot: VoiceLivePrefsSnapshot | null = null;
 const prefsListeners = new Set<() => void>();
 
-let outcomesSnapshot: readonly VoiceLiveOutcomeRecord[] = EMPTY_OUTCOMES;
-const outcomesListeners = new Set<() => void>();
+let lastOutcomeSnapshot: VoiceLiveOutcomeRecord | null = null;
+const outcomeListeners = new Set<() => void>();
 
 function readStoredPref(key: string, fallback: boolean): boolean {
   if (typeof window === "undefined") {
@@ -156,27 +153,27 @@ export function setVoiceLiveDispatchOptIn(enabled: boolean): void {
   writePrefsSnapshot({ ...current, liveDispatchOptIn: enabled });
 }
 
-function subscribeOutcomes(listener: () => void): () => void {
-  outcomesListeners.add(listener);
+function subscribeOutcome(listener: () => void): () => void {
+  outcomeListeners.add(listener);
 
   return () => {
-    outcomesListeners.delete(listener);
+    outcomeListeners.delete(listener);
   };
 }
 
-/** Latest bridge outcomes, newest first. Used by the quick button pill and settings history. */
-export function useVoiceLiveOutcomes(): readonly VoiceLiveOutcomeRecord[] {
+/** Latest bridge outcome only. Used by the transient quick-button status pill; no history is kept. */
+export function useVoiceLiveOutcome(): VoiceLiveOutcomeRecord | null {
   return useSyncExternalStore(
-    subscribeOutcomes,
-    () => outcomesSnapshot,
-    () => EMPTY_OUTCOMES,
+    subscribeOutcome,
+    () => lastOutcomeSnapshot,
+    () => null,
   );
 }
 
 function recordOutcome(record: VoiceLiveOutcomeRecord): void {
-  outcomesSnapshot = [record, ...outcomesSnapshot].slice(0, MAX_OUTCOME_RECORDS);
+  lastOutcomeSnapshot = record;
 
-  for (const listener of outcomesListeners) {
+  for (const listener of outcomeListeners) {
     listener();
   }
 }
