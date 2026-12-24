@@ -21,13 +21,7 @@ export type UserAccountStatus = "active" | "suspended";
 export type AuthBackendKind = "cloudflare" | "local";
 
 export type WorkspaceAccessView =
-  | "home"
-  | "easy_setup"
-  | "analytics"
-  | "modules"
-  | "lighting"
-  | "automations"
-  | "settings";
+  "home" | "easy_setup" | "analytics" | "modules" | "lighting" | "automations" | "settings";
 
 export type DeviceAccessMode = "all" | "allowlist" | "denylist";
 

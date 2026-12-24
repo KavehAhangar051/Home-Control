@@ -22,11 +22,7 @@ import {
   parseMqttStateMessage,
   parseMqttStatusMessage,
 } from "./messageParser";
-import {
-  V2_PRESENCE_OFF_FRAME,
-  V2_PRESENCE_ON_FRAME,
-  V2_SYNC_REQ_FRAME,
-} from "./wireV2";
+import { V2_PRESENCE_OFF_FRAME, V2_PRESENCE_ON_FRAME, V2_SYNC_REQ_FRAME } from "./wireV2";
 
 let initPromise: Promise<void> | null = null;
 let connectionGeneration = 0;

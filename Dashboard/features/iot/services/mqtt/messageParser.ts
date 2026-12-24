@@ -500,7 +500,12 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         for (const item of rawBuses) {
           if (!isParsedJsonObject(item)) continue;
 
-          if (!isJsonNumber(item.id) || !isJsonNumber(item.k) || !isJsonNumber(item.f) || !isJsonNumber(item.v)) {
+          if (
+            !isJsonNumber(item.id) ||
+            !isJsonNumber(item.k) ||
+            !isJsonNumber(item.f) ||
+            !isJsonNumber(item.v)
+          ) {
             continue;
           }
 
@@ -516,7 +521,12 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         for (const item of rawCodes) {
           if (!isParsedJsonObject(item)) continue;
 
-          if (!isJsonNumber(item.id) || !isJsonNumber(item.b) || !isJsonNumber(item.d) || !isJsonNumber(item.e)) {
+          if (
+            !isJsonNumber(item.id) ||
+            !isJsonNumber(item.b) ||
+            !isJsonNumber(item.d) ||
+            !isJsonNumber(item.e)
+          ) {
             continue;
           }
 

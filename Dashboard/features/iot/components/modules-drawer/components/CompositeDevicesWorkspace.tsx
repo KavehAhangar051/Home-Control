@@ -179,7 +179,7 @@ function SavedCompositeDeviceRow({
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h3 className="heading-item min-w-0 break-words">{device.title}</h3>
-              <span className="inline-flex min-h-6 shrink-0 items-center rounded-md border border-accent3/25 bg-accent3/10 px-2 text-[11px] font-medium text-accent3">
+              <span className="inline-flex min-h-6 shrink-0 items-center rounded-md border border-accent3/25 bg-accent3/10 px-2 text-micro font-medium text-accent3">
                 {meta.shortLabel}
               </span>
             </div>
@@ -189,7 +189,7 @@ function SavedCompositeDeviceRow({
                 گروه {device.group}
               </span>
               {device.hideMemberSegments && (
-                <span className="text-[11px] text-text-muted">قطعات پایه مخفی در خانه</span>
+                <span className="text-micro text-text-muted">قطعات پایه مخفی در خانه</span>
               )}
             </div>
 
@@ -646,7 +646,7 @@ export default function CompositeDevicesWorkspace() {
                         <span className="block text-xs font-semibold text-text-primary">
                           {item.label}
                         </span>
-                        <span className="block text-[11px] leading-4 text-text-secondary">
+                        <span className="block text-micro leading-4 text-text-secondary">
                           {item.summary}
                         </span>
                       </div>
@@ -770,7 +770,7 @@ export default function CompositeDevicesWorkspace() {
                   <span className="block text-xs font-semibold text-text-primary">
                     مخفی‌کردن کارت‌های پایه در خانه
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-4 text-text-secondary">
+                  <span className="mt-0.5 block text-micro leading-4 text-text-secondary">
                     پایه‌های عضو فقط در قالب این تجهیز نمایش داده شوند.
                   </span>
                 </div>

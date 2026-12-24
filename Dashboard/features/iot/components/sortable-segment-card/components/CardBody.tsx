@@ -71,7 +71,7 @@ function InputSegmentBody({
     ? "bg-accent3 text-accent3-foreground dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]"
     : "bg-secondary text-text-secondary border border-border-color";
 
-  const inputBadgeSize = isSmallTrack ? "h-5 px-2 text-[11px]" : "h-6 px-2.5 text-xs";
+  const inputBadgeSize = isSmallTrack ? "h-5 px-2 text-micro" : "h-6 px-2.5 text-xs";
 
   const inputBadgeTone = isPinOn
     ? "bg-accent3 text-accent3-foreground border-accent3"
@@ -141,14 +141,14 @@ function InputSegmentBody({
           />
           <span
             className={`font-sans font-medium tabular-nums truncate ${
-              isUltraCompact ? "text-[11px]" : "text-xs"
+              isUltraCompact ? "text-micro" : "text-xs"
             } ${isPinOn ? "text-text-primary" : "text-text-muted"}`}
           >
             {inputStatusText}
           </span>
           {!isUltraCompact && showSegmentSettingsMenus && (
             <span
-              className="rounded border border-accent4/30 bg-accent4-transparent px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent4 shrink-0"
+              className="rounded border border-accent4/30 bg-accent4-transparent px-1.5 py-0.5 font-mono text-micro font-medium tabular-nums text-accent4 shrink-0"
               dir="ltr"
             >
               {formatSegmentPinLabel(segment, isCompact)}

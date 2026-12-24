@@ -85,9 +85,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
     const title = this.props.fallbackTitle ?? "بروز خطا در نمایش این بخش";
 
-    const description =
-      this.props.fallbackDescription ??
-      "این بخش بارگذاری نشد. دوباره تلاش کن.";
+    const description = this.props.fallbackDescription ?? "این بخش بارگذاری نشد. دوباره تلاش کن.";
 
     return (
       <div
@@ -100,7 +98,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           <h2 className="heading-panel">{title}</h2>
           <p className="text-xs leading-6 text-text-secondary">{description}</p>
           {this.state.errorMessage && (
-            <p className="rounded-lg border border-border-color bg-bg-main px-3 py-1.5 font-mono text-[11px] text-text-muted break-words">
+            <p className="rounded-lg border border-border-color bg-bg-main px-3 py-1.5 font-mono text-micro text-text-muted break-words">
               {this.state.errorMessage}
             </p>
           )}

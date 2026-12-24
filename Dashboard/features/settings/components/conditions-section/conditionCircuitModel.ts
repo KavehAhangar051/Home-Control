@@ -191,9 +191,9 @@ export function formatTriggerPatternLabel(reqHold: number, isDigitalSensor = fal
   if (isHoldRepeatTrigger(reqHold)) {
     return `تکرار هر ${getHoldRepeatIntervalMs(reqHold)}ms`;
   }
-  if (reqHold === 3) return "نگه‌داشتن ۳ ثانیه";
-  if (reqHold === 5) return "نگه‌داشتن ۵ ثانیه";
-  if (reqHold === 10) return "نگه‌داشتن ۱۰ ثانیه";
+  if (reqHold === 3) return "نگه‌داشتن 3 ثانیه";
+  if (reqHold === 5) return "نگه‌داشتن 5 ثانیه";
+  if (reqHold === 10) return "نگه‌داشتن 10 ثانیه";
   return "تک‌کلیک (لحظه‌ای)";
 }
 
@@ -1373,7 +1373,7 @@ export function buildGlobalConnectionsMatrix(
         id: `${inputSeg.id}->${targetKey}`,
         inputSegmentId: inputSeg.id,
         targetKey,
-        label: info.count > 1 ? `${info.count} شرط برد` : "۱ شرط برد",
+        label: info.count > 1 ? `${info.count} شرط برد` : "1 شرط برد",
         count: info.count,
         requiresWorker: info.requiresWorker,
         isAnalog: summary.isAnalog,

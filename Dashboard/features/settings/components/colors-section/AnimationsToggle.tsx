@@ -40,7 +40,7 @@ export default function AnimationsToggle() {
       {animationsEnabled && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 sm:px-2">
           <span className="text-xs font-medium text-text-secondary">
-            هدف نرخ فریم · هماهنگ با نمایشگر، بدون سقف ۶۰
+            هدف نرخ فریم · هماهنگ با نمایشگر، بدون سقف 60
           </span>
           <span
             className="inline-flex h-7 items-center justify-center rounded-lg border border-accent3 bg-accent3 px-2.5 text-xs font-mono font-bold tabular-nums text-accent3-foreground"

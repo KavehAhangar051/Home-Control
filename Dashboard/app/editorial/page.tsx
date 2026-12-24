@@ -176,9 +176,6 @@ export default function EditorialPage() {
 
       {/* Hero */}
       <header className="ed-hero ed-container" id="top">
-        <ScrollReveal index={0}>
-          <p className="ed-eyebrow">SMART HOME OS · BUILD 1.54</p>
-        </ScrollReveal>
         <ScrollReveal index={1}>
           <h1 className="ed-h1">A calmer way to run the home.</h1>
         </ScrollReveal>
@@ -233,9 +230,6 @@ export default function EditorialPage() {
       {/* Bento system */}
       <section className="ed-section ed-container" id="system">
         <div className="ed-section__head">
-          <ScrollReveal index={0}>
-            <p className="ed-eyebrow">THE COMMAND SURFACE</p>
-          </ScrollReveal>
           <ScrollReveal index={1}>
             <h2 className="ed-h2">Everything the home is doing, on one grid.</h2>
           </ScrollReveal>
@@ -274,9 +268,6 @@ export default function EditorialPage() {
       {/* Principles + pull quote */}
       <section className="ed-section ed-container" id="principles">
         <div className="ed-section__head">
-          <ScrollReveal index={0}>
-            <p className="ed-eyebrow">DESIGN PRINCIPLES</p>
-          </ScrollReveal>
           <ScrollReveal index={1}>
             <h2 className="ed-h2">Built to disappear.</h2>
           </ScrollReveal>
@@ -310,9 +301,6 @@ export default function EditorialPage() {
       {/* Shortcuts */}
       <section className="ed-section ed-container">
         <div className="ed-section__head">
-          <ScrollReveal index={0}>
-            <p className="ed-eyebrow">KEYBOARD</p>
-          </ScrollReveal>
           <ScrollReveal index={1}>
             <h2 className="ed-h2">Hands on the keyboard.</h2>
           </ScrollReveal>
@@ -337,9 +325,6 @@ export default function EditorialPage() {
       {/* FAQ */}
       <section className="ed-section ed-container" id="faq">
         <div className="ed-section__head">
-          <ScrollReveal index={0}>
-            <p className="ed-eyebrow">QUESTIONS</p>
-          </ScrollReveal>
           <ScrollReveal index={1}>
             <h2 className="ed-h2">What people ask.</h2>
           </ScrollReveal>

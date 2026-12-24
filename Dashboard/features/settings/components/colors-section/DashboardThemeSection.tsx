@@ -130,12 +130,12 @@ function ThemeCard({
           <span className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-semibold text-text-primary">{title}</span>
             {isDefault && (
-              <span className="rounded-md bg-accent3-transparent px-1.5 py-0.5 text-[11px] font-medium text-accent3">
+              <span className="rounded-md bg-accent3-transparent px-1.5 py-0.5 text-micro font-medium text-accent3">
                 پیش‌فرض
               </span>
             )}
             {isRecommended && (
-              <span className="rounded-md bg-accent4-transparent px-1.5 py-0.5 text-[11px] font-medium text-accent4">
+              <span className="rounded-md bg-accent4-transparent px-1.5 py-0.5 text-micro font-medium text-accent4">
                 پیشنهاد موتور
               </span>
             )}
@@ -146,7 +146,7 @@ function ThemeCard({
               {tags.map((tag) => (
                 <span
                   key={`${id}-${tag}`}
-                  className="rounded-md border border-border-color px-1.5 py-0.5 text-[11px] text-text-muted"
+                  className="rounded-md border border-border-color px-1.5 py-0.5 text-micro text-text-muted"
                 >
                   {tag}
                 </span>
@@ -207,7 +207,7 @@ export default function DashboardThemeSection() {
         </p>
       </div>
 
-      {/* ۱. موقعیت → ورودی موتور */}
+      {/* 1. موقعیت → ورودی موتور */}
       <fieldset className="space-y-2">
         <legend className="sr-only">نوع فضا</legend>
         <p className="text-xs font-medium text-text-secondary">نوع فضا</p>
@@ -240,7 +240,7 @@ export default function DashboardThemeSection() {
         </p>
       </fieldset>
 
-      {/* ۲. تم داشبورد → خروجی موتور */}
+      {/* 2. تم داشبورد → خروجی موتور */}
       <div className="space-y-2">
         <p className="text-xs font-medium text-text-secondary">تم داشبورد</p>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -260,7 +260,7 @@ export default function DashboardThemeSection() {
         </div>
       </div>
 
-      {/* ۳. وضعیت موتور */}
+      {/* 3. وضعیت موتور */}
       {personaPlace && recommendation && differsFromRecommendation && (
         <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5">
           <p className="min-w-0 flex-1 text-xs leading-5 text-text-secondary">

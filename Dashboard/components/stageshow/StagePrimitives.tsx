@@ -134,7 +134,7 @@ export function StageDimmerBar({
           durationMs={580}
           reducedMotion={reducedMotion}
           className={cn(
-            "text-[11px] font-semibold",
+            "text-micro font-semibold",
             active ? "text-text-primary" : "text-text-secondary",
           )}
         />

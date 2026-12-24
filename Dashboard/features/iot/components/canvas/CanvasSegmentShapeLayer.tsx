@@ -68,7 +68,8 @@ export const CanvasSegmentShapeStrokeLayer = React.memo(function CanvasSegmentSh
   isSelected,
   isDragging,
 }: CanvasSegmentShapeStrokeLayerProps) {
-  const strokeColor = isDragging || isSelected || isPinOn ? "var(--accent3)" : "var(--border-color)";
+  const strokeColor =
+    isDragging || isSelected || isPinOn ? "var(--accent3)" : "var(--border-color)";
   const strokeWidth = isDragging || isSelected ? 2 : 1.25;
   const { outsetPx, svgWidth, svgHeight, viewBox, path } = geometry;
 
@@ -128,8 +129,8 @@ export const CanvasSegmentRotateHandle = React.memo(function CanvasSegmentRotate
         <button
           type="button"
           data-canvas-rotate-handle="true"
-          aria-label={`چرخش ${segmentTitle} (نگه داشتن Shift برای گام ۱۵ درجه)`}
-          title="چرخش آزاد (Shift: گام ۱۵°)"
+          aria-label={`چرخش ${segmentTitle} (نگه داشتن Shift برای گام 15 درجه)`}
+          title="چرخش آزاد (Shift: گام 15°)"
           onPointerDown={(e) => {
             if (e.button === 0) onStartRotate(nodeId, e);
           }}
@@ -146,7 +147,7 @@ export const CanvasSegmentRotateHandle = React.memo(function CanvasSegmentRotate
         <span
           data-canvas-rotate-badge="true"
           dir="ltr"
-          className={`rounded-md border border-border-color bg-card-bg-solid/95 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-text-primary shadow-sm transition-opacity ${
+          className={`rounded-md border border-border-color bg-card-bg-solid/95 px-1.5 py-0.5 font-mono text-nano font-bold tabular-nums text-text-primary shadow-sm transition-opacity ${
             isRotating || displayDeg !== 0 ? "opacity-100" : "opacity-0"
           }`}
         >

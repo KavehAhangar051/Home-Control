@@ -17,13 +17,7 @@ import type { SensorHistoryPoint } from "./sensorAnalytics";
 export type SensorCategory = "analog" | "digital";
 
 export type SensorKind =
-  | "lm35"
-  | "ldr"
-  | "analog_raw"
-  | "resistor"
-  | "pir"
-  | "digital_sensor"
-  | "digital_switch";
+  "lm35" | "ldr" | "analog_raw" | "resistor" | "pir" | "digital_sensor" | "digital_switch";
 
 export interface SensorZoneRange {
   min: number;
@@ -549,7 +543,7 @@ export function buildDigitalEventBuckets(
 
 /** Formats milliseconds into a compact Persian duration string. */
 export function formatDurationCompact(ms: number): string {
-  if (!Number.isFinite(ms) || ms <= 0) return "۰ ثانیه";
+  if (!Number.isFinite(ms) || ms <= 0) return "0 ثانیه";
 
   const totalSec = Math.round(ms / 1000);
   if (totalSec < 60) return `${formatSensorNumber(totalSec, 0)} ثانیه`;

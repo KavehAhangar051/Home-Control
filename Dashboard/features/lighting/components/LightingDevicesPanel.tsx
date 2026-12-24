@@ -30,9 +30,9 @@ interface LightingDevicesPanelProps {
 const BRIGHTNESS_PRESETS = [0, 15, 50, 75, 100] as const;
 
 const LIGHTING_MOOD_SCENES = [
-  { id: "full", label: "مطالعه و پرنور (۱۰۰٪)", digitalOn: true, analogPercent: 100 },
-  { id: "balanced", label: "روشنایی متعادل (۶۰٪)", digitalOn: true, analogPercent: 60 },
-  { id: "night", label: "حالت شبانه (۱۵٪)", digitalOn: false, analogPercent: 15 },
+  { id: "full", label: "مطالعه و پرنور (100٪)", digitalOn: true, analogPercent: 100 },
+  { id: "balanced", label: "روشنایی متعادل (60٪)", digitalOn: true, analogPercent: 60 },
+  { id: "night", label: "حالت شبانه (15٪)", digitalOn: false, analogPercent: 15 },
   { id: "off", label: "خاموشی کامل روشنایی", digitalOn: false, analogPercent: 0 },
 ] as const;
 
@@ -82,7 +82,7 @@ const LightingDeviceCard = memo(function LightingDeviceCard({
             <div className="flex flex-wrap items-center gap-1.5">
               <h3 className="heading-item wrap-anywhere">{seg.title}</h3>
               {isFlashing && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-accent3/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent3">
+                <span className="inline-flex items-center gap-1 rounded-md bg-accent3/15 px-1.5 py-0.5 text-nano font-semibold text-accent3">
                   <Sparkles className="size-3" aria-hidden="true" />
                   رقص نور
                 </span>
@@ -183,7 +183,7 @@ const LightingDeviceCard = memo(function LightingDeviceCard({
                   });
                 }}
                 className={cn(
-                  "min-h-11 cursor-pointer rounded-md border px-2 font-mono text-[11px] font-medium tabular-nums transition-colors sm:min-h-8",
+                  "min-h-11 cursor-pointer rounded-md border px-2 font-mono text-micro font-medium tabular-nums transition-colors sm:min-h-8",
                   percent === preset
                     ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
                     : "border-border-color bg-bg-main text-text-secondary hover:text-text-primary",

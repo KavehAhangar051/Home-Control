@@ -401,7 +401,7 @@ export function StageConnector({
       {badge ? (
         <span
           className={cn(
-            "absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-[5px] border border-border-color bg-card-bg-solid px-1.5 py-0.5 font-mono text-[9px] font-semibold leading-none tracking-wide text-text-secondary shadow-xs",
+            "absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-[5px] border border-border-color bg-card-bg-solid px-1.5 py-0.5 font-mono text-nano font-semibold leading-none tracking-wide text-text-secondary shadow-xs",
             reducedMotion
               ? ""
               : active

@@ -79,7 +79,7 @@ function MacroWorkspaceCard({
               {macro.title}
             </span>
             {!isUltraCompact && (
-              <span className="mt-0.5 block text-[11px] text-text-muted">دکمه سفارشی</span>
+              <span className="mt-0.5 block text-micro text-text-muted">دکمه سفارشی</span>
             )}
           </span>
         </span>
@@ -88,12 +88,13 @@ function MacroWorkspaceCard({
             <span className="text-xs text-text-secondary">
               <bdi dir="ltr" className="font-mono tabular-nums">
                 {macro.actions.length}
-              </bdi>{" "}عملیات
+              </bdi>{" "}
+              عملیات
             </span>
           )}
           <span
             className={`rounded-lg border border-accent3/30 bg-accent3/10 font-semibold text-accent3 ${
-              isUltraCompact ? "px-1.5 py-0.5 text-[10px]" : "px-2.5 py-1 text-xs"
+              isUltraCompact ? "px-1.5 py-0.5 text-nano" : "px-2.5 py-1 text-xs"
             }`}
           >
             اجرا

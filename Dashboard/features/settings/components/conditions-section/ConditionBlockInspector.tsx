@@ -294,9 +294,9 @@ export function ConditionBlockInspector({
                 <>
                   <option value={0}>یک‌بار فشردن (لحظه‌ای)</option>
                   <option value={RULE_TRIGGER_DOUBLE_CLICK}>دو کلیک سریع</option>
-                  <option value={3}>نگه‌داشتن به‌مدت ۳ ثانیه</option>
-                  <option value={5}>نگه‌داشتن به‌مدت ۵ ثانیه</option>
-                  <option value={10}>نگه‌داشتن به‌مدت ۱۰ ثانیه</option>
+                  <option value={3}>نگه‌داشتن به‌مدت 3 ثانیه</option>
+                  <option value={5}>نگه‌داشتن به‌مدت 5 ثانیه</option>
+                  <option value={10}>نگه‌داشتن به‌مدت 10 ثانیه</option>
                   <option value="repeat">تکرار پیوسته حین نگه‌داشتن (ms)</option>
                 </>
               )}

@@ -300,7 +300,7 @@ function RgbControllerCardBody({ device, segmentsById }: RgbControllerCardBodyPr
             </span>
             <span
               dir="ltr"
-              className="block truncate font-mono text-[11px] font-medium tabular-nums text-text-muted"
+              className="block truncate font-mono text-micro font-medium tabular-nums text-text-muted"
             >
               {isAnyOn ? `${liveColor.hex} · ${effectiveBrightness}%` : "0%"}
             </span>

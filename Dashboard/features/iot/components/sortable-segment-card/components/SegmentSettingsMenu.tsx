@@ -257,7 +257,7 @@ export default function SegmentSettingsMenu({
                   >
                     {pwmRes}-bit
                   </span>
-                  <span className="mt-0.5 flex items-center gap-1 text-[11px] text-text-muted">
+                  <span className="mt-0.5 flex items-center gap-1 text-micro text-text-muted">
                     <span>بازه</span>
                     <bdi dir="ltr">0–{maxDuty}</bdi>
                   </span>
@@ -270,7 +270,7 @@ export default function SegmentSettingsMenu({
                   >
                     {pwmFreq} Hz
                   </span>
-                  <span className="mt-0.5 block text-[11px] text-text-muted">فرکانس خروجی</span>
+                  <span className="mt-0.5 block text-micro text-text-muted">فرکانس خروجی</span>
                 </div>
               </section>
             )}
@@ -310,7 +310,7 @@ export default function SegmentSettingsMenu({
             {/* Output Device Category (Lighting vs Other) */}
             {isOutputSegment && handleUpdateOutputCategory && (
               <div className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-semibold text-text-secondary">
+                <span className="text-micro font-semibold text-text-secondary">
                   نوع دستگاه متصل
                 </span>
                 <Select
@@ -344,7 +344,7 @@ export default function SegmentSettingsMenu({
             {/* Flasher / Light-Show Controls — strictly exposed only for lighting outputs */}
             {isLightingOutput && (
               <div className="flex flex-col gap-1.5 rounded-xl border border-accent3/30 bg-accent3/8 p-2.5">
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-text-primary">
+                <span className="flex items-center gap-1.5 text-micro font-semibold text-text-primary">
                   <Sparkles className="size-3.5 text-accent3" aria-hidden="true" />
                   <span>رقص نور و فلاشر</span>
                 </span>
@@ -353,7 +353,7 @@ export default function SegmentSettingsMenu({
                     variant={isFlashingHere ? "destructive" : "accent"}
                     size="sm"
                     onClick={() => toggleSingleSegmentFlasher(segment.id)}
-                    className="min-h-11 min-w-11 gap-1 px-2 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                    className="min-h-11 min-w-11 gap-1 px-2 text-micro font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     {isFlashingHere ? (
                       <>
@@ -375,7 +375,7 @@ export default function SegmentSettingsMenu({
                       setActiveLightingTab("flasher");
                       setActiveWorkspaceView("lighting");
                     }}
-                    className="min-h-11 min-w-11 px-2 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                    className="min-h-11 min-w-11 px-2 text-micro font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     مدیریت روشنایی
                   </Button>
