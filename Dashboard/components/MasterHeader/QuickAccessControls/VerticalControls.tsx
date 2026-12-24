@@ -1,14 +1,17 @@
 "use client";
 
 import { AnimatePresence, m, type Variants } from "motion/react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { ChevronLeft } from "@/components/ui/hugeicons-groups/shell";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
-import { preloadWorkspaceSection } from "@/features/dashboard/components/layout/preloadWorkspaceSection";
+import {
+  preloadVoiceQuickButton,
+  preloadWorkspaceSection,
+} from "@/features/dashboard/components/layout/preloadWorkspaceSection";
 import {
   AUTOMATIONS_TABS,
   EASY_SETUP_TABS,
@@ -135,6 +138,12 @@ export default function VerticalControls({
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const canUseVoice = canBridgeUserUseVoice(bridgeUser);
+
+  useEffect(() => {
+    if (isAndroidNative && canUseVoice) {
+      preloadVoiceQuickButton();
+    }
+  }, [isAndroidNative, canUseVoice]);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const activeEasySetupTab = useIoTStore((s) => s.activeEasySetupTab);

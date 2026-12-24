@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Mic } from "@/components/ui/hugeicons-groups/shell";
 import { triggerVoiceFeedback } from "@/features/iot/public/voiceFeedback";
@@ -67,8 +67,9 @@ export default function AndroidVoiceButton({
   collapsed = false,
 }: AndroidVoiceButtonProps) {
   const [status, setStatus] = useState<TinyAsrSimulationStatus | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [micDenied, setMicDenied] = useState(false);
+  const startRequestRef = useRef(false);
   const [, setPillTick] = useState(0);
   const prefs = useVoiceLivePrefs();
   const lastOutcome = useVoiceLiveOutcome();
@@ -131,9 +132,18 @@ export default function AndroidVoiceButton({
     return () => clearTimeout(timer);
   }, [lastOutcome]);
 
-  const recording = status?.ptt?.recording === true;
+  // Optimistically show the recording state the instant a tap starts, so the button
+  // and its active ring respond immediately instead of freezing on the native cold-start.
+  const recording = status?.ptt?.recording === true || starting;
   const running = status?.running === true;
   const isActive = recording || running;
+
+  // Drop the optimistic hint as soon as the native stream confirms a live session.
+  useEffect(() => {
+    if (status?.ptt?.recording === true) {
+      setStarting(false);
+    }
+  }, [status?.ptt?.recording]);
 
   useEffect(() => {
     if (recording && micDenied) {
@@ -141,18 +151,29 @@ export default function AndroidVoiceButton({
     }
   }, [micDenied, recording]);
 
-  const handleTogglePtt = useCallback(async () => {
-    if (busy) {
+  const handleTogglePtt = useCallback(() => {
+    if (starting) {
       return;
     }
 
-    setBusy(true);
     triggerHaptic("tap");
 
-    try {
-      if (recording) {
-        await stopTinyAsrPtt();
-      } else {
+    if (recording) {
+      // Stop: fire the native call and let the status stream confirm the idle state.
+      void stopTinyAsrPtt().catch(() => undefined);
+
+      return;
+    }
+
+    if (startRequestRef.current) {
+      return;
+    }
+
+    startRequestRef.current = true;
+    setStarting(true);
+
+    void (async () => {
+      try {
         const permission = await requestAndroidPermission("microphone");
 
         if (permission !== "granted") {
@@ -165,13 +186,14 @@ export default function AndroidVoiceButton({
         setMicDenied(false);
         triggerVoiceFeedback("wake", prefs.feedbackEnabled);
         await startTinyAsrPtt();
+      } catch {
+        triggerVoiceFeedback("rejected", prefs.feedbackEnabled);
+      } finally {
+        startRequestRef.current = false;
+        setStarting(false);
       }
-    } catch {
-      triggerVoiceFeedback("rejected", prefs.feedbackEnabled);
-    } finally {
-      setBusy(false);
-    }
-  }, [busy, prefs.feedbackEnabled, recording]);
+    })();
+  }, [recording, starting, prefs.feedbackEnabled]);
 
   if (!isAndroidTinyAsrAvailable()) {
     return null;
@@ -201,7 +223,6 @@ export default function AndroidVoiceButton({
       <button
         type="button"
         onClick={() => void handleTogglePtt()}
-        disabled={busy}
         aria-label={ariaLabel}
         aria-pressed={recording}
         className={cn(
@@ -222,7 +243,6 @@ export default function AndroidVoiceButton({
       <button
         type="button"
         onClick={() => void handleTogglePtt()}
-        disabled={busy}
         aria-label={ariaLabel}
         aria-pressed={recording}
         className={cn(
@@ -237,7 +257,13 @@ export default function AndroidVoiceButton({
           {icon}
           {!collapsed && (
             <span className="min-w-0 truncate text-sm">
-              {recording ? "در حال شنیدن…" : running ? "شنود فعال است" : "فرمان صوتی"}
+              {recording
+                ? starting
+                  ? "در حال آماده‌سازی…"
+                  : "در حال شنیدن…"
+                : running
+                  ? "شنود فعال است"
+                  : "فرمان صوتی"}
             </span>
           )}
         </span>
@@ -256,7 +282,9 @@ export default function AndroidVoiceButton({
   const statusText = micDenied
     ? "دسترسی میکروفون داده نشده است"
     : recording
-      ? status?.ptt?.lastPartialTranscript || "در حال شنیدن…"
+      ? starting && !status?.ptt?.lastPartialTranscript
+        ? "در حال آماده‌سازی…"
+        : status?.ptt?.lastPartialTranscript || "در حال شنیدن…"
       : outcomeFresh
         ? outcomePillText(lastOutcome)
         : null;
@@ -279,7 +307,6 @@ export default function AndroidVoiceButton({
       <button
         type="button"
         onClick={() => void handleTogglePtt()}
-        disabled={busy}
         aria-label={ariaLabel}
         aria-pressed={recording}
         className={cn(
