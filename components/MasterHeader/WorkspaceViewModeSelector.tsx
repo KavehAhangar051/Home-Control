@@ -60,7 +60,7 @@ export default function WorkspaceViewModeSelector() {
   return (
     <div className="space-y-fluid-md" dir="rtl">
       <fieldset className="space-y-fluid-xs">
-        <legend className="text-xs font-semibold text-text-secondary sm:text-[13px]">
+        <legend className="text-xs font-semibold text-text-secondary sm:text-ui">
           نمای پیش‌فرض و پیشنهادی روزمره
         </legend>
         <button
@@ -111,7 +111,7 @@ export default function WorkspaceViewModeSelector() {
       </fieldset>
 
       <fieldset className="space-y-fluid-xs">
-        <legend className="text-xs font-semibold text-text-secondary sm:text-[13px]">
+        <legend className="text-xs font-semibold text-text-secondary sm:text-ui">
           نماهای پیشرفته
         </legend>
         <div className="grid grid-cols-1 gap-fluid-xs @lg/settings-card:grid-cols-2">

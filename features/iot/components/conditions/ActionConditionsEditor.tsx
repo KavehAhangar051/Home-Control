@@ -372,7 +372,7 @@ export function ActionConditionsEditor({
 
                       handleUpdateCondition(idx, { ...rebuilt, enabled: cond.enabled });
                     }}
-                    className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+                    className="min-h-10 bg-bg-primary text-ui sm:text-sm"
                   >
                     {parameterOptions.map((meta) => (
                       <option key={meta.id} value={meta.id}>
@@ -437,7 +437,7 @@ export function ActionConditionsEditor({
                               timeMode: e.target.value === "outside" ? "outside" : "inside",
                             })
                           }
-                          className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+                          className="min-h-10 bg-bg-primary text-ui sm:text-sm"
                         >
                           <option value="inside">داخل بازه زمانی</option>
                           <option value="outside">خارج از بازه زمانی</option>
@@ -525,7 +525,7 @@ export function ActionConditionsEditor({
                         onChange={(e) =>
                           handleUpdateCondition(idx, { ...cond, sourcePin: e.target.value })
                         }
-                        className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+                        className="min-h-10 bg-bg-primary text-ui sm:text-sm"
                       >
                         <option value="">
                           {matchingSegments.length === 0
@@ -602,7 +602,7 @@ export function ActionConditionsEditor({
                                 eventHoldTime: Number.isFinite(parsed) ? parsed : 0,
                               });
                             }}
-                            className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+                            className="min-h-10 bg-bg-primary text-ui sm:text-sm"
                           >
                             {selectedSegment &&
                             isDigitalSensorInput(
@@ -688,7 +688,7 @@ export function ActionConditionsEditor({
                                 if (!nextOperator) return;
                                 handleUpdateCondition(idx, { ...cond, operator: nextOperator });
                               }}
-                              className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+                              className="min-h-10 bg-bg-primary text-ui sm:text-sm"
                             >
                               {(cond.parameter === "analog_output"
                                 ? MACRO_ANALOG_OUTPUT_OPERATOR_LABELS
@@ -757,7 +757,7 @@ export function ActionConditionsEditor({
                                     );
                                   handleUpdateCondition(idx, nextCondition);
                                 }}
-                                className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+                                className="min-h-10 bg-bg-primary text-ui sm:text-sm"
                               >
                                 <option value="percent">درصد (0 تا 100٪)</option>
                                 <option value="raw">مقدار خام (0 تا {rawMaxLimit})</option>

@@ -34,6 +34,7 @@ import {
   formatSensorNumber,
 } from "./sensorKind";
 import type { SensorThreshold } from "./sensorThresholds";
+import { createPersianDateTimeFormat } from "@/lib/localeFormat";
 import type { DashboardChartColors } from "./useDashboardChartColors";
 
 export interface SensorTrendCardProps {
@@ -56,12 +57,12 @@ export interface SensorTrendCardProps {
   onClear: () => void;
 }
 
-const TIME_FORMATTER = new Intl.DateTimeFormat("fa-IR", {
+const TIME_FORMATTER = createPersianDateTimeFormat({
   hour: "2-digit",
   minute: "2-digit",
 });
 
-const LOG_TIME_FORMATTER = new Intl.DateTimeFormat("fa-IR", {
+const LOG_TIME_FORMATTER = createPersianDateTimeFormat({
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",

@@ -350,7 +350,7 @@ export function MacroActionCard({
               aria-label={`پایه عملیات ${index + 1}`}
               value={action.targetPin}
               onChange={(event) => handleTargetPinChange(event.target.value)}
-              className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+              className="min-h-10 bg-bg-primary text-ui sm:text-sm"
             >
               {outputs.map((segment) => (
                 <option key={segment.id} value={segment.pin}>

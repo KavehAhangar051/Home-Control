@@ -9,6 +9,7 @@ import type { AnalogDisplay } from "@/features/iot/components/analog-display/res
 import { getSegmentIcon } from "@/features/iot/utils/icons";
 import { cn } from "@/lib/utils";
 import type { SensorFreshness } from "./sensorAnalytics";
+import { createPersianDateTimeFormat } from "@/lib/localeFormat";
 import {
   type DigitalAnalyticsSummary,
   formatDurationCompact,
@@ -55,7 +56,7 @@ const FRESHNESS_TONE: Record<SensorFreshness["state"], string> = {
   empty: "border-border-color bg-bg-main text-text-muted",
 };
 
-const TIME_FORMATTER = new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" });
+const TIME_FORMATTER = createPersianDateTimeFormat({ hour: "2-digit", minute: "2-digit" });
 
 /**
  * Detail reading surface driven strictly by the segment's saved configuration and

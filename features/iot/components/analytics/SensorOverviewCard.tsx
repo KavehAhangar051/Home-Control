@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { downsampleSensorPoints, type SensorHistoryPoint } from "./sensorAnalytics";
 import { buildSensorChartOptions, buildSensorChartThresholds } from "./sensorChart";
 import { formatProfileReading } from "./sensorKind";
+import { createPersianDateTimeFormat } from "@/lib/localeFormat";
 import type { SensorThreshold } from "./sensorThresholds";
 import type { DashboardChartColors } from "./useDashboardChartColors";
 
@@ -32,7 +33,7 @@ export interface SensorOverviewCardProps {
   onOpen: (sensorId: string) => void;
 }
 
-const TIME_FORMATTER = new Intl.DateTimeFormat("fa-IR", {
+const TIME_FORMATTER = createPersianDateTimeFormat({
   hour: "2-digit",
   minute: "2-digit",
 });

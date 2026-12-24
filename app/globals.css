@@ -265,6 +265,8 @@
   --text-nano--line-height: inherit;
   --text-micro: 0.6875rem; /* 11px — dense metadata, secondary labels */
   --text-micro--line-height: inherit;
+  --text-ui: 0.8125rem; /* 13px — control text and secondary copy above the xs step */
+  --text-ui--line-height: inherit;
 
   --container-xs: 20rem;
   --container-sm: 24rem;
@@ -1670,34 +1672,25 @@ html {
 }
 
 /* ---------- Principles ---------- */
+/* A hairline column of statements, not a card grid: the principles read as one
+   argument, and equal-weight icon cards would put a template between the copy
+   and the reader. */
 .ed-principles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.25rem;
+  grid-template-columns: 1fr;
   margin-top: 2.5rem;
+  max-width: 52ch;
+  border-top: 1px solid var(--ed-border);
 }
 .ed-principle {
-  padding: 1.75rem;
-  border: 1px solid var(--ed-border);
-  border-radius: var(--ed-radius);
-  background: var(--ed-surface);
-}
-.ed-principle__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 8px;
-  background: var(--ed-surface-alt);
-  color: var(--ed-ink);
-  border: 1px solid var(--ed-border);
+  padding: 1.5rem 0;
+  border-bottom: 1px solid var(--ed-border);
 }
 .ed-principle__title {
   font-size: 1.1rem;
   font-weight: 600;
   color: var(--ed-ink);
-  margin: 0.9rem 0 0.4rem;
+  margin: 0 0 0.4rem;
 }
 .ed-principle__body {
   color: var(--ed-muted);

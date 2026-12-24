@@ -156,19 +156,19 @@ export type AuxChipType =
 export const AUX_CHIP_CODE_MAP: Record<AuxChipType, number> = GENERATED_AUX_CHIP_CODES;
 
 export interface AuxNodeConfig {
-  /** شناسه ۱ تا ۱۶ تخصیص‌یافته به برد کمکی */
+  /** شناسه 1 تا 16 تخصیص‌یافته به برد کمکی */
   nodeId: number;
-  /** نام نمایشی برد کمکی (مثلاً «پارکینگ ESP-01») — حداکثر ۳۱ بایت UTF-8 */
+  /** نام نمایشی برد کمکی (مثلاً «پارکینگ ESP-01») — حداکثر 31 بایت UTF-8 */
   name: string;
   /** آدرس MAC نرمال‌شده با حروف بزرگ (مثلاً "AA:BB:CC:DD:EE:FF") */
   mac: string;
-  /** تعداد پایه‌های مجاز برای این برد کمکی (۱ تا ۳۲) */
+  /** تعداد پایه‌های مجاز برای این برد کمکی (1 تا 32) */
   pinCapacity: number;
   /** نوع چیپ برای پیشنهاد پایه‌های مجاز در UI */
   chipType: AuxChipType;
   /** نام گروه متناظر در layout.groups_order (به‌طور پیش‌فرض برابر name) */
   groupName: string;
-  /** وضعیت آنلاین آخرین تله‌متری از برد مرکزی (در فاز ۲ فعال می‌شود) */
+  /** وضعیت آنلاین آخرین تله‌متری از برد مرکزی (در فاز 2 فعال می‌شود) */
   online?: boolean;
 }
 
@@ -183,7 +183,7 @@ export interface HwModulePinsConfig {
 export interface HwModuleConfig {
   /** شناسه یکتا در داشبورد */
   id: string;
-  /** شناسه سخت‌افزاری ۱ تا ۸ در فریم‌ور ESP32 */
+  /** شناسه سخت‌افزاری 1 تا 8 در فریم‌ور ESP32 */
   moduleId: number;
   kind: HwModuleKind;
   title: string;

@@ -99,9 +99,7 @@ export default function AndroidAppStageshow() {
 
             {/* Quiet app header — say ESP32 confirmation once on the satellite, not twice */}
             <div className="flex items-center justify-between px-0.5 pb-1">
-              <div className="text-[13px] font-bold tracking-tight text-text-primary">
-                خانه هوشمند
-              </div>
+              <div className="text-ui font-bold tracking-tight text-text-primary">خانه هوشمند</div>
               <span
                 className="font-mono text-micro font-medium text-text-secondary tabular-nums"
                 dir="ltr"
