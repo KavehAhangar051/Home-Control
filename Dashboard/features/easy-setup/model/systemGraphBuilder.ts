@@ -58,7 +58,9 @@ function includesNodeInLens(node: EasySetupNode, lens: EasySetupCanvasLens): boo
         node.kind === "composite_device"
       );
     case "macros":
-      return node.kind === "macro" || node.kind === "segment_output" || node.kind === "custom_group";
+      return (
+        node.kind === "macro" || node.kind === "segment_output" || node.kind === "custom_group"
+      );
     case "voice":
       return (
         node.kind === "voice" ||
@@ -69,10 +71,13 @@ function includesNodeInLens(node: EasySetupNode, lens: EasySetupCanvasLens): boo
     case "lighting":
       return (
         node.kind === "lighting" ||
-        ((node.kind === "segment_output" || node.kind === "custom_group") && Boolean(node.isLighting))
+        ((node.kind === "segment_output" || node.kind === "custom_group") &&
+          Boolean(node.isLighting))
       );
     case "system":
-      return node.kind === "system_settings" || node.kind === "automation" || node.kind === "aux_node";
+      return (
+        node.kind === "system_settings" || node.kind === "automation" || node.kind === "aux_node"
+      );
   }
 }
 
@@ -92,7 +97,10 @@ export function canConnectEasySetupPorts(
     return { ok: false, reason: "این دو پورت قابلیت اتصال مستقیم ندارند." };
   }
 
-  if (source.kind === "macro" && (target.kind === "segment_output" || target.kind === "custom_group")) {
+  if (
+    source.kind === "macro" &&
+    (target.kind === "segment_output" || target.kind === "custom_group")
+  ) {
     return { ok: true };
   }
 
@@ -152,6 +160,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       title: macro.title,
       subtitle: `${macro.actions.length} عملیات متصل`,
       code: "دکمه",
+      icon: macro.icon || undefined,
       tone: "accent",
       active: false,
       hasInPort: true,
@@ -237,7 +246,12 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
 
   // Middle column: Lighting Studio, Input Segments, Composite Devices
   const lightingMeta = FLASHER_EFFECT_META.find((e) => e.id === input.flasher.config.effectId);
-  const lightingPos = resolvePos(LIGHTING_STUDIO_NODE_ID, colMiddleX, colMiddleY, input.savedPositions);
+  const lightingPos = resolvePos(
+    LIGHTING_STUDIO_NODE_ID,
+    colMiddleX,
+    colMiddleY,
+    input.savedPositions,
+  );
   colMiddleY += TALL_HEIGHT + ROW_GAP;
 
   allNodes.push({
@@ -332,11 +346,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
     colMiddleY += TALL_HEIGHT + ROW_GAP;
 
     const kindLabel =
-      summary.memberCount === 0
-        ? "خالی"
-        : summary.allDigital
-          ? "گروه دیجیتال"
-          : "گروه ترکیبی";
+      summary.memberCount === 0 ? "خالی" : summary.allDigital ? "گروه دیجیتال" : "گروه ترکیبی";
 
     allNodes.push({
       id,
