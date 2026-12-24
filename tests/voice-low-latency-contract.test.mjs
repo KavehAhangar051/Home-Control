@@ -38,6 +38,9 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
     assert.match(orch, /asrEngine\.cancelSession\(\)/);
     assert.match(orch, /startSessionWithBias\(/);
     assert.match(orch, /earlyWakeTriggersOnPartialAndCancelsNothingUntilFinal/);
+    assert.match(orch, /wakeTimeoutWithLaggingPartialsFinishesAndMatchesFinalTranscript/);
+    assert.match(orch, /heardSpeechDuringCapture/);
+    assert.match(orch, /hasSpeechEnergy/);
     assert.match(orch, /unmatchedNoiseCancelsFastWithoutCallingFinishSession/);
     assert.equal(orch.includes("commandGuard.evaluate(lastPartialTranscript"), false);
   });

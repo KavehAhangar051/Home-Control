@@ -352,6 +352,7 @@ public final class AlwaysOnOrchestrator {
     private long wakeEventCount = 0L;
     private boolean wakeNotifiedForCapture = false;
     private long lastPartialChangeAtNs = -1L;
+    private long lastLoudFrameNs = -1L;
     private StatusListener statusListener = null;
     private WakeDetectedListener wakeDetectedListener = null;
 
@@ -467,6 +468,7 @@ public final class AlwaysOnOrchestrator {
     public synchronized void start() {
         state = VoicePipelineState.STARTING;
         lastErrorCode = "";
+        lastLoudFrameNs = -1L;
         followUpDeadlineNs = -1L;
         capturePurpose = CapturePurpose.NONE;
         if (!asrEngine.isModelsLoaded()) {
@@ -530,6 +532,9 @@ public final class AlwaysOnOrchestrator {
             return;
         }
         try {
+            if (hasSpeechEnergy(frame)) {
+                lastLoudFrameNs = frame.timestampNs;
+            }
             preRollRing.add(frame);
             if (followUpDeadlineNs >= 0L
                     && frame.timestampNs > followUpDeadlineNs
@@ -548,6 +553,19 @@ public final class AlwaysOnOrchestrator {
         } catch (RuntimeException error) {
             failClosed("orchestrator_runtime_error");
         }
+    }
+
+    // Speech-range energy: clearly above room tone, far below speech peaks, so a
+    // spoken phrase at room distance always registers while silence never does.
+    private static boolean hasSpeechEnergy(AudioFrame frame) {
+        int count = Math.min(frame.sampleCount, frame.pcmFloat.length);
+        for (int i = 0; i < count; i++) {
+            float sample = frame.pcmFloat[i];
+            if (sample >= 0.01f || sample <= -0.01f) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void handleStandbyFrame(AudioFrame frame) {
@@ -608,6 +626,8 @@ public final class AlwaysOnOrchestrator {
         capturePurpose = purpose;
         captureStartedAtNs = timestampNs;
         lastPartialChangeAtNs = timestampNs;
+        // Speech that triggered this capture (or its pre-roll) counts as heard.
+        lastLoudFrameNs = timestampNs;
         lastPartialTranscript = "";
         state = VoicePipelineState.CAPTURING;
 
@@ -636,6 +656,9 @@ public final class AlwaysOnOrchestrator {
             snap = asrEngine.snapshot();
         }
 
+        // Quiet is measured against the previous change time: a partial that
+        // lands exactly on the timeout frame was already wake-evaluated above.
+        long prevLastPartialChangeAtNs = lastPartialChangeAtNs;
         if (!lastPartialTranscript.equals(prevPartial)) {
             lastPartialChangeAtNs = frame.timestampNs;
         }
@@ -662,13 +685,28 @@ public final class AlwaysOnOrchestrator {
         if (capturePurpose == CapturePurpose.AWAITING_CUSTOM_WAKE && !earlyWakeTriggered) {
             long wakeWindowNs = maxWakeWindowMs * 1_000_000L;
             boolean partialQuiet = lastPartialTranscript.isEmpty()
-                    || lastPartialChangeAtNs < 0L
-                    || (frame.timestampNs - lastPartialChangeAtNs) >= WAKE_PARTIAL_QUIET_MS * 1_000_000L;
+                    || prevLastPartialChangeAtNs < 0L
+                    || (frame.timestampNs - prevLastPartialChangeAtNs) >= WAKE_PARTIAL_QUIET_MS * 1_000_000L;
             boolean wakeTimedOut = captureStartedAtNs >= 0L
                     && (frame.timestampNs - captureStartedAtNs) >= wakeWindowNs
                     && partialQuiet;
             if (wakeTimedOut && !snap.isEndOfTurnDetected()) {
-                cancelUnmatchedWakeCapture(frame.timestampNs);
+                // Partials lag speech on a loaded device: a phrase can be fully
+                // spoken while the partial stream is still empty or stale. When
+                // speech energy was heard during this capture, finish once and
+                // judge the final transcript (finalizeCapture re-evaluates the
+                // wake phrase) instead of discarding possibly-spoken audio.
+                // Genuine noise bursts (no recent loud energy, stale partial)
+                // still cancel fast without a finish decode.
+                boolean heardSpeechDuringCapture = lastLoudFrameNs >= 0L
+                        && (lastPartialTranscript.isEmpty()
+                                || (frame.timestampNs - lastLoudFrameNs)
+                                        < WAKE_PARTIAL_QUIET_MS * 1_000_000L);
+                if (heardSpeechDuringCapture) {
+                    finalizeCapture(frame.sequenceNumber, frame.timestampNs);
+                } else {
+                    cancelUnmatchedWakeCapture(frame.timestampNs);
+                }
                 return;
             }
         }
@@ -1244,6 +1282,35 @@ public class AlwaysOnOrchestratorTest {
         h.orchestrator.processFrame(frame(2L));
         assertEquals(1, h.sink.count());
         assertEquals("چراغ روشن", h.sink.lastProposal().commandText());
+    }
+
+    @Test
+    public void wakeTimeoutWithLaggingPartialsFinishesAndMatchesFinalTranscript() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(true, "هی خانه", null, 0.65f, 1200L, 5000L, 12)
+        );
+        h.orchestrator.setTiming(1500L, 5000L);
+        h.orchestrator.start();
+        h.vadBackend.prob = 0.90f;
+        h.orchestrator.processFrame(frame(0L));
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+
+        // Speech energy keeps arriving but ASR partials stay empty (heavy lag)
+        // past the wake window; the final transcript must still get its chance.
+        h.asrBackend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"هی\\",\\"start\\":0.0,\\"end\\":0.2},{\\"text\\":\\"خانه\\",\\"start\\":0.2,\\"end\\":0.5}]}]";
+        h.orchestrator.processFrame(frame(60L));
+
+        assertEquals(1, h.asrBackend.finishCalls);
+        assertEquals(1L, h.orchestrator.wakeEventCount());
+        assertEquals(1L, h.orchestrator.wakeOnlyCount());
+        assertEquals(0, h.sink.count());
+        assertEquals(VoicePipelineState.STANDBY, h.orchestrator.state());
+
+        // Inside the follow-up deadline, the spoken command captures normally.
+        h.vadBackend.prob = 0.90f;
+        h.orchestrator.processFrame(frame(61L));
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
     }
 
     @Test
