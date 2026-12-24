@@ -1,16 +1,18 @@
-## Dashboard 1.61.1 — Easy Setup custom button audit
+## Dashboard 1.62.1 — Easy Setup custom button audit
 
 - Make the «دکمه سفارشی» tab lead with its own create action instead of «قطعه جدید», give new buttons unique default names, and show each button's chosen glyph on its canvas node as well as in the inspector header.
 - Align the custom-button panel with the 320px-first, 44px touch-target standard of the rest of the dashboard; switch its inspector to a side sheet on short landscape screens and let Android Back close the panel before leaving Easy Setup.
 - Prevent duplicate actions when adding an output chip (matching wire connections), mark attached outputs as connected, remove the duplicated action count, and fix the empty-state guidance when no controllable outputs exist.
 - Match the icon-picker label to the shared form label scale, raise the canvas fit-to-view zoom floor on narrow screens, and tighten Persian copy across the section.
 
-## Dashboard 1.61.0 — Clearer Easy Setup copy and typography
+## Dashboard 1.62.0 — Board rules precision pass
 
-- Rename the workspace to «راه‌اندازی سیستم» and unify tab, inspector, and edge labels around one vocabulary: قطعه، شرط برد، گردش کاری، دکمه، فرمان صوتی، رقص نور، گره گروهی.
-- Rewrite toasts, empty states, placeholders, and accessible names to say what happened and what to do next, without «با موفقیت», redundant prose, or Latin badges beside Persian labels.
-- Show a Persian connection type in the edge inspector instead of the raw binding identifier.
-- Raise input text to 16px on mobile, use smart ellipsis and tabular numerals for live counts, and bump the smallest inspector captions for readability.
+- Align the studio's container breakpoints with the layout engine: every board-rules control now switches at the same 760px panel width that decides the inspector mode, so no panel renders a "desktop" toolbar above a mobile sheet.
+- Let the input picker list every input; the search, kind, component, and status filters stay inside the palette and the matrix instead of silently hiding inputs from the picker.
+- Keep the narrow canvas usable: the canvas no longer forces a 320px minimum inside short panels, the zoom floor stops shrinking node text, and a newly added node that cannot fit is centred instead of left off-screen.
+- Give the matrix the real filtered set with an explicit empty state, show which outputs each input feeds on phones, and rename the tab from "۲۰×N" to the plain-language "نقشهٔ اتصالها".
+- Float the node inspector as a dock-clearance-aware sheet with dialog semantics and managed focus, add keyboard navigation to the view tabs, and keep the tiny toolbar strip scrollable instead of wrapping.
+- Reserve space for the floating mobile dock under the matrix and shared-canvas scroll areas, simplify the starter hint, and unify numerals and vocabulary across the section.
 
 ## Dashboard 1.60.0 — Board rules responsive studio
 
