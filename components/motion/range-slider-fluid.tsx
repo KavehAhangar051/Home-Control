@@ -82,7 +82,7 @@ export function FluidSlider({
       transition={SPRING_PRESS}
       style={{ willChange: dragging ? "transform" : undefined }}
       className={cn(
-        "relative flex h-12 w-full touch-none overflow-hidden rounded-full bg-secondary border border-border-color/60",
+        "relative flex h-12 w-full touch-pan-y overflow-hidden rounded-full bg-secondary border border-border-color/60",
         TOUCH_GESTURE_CLASS,
         options.disabled ? "pointer-events-none opacity-50" : "cursor-grab active:cursor-grabbing",
         className,
@@ -128,7 +128,7 @@ export function FluidSlider({
       <button
         type="button"
         {...sliderProps}
-        className="absolute inset-0 touch-none rounded-full outline-none ring-inset ring-accent3/40 focus-visible:ring-4"
+        className="absolute inset-0 touch-pan-y rounded-full outline-none ring-inset ring-accent3/40 focus-visible:ring-4"
       />
     </m.div>
   );
