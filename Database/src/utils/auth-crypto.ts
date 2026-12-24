@@ -142,17 +142,17 @@ export function validateUsername(raw: unknown): string | null {
 		return "نام کاربری را وارد کنید.";
 	}
 	if (!USERNAME_PATTERN.test(normalized)) {
-		return "نام کاربری باید ۳ تا ۳۲ کاراکتر شامل حروف انگلیسی، عدد، نقطه، خط تیره یا زیرخط باشد.";
+		return "نام کاربری باید 3 تا 32 کاراکتر شامل حروف انگلیسی، عدد، نقطه، خط تیره یا زیرخط باشد.";
 	}
 	return null;
 }
 
 export function validatePasswordStrength(password: unknown): string | null {
 	if (typeof password !== "string" || password.length < 8) {
-		return "رمز عبور باید حداقل ۸ کاراکتر باشد.";
+		return "رمز عبور باید حداقل 8 کاراکتر باشد.";
 	}
 	if (password.length > 128) {
-		return "رمز عبور نباید بیشتر از ۱۲۸ کاراکتر باشد.";
+		return "رمز عبور نباید بیشتر از 128 کاراکتر باشد.";
 	}
 	const hasLetter = /[A-Za-z\u0600-\u06FF]/.test(password);
 	const hasDigit = /\d/.test(password);

@@ -1,11 +1,11 @@
 # دستورالعمل‌های توسعه بخش سخت‌افزار
 
-## ۱. اجرای دستورات
+## 1. اجرای دستورات
 - برای اجرای دستورات ترمینال از `bun run r -- <cmd>` (یا `npm run r -- <cmd>`) استفاده کن.
 - این wrapper در صورت پشتیبانی، دستورات را از طریق RTK در حالت Lite اجرا می‌کند؛ دستورات دیگر را مستقیم اجرا می‌کند.
 - برای اجرای مستقیم و بدون بازنویسی RTK از `bun run r -- --raw <cmd>` استفاده کن.
 
-## ۲. کامپایل فریم‌ور با PlatformIO
+## 2. کامپایل فریم‌ور با PlatformIO
 - داده‌ها، محیط مجازی پایتون، پلتفرم‌ها و پکیج‌های PlatformIO در `.agent-state/platformio/` نگهداری می‌شوند.
 - اجرای تست‌ها (`pio test`) لازم نیست؛ فقط بیلد (`Build`) کافی است.
 - بیلد ESP32-S3 Core v2: `bun run r -- pio run -e esp32s3`
@@ -14,7 +14,7 @@
 - بیلد ESP32 Core v3: `bun run r -- pio run -e esp32dev_core3`
 - نصب/بروزرسانی محیط‌ها و کتابخانه‌ها: `bun run pio:setup`
 
-## ۳. ابزارهای Format و Lint (تحلیل استاتیک C/C++)
+## 3. ابزارهای Format و Lint (تحلیل استاتیک C/C++)
 - ابزارهای C/C++ در `.agent-state/cpp-tools/` و تنظیمات آن‌ها در فایل‌های `.clang-format` و `.clang-tidy` قرار دارند (راهنمای کامل: `docs/CLANG_TOOLING_GUIDE.md`).
 - اجرای `typecheck` (`clangd`) لازم نیست؛ فقط **Format** و **Lint** کافی است.
 - بررسی فرمت: `bun run r -- bash ./tools/cpp.sh format:check` (یا `format`؛ پوشه‌های `test/mocks/` و بکاپ‌های `*/original/` به‌صورت خودکار مستثنی هستند).
@@ -22,12 +22,12 @@
 - تحلیل عمیق (`clang-tidy`): `bun run r -- bash ./tools/cpp.sh tidy` (بررسی خودکار تمام فایل‌های فعال `firmware/` و `lib/` در `compile_commands.json`) یا `bun run r -- bash ./tools/cpp.sh tidy <file.cpp>`
 - نصب/تعمیر ابزارها: `bun run cpp:setup`
 
-## ۴. نگهداری داده‌ها
+## 4. نگهداری داده‌ها
 - پیکربندی و تاریخچه RTK در `.agent-state/rtk/` نگهداری می‌شوند.
 - محیط PlatformIO در `.agent-state/platformio/` و ابزارهای C/C++ در `.agent-state/cpp-tools/` نگهداری می‌شوند.
 - فایل‌های محلی و محیطی مانند `.env` را حذف یا بازنویسی نکن.
 
-## ۵. استاندارد کار
+## 5. استاندارد کار
 - خلاصه، دقیق و صادق باش؛ از تکرار و توضیحات اضافه پرهیز کن.
 - برای ویرایش‌های محدود، کل فایل را بی‌دلیل بازنویسی نکن.
 - کارهای مستقل خواندن و ویرایش را موازی انجام بده.

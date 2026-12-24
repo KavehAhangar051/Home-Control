@@ -66,7 +66,7 @@
 
 ## 7) Agentic Atlas — الگوهای طراحی
 - `atlas_orient`: وقتی هنوز ID الگوی مناسب را نمی‌دانی، موضوع را با زبان طراحی جست‌وجو کن.
-- `atlas_cards`: مقایسه خلاصه تا ۸ شناسه برگشتی.
+- `atlas_cards`: مقایسه خلاصه تا 8 شناسه برگشتی.
 - `atlas_read`: متن کامل Node یا بخش دقیق با address/slug برگشتی.
 - `atlas_links`: بررسی روابط؛ اگر خروجی truncated بود cursor را تا پایان دنبال کن.
 - `atlas_navigate`: مرور درخت یا مسیر آموزشی کل Atlas.
@@ -82,7 +82,7 @@
 7. مستندات مرتبط، Commit گروهی روی main و بررسی sync/CI.
 
 ## 9) محدودیت‌های فعلی که باید پیش از استفاده بررسی شوند
-- Graphify در پلن فعلی Free حداکثر ۳ مخزن را هم‌زمان index می‌کند؛ مخازن indexشده فعلی Home-Control، Dashboard و Hardware هستند. Home-Control-DB به‌صورت مستقل index نشده و Agent آن از گراف والد با scope محدود `Database/` استفاده می‌کند.
+- Graphify در پلن فعلی Free حداکثر 3 مخزن را هم‌زمان index می‌کند؛ مخازن indexشده فعلی Home-Control، Dashboard و Hardware هستند. Home-Control-DB به‌صورت مستقل index نشده و Agent آن از گراف والد با scope محدود `Database/` استفاده می‌کند.
 - CodSpeed فعلاً فقط Home-Control و Home-Control-Dashboard را در حساب نشان می‌دهد؛ Hardware و DB فعال نیستند.
 - Exa برای این Agent با ابزارهای search، fetch، advanced search و agent_run پیکربندی شده؛ ابزارهای اختیاری را فقط وقتی در tools/list واقعاً دیده می‌شوند فراخوانی کن.
 - قابلیت و schema هر سرور ممکن است تغییر کند؛ فهرست زنده ابزارها بر این سند مقدم است.
