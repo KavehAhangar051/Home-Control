@@ -209,33 +209,40 @@ export default function FlasherStudioPanel({
             </div>
             <p className="text-xs leading-5 text-text-secondary max-w-prose @2xl/flasher-studio:text-sm">
               {isRunning
-                ? `${activeSegmentIds.length} تجهیز روشنایی هم‌اکنون در حال اجرای الگو هستند؛ تغییرات سرعت و الگو زنده اعمال می‌شوند.`
-                : "چراغ‌های دلخواه خود را انتخاب کن، الگو و سرعت را تنظیم کرده و رقص نور را اجرا کن."}
+                ? `${activeSegmentIds.length} تجهیز در حال اجرای الگو هستند؛ تغییرات سرعت و الگو زنده اعمال می‌شوند.`
+                : "چراغ‌های مدنظر را انتخاب کن، الگو و سرعت را تنظیم و رقص نور را اجرا کن."}
             </p>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-2 @sm/flasher-studio:flex-row @lg/flasher-studio:shrink-0">
-            {isRunning ? (
-              <Button
-                variant="destructive"
-                size="lg"
-                onClick={() => stopFlasher()}
-                className="w-full min-h-11 min-w-11 gap-2 px-5 font-semibold @sm/flasher-studio:w-auto"
-              >
-                <Square className="size-4 fill-current" aria-hidden="true" />
-                <span>توقف رقص نور</span>
-              </Button>
-            ) : (
-              <Button
-                variant="accent"
-                size="lg"
-                disabled={selectedSegments.length === 0}
-                onClick={() => startFlasher()}
-                className="w-full min-h-11 min-w-11 gap-2 px-5 font-semibold @sm/flasher-studio:w-auto"
-              >
-                <Play className="size-4 fill-current" aria-hidden="true" />
-                <span>شروع رقص نور</span>
-              </Button>
+          <div className="flex min-w-0 flex-col gap-1.5 @sm/flasher-studio:flex-row @sm/flasher-studio:items-end @lg/flasher-studio:shrink-0">
+            <div className="flex min-w-0 flex-col gap-2 @sm/flasher-studio:flex-row">
+              {isRunning ? (
+                <Button
+                  variant="destructive"
+                  size="lg"
+                  onClick={() => stopFlasher()}
+                  className="w-full min-h-11 min-w-11 gap-2 px-5 font-semibold @sm/flasher-studio:w-auto"
+                >
+                  <Square className="size-4 fill-current" aria-hidden="true" />
+                  <span>توقف رقص نور</span>
+                </Button>
+              ) : (
+                <Button
+                  variant="accent"
+                  size="lg"
+                  disabled={selectedSegments.length === 0}
+                  onClick={() => startFlasher()}
+                  className="w-full min-h-11 min-w-11 gap-2 px-5 font-semibold @sm/flasher-studio:w-auto"
+                >
+                  <Play className="size-4 fill-current" aria-hidden="true" />
+                  <span>شروع رقص نور</span>
+                </Button>
+              )}
+            </div>
+            {!isRunning && selectedSegments.length === 0 && (
+              <p className="text-[11px] text-text-muted @sm/flasher-studio:self-end">
+                حداقل یک تجهیز را انتخاب کنید
+              </p>
             )}
           </div>
         </div>
@@ -243,7 +250,7 @@ export default function FlasherStudioPanel({
         {/* Live Lamp Visual Monitor */}
         {reducePreviewMotion && (
           <p className="border-t border-border-color/70 pt-fluid-sm text-xs text-text-secondary">
-            پیش‌نمایش ثابت است؛ وضعیت و شدت جاری تجهیزات همچنان نمایش داده می‌شود.
+            پیش‌نمایش ثابت است؛ وضعیت و شدت تجهیزات نمایش داده می‌شود.
           </p>
         )}
         <LiveLampMonitor
@@ -261,7 +268,7 @@ export default function FlasherStudioPanel({
               انتخاب تجهیزات روشنایی ({selectedSegments.length} از {lightingSegments.length})
             </h3>
             <p className="mt-1 text-xs text-text-secondary">
-              فقط قطعاتی که با نوع «تجهیزات روشنایی» ثبت شده‌اند در این فهرست نمایش داده می‌شوند.
+              فقط قطعاتی با نوع «تجهیزات روشنایی» در این فهرست‌اند.
             </p>
           </div>
 
@@ -392,7 +399,7 @@ export default function FlasherStudioPanel({
       <Card className="border-border-color bg-card-bg !gap-fluid-sm !p-fluid-md @2xl/flasher-studio:!p-fluid-lg">
         <div className="space-y-2.5">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-text-primary">سرعت تغییر الگو (تاخیر)</span>
+            <span className="text-sm font-semibold text-text-primary">سرعت تغییر الگو</span>
             <span dir="ltr" className="font-mono text-xs font-semibold tabular-nums text-accent3">
               {config.intervalMs} ms
             </span>
@@ -408,7 +415,7 @@ export default function FlasherStudioPanel({
             label="سرعت رقص نور"
             format={(val) => `${val}ms`}
             unit="ms"
-            aria-label="فاصله زمانی رقص نور بر حسب میلی‌ثانیه"
+            aria-label="فاصله زمانی رقص نور (میلی‌ثانیه)"
             formatValueText={(val) => `${val} میلی‌ثانیه`}
           />
 
@@ -436,7 +443,7 @@ export default function FlasherStudioPanel({
           <div className="grid grid-cols-1 gap-fluid-sm border-t border-border-color/70 pt-fluid-sm @md/flasher-studio:grid-cols-2">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-text-primary">حداقل شدت نور (دیمر)</span>
+                <span className="font-semibold text-text-primary">حداقل شدت نور</span>
                 <span
                   dir="ltr"
                   className="font-mono font-semibold tabular-nums text-text-secondary"
@@ -452,7 +459,7 @@ export default function FlasherStudioPanel({
                 step={5}
                 value={config.minPercent}
                 onValueChange={(val) => updateFlasherConfig({ minPercent: val })}
-                label="حداقل درصد"
+                label="حداقل"
                 format={(val) => `${val}%`}
                 unit="%"
                 aria-label="حداقل درصد روشنایی افکت"
@@ -462,7 +469,7 @@ export default function FlasherStudioPanel({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-text-primary">حداکثر شدت نور (دیمر)</span>
+                <span className="font-semibold text-text-primary">حداکثر شدت نور</span>
                 <span
                   dir="ltr"
                   className="font-mono font-semibold tabular-nums text-text-secondary"
@@ -478,7 +485,7 @@ export default function FlasherStudioPanel({
                 step={5}
                 value={config.maxPercent}
                 onValueChange={(val) => updateFlasherConfig({ maxPercent: val })}
-                label="حداکثر درصد"
+                label="حداکثر"
                 format={(val) => `${val}%`}
                 unit="%"
                 aria-label="حداکثر درصد روشنایی افکت"
