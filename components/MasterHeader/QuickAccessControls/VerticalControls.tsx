@@ -273,7 +273,7 @@ export default function VerticalControls({
           isDisabled
             ? "cursor-not-allowed opacity-40 hover:bg-transparent hover:text-text-secondary"
             : isParentActive
-              ? "border-sidebar-border bg-sidebar-hover font-medium text-sidebar-text dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+              ? "border-sidebar-border bg-sidebar-hover font-medium text-sidebar-text dark:shadow-[inset_0_1px_0_var(--edge-highlight)]"
               : ""
         }`}
         aria-current={isParentActive && !hasChildren ? "page" : undefined}
@@ -346,7 +346,7 @@ export default function VerticalControls({
                           <m.div
                             layoutId={reduceMotion ? undefined : submenuLayoutId}
                             transition={reduceMotion ? { duration: 0 } : SPRING_LAYOUT}
-                            className="absolute inset-0 rounded-md border border-sidebar-border bg-sidebar-hover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                            className="absolute inset-0 rounded-md border border-sidebar-border bg-sidebar-hover dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)]"
                           />
                         )}
                         <SubIcon

@@ -37,6 +37,10 @@ Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` wit
   ۱٬۲۳۴٫۸ and is a bug.
 - Prose keeps a 46–54ch measure on the editorial surface and wraps with
   `text-wrap: pretty`; headings balance their own wrap.
+- Raised controls share one edge highlight: `--edge-highlight-soft`,
+  `--edge-highlight` and `--edge-highlight-strong` (6%/9%/15% white) are the
+  only three values, so a button, a dock item and a card edge read the same.
+  Never hand-roll an inset white shadow again.
 - Colour has two border jobs. `--border-color` is the hairline between
   surfaces (cards, dividers, panels) and stays quiet. `--input` is the resting
   boundary of a control (field, select, textarea, checkbox, segmented option)

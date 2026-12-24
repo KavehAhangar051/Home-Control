@@ -2016,7 +2016,7 @@ export default function BoardWorkflowEditor({
                             type="button"
                             data-testid={`board-rules-pick-${seg.id}`}
                             onClick={() => handleSelectSegment(seg.id)}
-                            className="flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-color bg-bg-main px-3.5 py-3 text-start transition-colors hover:border-accent3 hover:bg-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                            className="flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-color bg-bg-main px-3.5 py-3 text-start transition-colors hover:border-accent3 hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">
