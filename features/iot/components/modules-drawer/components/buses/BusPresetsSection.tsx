@@ -20,7 +20,7 @@ export default function BusPresetsSection({
     <Card className="p-fluid-md space-y-fluid-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
-          <h3 className="text-sm font-bold text-text-primary">قالب‌های آماده (بدون تغییر فریم‌ور)</h3>
+          <h3 className="heading-group">قالب‌های آماده (بدون تغییر فریم‌ور)</h3>
           <p className="text-xs leading-5 text-text-secondary">
             هر قالب تنها باس، کدها و قانون عمومی می‌سازد و پس از افزودن کاملاً قابل ویرایش است.
           </p>

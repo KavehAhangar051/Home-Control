@@ -168,7 +168,7 @@ export default function BusRulesSection({
   return (
     <Card className="p-fluid-md space-y-fluid-md">
       <div className="space-y-1">
-        <h3 className="flex items-center gap-1.5 text-sm font-bold text-text-primary">
+        <h3 className="heading-group flex items-center gap-1.5">
           <Radio className="size-4" aria-hidden="true" />
           3. قوانین ورودی و خروجی باس (چندشرطی AND/OR)
         </h3>
