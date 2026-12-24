@@ -82,7 +82,7 @@ export default function NativeUpdateCard({
         setError(
           releaseResult.reason instanceof Error
             ? releaseResult.reason.message
-            : "بررسی نسخهٔ بومی ناموفق بود.",
+            : "بررسی نسخهٔ اپ انجام نشد. دوباره تلاش کن.",
         );
         setStatus("error");
 
@@ -102,7 +102,7 @@ export default function NativeUpdateCard({
       const order = compareSemVer(currentVersion, latest.version);
 
       if (order === null) {
-        setError("نسخهٔ بومی نصب‌شده تشخیص داده نشد؛ مقایسهٔ نسخه‌ها ممکن نیست.");
+        setError("نسخهٔ فعلی اپ شناسایی نشد؛ نمی‌توانیم بررسی کنیم نسخهٔ جدیدتری هست یا نه.");
         setStatus("error");
 
         return;
@@ -116,7 +116,7 @@ export default function NativeUpdateCard({
 
       if (deviceResult.status !== "fulfilled") {
         setError(
-          "امکان تشخیص معماری پردازنده دستگاه وجود ندارد؛ برای جلوگیری از دانلود APK نامتناسب، دریافت متوقف شد.",
+          "معماری پردازندهٔ گوشی شناسایی نشد. برای اینکه فایل نامناسب دانلود نشود، بررسی متوقف شد.",
         );
         setStatus("error");
 
@@ -134,7 +134,7 @@ export default function NativeUpdateCard({
 
       if (!selectedRelease) {
         setError(
-          `برای معماری‌های این دستگاه (${supportedAbis.join(", ") || "نامشخص"}) فایل APK اختصاصی در این انتشار وجود ندارد. نسخه عمومی به‌صورت خودکار دانلود نمی‌شود.`,
+          `برای این گوشی (${supportedAbis.join("، ") || "نامشخص"}) در این نسخه فایل مناسب نیست. نسخهٔ عمومی خودکار دانلود نمی‌شود.`,
         );
         setStatus("error");
 
@@ -148,7 +148,7 @@ export default function NativeUpdateCard({
     void check().catch((cause: unknown) => {
       if (!mounted) return;
 
-      setError(cause instanceof Error ? cause.message : "بررسی نسخهٔ بومی ناموفق بود.");
+      setError(cause instanceof Error ? cause.message : "بررسی نسخهٔ اپ انجام نشد. دوباره تلاش کن.");
       setStatus("error");
     });
 
@@ -179,7 +179,9 @@ export default function NativeUpdateCard({
       await AndroidRuntimePermissions.openExternalUrl({ url: release.downloadUrl });
       setOpened(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "باز کردن دریافت APK ناموفق بود.");
+      setError(
+        cause instanceof Error ? cause.message : "باز کردن لینک دانلود انجام نشد. دوباره تلاش کن.",
+      );
     } finally {
       setIsOpening(false);
     }
@@ -208,7 +210,7 @@ export default function NativeUpdateCard({
             role="status"
             className="mt-2 wrap-anywhere rounded-md border border-warning/40 bg-warning-soft px-2 py-1.5 text-xs leading-5 text-warning"
           >
-            نسخهٔ بومی <bdi dir="ltr">{pendingVersion}</bdi> در انتظار انتشار است.
+            نسخهٔ <bdi dir="ltr">{pendingVersion}</bdi> هنوز منتشر نشده است.
           </p>
         )}
         {showDetails && (
@@ -220,7 +222,7 @@ export default function NativeUpdateCard({
           >
             <section className="min-w-0 space-y-2 pt-fluid-sm">
               <PlatformHeading as="h3" icon={Smartphone}>
-                نسخه بومی
+                نسخهٔ اپ
               </PlatformHeading>
               {error && <UpdateNotice tone="error">{error}</UpdateNotice>}
               {status === "available" && release && (
@@ -237,7 +239,7 @@ export default function NativeUpdateCard({
                   </p>
                   {isPlayStoreInstall ? (
                     <UpdateNotice tone="warning">
-                      برنامه را از همان فروشگاه Google Play به‌روز کن.
+                      برنامه را از همان Google Play به‌روز کن.
                     </UpdateNotice>
                   ) : canDownloadDirectly ? (
                     <>
@@ -251,15 +253,15 @@ export default function NativeUpdateCard({
                           icon={isOpening ? RefreshCw : Download}
                           className={isOpening ? "animate-spin" : undefined}
                         />
-                        {isOpening ? "در حال باز کردن…" : "دریافت فایل APK"}
+                        {isOpening ? "در حال باز کردن…" : "دریافت برنامه"}
                       </button>
                       {opened ? (
                         <UpdateNotice tone="success">
-                          پس از دریافت، فایل را از اعلان دانلودها باز کن. برنامهٔ قبلی را حذف نکن.
+                          فایل دانلود شد. از اعلان‌ها بازش کن. برنامهٔ قبلی را حذف نکن.
                         </UpdateNotice>
                       ) : (
                         <p className="text-xs leading-5 text-text-secondary">
-                          فایل را پس از دریافت، بدون حذف برنامه نصب کن.
+                          فایل را بدون حذف برنامهٔ قبلی نصب کن.
                         </p>
                       )}
                     </>
@@ -271,12 +273,12 @@ export default function NativeUpdateCard({
                       className={secondaryAction}
                     >
                       <PlatformIcon icon={Download} />
-                      دریافت از صفحهٔ انتشار
+                      دریافت از صفحهٔ نسخه‌ها
                     </a>
                   )}
                   <details className="group/notes text-xs text-text-secondary">
                     <summary className="flex min-h-11 w-full cursor-pointer list-none items-center justify-center gap-2 rounded-lg text-accent3 hover:bg-card-hover-bg focus-visible:outline-2 focus-visible:outline-accent3 sm:w-fit sm:px-2 [&::-webkit-details-marker]:hidden">
-                      تغییرات نسخه بومی
+                      تغییرات این نسخه
                       <PlatformIcon
                         icon={ChevronDown}
                         className="transition-transform group-open/notes:rotate-180"

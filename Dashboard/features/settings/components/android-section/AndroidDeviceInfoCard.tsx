@@ -49,17 +49,17 @@ export default function AndroidDeviceInfoCard() {
   const rows = device
     ? [
         {
-          label: "نسخه اندروید",
+          label: "نسخهٔ اندروید",
           value: `${device.androidVersion} (API ${device.androidApiLevel})`,
           Icon: Smartphone,
         },
         {
-          label: "سازنده و مدل",
+          label: "برند و مدل",
           value: [device.manufacturer, device.model].filter(Boolean).join(" ") || "نامشخص",
           Icon: Smartphone,
         },
         {
-          label: "معماری‌های پردازنده",
+          label: "معماری پردازنده",
           value: device.supportedAbis.join("، ") || "نامشخص",
           Icon: Cpu,
         },
@@ -75,7 +75,7 @@ export default function AndroidDeviceInfoCard() {
         ...(device.processAbi
           ? [
               {
-                label: "ABI اجرای برنامه",
+                label: "شناسهٔ معماری اجرا",
                 value: device.processAbi,
                 Icon: Cpu,
               },
@@ -84,7 +84,7 @@ export default function AndroidDeviceInfoCard() {
         ...(device.webViewVersion || device.webViewPackageName
           ? [
               {
-                label: "موتور WebView",
+                label: "موتور نمایش صفحات وب",
                 value: [device.webViewVersion, device.webViewPackageName]
                   .filter(Boolean)
                   .join(" · "),
@@ -93,7 +93,7 @@ export default function AndroidDeviceInfoCard() {
             ]
           : []),
         {
-          label: "هسته‌های منطقی پردازنده",
+          label: "تعداد هسته‌های پردازنده",
           value:
             logicalCpuCores > 0
               ? `${new Intl.NumberFormat("fa-IR").format(logicalCpuCores)} هسته`
@@ -101,13 +101,13 @@ export default function AndroidDeviceInfoCard() {
           Icon: Cpu,
         },
         {
-          label: "حافظه RAM",
+          label: "حافظه",
           value: `${formatMemory(device.availableMemoryBytes)} در دسترس از ${formatMemory(device.totalMemoryBytes)}`,
           Icon: HardDrive,
         },
         {
-          label: "حالت جلوه‌های بصری",
-          value: isLitePerformanceTier ? "کم‌مصرف" : "کامل",
+          label: "جلوه‌های بصری",
+          value: isLitePerformanceTier ? "ساده" : "کامل",
           Icon: Activity,
         },
       ]
@@ -116,14 +116,14 @@ export default function AndroidDeviceInfoCard() {
   return (
     <div className="min-w-0 space-y-3 border-t border-border-color pt-fluid-sm">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <h3 className="heading-item min-w-0 flex-1">مشخصات دستگاه</h3>
+        <h3 className="heading-item min-w-0 flex-1">مشخصات گوشی</h3>
         <Button
           size="icon"
           variant="outline"
           type="button"
           onClick={() => void refresh()}
           disabled={isLoading}
-          aria-label="به‌روزرسانی مشخصات دستگاه"
+          aria-label="خواندن دوبارهٔ مشخصات گوشی"
           className="size-11 shrink-0"
         >
           <PlatformIcon icon={RefreshCw} />
@@ -131,7 +131,7 @@ export default function AndroidDeviceInfoCard() {
       </div>
       {isLoading ? (
         <p className="text-xs text-text-muted">
-          <TextShimmer duration={1.8}>در حال دریافت مشخصات دستگاه…</TextShimmer>
+          <TextShimmer duration={1.8}>در حال خواندن مشخصات گوشی…</TextShimmer>
         </p>
       ) : device ? (
         <>
@@ -139,14 +139,14 @@ export default function AndroidDeviceInfoCard() {
           {device?.lowMemory || device?.lowRamDevice ? (
             <p className="text-xs leading-relaxed text-warning">
               {device?.lowMemory
-                ? "اندروید در حال حاضر وضعیت کمبود حافظه را گزارش می‌کند."
-                : "این دستگاه در گروه دستگاه‌های کم‌حافظه اندروید قرار دارد."}
+                ? "حافظهٔ گوشی کم است و اندروید همین حالا این را گزارش کرده است."
+                : "این گوشی جزو دستگاه‌های کم‌حافظه است."}
             </p>
           ) : null}
         </>
       ) : null}
       <p className="text-xs leading-relaxed text-text-muted">
-        این اطلاعات فقط روی دستگاه خوانده می‌شود و برای تشخیص سازگاری و عیب‌یابی نمایش داده می‌شود.
+        این اطلاعات فقط روی گوشی تو خوانده می‌شود و برای بررسی سازگاری و رفع مشکل است.
       </p>
     </div>
   );

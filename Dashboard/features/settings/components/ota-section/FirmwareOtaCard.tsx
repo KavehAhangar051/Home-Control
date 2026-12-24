@@ -51,14 +51,18 @@ export default function FirmwareOtaCard() {
     setError(null);
     setSuccess(null);
     setBusy(true);
-    setStage("در حال بررسی آخرین Release در گیت‌هاب...");
+    setStage("در حال بررسی آخرین نسخه در گیت‌هاب…");
 
     try {
       const info = await fetchLatestFirmwareRelease(targetEnv);
       setRelease(info);
       setStage(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "خطا در دریافت اطلاعات از گیت‌هاب.");
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "دریافت اطلاعات از گیت‌هاب انجام نشد. دوباره تلاش کن.",
+      );
       setStage(null);
     } finally {
       setBusy(false);
@@ -78,7 +82,7 @@ export default function FirmwareOtaCard() {
         const computedSha = await computeSha256Hex(bytes);
 
         if (expectedSha256Hex && computedSha !== expectedSha256Hex.trim().toLowerCase()) {
-          throw new Error("هش SHA-256 فایل دانلودشده با manifest مطابقت ندارد.");
+          throw new Error("فایل دانلودشده کامل یا سالم نیست. دوباره دانلود کن.");
         }
 
         await streamFirmwareOverLocalWs({
@@ -92,10 +96,16 @@ export default function FirmwareOtaCard() {
           },
         });
 
-        setSuccess(`فریمور «${label}» تأیید و روی اسلات غیرفعال ثبت شد. برد تا لحظاتی دیگر ریستارت می‌شود.`);
+        setSuccess(
+          `فریمور «${label}» فرستاده شد و آمادهٔ استفاده است. برد تا چند لحظه دیگر راه‌اندازی می‌شود.`,
+        );
         setStage(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "آپدیت محلی میکرو ناموفق بود.");
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "فرستادن فریمور به برد انجام نشد. دوباره تلاش کن.",
+        );
         setStage(null);
       } finally {
         abortRef.current = null;
@@ -110,19 +120,19 @@ export default function FirmwareOtaCard() {
 
     setBusy(true);
     setError(null);
-    setStage("در حال دریافت فایل فریمور از گیت‌هاب...");
+    setStage("در حال دانلود فریمور…");
 
     try {
       const res = await fetch(release.downloadUrl);
 
       if (!res.ok) {
-        throw new Error(`دانلود فایل فریمور ناموفق بود (HTTP ${res.status}).`);
+        throw new Error("دانلود فایل فریمور انجام نشد. اینترنت را بررسی کن و دوباره تلاش کن.");
       }
 
       const buf = new Uint8Array(await res.arrayBuffer());
       await runStream(buf, release.sha256, release.tagName);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "دانلود فریمور ناموفق بود.");
+      setError(cause instanceof Error ? cause.message : "دانلود فریمور انجام نشد. دوباره تلاش کن.");
       setStage(null);
       setBusy(false);
     }
@@ -147,10 +157,11 @@ export default function FirmwareOtaCard() {
         <div className="space-y-1">
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-text-primary">
             <Cpu className="size-4" aria-hidden="true" />
-            بروزرسانی محلی فریمور میکروکنترلر (Local WebSocket OTA)
+            به‌روزرسانی فریمور برد
           </h3>
           <p className="text-xs leading-5 text-text-secondary">
-            بدون نیاز به HTTP/HTTPS داخل میکرو: فایل از گیت‌هاب روی دستگاه شما دانلود و در تکه‌های ۲ کیلوبایتی به اسلات غیرفعال ارسال می‌شود. حافظه NVS کاملاً دست‌نخورده می‌ماند.
+            فایل جدید از گیت‌هاب روی گوشی دانلود می‌شود و از طریق شبکهٔ خانه به برد می‌رسد. تنظیمات
+            ذخیره‌شدهٔ برد پاک نمی‌شود.
           </p>
         </div>
       </div>
@@ -158,7 +169,7 @@ export default function FirmwareOtaCard() {
       <div className="grid grid-cols-1 gap-fluid-sm @xl/workspace:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor={`${formId}-env`} className="text-xs font-semibold">
-            نوع برد / محیط بیلد
+            نوع برد
           </Label>
           <Select
             id={`${formId}-env`}
@@ -176,7 +187,7 @@ export default function FirmwareOtaCard() {
 
         <div className="space-y-1">
           <Label htmlFor={`${formId}-ws`} className="text-xs font-semibold">
-            آدرس WebSocket محلی میکرو (پورت ۸۱)
+            نشانی برد در شبکهٔ محلی
           </Label>
           <Input
             id={`${formId}-ws`}
@@ -193,14 +204,17 @@ export default function FirmwareOtaCard() {
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 p-3 text-xs">
           <div className="space-y-0.5">
             <div className="font-semibold text-text-primary">
-              نسخه یافت‌شده: <span dir="ltr" className="font-mono">{release.tagName}</span>
+              نسخهٔ موجود:{" "}
+              <span dir="ltr" className="font-mono">
+                {release.tagName}
+              </span>
             </div>
             <div dir="ltr" className="font-mono text-[11px] text-text-secondary">
               {release.env} | {Math.round(release.size / 1024)} KB
             </div>
           </div>
           <Button type="button" size="sm" disabled={busy} onClick={handleInstallRelease}>
-            نصب روی میکرو (محلی)
+            نصب روی برد
           </Button>
         </div>
       )}
@@ -228,11 +242,7 @@ export default function FirmwareOtaCard() {
         </Alert>
       )}
 
-      {success && (
-        <Alert className="text-xs leading-6">
-          {success}
-        </Alert>
-      )}
+      {success && <Alert className="text-xs leading-6">{success}</Alert>}
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {busy && abortRef.current && (
@@ -242,13 +252,13 @@ export default function FirmwareOtaCard() {
             size="sm"
             onClick={() => abortRef.current?.abort()}
           >
-            لغو آپدیت
+            لغو نصب
           </Button>
         )}
 
         <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent">
           <Upload className="size-3.5" aria-hidden="true" />
-          انتخاب فایل .bin محلی
+          انتخاب فایل فریمور
           <input
             type="file"
             accept=".bin"
@@ -259,7 +269,7 @@ export default function FirmwareOtaCard() {
         </label>
 
         <Button type="button" size="sm" disabled={busy} onClick={handleCheckGitHub}>
-          بررسی نسخه فریمور از گیت‌هاب
+          بررسی نسخهٔ جدید فریمور
         </Button>
       </div>
     </Card>

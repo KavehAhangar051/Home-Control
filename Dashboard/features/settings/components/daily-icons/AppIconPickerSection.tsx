@@ -48,10 +48,7 @@ export default function AppIconPickerSection() {
       .catch((error) => {
         if (!cancelled) {
           console.warn("[AppIcon] Native launcher icon support is unavailable.", error);
-          showToast(
-            "این نسخهٔ برنامه از تغییر آیکون پشتیبانی نمی‌کند؛ آن را به‌روزرسانی کن.",
-            "error",
-          );
+          showToast("این نسخه از تغییر آیکون پشتیبانی نمی‌کند. برنامه را به‌روز کن.", "error");
         }
       })
       .finally(() => {
@@ -75,12 +72,12 @@ export default function AppIconPickerSection() {
       await setNativeAppIcon(iconId);
       setSelectedIcon(iconId);
       showToast(
-        "آیکون برنامه تغییر کرد؛ برای مشاهدهٔ آن، برنامه را ببند و صفحهٔ اصلی گوشی را باز کن.",
+        "آیکون برنامه عوض شد. برای دیدنش، برنامه را ببند و صفحهٔ اصلی گوشی را باز کن.",
         "success",
       );
     } catch (error) {
       console.warn("[AppIcon] Could not change the launcher icon.", error);
-      showToast("تغییر آیکون برنامه انجام نشد؛ دوباره تلاش کن.", "error");
+      showToast("آیکون برنامه عوض نشد. دوباره تلاش کن.", "error");
     } finally {
       setUpdatingIcon(null);
     }
@@ -97,7 +94,7 @@ export default function AppIconPickerSection() {
       ) : !isAndroid ? (
         <div className="flex items-center gap-2 text-xs leading-5 text-text-muted">
           <PlatformIcon icon={Layers} />
-          تغییر آیکون در نسخهٔ نصب‌شدهٔ Android در دسترس است.
+          تغییر آیکون فقط در اپ اندروید ممکن است.
         </div>
       ) : !pluginAvailable ? (
         <div className="flex items-center gap-2 text-xs leading-5 text-text-muted">

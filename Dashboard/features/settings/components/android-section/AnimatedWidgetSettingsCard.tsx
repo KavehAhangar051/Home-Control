@@ -77,16 +77,11 @@ export default function AnimatedWidgetSettingsCard() {
     try {
       await setAnimatedIconWidgetEnabled(targetProfileId, nextEnabled);
       triggerHaptic(nextEnabled ? "toggleOn" : "toggleOff");
-      showToast(
-        nextEnabled
-          ? "ویجت متحرک صفحه اصلی اندروید فعال شد."
-          : "ویجت متحرک صفحه اصلی اندروید غیرفعال شد.",
-        "success",
-      );
+      showToast(nextEnabled ? "ویجت متحرک روشن شد." : "ویجت متحرک خاموش شد.", "success");
     } catch (error) {
       setAnimatedHomeWidgetEnabled(targetProfileId, !nextEnabled);
       showToast(
-        error instanceof Error ? error.message : "تغییر وضعیت ویجت متحرک ناموفق بود.",
+        error instanceof Error ? error.message : "تغییر وضعیت ویجت انجام نشد. دوباره تلاش کن.",
         "error",
       );
     } finally {
@@ -97,14 +92,14 @@ export default function AnimatedWidgetSettingsCard() {
   return (
     <section className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md" dir="rtl">
       <PlatformHeading as="h3" icon={House}>
-        ویجت صفحه اصلی
+        ویجت صفحهٔ اصلی
       </PlatformHeading>
 
       {supported === null ? (
-        <p className="text-xs text-text-muted">در حال بررسی پشتیبانی ویجت…</p>
+        <p className="text-xs text-text-muted">در حال بررسی ویجت…</p>
       ) : !supported ? (
         <p className="text-xs leading-5 text-text-muted">
-          برای استفاده از ویجت متحرک، نسخهٔ جدید برنامه را نصب کن.
+          این نسخه ویجت متحرک ندارد. نسخهٔ جدید برنامه را نصب کن.
         </p>
       ) : (
         <Toggle
@@ -112,7 +107,7 @@ export default function AnimatedWidgetSettingsCard() {
           pressed={animatedWidgetEnabled}
           disabled={updating}
           onPressedChange={() => void handleToggle()}
-          aria-label="همگام‌سازی ویجت متحرک"
+          aria-label="تغییر آیکون ویجت همراه برنامه"
           className={`switch-toggle flex h-auto min-h-16 w-full min-w-0 items-center justify-between gap-3 rounded-xl border p-3 text-start whitespace-normal transition-[background-color,border-color] duration-150 ${
             animatedWidgetEnabled
               ? "border-accent3/60 bg-accent3-transparent"
@@ -121,12 +116,12 @@ export default function AnimatedWidgetSettingsCard() {
         >
           <div className="min-w-0 flex-1 space-y-0.5 text-start">
             <span className="block break-words text-xs font-semibold text-text-primary">
-              همگام‌سازی ویجت متحرک
+              تغییر آیکون ویجت همراه برنامه
             </span>
             <span className="block break-words text-xs leading-5 text-text-secondary">
               {animatedWidgetEnabled
-                ? "روشن · ویجت با آیکون برنامه هماهنگ می‌شود"
-                : "خاموش · ظاهر ویجت تغییر نمی‌کند"}
+                ? "آیکون ویجت همراه آیکون برنامه عوض می‌شود."
+                : "آیکون ویجت ثابت می‌ماند."}
             </span>
           </div>
           <GrainToggleEffect

@@ -28,12 +28,12 @@ export default function AndroidPlatformSection() {
       dir="rtl"
     >
       <PlatformHeading as="h2" id="android-settings-heading" icon={Smartphone}>
-        اپلیکیشن اندروید
+        اپ اندروید
       </PlatformHeading>
 
       {!isAndroidNative ? (
         <p className="rounded-xl border border-border-color bg-card-bg-solid p-3 text-xs leading-6 text-text-secondary">
-          این تنظیمات فقط هنگام اجرا از داخل اپلیکیشن نصب‌شده اندروید فعال هستند.
+          این بخش فقط در اپ اندروید کار می‌کند. الان در مرورگر هستی.
         </p>
       ) : (
         <>
@@ -41,7 +41,7 @@ export default function AndroidPlatformSection() {
           <AppIconPickerSection />
           <AnimatedWidgetSettingsCard />
           <p className="rounded-xl border border-border-color bg-card-bg-solid p-3 text-xs leading-6 text-text-secondary">
-            تنظیمات و تست زندهٔ دستورات صوتی آفلاین به تب «دستورات صوتی» منتقل شده است.
+            فرمان‌های صوتی حالا در تب «دستورات صوتی» هستند.
           </p>
           <div className="min-w-0 space-y-fluid-sm border-t border-border-color pt-fluid-md">
             <PermissionsStatusCard />

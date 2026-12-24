@@ -32,13 +32,13 @@ export default function VersionSummary({
       className="grid min-w-0 grid-cols-1 gap-2 rounded-xl bg-bg-main/70 px-3 py-2 text-start text-xs text-text-secondary min-[360px]:grid-cols-2"
     >
       <div className="min-w-0 space-y-1">
-        <dt>داشبورد فعال</dt>
+        <dt>نسخهٔ داشبورد</dt>
         <dd>
           <VersionValue value={dashboard} />
         </dd>
       </div>
       <div className="min-w-0 space-y-1 border-t border-border-color pt-2 min-[360px]:border-s min-[360px]:border-t-0 min-[360px]:ps-3 min-[360px]:pt-0">
-        <dt>نسخه بومی</dt>
+        <dt>نسخهٔ اپ</dt>
         <dd className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <VersionValue value={native} />
           {nativeStatus}
