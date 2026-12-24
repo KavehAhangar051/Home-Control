@@ -57,6 +57,7 @@ import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import {
   createRetryablePreloader,
+  preloadVoiceQuickButton,
   preloadWorkspaceSection,
   preloadWorkspaceSectionView,
   scheduleFrequentWorkspacePrefetch,
@@ -226,6 +227,13 @@ function MobileDockNav() {
   );
 
   const activeSettingsTab = resolveSettingsTabId(rawSettingsTab, isAndroidNative);
+
+  useEffect(() => {
+    if (isAndroidNative && canUseVoice) {
+      preloadVoiceQuickButton();
+    }
+  }, [isAndroidNative, canUseVoice]);
+
   const [openPanel, setOpenPanel] = useState<MobileDockTabId | null>(null);
   const [recentMacroId, setRecentMacroId] = useState<string | null>(null);
   const dockRootRef = useRef<HTMLElement>(null);
