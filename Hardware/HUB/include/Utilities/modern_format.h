@@ -7,10 +7,24 @@
 #define FMT_HEADER_ONLY 1
 #endif
 
+// Arduino-ESP32 defines the PROGMEM macro F(x), which collides with fmt 9.1.0's
+// `template <typename F> normalize(...)` and its `F(1)` expression in format.h.
+// Temporarily hide F while parsing {fmt} headers, then restore it for firmware code.
+#ifdef F
+#pragma push_macro("F")
+#undef F
+#define ACHAEMENID_FMT_F_MACRO_SAVED 1
+#endif
+
 #include <fmt/compile.h>
 #include <fmt/core.h>
 #include <fmt/format.h>
 #include <fmt/printf.h>
+
+#ifdef ACHAEMENID_FMT_F_MACRO_SAVED
+#pragma pop_macro("F")
+#undef ACHAEMENID_FMT_F_MACRO_SAVED
+#endif
 
 #include <cstddef>
 #include <cstdio>
