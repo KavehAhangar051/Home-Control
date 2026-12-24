@@ -355,10 +355,10 @@ export function BoardWorkflowCanvas({
       const isNarrowCanvas = rect.width < 480;
       const minZoom = multiSegmentMode
         ? isNarrowCanvas
-          ? 0.3
+          ? 0.35
           : 0.16
         : isNarrowCanvas
-          ? 0.55
+          ? 0.75
           : 0.38;
       const fitZoom = Math.max(
         minZoom,
@@ -419,11 +419,31 @@ export function BoardWorkflowCanvas({
       return leftPx < 0 || rightPx > rect.width || bottomPx > rect.height;
     });
 
-    if (hasOutOfBoundsNode) {
-      const fitted = computeFittedViewport(rect);
-      syncViewportToDom(fitted);
-      setViewport(fitted);
-    }
+    if (!hasOutOfBoundsNode) return;
+
+    const fitted = computeFittedViewport(rect);
+    // The fit floor keeps node text readable on phones, so a wide graph cannot always
+    // shrink to fit. In that case centre the node that was just added instead of
+    // leaving it somewhere off-screen.
+    const newestNode = flowGraph.nodes[flowGraph.nodes.length - 1];
+    const newestVisible =
+      newestNode &&
+      fitted.x + newestNode.x * fitted.zoom >= 0 &&
+      fitted.y + newestNode.y * fitted.zoom >= 0 &&
+      fitted.x + (newestNode.x + newestNode.width) * fitted.zoom <= rect.width &&
+      fitted.y + (newestNode.y + newestNode.height) * fitted.zoom <= rect.height;
+
+    const next =
+      newestNode && !newestVisible
+        ? {
+            x: Math.round(rect.width / 2 - (newestNode.x + newestNode.width / 2) * fitted.zoom),
+            y: Math.round(rect.height / 2 - (newestNode.y + newestNode.height / 2) * fitted.zoom),
+            zoom: fitted.zoom,
+          }
+        : fitted;
+
+    syncViewportToDom(next);
+    setViewport(next);
   }, [computeFittedViewport, flowGraph.nodes, syncViewportToDom]);
 
   const isWiring = Boolean(wireDraft);
@@ -755,7 +775,7 @@ export function BoardWorkflowCanvas({
       className={
         footerSlot
           ? "pointer-events-auto flex max-w-full items-center justify-center"
-          : "pointer-events-none absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 flex items-center justify-center px-2 md:bottom-2.5"
+          : "pointer-events-none absolute inset-x-0 bottom-[var(--workspace-dock-clearance)] z-30 flex items-center justify-center px-2 md:bottom-2.5"
       }
     >
       <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-border-color bg-card-bg-solid/95 px-2 py-1 text-xs shadow-lg">
@@ -834,7 +854,7 @@ export function BoardWorkflowCanvas({
       {/* Quick-add strip: one row on wide panels, horizontally scrollable on phones */}
       <div className="shrink-0 border-b border-border-color bg-card-bg/85 px-2 py-1.5 @min-[460px]/canvas:px-3">
         <div className="flex flex-col gap-1.5 @min-[680px]/canvas:flex-row @min-[680px]/canvas:items-center @min-[680px]/canvas:justify-between @min-[680px]/canvas:gap-2">
-          <div className="flex min-w-0 items-center gap-1.5 @min-[460px]/canvas:gap-2">
+          <div className="hidden min-w-0 items-center gap-1.5 @min-[420px]/canvas:flex @min-[460px]/canvas:gap-2">
             <span
               dir="ltr"
               className="shrink-0 rounded-md border border-border-color bg-bg-main px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-accent3"
@@ -860,6 +880,13 @@ export function BoardWorkflowCanvas({
             onPointerDown={STOP_POINTER_DOWN}
             className="custom-scrollbar -mx-1 flex min-w-0 items-center gap-1 overflow-x-auto px-1 pb-0.5 @min-[680px]/canvas:mx-0 @min-[680px]/canvas:overflow-visible @min-[680px]/canvas:px-0 @min-[680px]/canvas:pb-0"
           >
+            {/* On the narrowest panels the input identity folds into this scroll row. */}
+            <span
+              dir="ltr"
+              className="inline-flex shrink-0 items-center rounded-md border border-border-color bg-bg-main px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-accent3 @min-[420px]/canvas:hidden"
+            >
+              {isAnalog ? "AI" : "DI"} · GPIO {segment.pin}
+            </span>
             {isAnalog ? (
               <button
                 type="button"
@@ -1131,7 +1158,7 @@ export function BoardWorkflowCanvas({
         onDragOver={handleCanvasDragOver}
         onDragLeave={() => setIsCanvasDragOver(false)}
         onDrop={handleCanvasDrop}
-        className={`min-h-[320px] select-none transition-colors @min-[680px]/canvas:min-h-[380px] ${
+        className={`min-h-0 select-none transition-colors ${
           isPanning ? "cursor-grabbing" : "cursor-default"
         } ${isCanvasDragOver ? "ring-2 ring-inset ring-accent3/50" : ""}`}
       >
@@ -1920,14 +1947,14 @@ export function BoardWorkflowCanvas({
           <div
             dir="rtl"
             data-block-interactive="true"
-            className="pointer-events-none absolute inset-x-4 bottom-[calc(7.75rem+env(safe-area-inset-bottom,0px))] z-20 flex justify-center md:bottom-12"
+            className="pointer-events-none absolute inset-x-4 bottom-[calc(var(--workspace-dock-clearance)+3.5rem)] z-20 flex justify-center md:bottom-12"
           >
             <div className="pointer-events-auto max-w-md rounded-2xl border border-dashed border-border-color bg-card-bg-solid/95 px-5 py-3.5 text-center shadow-sm">
-              <p className="text-xs font-bold text-text-primary">مدار مرحله‌به‌مرحله آماده سیم‌کشی</p>
+              <p className="text-xs font-bold text-text-primary">این ورودی هنوز شرطی ندارد</p>
               <p className="mt-1 text-[11px] leading-5 text-text-muted">
                 {isAnalog
-                  ? "از مراحل کنار صفحه یا نوار بالا، گره «بازه آستانه»، «تایمر» و «سگمنت خروجی» را روی بوم بیاورید و خروجی پایه را به آن‌ها وصل کنید."
-                  : "خروجی «فعال (HIGH)» یا «غیرفعال (LOW)» گره ورودی را به «حالت محرک»، «تایمر» یا «سگمنت خروجی» سیم‌کشی کنید."}
+                  ? "از نوار بالا گره «بازه آستانه» را اضافه کنید، بعد تایمر و سگمنت خروجی را به آن وصل کنید."
+                  : "از نوار بالا «حالت محرک» یا «تایمر» را اضافه کنید و خروجی گره ورودی را به آن وصل کنید."}
               </p>
             </div>
           </div>

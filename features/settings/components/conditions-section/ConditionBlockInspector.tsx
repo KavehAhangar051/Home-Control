@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, m } from "motion/react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
@@ -748,7 +748,7 @@ export function ConditionBlockInspector({
                 </Select>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 min-[380px]:grid-cols-3">
                 <div className="space-y-1">
                   <Label htmlFor={`${baseId}-pmin`} className="text-[11px] text-text-secondary">
                     شروع خروجی
@@ -1238,6 +1238,13 @@ export function ConditionBlockInspector({
     ? (["ورودی", "بازه", "تایمر/شرط", "خروجی"] as const)
     : (["ورودی", "حالت", "تایمر/شرط", "خروجی"] as const);
 
+  const asideRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!isOpen || embedded) return;
+    const timer = window.setTimeout(() => asideRef.current?.focus(), 0);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, embedded]);
+
   const inspectorInner = (
     <>
       <div className="shrink-0 space-y-2 border-b border-border-color px-3 py-2.5">
@@ -1324,7 +1331,7 @@ export function ConditionBlockInspector({
         className={`flex shrink-0 flex-wrap items-center gap-2 border-t border-border-color bg-bg-main/70 p-2.5 ${
           embedded || sheetMode
             ? "pb-[max(0.625rem,env(safe-area-inset-bottom,0px))]"
-            : "pb-[max(5rem,calc(env(safe-area-inset-bottom,0px)+4.5rem))] md:pb-2.5"
+            : "pb-[var(--workspace-dock-clearance)] md:pb-2.5"
         }`}
       >
         <Button
@@ -1374,7 +1381,11 @@ export function ConditionBlockInspector({
       {isOpen && (
         <m.aside
           key="conditions-inspector-drawer"
+          ref={asideRef}
+          tabIndex={-1}
           dir="rtl"
+          role="dialog"
+          aria-modal="true"
           aria-label="بازرس تنظیمات گره"
           initial={
             shouldAnimateMotion
@@ -1406,8 +1417,9 @@ export function ConditionBlockInspector({
           onContextMenu={(e) => e.stopPropagation()}
           className={
             sheetMode
-              ? "absolute inset-x-0 bottom-0 z-30 flex max-h-[min(86dvh,44rem)] w-full flex-col rounded-t-2xl border-t border-border-color bg-card-bg-solid shadow-2xl"
-              : "absolute inset-y-0 right-0 z-30 flex max-h-[100dvh] w-[min(20rem,92vw)] flex-col border-l border-border-color bg-card-bg-solid shadow-xl"
+              ? // Floating sheet: clears the mobile dock and never outgrows the canvas area.
+                "absolute inset-x-0 bottom-[var(--workspace-dock-clearance)] z-30 flex max-h-[86%] w-full flex-col rounded-2xl border border-border-color bg-card-bg-solid shadow-2xl outline-none md:bottom-0"
+              : "absolute inset-y-0 right-0 z-30 flex max-h-[100dvh] w-[min(20rem,92vw)] flex-col border-l border-border-color bg-card-bg-solid shadow-xl outline-none"
           }
         >
           {sheetMode && (

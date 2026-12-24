@@ -134,6 +134,28 @@ export function ConditionNetworkMatrix({
     [visibleEdges],
   );
 
+  // Narrow layouts cannot draw the wires, so each input lists its outputs as chips.
+  const outputsByInput = useMemo(() => {
+    const outputByKey = new Map(matrix.outputs.map((output) => [output.key, output]));
+    const byInput = new Map<string, Array<{ key: string; title: string }>>();
+
+    for (const edge of matrix.edges) {
+      const output = outputByKey.get(edge.targetKey);
+
+      if (!output) continue;
+
+      const list = byInput.get(edge.inputSegmentId) ?? [];
+
+      if (!list.some((entry) => entry.key === output.key)) {
+        list.push({ key: output.key, title: output.title });
+      }
+
+      byInput.set(edge.inputSegmentId, list);
+    }
+
+    return byInput;
+  }, [matrix]);
+
   return (
     <div className="@container/matrix space-y-3 rounded-xl border border-border-color bg-card-bg-solid p-3 @min-[680px]/matrix:p-4">
       <div className="flex flex-col gap-2 border-b border-border-color pb-3 @min-[680px]/matrix:flex-row @min-[680px]/matrix:items-center @min-[680px]/matrix:justify-between">
@@ -143,7 +165,7 @@ export function ConditionNetworkMatrix({
             <h3 className="heading-group text-balance text-text-primary">نقشهٔ سراسری اتصال‌ها</h3>
           </div>
           <p className="text-xs leading-relaxed text-pretty text-text-secondary">
-            روی یک ورودی یا خروجی بزنید تا فقط سیم‌های همان مسیر بمانند. برای ویرایش، «مدار» را باز
+            روی یک ورودی یا خروجی بزنید تا فقط مسیرهای همان ورودی بمانند. برای ویرایش، «مدار» را باز
             کنید.
           </p>
         </div>
@@ -245,65 +267,89 @@ export function ConditionNetworkMatrix({
                 const isDimmed =
                   Boolean(focusedInputId || focusedOutputKey) && !isFocused && !hasEdge;
                 const isDirty = dirtySegmentIds.has(seg.id);
+                const linkedOutputs = outputsByInput.get(seg.id) ?? [];
 
                 return (
                   <div
                     key={seg.id}
-                    className={`flex min-h-12 items-center justify-between gap-2 rounded-xl border bg-bg-primary/65 p-2 transition-opacity @min-[680px]/matrix:min-h-0 ${
+                    className={`flex min-h-12 flex-col gap-1.5 rounded-xl border bg-bg-primary/65 p-2 transition-opacity @min-[680px]/matrix:min-h-0 @min-[680px]/matrix:gap-0 ${
                       isFocused ? "border-accent3 ring-1 ring-accent3/40" : "border-border-color/70"
                     } ${isDimmed ? "opacity-45" : "opacity-100"}`}
                   >
-                    <button
-                      ref={(el) => {
-                        if (el) inputRefs.current.set(seg.id, el);
-                        else inputRefs.current.delete(seg.id);
-                      }}
-                      type="button"
-                      onClick={() => setFocusedInputId((prev) => (prev === seg.id ? null : seg.id))}
-                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-start"
-                    >
-                      <span
-                        className={`grid size-7 shrink-0 place-items-center rounded-lg ${
-                          isAnalogInputSegment(seg)
-                            ? "bg-warning/15 text-warning"
-                            : "bg-accent3/15 text-accent3"
-                        }`}
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        ref={(el) => {
+                          if (el) inputRefs.current.set(seg.id, el);
+                          else inputRefs.current.delete(seg.id);
+                        }}
+                        type="button"
+                        onClick={() =>
+                          setFocusedInputId((prev) => (prev === seg.id ? null : seg.id))
+                        }
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-start"
                       >
-                        <IconComp className="size-3.5" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-xs font-bold text-text-primary">
-                            {seg.title}
-                          </span>
-                          {isDirty && (
-                            <span
-                              className="size-1.5 shrink-0 rounded-full bg-warning"
-                              title="ویرایش‌شده"
-                            />
-                          )}
+                        <span
+                          className={`grid size-7 shrink-0 place-items-center rounded-lg ${
+                            isAnalogInputSegment(seg)
+                              ? "bg-warning/15 text-warning"
+                              : "bg-accent3/15 text-accent3"
+                          }`}
+                        >
+                          <IconComp className="size-3.5" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-xs font-bold text-text-primary">
+                              {seg.title}
+                            </span>
+                            {isDirty && (
+                              <span
+                                className="size-1.5 shrink-0 rounded-full bg-warning"
+                                title="ویرایش‌شده"
+                              />
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[11px] text-text-muted">
+                            <span dir="ltr" className="font-mono tabular-nums">
+                              GPIO {seg.pin}
+                            </span>
+                            <span>·</span>
+                            <span>
+                              {summary.hasRules ? `${summary.totalOutputs} اتصال` : "بدون شرط"}
+                            </span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5 text-[11px] text-text-muted">
-                          <span dir="ltr" className="font-mono tabular-nums">
-                            GPIO {seg.pin}
-                          </span>
-                          <span>·</span>
-                          <span>
-                            {summary.hasRules ? `${summary.totalOutputs} اتصال` : "بدون شرط"}
-                          </span>
-                        </div>
-                      </div>
-                    </button>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => onOpenInputCircuit(seg.id)}
-                      title={`باز کردن مدار ${seg.title}`}
-                      className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg-solid px-2 text-[11px] font-semibold text-accent3 hover:border-accent3 hover:bg-accent3 hover:text-accent3-foreground @min-[680px]/matrix:min-h-8 @min-[680px]/matrix:py-1"
-                    >
-                      <span>مدار</span>
-                      <ArrowRight className="size-3 rotate-180" aria-hidden="true" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenInputCircuit(seg.id)}
+                        title={`باز کردن مدار ${seg.title}`}
+                        className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg-solid px-2 text-[11px] font-semibold text-accent3 hover:border-accent3 hover:bg-accent3 hover:text-accent3-foreground @min-[680px]/matrix:min-h-8 @min-[680px]/matrix:py-1"
+                      >
+                        <span>مدار</span>
+                        <ArrowRight className="size-3 rotate-180" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    {linkedOutputs.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1 ps-9 @min-[680px]/matrix:hidden">
+                        <span className="text-[10px] font-semibold text-text-muted">به:</span>
+                        {linkedOutputs.slice(0, 3).map((output) => (
+                          <span
+                            key={output.key}
+                            className="max-w-32 truncate rounded-md border border-accent3/30 bg-accent3/10 px-1.5 py-0.5 text-[10px] font-semibold text-accent3"
+                          >
+                            {output.title}
+                          </span>
+                        ))}
+                        {linkedOutputs.length > 3 && (
+                          <span className="text-[10px] font-semibold text-text-muted">
+                            +{linkedOutputs.length - 3}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}

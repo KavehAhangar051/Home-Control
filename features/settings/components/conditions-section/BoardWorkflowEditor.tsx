@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Effect } from "@/components/animate-ui/primitives/effects";
 import { ResizableSidebar } from "@/components/microinteractions";
 import { Button } from "@/components/ui/button";
@@ -282,7 +289,7 @@ export default function BoardWorkflowEditor({
   const effectivePanelWidth = panelWidth > 0 ? panelWidth : viewportDesktop ? 900 : 375;
   const isDesktop = effectivePanelWidth >= 760;
   // Side-by-side inspector only when enough canvas stays editable next to it.
-  const isWideInspector = effectivePanelWidth >= 1180;
+  const isWideInspector = effectivePanelWidth >= 1100;
 
   const [viewMode, setViewMode] = useState<ConditionStudioViewMode>("circuit");
   const [localRules, setLocalRules] = useState<Record<string, SegmentRule>>(() => {
@@ -1296,13 +1303,37 @@ export default function BoardWorkflowEditor({
     setIsInspectorOpen(false);
   }, []);
 
+  const viewTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const handleViewTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const tabIds = viewTabs.map((tab) => tab.id);
+    const currentIndex = tabIds.indexOf(viewMode);
+
+    if (currentIndex < 0) return;
+
+    let nextIndex: number | null = null;
+
+    // RTL: the left arrow walks forward through the visual order.
+    if (event.key === "ArrowLeft") nextIndex = (currentIndex + 1) % tabIds.length;
+    else if (event.key === "ArrowRight") {
+      nextIndex = (currentIndex - 1 + tabIds.length) % tabIds.length;
+    } else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = tabIds.length - 1;
+
+    if (nextIndex === null) return;
+
+    event.preventDefault();
+    setViewMode(tabIds[nextIndex]);
+    viewTabRefs.current[nextIndex]?.focus();
+  };
+
   const viewTabs: Array<{
     id: ConditionStudioViewMode;
     label: string;
     icon: typeof Workflow;
   }> = [
     { id: "circuit", label: "مدار گره‌محور", icon: Workflow },
-    { id: "matrix", label: "نقشهٔ ۲۰×N", icon: Network },
+    { id: "matrix", label: "نقشهٔ اتصال‌ها", icon: Network },
     { id: "shared", label: "بوم مشترک", icon: Layers },
   ];
 
@@ -1568,30 +1599,21 @@ export default function BoardWorkflowEditor({
         onPointerDown={(e) => e.stopPropagation()}
         className="relative z-40 w-full shrink-0 border-b border-border-color bg-card-bg-solid"
       >
-        <div className="flex flex-col gap-1.5 px-2 py-2 @min-[680px]/board-rules:flex-row @min-[680px]/board-rules:items-center @min-[680px]/board-rules:justify-between @min-[680px]/board-rules:gap-2 @min-[680px]/board-rules:px-3 @min-[680px]/board-rules:py-1.5">
+        <div className="flex flex-col gap-1.5 px-2 py-2 @min-[760px]/board-rules:flex-row @min-[760px]/board-rules:items-center @min-[760px]/board-rules:justify-between @min-[760px]/board-rules:gap-2 @min-[760px]/board-rules:px-3 @min-[760px]/board-rules:py-1.5">
           {/* Current input + pending edits */}
           <div className="flex min-w-0 items-center gap-1.5">
             {inputSegments.length > 0 && (
-              <div className="flex min-w-0 flex-1 items-center gap-1 @min-[680px]/board-rules:flex-none">
+              <div className="flex min-w-0 flex-1 items-center gap-1 @min-[760px]/board-rules:flex-none">
                 <Select
                   size="md"
                   aria-label="انتخاب ورودی برای شرط‌گذاری"
                   value={activeSegment?.id ?? ""}
                   onChange={(event) => handleSelectSegment(event.target.value)}
-                  wrapperClassName="min-w-0 flex-1 @min-[680px]/board-rules:w-[clamp(9rem,20vw,13rem)] @min-[680px]/board-rules:flex-none"
+                  wrapperClassName="min-w-0 flex-1 @min-[760px]/board-rules:w-[clamp(9rem,20vw,13rem)] @min-[760px]/board-rules:flex-none"
                   className="font-bold"
                 >
-                  {!activeSegment && (
-                    <option value="">
-                      {filteredSegments.length === 0
-                        ? "ورودی‌ای با این فیلتر نیست"
-                        : "انتخاب ورودی…"}
-                    </option>
-                  )}
-                  {(activeSegment && !filteredSegments.some((seg) => seg.id === activeSegment.id)
-                    ? [activeSegment, ...filteredSegments]
-                    : filteredSegments
-                  ).map((seg) => (
+                  {!activeSegment && <option value="">انتخاب ورودی…</option>}
+                  {inputSegments.map((seg) => (
                     <option key={seg.id} value={seg.id}>
                       {dirtySegmentIds.has(seg.id) ? "• " : ""}
                       {seg.title} · GPIO {seg.pin}
@@ -1607,10 +1629,10 @@ export default function BoardWorkflowEditor({
                           type="button"
                           onClick={handleClearActiveSegment}
                           aria-label="بستن ورودی فعلی"
-                          className="touch-target inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary @min-[680px]/board-rules:size-8 @min-[680px]/board-rules:min-h-0 @min-[680px]/board-rules:min-w-0"
+                          className="touch-target inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary @min-[760px]/board-rules:size-8 @min-[760px]/board-rules:min-h-0 @min-[760px]/board-rules:min-w-0"
                         >
                           <X
-                            className="size-4 @min-[680px]/board-rules:size-3.5"
+                            className="size-4 @min-[760px]/board-rules:size-3.5"
                             aria-hidden="true"
                           />
                         </button>
@@ -1624,12 +1646,12 @@ export default function BoardWorkflowEditor({
 
             {/* Pending edits stay next to the title so the save action is never off-screen */}
             {dirtySegmentIds.size > 0 && (
-              <div className="ms-auto flex shrink-0 items-center gap-1 @min-[680px]/board-rules:ms-0">
+              <div className="ms-auto flex shrink-0 items-center gap-1 @min-[760px]/board-rules:ms-0">
                 <button
                   type="button"
                   disabled={saving !== null}
                   onClick={() => void handleSaveAllDirty()}
-                  className="inline-flex h-11 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-warning px-2.5 text-xs font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-50 @min-[680px]/board-rules:h-7 @min-[680px]/board-rules:px-2 @min-[680px]/board-rules:text-[11px]"
+                  className="inline-flex h-11 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-warning px-2.5 text-xs font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-50 @min-[760px]/board-rules:h-7 @min-[760px]/board-rules:px-2 @min-[760px]/board-rules:text-[11px]"
                 >
                   <Save className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{saving === "batch" ? "در حال ثبت…" : `ثبت ${dirtySegmentIds.size}`}</span>
@@ -1642,10 +1664,10 @@ export default function BoardWorkflowEditor({
                         disabled={saving !== null}
                         onClick={handleDiscardAllDirty}
                         aria-label="لغو تغییرات ذخیره‌نشده"
-                        className="touch-target inline-flex cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary hover:border-destructive/50 hover:text-destructive @min-[680px]/board-rules:size-7 @min-[680px]/board-rules:min-h-0 @min-[680px]/board-rules:min-w-0"
+                        className="touch-target inline-flex cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary hover:border-destructive/50 hover:text-destructive @min-[760px]/board-rules:size-7 @min-[760px]/board-rules:min-h-0 @min-[760px]/board-rules:min-w-0"
                       >
                         <RotateCcw
-                          className="size-4 @min-[680px]/board-rules:size-3.5"
+                          className="size-4 @min-[760px]/board-rules:size-3.5"
                           aria-hidden="true"
                         />
                       </button>
@@ -1658,11 +1680,12 @@ export default function BoardWorkflowEditor({
           </div>
 
           {/* View switch + studio tools */}
-          <div className="flex min-w-0 items-center gap-1.5 @min-[680px]/board-rules:flex-none">
+          <div className="flex min-w-0 items-center gap-1.5 @min-[760px]/board-rules:flex-none">
             <div
               role="tablist"
               aria-label="نمای شرط‌های برد"
-              className="inline-flex min-w-0 flex-1 items-center gap-0.5 rounded-lg border border-border-color bg-bg-main p-0.5 @min-[680px]/board-rules:flex-none"
+              onKeyDown={handleViewTabKeyDown}
+              className="inline-flex min-w-0 flex-1 items-center gap-0.5 rounded-lg border border-border-color bg-bg-main p-0.5 @min-[760px]/board-rules:flex-none"
             >
               {viewTabs.map((tab) => {
                 const TabIcon = tab.icon;
@@ -1672,19 +1695,25 @@ export default function BoardWorkflowEditor({
                     <TooltipTrigger
                       render={
                         <button
+                          ref={(element) => {
+                            viewTabRefs.current[viewTabs.indexOf(tab)] = element;
+                          }}
                           type="button"
                           role="tab"
+                          id={`board-rules-tab-${tab.id}`}
+                          aria-controls={`board-rules-panel-${tab.id}`}
                           aria-selected={isActive}
                           aria-label={tab.label}
+                          tabIndex={isActive ? 0 : -1}
                           onClick={() => setViewMode(tab.id)}
-                          className={`inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @min-[680px]/board-rules:h-7 @min-[680px]/board-rules:flex-none @min-[680px]/board-rules:gap-1 @min-[680px]/board-rules:px-2 @min-[680px]/board-rules:text-[11px] ${
+                          className={`inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @min-[760px]/board-rules:h-7 @min-[760px]/board-rules:flex-none @min-[760px]/board-rules:gap-1 @min-[760px]/board-rules:px-2 @min-[760px]/board-rules:text-[11px] ${
                             isActive
                               ? "bg-accent3 text-accent3-foreground shadow-2xs"
                               : "text-text-secondary hover:bg-secondary hover:text-text-primary"
                           }`}
                         >
                           <TabIcon
-                            className="size-4 shrink-0 @min-[680px]/board-rules:size-3.5"
+                            className="size-4 shrink-0 @min-[760px]/board-rules:size-3.5"
                             aria-hidden="true"
                           />
                           <span className="hidden truncate @min-[560px]/board-rules:inline">
@@ -1714,14 +1743,14 @@ export default function BoardWorkflowEditor({
                           }))
                         }
                         aria-label={simulation.enabled ? "خاموش‌کردن شبیه‌ساز" : "روشن‌کردن شبیه‌ساز"}
-                        className={`inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success @min-[680px]/board-rules:h-8 @min-[680px]/board-rules:px-2.5 ${
+                        className={`inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success @min-[760px]/board-rules:h-8 @min-[760px]/board-rules:px-2.5 ${
                           simulation.enabled
                             ? "bg-success text-success-foreground shadow-xs hover:bg-success/90"
                             : "border border-success/45 bg-success/10 text-success hover:bg-success hover:text-success-foreground"
                         }`}
                       >
                         <Play
-                          className="size-4 shrink-0 @min-[680px]/board-rules:size-3.5"
+                          className="size-4 shrink-0 @min-[760px]/board-rules:size-3.5"
                           aria-hidden="true"
                         />
                         <span className="hidden @min-[980px]/board-rules:inline">
@@ -1749,14 +1778,14 @@ export default function BoardWorkflowEditor({
                           });
                         }}
                         aria-label="تنظیمات گره"
-                        className={`inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @min-[680px]/board-rules:h-8 @min-[680px]/board-rules:px-2.5 ${
+                        className={`inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @min-[760px]/board-rules:h-8 @min-[760px]/board-rules:px-2.5 ${
                           isInspectorOpen
                             ? "border-accent3 bg-accent3-transparent text-accent3"
                             : "border-border-color bg-secondary text-text-primary hover:border-accent3"
                         }`}
                       >
                         <SlidersHorizontal
-                          className="size-4 shrink-0 @min-[680px]/board-rules:size-3.5"
+                          className="size-4 shrink-0 @min-[760px]/board-rules:size-3.5"
                           aria-hidden="true"
                         />
                         <span className="hidden @min-[980px]/board-rules:inline">تنظیمات گره</span>
@@ -1780,14 +1809,14 @@ export default function BoardWorkflowEditor({
                           setPaletteOverride(!isPaletteOpen);
                         }}
                         aria-label="کتابخانه گره‌ها و ورودی‌ها"
-                        className={`inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @min-[680px]/board-rules:h-8 @min-[680px]/board-rules:px-2.5 ${
+                        className={`inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @min-[760px]/board-rules:h-8 @min-[760px]/board-rules:px-2.5 ${
                           isPaletteOpen
                             ? "border-accent3 bg-accent3-transparent text-accent3"
                             : "border-border-color bg-secondary text-text-primary hover:border-accent3"
                         }`}
                       >
                         <PanelLeft
-                          className="size-4 shrink-0 @min-[680px]/board-rules:size-3.5"
+                          className="size-4 shrink-0 @min-[760px]/board-rules:size-3.5"
                           aria-hidden="true"
                         />
                         <span className="hidden @min-[860px]/board-rules:inline">
@@ -1805,7 +1834,7 @@ export default function BoardWorkflowEditor({
       </div>
 
       {/* Compact Execution Boundary Notice (mirrors WorkflowStudio.tsx) */}
-      <div className="shrink-0 border-b border-border-color bg-card-bg/85 px-2 py-1.5 @min-[680px]/board-rules:px-3">
+      <div className="shrink-0 border-b border-border-color bg-card-bg/85 px-2 py-1.5 @min-[760px]/board-rules:px-3">
         <ExecutionBoundaryNotice kind="esp32" compact className="rounded-lg" />
       </div>
 
@@ -1826,7 +1855,12 @@ export default function BoardWorkflowEditor({
           </Effect>
         </div>
       ) : viewMode === "circuit" ? (
-        <div className="relative min-h-0 flex-1 overflow-hidden">
+        <div
+          id="board-rules-panel-circuit"
+          role="tabpanel"
+          aria-labelledby="board-rules-tab-circuit"
+          className="relative min-h-0 flex-1 overflow-hidden"
+        >
           {/* Mobile & Tablet Overlay Palette Drawer */}
           {!isDesktop && (
             <ConditionInputRail
@@ -1966,7 +2000,7 @@ export default function BoardWorkflowEditor({
                           className="size-4 @min-[460px]/board-rules:size-3.5"
                           aria-hidden="true"
                         />
-                        نقشه ۲۰×N
+                        نقشهٔ اتصال‌ها
                       </Button>
                     </div>
 
@@ -2046,6 +2080,9 @@ export default function BoardWorkflowEditor({
         </div>
       ) : (
         <div
+          id={`board-rules-panel-${viewMode}`}
+          role="tabpanel"
+          aria-labelledby={`board-rules-tab-${viewMode}`}
           data-canvas-scroll-area="true"
           className="custom-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto bg-bg-main p-2.5 @min-[460px]/board-rules:p-3 @min-[980px]/board-rules:p-4"
         >
@@ -2063,9 +2100,29 @@ export default function BoardWorkflowEditor({
             />
           )}
 
-          {viewMode === "matrix" ? (
+          {viewMode === "matrix" && filteredSegments.length === 0 && (
+            <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg-solid p-6 text-center">
+              <p className="text-sm font-bold text-balance text-text-primary">
+                ورودی‌ای با این فیلترها پیدا نشد
+              </p>
+              <p className="text-xs text-pretty text-text-secondary">
+                جست‌وجو یا فیلتر را تغییر دهید تا نقشه دوباره پر شود.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={clearFilters}
+                className="mt-1 min-h-11 px-3 text-xs font-semibold"
+              >
+                نمایش همه ورودی‌ها
+              </Button>
+            </div>
+          )}
+
+          {viewMode === "matrix" && filteredSegments.length > 0 ? (
             <ConditionNetworkMatrix
-              inputSegments={filteredSegments.length > 0 ? filteredSegments : baseFilteredSegments}
+              inputSegments={filteredSegments}
               allSegments={segments}
               draftRules={localRules}
               dirtySegmentIds={dirtySegmentIds}
@@ -2075,7 +2132,7 @@ export default function BoardWorkflowEditor({
               }}
             />
           ) : (
-            <div className="relative flex h-[min(72dvh,900px)] min-h-[420px] flex-col overflow-hidden rounded-xl border border-border-color bg-bg-main @min-[680px]/board-rules:min-h-[560px]">
+            <div className="relative flex h-[min(72dvh,900px)] min-h-[420px] flex-col overflow-hidden rounded-xl border border-border-color bg-bg-main @min-[760px]/board-rules:min-h-[560px]">
               {sharedActiveSegment ? (
                 <>
                   <div className="shrink-0 border-b border-border-color bg-card-bg-solid/90 px-3 py-2 text-[11px] leading-relaxed text-pretty text-text-secondary">
@@ -2134,6 +2191,12 @@ export default function BoardWorkflowEditor({
               )}
             </div>
           )}
+
+          {/* Keeps the last card scrollable above the floating mobile dock. */}
+          <div
+            aria-hidden="true"
+            className="h-[calc(var(--workspace-dock-clearance)-0.75rem)] shrink-0 md:hidden"
+          />
         </div>
       )}
     </section>
