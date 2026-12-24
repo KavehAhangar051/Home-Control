@@ -14,7 +14,12 @@ import {
 } from "react";
 import { SPRING_GLIDE } from "@/lib/ease";
 import { type SliderOptions, snapSliderValue, useSlider } from "@/lib/hooks/use-slider";
-import { capturePointer, releasePointer, TOUCH_GESTURE_CLASS } from "@/lib/touch";
+import {
+  capturePointer,
+  releasePointer,
+  resolveSliderGestureDirection,
+  TOUCH_GESTURE_CLASS,
+} from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 
@@ -139,6 +144,7 @@ export function InlineSlider({
 
   const gesture = useRef<{
     id: number;
+    pointerType: string;
     startX: number;
     startY: number;
     left: number;
@@ -492,6 +498,7 @@ export function InlineSlider({
         const offset = Math.abs(pointerX - thumbX - 2) <= 12 ? pointerX - thumbX : 2;
         gesture.current = {
           id: event.pointerId,
+          pointerType: event.pointerType,
           startX: event.clientX,
           startY: event.clientY,
           left: rect.left,
@@ -515,8 +522,12 @@ export function InlineSlider({
         const dy = event.clientY - active.startY;
 
         if (!active.engaged) {
-          // Vertical pull: leave the gesture to the browser so it can scroll.
-          if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+          // Direction lock: until the touch proves itself horizontal, the
+          // thumb stays put and no pointer is captured, so a scroll that
+          // starts on the track (touch-action: pan-y) belongs to the page.
+          const direction = resolveSliderGestureDirection(active.pointerType, dx, dy);
+
+          if (direction === "scroll") {
             cancelDragCommit();
             gesture.current = null;
             releasePointer(event.currentTarget, event.pointerId);
@@ -524,7 +535,7 @@ export function InlineSlider({
             return;
           }
 
-          if (Math.abs(dx) < 4) return;
+          if (direction === "undecided") return;
 
           active.engaged = true;
           setDragging(true);
