@@ -1,3 +1,10 @@
+## Dashboard 1.62.1 — Easy Setup custom button audit
+
+- Make the «دکمه سفارشی» tab lead with its own create action instead of «قطعه جدید», give new buttons unique default names, and show each button's chosen glyph on its canvas node as well as in the inspector header.
+- Align the custom-button panel with the 320px-first, 44px touch-target standard of the rest of the dashboard; switch its inspector to a side sheet on short landscape screens and let Android Back close the panel before leaving Easy Setup.
+- Prevent duplicate actions when adding an output chip (matching wire connections), mark attached outputs as connected, remove the duplicated action count, and fix the empty-state guidance when no controllable outputs exist.
+- Match the icon-picker label to the shared form label scale, raise the canvas fit-to-view zoom floor on narrow screens, and tighten Persian copy across the section.
+
 ## Dashboard 1.62.0 — Board rules precision pass
 
 - Align the studio's container breakpoints with the layout engine: every board-rules control now switches at the same 760px panel width that decides the inspector mode, so no panel renders a "desktop" toolbar above a mobile sheet.
