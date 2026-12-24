@@ -299,6 +299,19 @@ export function VoiceCommandsAndroidSection() {
   const pttRecording = status?.ptt?.recording === true;
   const lockedBusy = busy || running || pttRecording;
   const modelsReady = Boolean(status?.asrModel.installed && status?.vadModel.installed);
+  // A model error recorded before the user picked a model is stale once that model
+  // is installed; never keep showing it (the native side clears it too).
+  const lastErrorStale =
+    (status?.lastErrorCode === "asr_model_not_installed" && status?.asrModel.installed === true) ||
+    (status?.lastErrorCode === "vad_model_not_installed" && status?.vadModel.installed === true);
+  const showLastError = !running && Boolean(status?.lastErrorCode) && !lastErrorStale;
+  const pttErrorStale =
+    (status?.ptt?.lastErrorCode === "asr_model_not_installed" &&
+      status?.asrModel.installed === true) ||
+    (status?.ptt?.lastErrorCode === "vad_model_not_installed" &&
+      status?.vadModel.installed === true);
+  const showPttError =
+    !pttRecording && Boolean(status?.ptt?.lastErrorCode) && !pttErrorStale && !showLastError;
   const currentState = stateMetaFor(status?.state ?? "STOPPED");
   const modelList: RegisteredAsrModelInfo[] = status?.models ?? [];
   const activePreset: PresetId = status?.computeProfile?.preset ?? "AUTO";
@@ -512,13 +525,10 @@ export function VoiceCommandsAndroidSection() {
         </div>
       )}
 
-      {(errorText ||
-        notice ||
-        (!running && status?.lastErrorCode) ||
-        (!pttRecording && status?.ptt?.lastErrorCode && !(!running && status?.lastErrorCode))) && (
+      {(errorText || notice || showLastError || showPttError) && (
         <div className="space-y-2">
           {errorText && <UpdateNotice tone="error">{errorText}</UpdateNotice>}
-          {!running && status?.lastErrorCode && (
+          {showLastError && status?.lastErrorCode && (
             <UpdateNotice tone="error">
               {friendlyMessage(status.lastErrorCode)}
               {status.lastErrorMessage && (
@@ -528,7 +538,7 @@ export function VoiceCommandsAndroidSection() {
               )}
             </UpdateNotice>
           )}
-          {!pttRecording && status?.ptt?.lastErrorCode && !(!running && status?.lastErrorCode) && (
+          {showPttError && status?.ptt?.lastErrorCode && (
             <UpdateNotice tone="error">
               خطای ضبط دستی: {friendlyMessage(status.ptt.lastErrorCode)}
             </UpdateNotice>
