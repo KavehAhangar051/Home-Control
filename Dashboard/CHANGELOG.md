@@ -1,3 +1,10 @@
+## Dashboard 1.68.0 — Phosphor is the dashboard icon default
+
+- Make Phosphor the default icon pack: `DEFAULT_DASHBOARD_ICON_STYLE` is `phosphor`, the picker marks Phosphor as the default and the Hugeicons entry stops calling itself the current set.
+- Migrate untouched stores: the preferences schema goes to 18, and a persisted `hugeicons` from an older schema — which is what the old default wrote — resolves to Phosphor once. Every other pick, including an explicit `lucide`, `tabler`, `inkbrush` or `blockprint`, survives untouched, and Hugeicons stays selectable.
+- Phosphor coverage was the blocker for switching the default, so the guarantee is now checked: `icons:check` audits two name universes — the 145 dashboard icons against the Lucide/Tabler/Phosphor/Koboyo maps and the 219 segment-picker icons against the per-pack segment registries — and fails on any hole.
+- Warm the selected pack's segment-icon chunk from the dashboard entry (`preloadSegmentIconPack`), so segment cards do not paint their Lucide loading fallback while a non-Lucide pack resolves; switching packs in settings warms the new chunk the same way.
+
 ## Dashboard 1.67.0 — Icon packs stay pure, dense type roles get names
 
 - Make the icon-pack preference absolute: the Lucide, Tabler and Phosphor registries now carry every glyph the dashboard can render, so picking Lucide no longer silently draws 74 names in the Hugeicons style (`ArrowDown`, `Heart`, `Sparkles`, `LoaderCircle`, `TrendingUp`, …). `Send` was missing from all three packs and now exists in each, backed by the animated `plane-takeoff` Hugeicons source.

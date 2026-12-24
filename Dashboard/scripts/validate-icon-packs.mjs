@@ -13,7 +13,11 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = new URL("..", import.meta.url).pathname;
-const PACKS = [
+/**
+ * Two name universes render through this boundary: the dashboard chrome (factory
+ * registrations) and the segment icon picker (its own per-pack registries).
+ */
+const DASHBOARD_PACKS = [
   {
     id: "lucide",
     file: "components/ui/dashboard-lucide-icons.ts",
@@ -37,9 +41,29 @@ const PACKS = [
   },
 ];
 
+const SEGMENT_PACKS = [
+  {
+    id: "tabler",
+    file: "features/iot/utils/tablerSegmentIcons.ts",
+    exportName: "TABLER_SEGMENT_ICONS",
+  },
+  {
+    id: "phosphor",
+    file: "features/iot/utils/phosphorSegmentIcons.ts",
+    exportName: "PHOSPHOR_SEGMENT_ICONS",
+  },
+  { id: "inkbrush", file: "lib/koboyoInkbrushIcons.ts", exportName: "KOBYO_INKBRUSH_ICON_PATHS" },
+  {
+    id: "blockprint",
+    file: "lib/koboyoBlockprintIcons.ts",
+    exportName: "KOBYO_BLOCKPRINT_ICON_PATHS",
+  },
+];
+
 /** Direct imports are only legal inside the registries that the factory reads. */
 const ALLOWED_DIRECT_IMPORTERS = new Set([
-  ...PACKS.map((pack) => pack.file),
+  ...DASHBOARD_PACKS.map((pack) => pack.file),
+  ...SEGMENT_PACKS.map((pack) => pack.file),
   // Registries the factory reads from: the Lucide-backed base set and the three
   // per-pack icon pickers (each one lists the glyphs of its own pack only).
   "components/ui/dashboard-direct-icons.tsx",
@@ -83,6 +107,15 @@ function objectLiteralKeys(source, exportName) {
   return keys;
 }
 
+function segmentNames() {
+  const source = read("features/iot/utils/lucideSegmentIcons.ts");
+  const names = new Set();
+  for (const match of source.matchAll(/^\s{2}([A-Za-z0-9_]+): wrapLucideSegmentIcon\(/gm)) {
+    names.add(match[1]);
+  }
+  return names;
+}
+
 function registeredNames() {
   const groupDir = join(ROOT, "components/ui/hugeicons-groups");
   const names = new Set();
@@ -114,16 +147,35 @@ function sourceFiles(dir, out = []) {
 }
 
 const problems = [];
-const names = registeredNames();
-if (names.size === 0) problems.push("no createHugeIcon registrations found — did the groups move?");
+const universes = [
+  {
+    label: "dashboard",
+    source: "createHugeIcon registrations",
+    names: registeredNames(),
+    packs: DASHBOARD_PACKS,
+  },
+  {
+    label: "segment picker",
+    source: "segment icon registries",
+    names: segmentNames(),
+    packs: SEGMENT_PACKS,
+  },
+];
 
-for (const pack of PACKS) {
-  const keys = objectLiteralKeys(read(pack.file), pack.exportName);
-  const missing = [...names].filter((name) => !keys.has(name)).sort();
-  if (missing.length > 0) {
-    problems.push(
-      `pack "${pack.id}" has no glyph for: ${missing.join(", ")} (these would render in Hugeicons)`,
-    );
+for (const universe of universes) {
+  if (universe.names.size === 0) {
+    problems.push(`no ${universe.source} found — did the ${universe.label} icons move?`);
+    continue;
+  }
+
+  for (const pack of universe.packs) {
+    const keys = objectLiteralKeys(read(pack.file), pack.exportName);
+    const missing = [...universe.names].filter((name) => !keys.has(name)).sort();
+    if (missing.length > 0) {
+      problems.push(
+        `pack "${pack.id}" has no ${universe.label} glyph for: ${missing.join(", ")} (these would render in another pack)`,
+      );
+    }
   }
 }
 
@@ -145,5 +197,5 @@ if (problems.length > 0) {
 }
 
 console.log(
-  `Icon-pack purity OK: ${names.size} dashboard icons resolved by ${PACKS.length} packs, no direct pack imports.`,
+  `Icon-pack purity OK: ${universes[0].names.size} dashboard icons and ${universes[1].names.size} segment icons resolve inside their packs, no direct pack imports.`,
 );

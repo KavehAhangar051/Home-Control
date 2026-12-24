@@ -1,11 +1,6 @@
 /** Available icon packs for the dashboard appearance preference. */
 export type DashboardIconStyle =
-  | "hugeicons"
-  | "lucide"
-  | "tabler"
-  | "phosphor"
-  | "inkbrush"
-  | "blockprint";
+  "hugeicons" | "lucide" | "tabler" | "phosphor" | "inkbrush" | "blockprint";
 
 export interface DashboardIconStyleOption {
   id: DashboardIconStyle;
@@ -14,14 +9,13 @@ export interface DashboardIconStyleOption {
   isDefault?: boolean;
 }
 
-export const DEFAULT_DASHBOARD_ICON_STYLE: DashboardIconStyle = "hugeicons";
+export const DEFAULT_DASHBOARD_ICON_STYLE: DashboardIconStyle = "phosphor";
 
 export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] = [
   {
     id: "hugeicons",
     title: "Hugeicons",
-    description: "مجموعهٔ فعلی آیکون‌های داشبورد",
-    isDefault: true,
+    description: "آیکون‌های متحرک Hugeicons",
   },
   {
     id: "lucide",
@@ -37,6 +31,7 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
     id: "phosphor",
     title: "Phosphor",
     description: "مجموعهٔ متن‌باز آیکون‌های Phosphor",
+    isDefault: true,
   },
   {
     id: "inkbrush",
