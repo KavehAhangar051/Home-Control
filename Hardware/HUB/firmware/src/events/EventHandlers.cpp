@@ -5,7 +5,6 @@
 #include <core/Globals.h>
 #include <AppEvents.h>
 #include <Utilities/logging.h>
-#include <Utilities/modern_format.h>
 #include <setup/NetworkStorage.h>
 #include <core/WebSocketServer.h>
 #include <core/WebSocketClient.h>
@@ -644,14 +643,13 @@ auto onConfigLoaded = [](ConfigLoadedEvent* evt) {
     mqttClient.begin(evt->mqtt.host, evt->mqtt.port, evt->mqtt.baseTopic, evt->mqtt.qos, evt->mqtt.user,
                      evt->mqtt.password);
     char cmdTopic[96];
-    uniuno::fmt_util::format_bounded(cmdTopic, sizeof(cmdTopic), FMT_STRING("{}{}"),
-                                     evt->mqtt.baseTopic, ACHAEMENID_FALLBACK_MQTT_COMMAND_SUFFIX);
+    std::snprintf(cmdTopic, sizeof(cmdTopic), "%s" ACHAEMENID_FALLBACK_MQTT_COMMAND_SUFFIX, evt->mqtt.baseTopic);
     mqttClient.subscribe(cmdTopic);
     mqttClient.connect();
   } else if (mqttClient.getBaseTopicCStr()[0] != '\0') {
     char cmdTopic[96];
-    uniuno::fmt_util::format_bounded(cmdTopic, sizeof(cmdTopic), FMT_STRING("{}{}"),
-                                     mqttClient.getBaseTopicCStr(), ACHAEMENID_FALLBACK_MQTT_COMMAND_SUFFIX);
+    std::snprintf(cmdTopic, sizeof(cmdTopic), "%s" ACHAEMENID_FALLBACK_MQTT_COMMAND_SUFFIX,
+                  mqttClient.getBaseTopicCStr());
     mqttClient.subscribe(cmdTopic);
     mqttClient.connect();
   } else {

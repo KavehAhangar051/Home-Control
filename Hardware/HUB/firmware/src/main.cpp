@@ -23,7 +23,6 @@
 #include <BootManager.h>
 #include <RuleEngine.h>
 #include <Utilities/logging.h>
-#include <Utilities/modern_format.h>
 #include <AppEvents.h>
 #include "events/EventHandlers.h"
 #include <setup/NetworkStorage.h>
@@ -133,8 +132,7 @@ void setup() {
     mqttClient.begin(savedMqtt.host, savedMqtt.port, savedMqtt.baseTopic, savedMqtt.qos, savedMqtt.user,
                      savedMqtt.password);
     char cmdTopic[96];
-    uniuno::fmt_util::format_bounded(cmdTopic, sizeof(cmdTopic), FMT_STRING("{}{}"), savedMqtt.baseTopic,
-                                     ACHAEMENID_FALLBACK_MQTT_COMMAND_SUFFIX);
+    std::snprintf(cmdTopic, sizeof(cmdTopic), "%s" ACHAEMENID_FALLBACK_MQTT_COMMAND_SUFFIX, savedMqtt.baseTopic);
     mqttClient.subscribe(cmdTopic);
     INFOF("[System] Restored MQTT settings from NVS (Host: %s)", savedMqtt.host);
   } else {

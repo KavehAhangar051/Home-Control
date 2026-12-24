@@ -3,8 +3,8 @@
 #pragma once
 
 #include <ProjectConfig.h>
+#include <stdarg.h>
 #include <stdio.h>
-#include <Utilities/modern_format.h>
 
 #define LOG_LEVEL_TRACE 0
 #define LOG_LEVEL_DEBUG 100
@@ -54,26 +54,29 @@ inline const char* levelName(int level) {
 // and acquires the HardwareSerial mutex only once per line (faster + atomic + huge Flash savings).
 inline __attribute__((noinline, cold)) void emitMsg(int level, const char* file, int line, const char* msg) {
 #if ACHAEMENID_LOG_INCLUDE_FILE_LINE
-  const std::string text = ::fmt::format("[{}]::[{}:{}]:{}\n", levelName(level), file, line, msg);
+#ifdef ARDUINO
+  Serial.printf("[%s]::[%s:%d]:%s\n", levelName(level), file, line, msg);
+#else
+  printf("[%s]::[%s:%d]:%s\n", levelName(level), file, line, msg);
+#endif
 #else
   (void)file;
   (void)line;
-  const std::string text = ::fmt::format("[{}]: {}\n", levelName(level), msg);
-#endif
 #ifdef ARDUINO
-  Serial.print(text.c_str());
+  Serial.printf("[%s]: %s\n", levelName(level), msg);
 #else
-  ::fputs(text.c_str(), stdout);
+  printf("[%s]: %s\n", levelName(level), msg);
+#endif
 #endif
 }
 
-// Type-safe, overflow-safe printf-compatible formatting via {fmt}'s safe printf
-// API. fmt::sprintf uses a 500-char inline buffer, avoiding heap allocation for
-// normal log lines while keeping all existing %-style call sites valid.
-template <typename... Args>
-inline __attribute__((noinline, cold)) void emitFmt(int level, const char* file, int line,
-                                                    const char* fmt, const Args&... args) {
-  emitMsg(level, file, line, ::fmt::sprintf(fmt, args...).c_str());
+inline __attribute__((noinline, cold)) void emitFmt(int level, const char* file, int line, const char* fmt, ...) {
+  char buf[ACHAEMENID_LOG_LINE_BUF_SIZE];
+  va_list args;
+  va_start(args, fmt);
+  vsnprintf(buf, sizeof(buf), fmt, args);
+  va_end(args);
+  emitMsg(level, file, line, buf);
 }
 
 } // namespace log_detail
