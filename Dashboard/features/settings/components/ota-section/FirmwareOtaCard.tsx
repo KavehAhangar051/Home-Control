@@ -5,6 +5,7 @@ import type React from "react";
 import { useCallback, useId, useRef, useState } from "react";
 import { Alert } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +18,7 @@ import {
   type GitHubFirmwareReleaseInfo,
   streamFirmwareOverLocalWs,
 } from "@/features/settings/services/ota/firmwareOtaService";
+import { cn } from "@/lib/utils";
 
 function toTargetEnv(raw: string): FirmwareTargetEnv {
   if (raw === "esp32s3") return "esp32s3";
@@ -31,7 +33,7 @@ function toTargetEnv(raw: string): FirmwareTargetEnv {
 function defaultWsUrl(): string {
   const existing = getLocalWs()?.url;
 
-  return existing && existing.startsWith("ws://") ? existing : "ws://192.168.1.100:81";
+  return existing?.startsWith("ws://") ? existing : "ws://192.168.1.100:81";
 }
 
 export default function FirmwareOtaCard() {
@@ -51,7 +53,7 @@ export default function FirmwareOtaCard() {
     setError(null);
     setSuccess(null);
     setBusy(true);
-    setStage("در حال بررسی آخرین نسخه در گیت‌هاب…");
+    setStage("در حال بررسی نسخهٔ جدید…");
 
     try {
       const info = await fetchLatestFirmwareRelease(targetEnv);
@@ -59,9 +61,7 @@ export default function FirmwareOtaCard() {
       setStage(null);
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "دریافت اطلاعات از گیت‌هاب انجام نشد. دوباره تلاش کن.",
+        cause instanceof Error ? cause.message : "بررسی نسخهٔ جدید انجام نشد. دوباره تلاش کن.",
       );
       setStage(null);
     } finally {
@@ -77,12 +77,13 @@ export default function FirmwareOtaCard() {
       setError(null);
       setSuccess(null);
       setProgress(0);
+      setStage("در حال آماده‌سازی…");
 
       try {
         const computedSha = await computeSha256Hex(bytes);
 
         if (expectedSha256Hex && computedSha !== expectedSha256Hex.trim().toLowerCase()) {
-          throw new Error("فایل دانلودشده کامل یا سالم نیست. دوباره دانلود کن.");
+          throw new Error("فایل دانلودشده کامل یا سالم نیست. دوباره دریافتش کن.");
         }
 
         await streamFirmwareOverLocalWs({
@@ -90,21 +91,19 @@ export default function FirmwareOtaCard() {
           firmwareBytes: bytes,
           expectedSha256Hex: computedSha,
           signal: controller.signal,
-          onProgress: (pct, sent, total, msg) => {
+          onProgress: (pct, _sent, _total, msg) => {
             setProgress(pct);
-            setStage(`${msg} (${Math.round(sent / 1024)} / ${Math.round(total / 1024)} KB)`);
+            setStage(msg);
           },
         });
 
-        setSuccess(
-          `فریمور «${label}» فرستاده شد و آمادهٔ استفاده است. برد تا چند لحظه دیگر راه‌اندازی می‌شود.`,
-        );
+        setSuccess(`نسخهٔ «${label}» به برد فرستاده شد. برد تا چند لحظه دیگر راه‌اندازی می‌شود.`);
         setStage(null);
       } catch (cause) {
         setError(
           cause instanceof Error
             ? cause.message
-            : "فرستادن فریمور به برد انجام نشد. دوباره تلاش کن.",
+            : "فرستادن نسخهٔ جدید به برد انجام نشد. دوباره تلاش کن.",
         );
         setStage(null);
       } finally {
@@ -120,19 +119,20 @@ export default function FirmwareOtaCard() {
 
     setBusy(true);
     setError(null);
-    setStage("در حال دانلود فریمور…");
+    setSuccess(null);
+    setStage("در حال دریافت فایل…");
 
     try {
       const res = await fetch(release.downloadUrl);
 
       if (!res.ok) {
-        throw new Error("دانلود فایل فریمور انجام نشد. اینترنت را بررسی کن و دوباره تلاش کن.");
+        throw new Error("دریافت فایل انجام نشد. اینترنت را بررسی کن و دوباره تلاش کن.");
       }
 
       const buf = new Uint8Array(await res.arrayBuffer());
       await runStream(buf, release.sha256, release.tagName);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "دانلود فریمور انجام نشد. دوباره تلاش کن.");
+      setError(cause instanceof Error ? cause.message : "دریافت فایل انجام نشد. دوباره تلاش کن.");
       setStage(null);
       setBusy(false);
     }
@@ -152,113 +152,129 @@ export default function FirmwareOtaCard() {
   );
 
   return (
-    <Card className="p-fluid-md space-y-fluid-sm">
-      <div className="flex items-start justify-between gap-2">
-        <div className="space-y-1">
-          <h3 className="flex items-center gap-1.5 text-sm font-bold text-text-primary">
-            <Cpu className="size-4" aria-hidden="true" />
-            به‌روزرسانی فریمور برد
-          </h3>
+    <Card className="min-w-0 space-y-4 p-(--surface-padding)">
+      <div className="flex min-w-0 items-start gap-2.5">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent3/10 text-accent3">
+          <Cpu className="size-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 space-y-0.5">
+          <h3 className="heading-item">به‌روزرسانی فریمور برد</h3>
           <p className="text-xs leading-5 text-text-secondary">
-            فایل جدید از گیت‌هاب روی گوشی دانلود می‌شود و از طریق شبکهٔ خانه به برد می‌رسد. تنظیمات
-            ذخیره‌شدهٔ برد پاک نمی‌شود.
+            نسخهٔ جدید را به برد بفرست. تنظیمات برد پاک نمی‌شود.
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-fluid-sm @xl/workspace:grid-cols-2">
-        <div className="space-y-1">
+      <div className="grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+        <div className="min-w-0 space-y-1.5">
           <Label htmlFor={`${formId}-env`} className="text-xs font-semibold">
-            نوع برد
+            مدل برد
           </Label>
           <Select
             id={`${formId}-env`}
             dir="ltr"
             value={targetEnv}
             onChange={(e) => setTargetEnv(toTargetEnv(e.target.value))}
-            className="h-10 w-full rounded-xl font-mono"
+            className="h-11 w-full min-w-0 rounded-xl bg-card-bg-solid text-base sm:text-sm"
           >
-            <option value="esp32s3_core3">esp32s3_core3 (ESP32-S3 Core 3)</option>
-            <option value="esp32s3">esp32s3 (ESP32-S3 Core 2)</option>
-            <option value="esp32dev_core3">esp32dev_core3 (ESP32 Classic Core 3)</option>
-            <option value="esp32dev">esp32dev (ESP32 Classic Core 2)</option>
+            <option value="esp32s3_core3">ESP32-S3 · Core 3</option>
+            <option value="esp32s3">ESP32-S3 · Core 2</option>
+            <option value="esp32dev_core3">ESP32 · Core 3</option>
+            <option value="esp32dev">ESP32 · Core 2</option>
           </Select>
         </div>
 
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1.5">
           <Label htmlFor={`${formId}-ws`} className="text-xs font-semibold">
-            نشانی برد در شبکهٔ محلی
+            نشانی برد در شبکهٔ خانه
           </Label>
           <Input
             id={`${formId}-ws`}
             dir="ltr"
+            inputMode="url"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={wsUrl}
             onChange={(e) => setWsUrl(e.target.value)}
             placeholder="ws://192.168.1.100:81"
-            className="h-10 rounded-xl font-mono"
+            className="h-11 w-full min-w-0 rounded-xl font-mono text-base sm:text-sm"
           />
         </div>
       </div>
 
       {release && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 p-3 text-xs">
-          <div className="space-y-0.5">
-            <div className="font-semibold text-text-primary">
-              نسخهٔ موجود:{" "}
-              <span dir="ltr" className="font-mono">
-                {release.tagName}
-              </span>
-            </div>
-            <div dir="ltr" className="font-mono text-[11px] text-text-secondary">
-              {release.env} | {Math.round(release.size / 1024)} KB
-            </div>
+        <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border-color bg-bg-main/50 p-3 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-xs text-text-secondary">نسخهٔ آماده</p>
+            <p className="min-w-0 wrap-anywhere font-semibold text-text-primary" dir="auto">
+              {release.tagName}
+            </p>
           </div>
-          <Button type="button" size="sm" disabled={busy} onClick={handleInstallRelease}>
+          <Button
+            type="button"
+            size="lg"
+            disabled={busy}
+            onClick={handleInstallRelease}
+            className="h-auto min-h-11 w-full min-[420px]:w-auto"
+          >
             نصب روی برد
           </Button>
         </div>
       )}
 
       {(busy || stage) && (
-        <div className="space-y-1.5">
-          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full bg-primary transition-all duration-150"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <div className="flex items-center justify-between gap-2 text-[11px] text-text-secondary">
-            <span>{stage}</span>
-            <span className="font-mono" dir="ltr">
+        <div className="space-y-2" role="status" aria-live="polite">
+          <div className="flex min-w-0 items-center justify-between gap-2 text-xs text-text-secondary">
+            <span className="min-w-0 wrap-anywhere">{stage ?? "در حال انجام…"}</span>
+            <span className="shrink-0 font-mono tabular-nums" dir="ltr">
               {progress}%
             </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="پیشرفت به‌روزرسانی برد"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress}
+            className="h-2 w-full overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className="h-full rounded-full bg-accent3 transition-[width] duration-150"
+              style={{ width: `${progress}%` }}
+            />
           </div>
         </div>
       )}
 
       {error && (
-        <Alert variant="destructive" className="text-xs leading-6">
+        <Alert variant="destructive" className="min-w-0 text-xs leading-6 wrap-anywhere">
           {error}
         </Alert>
       )}
 
-      {success && <Alert className="text-xs leading-6">{success}</Alert>}
+      {success && <Alert className="min-w-0 text-xs leading-6 wrap-anywhere">{success}</Alert>}
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {busy && abortRef.current && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => abortRef.current?.abort()}
-          >
-            لغو نصب
-          </Button>
-        )}
+      <div className="grid min-w-0 grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+        <Button
+          type="button"
+          size="lg"
+          disabled={busy}
+          onClick={handleCheckGitHub}
+          className="h-auto min-h-11 w-full whitespace-normal"
+        >
+          بررسی نسخهٔ جدید
+        </Button>
 
-        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent">
-          <Upload className="size-3.5" aria-hidden="true" />
-          انتخاب فایل فریمور
+        <label
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "h-auto min-h-11 w-full cursor-pointer whitespace-normal",
+            busy && "pointer-events-none opacity-50",
+          )}
+        >
+          <Upload className="size-4 shrink-0" aria-hidden="true" />
+          انتخاب فایل از گوشی
           <input
             type="file"
             accept=".bin"
@@ -268,9 +284,17 @@ export default function FirmwareOtaCard() {
           />
         </label>
 
-        <Button type="button" size="sm" disabled={busy} onClick={handleCheckGitHub}>
-          بررسی نسخهٔ جدید فریمور
-        </Button>
+        {busy && abortRef.current && (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={() => abortRef.current?.abort()}
+            className="h-auto min-h-11 w-full min-[420px]:col-span-2"
+          >
+            لغو
+          </Button>
+        )}
       </div>
     </Card>
   );
