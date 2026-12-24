@@ -70,6 +70,9 @@ export default function buildNextConfig(phase: string): NextConfig {
       turbopackCrossModuleConstants: !isDevServer,
       turbopackCjsTreeShaking: !isDevServer,
       turbopackCjsScopeHoisting: !isDevServer,
+      // Dev only: compile next/dynamic targets on first use instead of at server start.
+      turbopackLazyDynamicImports: isDevServer,
+      turbopackLazyDynamicImportsSSR: isDevServer,
       ...(isDevServer
         ? {}
         : {
@@ -85,6 +88,10 @@ export default function buildNextConfig(phase: string): NextConfig {
         "@danfessler/trellis-react",
         "@dnd-kit/dom",
         "@dnd-kit/react",
+        "@hugeicons/core-free-icons",
+        "@hugeicons/react",
+        "@phosphor-icons/react",
+        "@tabler/icons-react",
         "lucide-react",
         "motion",
         "zustand",
