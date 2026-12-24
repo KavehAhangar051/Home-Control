@@ -140,8 +140,8 @@ inline std::size_t printf_bounded(char* out, std::size_t capacity, const char* f
  * Type-safe, overflow-safe, zero-heap drop-in replacement for Serial.printf.
  * Keeps %-style format strings working while eliminating varargs UB and
  * newlib's unbounded printf formatter. Formats into an inline stack buffer and
- * emits one Serial.write() call (single mutex acquisition, no std::string, no
- * heap allocation). On native builds writes to stdout.
+ * emits one Serial.print() call (the proven Arduino UART path, no std::string,
+ * no heap allocation). On native builds writes to stdout.
  */
 template <typename... Args> inline void serialPrintf(const char* format, const Args&... args) {
   fmt::basic_memory_buffer<char, ACHAEMENID_LOG_LINE_BUF_SIZE> buf;
@@ -149,7 +149,8 @@ template <typename... Args> inline void serialPrintf(const char* format, const A
                        fmt::basic_format_args<fmt::basic_printf_context_t<char>>(
                            fmt::make_format_args<fmt::basic_printf_context_t<char>>(normalize_printf_arg(args)...)));
 #ifdef ARDUINO
-  Serial.write(reinterpret_cast<const uint8_t*>(buf.data()), buf.size());
+  buf.push_back('\0');
+  Serial.print(buf.data());
 #else
   ::fwrite(buf.data(), 1, buf.size(), stdout);
 #endif

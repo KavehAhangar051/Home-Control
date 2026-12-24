@@ -52,11 +52,12 @@ inline const char* levelName(int level) {
   }
 }
 
-// Single linkonce cold helper: one Serial.write() per line (one mutex
-// acquisition), stack-only formatting, zero heap allocations.
+// Single linkonce cold helper: one Serial.print() per line (the proven Arduino
+// UART path), stack-only formatting, zero heap allocations. `data` is NUL-terminated.
 inline __attribute__((noinline, cold)) void writeLogLine(const char* data, std::size_t len) {
 #ifdef ARDUINO
-  Serial.write(reinterpret_cast<const uint8_t*>(data), len);
+  (void)len;
+  Serial.print(data);
 #else
   ::fwrite(data, 1, len, stdout);
 #endif
