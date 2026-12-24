@@ -53,7 +53,7 @@ export function GraphNodePort({
       type="button"
       data-canvas-drag-handle="true"
       className={cn(
-        "absolute z-30 flex -translate-y-1/2 cursor-crosshair items-center justify-center rounded-md border-2 transition-[transform,border-color,background-color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none can-hover:hover:scale-115 active:scale-95",
+        "absolute z-30 flex -translate-y-1/2 cursor-crosshair items-center justify-center rounded-md border-2 transition-[transform,border-color,background-color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none can-hover:hover:scale-115 active:scale-95 pointer-coarse:before:absolute pointer-coarse:before:-inset-3 pointer-coarse:before:content-['']",
         side === "in" ? "-left-2.5" : "-right-2.5",
         className,
       )}

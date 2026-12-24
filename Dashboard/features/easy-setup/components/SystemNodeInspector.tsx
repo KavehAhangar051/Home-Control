@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Scissors, SlidersHorizontal, X } from "@/components/ui/dashboard-direct-icons";
+import { MacroGlyph } from "@/features/dashboard";
 import type {
   Automation,
   AuxNodeConfig,
@@ -105,6 +106,11 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
   const isMultiSelect = selectedNodes.length > 1;
   const openAuxNodeModal = useIoTStore((s) => s.openAuxNodeModal);
   const openCompositeDeviceEditor = useIoTStore((s) => s.openCompositeDeviceEditor);
+
+  const selectedMacro =
+    selectedNode?.kind === "macro"
+      ? props.macros.find((m) => m.id === selectedNode.entityId)
+      : undefined;
 
   if (!selectedNode && !selectedEdge && !selectedFrame && !isMultiSelect) {
     return null;
@@ -329,16 +335,20 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
     <aside
       dir="rtl"
       aria-label="پنل تنظیمات گره"
-      className="absolute inset-x-2 bottom-[calc(var(--workspace-dock-clearance)-0.5rem)] z-30 flex max-h-[55%] w-auto flex-col overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid shadow-2xl md:bottom-2 @min-[720px]/easy-setup:static @min-[720px]/easy-setup:z-auto @min-[720px]/easy-setup:h-full @min-[720px]/easy-setup:max-h-none @min-[720px]/easy-setup:w-84 @min-[720px]/easy-setup:rounded-none @min-[720px]/easy-setup:border-0 @min-[720px]/easy-setup:border-s @min-[720px]/easy-setup:shadow-none"
+      className="@container/inspector absolute inset-x-2 bottom-[calc(var(--workspace-dock-clearance)-0.5rem)] z-30 flex max-h-[min(72dvh,calc(100%-var(--workspace-dock-clearance)))] w-auto flex-col overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid shadow-2xl @min-[360px]/easy-setup:inset-x-2.5 @min-[480px]/easy-setup:inset-x-3 @min-[480px]/easy-setup:max-h-[min(76dvh,calc(100%-var(--workspace-dock-clearance)))] @min-[640px]/easy-setup:inset-x-4 md:bottom-2 @min-[720px]/easy-setup:static @min-[720px]/easy-setup:z-auto @min-[720px]/easy-setup:h-full @min-[720px]/easy-setup:max-h-none @min-[720px]/easy-setup:w-84 @min-[960px]/easy-setup:w-96 @min-[1280px]/easy-setup:w-[27rem] @min-[720px]/easy-setup:rounded-none @min-[720px]/easy-setup:border-0 @min-[720px]/easy-setup:border-s @min-[720px]/easy-setup:shadow-none"
     >
       <div
         aria-hidden="true"
         className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-border-color @min-[720px]/easy-setup:hidden"
       />
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-color px-3 py-2 @min-[360px]/easy-setup:px-3.5 @min-[720px]/easy-setup:px-3 @min-[720px]/easy-setup:py-2.5">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-color px-2.5 py-2 @min-[360px]/easy-setup:px-3.5 @min-[480px]/easy-setup:py-2.5 @min-[720px]/easy-setup:px-3 @min-[720px]/easy-setup:py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent3/10 text-accent3">
-            <SlidersHorizontal className="size-4" aria-hidden="true" />
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-accent3/10 text-accent3">
+            {selectedMacro ? (
+              <MacroGlyph icon={selectedMacro.icon} className="size-4" />
+            ) : (
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+            )}
           </span>
           <span className="heading-group min-w-0 truncate">
             {selectedFrame
@@ -362,7 +372,7 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
         </Button>
       </div>
 
-      <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 @min-[360px]/easy-setup:p-3.5 @min-[720px]/easy-setup:p-3">
+      <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5 @min-[360px]/easy-setup:p-3 @min-[480px]/easy-setup:p-3.5 @min-[720px]/easy-setup:p-3">
         {renderContent()}
       </div>
     </aside>
