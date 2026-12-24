@@ -1,4 +1,4 @@
-## Dashboard 1.61.0 — Board rules precision pass
+## Dashboard 1.62.0 — Board rules precision pass
 
 - Align the studio's container breakpoints with the layout engine: every board-rules control now switches at the same 760px panel width that decides the inspector mode, so no panel renders a "desktop" toolbar above a mobile sheet.
 - Let the input picker list every input; the search, kind, component, and status filters stay inside the palette and the matrix instead of silently hiding inputs from the picker.

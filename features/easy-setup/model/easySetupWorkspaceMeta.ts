@@ -81,7 +81,7 @@ export const EASY_SETUP_LINE_STYLES: ReadonlyArray<{
 }> = [
   { id: "dashed", label: "خط‌چین", className: "border-dashed" },
   { id: "dotted", label: "نقطه‌چین", className: "border-dotted" },
-  { id: "solid", label: "ساده", className: "border-solid" },
+  { id: "solid", label: "پیوسته", className: "border-solid" },
 ] as const;
 
 const VALID_COLORS = new Set<string>(EASY_SETUP_FRAME_COLORS.map((c) => c.id));
@@ -112,10 +112,7 @@ export function normalizeRect(x1: number, y1: number, x2: number, y2: number): E
 
 export function rectsIntersect(a: EasySetupRect, b: EasySetupRect): boolean {
   return (
-    a.x <= b.x + b.width &&
-    a.x + a.width >= b.x &&
-    a.y <= b.y + b.height &&
-    a.y + a.height >= b.y
+    a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y
   );
 }
 
@@ -311,9 +308,7 @@ export function writeEasySetupFrames(scope: string, frames: readonly EasySetupFr
   }
 }
 
-export function parseEasySetupCustomGroups(
-  raw: string | null | undefined,
-): EasySetupCustomGroup[] {
+export function parseEasySetupCustomGroups(raw: string | null | undefined): EasySetupCustomGroup[] {
   if (!raw) return [];
   try {
     const parsed: unknown = JSON.parse(raw);

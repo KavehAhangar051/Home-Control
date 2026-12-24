@@ -48,9 +48,8 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
   },
   easy_setup: {
     id: "easy_setup",
-    title: "راه‌اندازی آسوده سیستم",
-    description:
-      "مدیریت گرافیکی و گره‌محور کل قابلیت‌ها: سگمنت‌ها، شرط‌های برد، دکمه‌های سفارشی، صدا و رقص نور",
+    title: "راه‌اندازی سیستم",
+    description: "مدیریت بصری قطعه‌ها، شرط‌های برد، دکمه‌ها، فرمان‌های صوتی و رقص نور",
     navIcon: Workflow,
     sectionIcon: Workflow,
   },

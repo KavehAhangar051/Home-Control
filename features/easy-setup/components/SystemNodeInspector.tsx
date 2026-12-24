@@ -35,6 +35,20 @@ import {
   VoiceNodeInspector,
 } from "./SystemInspectorBodies";
 
+const EDGE_BINDING_LABELS: Record<string, string> = {
+  macro_segment: "دکمه به خروجی",
+  voice_segment: "فرمان صوتی به خروجی",
+  voice_macro: "فرمان صوتی به دکمه",
+  lighting_segment: "رقص نور به خروجی",
+  automation_segment: "اتوماسیون به خروجی",
+  automation_macro: "اتوماسیون به دکمه",
+  custom_group_segment: "گره گروهی به خروجی",
+  aux_segment: "برد کمکی به خروجی",
+  hw_segment: "قطعه آماده به خروجی",
+  composite_segment: "تجهیز ترکیبی به خروجی",
+  board_rule: "شرط برد",
+};
+
 interface SystemNodeInspectorProps {
   selectedNode: EasySetupNode | null;
   selectedNodes?: readonly EasySetupNode[];
@@ -107,8 +121,10 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
       return (
         <div className="space-y-3 text-xs">
           <div className="rounded-lg border border-border-color bg-bg-primary/60 p-2.5">
-            <div className="text-text-muted">نوع اتصال:</div>
-            <div className="mt-0.5 font-bold text-text-primary">{selectedEdge.bindingKind}</div>
+            <div className="text-text-muted">نوع اتصال</div>
+            <div className="mt-0.5 font-bold text-text-primary">
+              {EDGE_BINDING_LABELS[selectedEdge.bindingKind] ?? "اتصال"}
+            </div>
             {selectedEdge.label && (
               <div className="mt-1 text-accent3">برچسب: {selectedEdge.label}</div>
             )}
@@ -122,7 +138,7 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
               className="min-h-11 w-full gap-1.5 text-xs font-bold"
             >
               <Scissors className="size-3.5" aria-hidden="true" />
-              <span>قطع این اتصال</span>
+              <span>قطع اتصال</span>
             </Button>
           )}
         </div>
@@ -255,7 +271,7 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
                 onClick={() => openAuxNodeModal(aux.nodeId)}
                 className="min-h-11 w-full text-xs font-bold @min-[720px]/easy-setup:min-h-9"
               >
-                ویرایش تنظیمات برد کمکی
+                ویرایش برد کمکی
               </Button>
             )}
           </div>
@@ -318,7 +334,7 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
   return (
     <aside
       dir="rtl"
-      aria-label="تنظیمات گره انتخاب‌شده"
+      aria-label="پنل تنظیمات گره"
       className="@container/inspector absolute inset-x-2 bottom-[calc(var(--workspace-dock-clearance)-0.5rem)] z-30 flex max-h-[min(72dvh,calc(100%-var(--workspace-dock-clearance)))] w-auto flex-col overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid shadow-2xl @min-[360px]/easy-setup:inset-x-2.5 @min-[480px]/easy-setup:inset-x-3 @min-[480px]/easy-setup:max-h-[min(76dvh,calc(100%-var(--workspace-dock-clearance)))] @min-[640px]/easy-setup:inset-x-4 md:bottom-2 @min-[720px]/easy-setup:static @min-[720px]/easy-setup:z-auto @min-[720px]/easy-setup:h-full @min-[720px]/easy-setup:max-h-none @min-[720px]/easy-setup:w-84 @min-[960px]/easy-setup:w-96 @min-[1280px]/easy-setup:w-[27rem] @min-[720px]/easy-setup:rounded-none @min-[720px]/easy-setup:border-0 @min-[720px]/easy-setup:border-s @min-[720px]/easy-setup:shadow-none"
     >
       <div
@@ -341,7 +357,7 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
                 ? `انتخاب گروهی (${selectedNodes.length})`
                 : selectedNode
                   ? selectedNode.title
-                  : "تنظیمات اتصال"}
+                  : "جزئیات اتصال"}
           </span>
         </div>
         <Button
