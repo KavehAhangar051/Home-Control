@@ -1088,7 +1088,7 @@ public class AlwaysOnOrchestratorTest {
         final FakeKwsBackend kwsBackend = new FakeKwsBackend("هی خانه");
         final FakeAsrBackend asrBackend = new FakeAsrBackend();
         final FakeCommandSink sink = new FakeCommandSink();
-        final PreRollRingBuffer ring = new PreRollRingBuffer(12, 512);
+        final PreRollRingBuffer ring = new PreRollRingBuffer(32, 512);
         final StandaloneSileroVad vad = new StandaloneSileroVad(vadBackend);
         final VadHandoffController handoff = new VadHandoffController();
         final TinyAsrEngine asr = new TinyAsrEngine(asrBackend);

@@ -184,6 +184,16 @@ public final class StandaloneSileroVad {
     public static final float SILENCE_PEAK_MAX = 0.0035f;
     public static final float SILENCE_RMS_MAX = 0.0009f;
     public static final int MAX_CONSECUTIVE_SILENCE_SKIPS = 15;
+    // Adaptive second gate for rooms that are never near digital silence
+    // (steady room tone above the absolute floors): chunks at the learned
+    // noise floor skip inference too, with a periodic probe inside
+    // evaluatePending. The orchestrator pre-roll ring keeps the audio either
+    // way, so a soft onset below the gate loses at most one probe interval
+    // of VAD reaction time and is never clipped from the ASR session.
+    public static final float ENERGY_GATE_MIN_RMS = 0.004f;
+    public static final float ENERGY_GATE_RATIO = 3.0f;
+    public static final int ENERGY_GATE_PROBE_INTERVAL_CHUNKS = 8;
+    public static final int ENERGY_GATE_HANGOVER_CHUNKS = 30;
 
     private final SileroVadBackend backend;
     private final float speechOnThreshold;
@@ -197,6 +207,9 @@ public final class StandaloneSileroVad {
     private long chunksEvaluated = 0L;
     private long chunksSkipped = 0L;
     private int consecutiveSilenceSkips = 0;
+    private float noiseRms = -1.0f;
+    private long chunksSinceInference = 0L;
+    private int gateHangoverChunks = 0;
 
     public StandaloneSileroVad(SileroVadBackend backend) {
         this(backend, DEFAULT_SPEECH_ON_THRESHOLD, DEFAULT_SPEECH_OFF_THRESHOLD);
@@ -291,6 +304,13 @@ public final class StandaloneSileroVad {
     }
 
     private VadChunkResult evaluatePending(long sequenceNumber, long timestampNs) {
+        float rms = chunkRms();
+        if (!speechActive && !shouldRunInference(rms)) {
+            chunksSinceInference++;
+            updateNoiseFloor(rms);
+            return new VadChunkResult(0.0f, false, sequenceNumber, timestampNs);
+        }
+        chunksSinceInference = 0;
         try {
             float prob = backend.evaluateChunk(pending);
             if (Float.isNaN(prob) || Float.isInfinite(prob) || prob < 0.0f || prob > 1.0f) {
@@ -300,6 +320,14 @@ public final class StandaloneSileroVad {
                 speechActive = true;
             } else if (speechActive && prob <= speechOffThreshold) {
                 speechActive = false;
+            }
+            if (speechActive) {
+                gateHangoverChunks = ENERGY_GATE_HANGOVER_CHUNKS;
+            } else if (gateHangoverChunks > 0) {
+                gateHangoverChunks--;
+            }
+            if (!speechActive) {
+                updateNoiseFloor(rms);
             }
             chunksEvaluated++;
             consecutiveSilenceSkips = 0;
@@ -336,11 +364,45 @@ public final class StandaloneSileroVad {
         return peak < SILENCE_PEAK_MAX && rms < SILENCE_RMS_MAX;
     }
 
+    private boolean shouldRunInference(float rms) {
+        if (noiseRms < 0.0f
+                || gateHangoverChunks > 0
+                || chunksSinceInference >= ENERGY_GATE_PROBE_INTERVAL_CHUNKS) {
+            return true;
+        }
+        float threshold = Math.max(ENERGY_GATE_MIN_RMS, noiseRms * ENERGY_GATE_RATIO);
+        return rms >= threshold;
+    }
+
+    private void updateNoiseFloor(float rms) {
+        if (noiseRms < 0.0f) {
+            noiseRms = rms;
+        } else if (rms < noiseRms) {
+            // Learn a quieter room quickly.
+            noiseRms = 0.9f * noiseRms + 0.1f * rms;
+        } else {
+            // Follow a louder room very slowly, so a loud burst cannot raise
+            // the gate above soft future speech.
+            noiseRms = 0.999f * noiseRms + 0.001f * rms;
+        }
+    }
+
+    private float chunkRms() {
+        double sumSq = 0.0;
+        for (int i = 0; i < CHUNK_SAMPLES; i++) {
+            double sample = pending[i];
+            sumSq += sample * sample;
+        }
+        return (float) Math.sqrt(sumSq / CHUNK_SAMPLES);
+    }
+
     public synchronized void resetState() {
         Arrays.fill(pending, 0.0f);
         pendingCount = 0;
         speechActive = false;
         consecutiveSilenceSkips = 0;
+        chunksSinceInference = 0L;
+        gateHangoverChunks = 0;
         if (loaded && !failedClosed) {
             backend.reset();
         }
@@ -348,6 +410,9 @@ public final class StandaloneSileroVad {
 
     public synchronized void close() {
         loaded = false;
+        noiseRms = -1.0f;
+        chunksSinceInference = 0L;
+        gateHangoverChunks = 0;
         Arrays.fill(pending, 0.0f);
         pendingCount = 0;
         speechActive = false;
@@ -653,6 +718,32 @@ public class StandaloneSileroVadTest {
     }
 
     @Test
+    public void adaptiveGateSkipsFloorLevelChunksButProbesAndOpensForLoudOnes() {
+        FakeVadBackend backend = new FakeVadBackend();
+        StandaloneSileroVad vad = new StandaloneSileroVad(backend);
+        vad.loadOrFail("valid-vad".getBytes(StandardCharsets.UTF_8), null);
+        backend.nextProb = 0.05f;
+
+        // Constant 0.01 samples sit above the absolute silence floors (the
+        // frame pre-gate passes them) but at the learned noise floor, so the
+        // adaptive chunk gate is the layer under test here.
+        assertFalse(vad.pushFrame(makeFrame(0L, 512, 0.01f)).get(0).isSpeechActive());
+        assertEquals(1, backend.chunkCalls);
+
+        for (long seq = 1L; seq <= 8L; seq++) {
+            assertFalse(vad.pushFrame(makeFrame(seq, 512, 0.01f)).get(0).isSpeechActive());
+        }
+        assertEquals(1, backend.chunkCalls);
+
+        assertFalse(vad.pushFrame(makeFrame(9L, 512, 0.01f)).get(0).isSpeechActive());
+        assertEquals(2, backend.chunkCalls);
+
+        backend.nextProb = 0.8f;
+        assertTrue(vad.pushFrame(makeFrame(10L, 512, 0.2f)).get(0).isSpeechActive());
+        assertEquals(3, backend.chunkCalls);
+    }
+
+    @Test
     public void handoffPreventsConcurrentStandaloneAndSessionVad() {
         VadHandoffController controller = new VadHandoffController();
         controller.enterStandby();
@@ -689,7 +780,7 @@ public class StandaloneSileroVadTest {
         vad.loadOrFail("ok".getBytes(StandardCharsets.UTF_8), null);
         backend.nextProb = Float.NaN;
         try {
-            vad.pushFrame(makeFrame(0L, 512, 0.0f));
+            vad.pushFrame(makeFrame(0L, 512, 0.2f));
             fail("Expected fail-closed exception on NaN output");
         } catch (VadUnavailableException expected) {
             assertEquals("vad_invalid_output", expected.errorCode());

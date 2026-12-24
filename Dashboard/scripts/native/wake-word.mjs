@@ -1409,7 +1409,7 @@ public class WakeWordTest {
         assertNotNull(first);
         assertEquals(WakeWordMode.DEDICATED_KWS, first.mode());
         assertTrue(first.wakeOnly());
-        assertEquals(8L, first.preRollStartSequenceNumber());
+        assertEquals(0L, first.preRollStartSequenceNumber());
 
         WakeWordDetectionEvent debounced = detector.processFrame(makeFrame(25L, 1_500_000_000L));
         assertNull(debounced);

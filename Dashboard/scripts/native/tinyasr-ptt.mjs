@@ -487,7 +487,7 @@ public class PttSessionControllerTest {
         SimulatedCommandGuard guard = new SimulatedCommandGuard(2500L);
         HybridWakeWordDetector detector = new HybridWakeWordDetector(Collections.<DedicatedKwsBackend>emptyList());
         AlwaysOnOrchestrator orchestrator = new AlwaysOnOrchestrator(
-                new PreRollRingBuffer(12, 512),
+                new PreRollRingBuffer(32, 512),
                 detector,
                 vad,
                 handoff,

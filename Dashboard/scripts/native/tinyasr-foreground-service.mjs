@@ -62,11 +62,25 @@ public final class TinyAsrForegroundService extends Service {
     public static final String CHANNEL_ID = "home_control_tinyasr_always_on";
     public static final int NOTIFICATION_ID = 4102;
     private static final long WAKE_LOCK_TIMEOUT_MS = 60L * 60L * 1000L;
+    private static final long WAKE_LOCK_REFRESH_MS = 15L * 60L * 1000L;
 
     private static volatile boolean serviceRunning = false;
 
     private final ExecutorService serviceExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable wakeLockRefreshTask = new Runnable() {
+        @Override
+        public void run() {
+            if (stopping || !serviceRunning) {
+                return;
+            }
+            // The bounded lock would otherwise expire silently after an hour
+            // and the device could suspend mid-listen; refresh it in a short
+            // pulse while the service is running.
+            refreshWakeLockBounded();
+            mainHandler.postDelayed(this, WAKE_LOCK_REFRESH_MS);
+        }
+    };
     private PowerManager.WakeLock wakeLock = null;
     private AudioManager audioManager = null;
     private Object recordingCallback = null;
@@ -258,11 +272,28 @@ public final class TinyAsrForegroundService extends Service {
             if (wakeLock != null && !wakeLock.isHeld()) {
                 wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS);
             }
+            mainHandler.removeCallbacks(wakeLockRefreshTask);
+            mainHandler.postDelayed(wakeLockRefreshTask, WAKE_LOCK_REFRESH_MS);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void refreshWakeLockBounded() {
+        try {
+            if (wakeLock == null) {
+                acquireWakeLockBounded();
+                return;
+            }
+            if (wakeLock.isHeld()) {
+                wakeLock.release();
+            }
+            wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS);
         } catch (RuntimeException ignored) {
         }
     }
 
     private void releaseWakeLock() {
+        mainHandler.removeCallbacks(wakeLockRefreshTask);
         try {
             if (wakeLock != null && wakeLock.isHeld()) {
                 wakeLock.release();

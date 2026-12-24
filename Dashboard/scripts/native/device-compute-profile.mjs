@@ -227,7 +227,9 @@ public final class DeviceComputeProfileResolver {
             // Reserve 1 big core for OS/UI/AudioRecord when 4+ big cores exist (e.g. Snapdragon 680 4xA73).
             alwaysOnThreads = usableBig >= 4 ? 3 : Math.min(2, maxSafeThreads);
             pttThreads = Math.min(4, maxSafeThreads);
-            alwaysOnBeam = 1;
+            // Beam 2 only costs CPU during VAD-triggered captures (never in
+            // standby), so it buys recognition accuracy almost for free.
+            alwaysOnBeam = 2;
             // PTT is user-initiated and short: beam 2 buys accuracy for ~free.
             pttBeam = 2;
             maxWakeWindowMs = 1900L;
@@ -557,7 +559,7 @@ public class DeviceComputeProfileTest {
         assertEquals("midrange", profile.socTier());
         assertEquals(3, profile.alwaysOnThreads());
         assertEquals(4, profile.pttThreads());
-        assertEquals(1, profile.alwaysOnBeam());
+        assertEquals(2, profile.alwaysOnBeam());
         assertEquals(2, profile.pttBeam());
         assertFalse(profile.lowCpu());
         assertTrue(profile.pinToBigCores());
