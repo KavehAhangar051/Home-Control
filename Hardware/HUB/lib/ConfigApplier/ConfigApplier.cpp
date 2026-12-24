@@ -262,16 +262,17 @@ bool applySegment(const SegmentConfig& seg, PinManager* pinManager, AuxNodeManag
 
   if (seg.isModuleChannel) {
     if (hwModuleManager != nullptr && !hwModuleManager->isChannelValid(seg.nodeId, seg.remotePin)) {
-      WARNINGF("[ConfigApplier] Skipping module segment '%s' (vpin=%d): mod#%u ch=%u not registered.", seg.id, seg.pin,
-               seg.nodeId, seg.remotePin);
+      WARNINGF(
+          FMT_COMPILE("[ConfigApplier] Skipping module segment '{}' (vpin={:d}): mod#{:d} ch={:d} not registered."),
+          seg.id, seg.pin, seg.nodeId, seg.remotePin);
       return false;
     }
     added = pinManager->addModuleChannelSegment(seg.id, sType, seg.pin, seg.nodeId, seg.remotePin, seg.autoOffDelay,
                                                 seg.rule);
   } else if (seg.isVirtual) {
     if (auxNodeManager != nullptr && !auxNodeManager->hasNodeId(seg.nodeId)) {
-      WARNINGF("[ConfigApplier] Skipping virtual segment '%s' (vpin=%d): aux node #%u not registered.", seg.id, seg.pin,
-               seg.nodeId);
+      WARNINGF(FMT_COMPILE("[ConfigApplier] Skipping virtual segment '{}' (vpin={:d}): aux node #{:d} not registered."),
+               seg.id, seg.pin, seg.nodeId);
       return false;
     }
     added =
@@ -289,21 +290,23 @@ bool applySegment(const SegmentConfig& seg, PinManager* pinManager, AuxNodeManag
       if (seg.analogValue > 0) {
         pinManager->setAnalogValueById(seg.id, seg.analogValue);
       }
-      INFOF("[ConfigApplier] %sPin %d registered (id=%s, type=analog_output, duty=%u, %u-bit @ %uHz)",
+      INFOF(FMT_COMPILE(
+                "[ConfigApplier] {}Pin {:d} registered (id={}, type=analog_output, duty={:d}, {:d}-bit @ {:d}Hz)"),
             seg.isVirtual ? "Virtual " : "", seg.pin, seg.id, seg.analogValue, seg.pwmResolution, seg.pwmFrequency);
     } else if (sType == SegmentType::AnalogInput) {
-      INFOF("[ConfigApplier] %sPin %d registered (id=%s, type=analog_input, %u-bit sint=%ums delta=%u ath=%u atl=%u)",
+      INFOF(FMT_COMPILE("[ConfigApplier] {}Pin {:d} registered (id={}, type=analog_input, {:d}-bit sint={:d}ms "
+                        "delta={:d} ath={:d} atl={:d})"),
             seg.isVirtual ? "Virtual " : "", seg.pin, seg.id, seg.adcResolution, seg.adcSampleIntervalMs,
             seg.adcDeltaThreshold, seg.adcHighThreshold, seg.adcLowThreshold);
     } else {
       pinManager->setStateById(seg.id, seg.value);
-      INFOF("[ConfigApplier] %sPin %d registered (id=%s, value=%d)", seg.isVirtual ? "Virtual " : "", seg.pin, seg.id,
-            seg.value);
+      INFOF(FMT_COMPILE("[ConfigApplier] {}Pin {:d} registered (id={}, value={:d})"), seg.isVirtual ? "Virtual " : "",
+            seg.pin, seg.id, seg.value);
     }
     return true;
   }
 
-  WARNINGF("[ConfigApplier] Failed to register %spin %d (id=%s)",
+  WARNINGF(FMT_COMPILE("[ConfigApplier] Failed to register {}pin {:d} (id={})"),
            seg.isModuleChannel ? "module " : (seg.isVirtual ? "virtual " : ""), seg.pin, seg.id);
   return false;
 }
@@ -321,7 +324,8 @@ int apply(const ParseResult& config, PinManager* pinManager, AuxNodeManager* aux
   }
   finishReconcile(context);
 
-  INFOF("[ConfigApplier] Reconciled %d segments (%d changed).", pinManager->getActiveCount(), context.changedCount);
+  INFOF(FMT_COMPILE("[ConfigApplier] Reconciled {:d} segments ({:d} changed)."), pinManager->getActiveCount(),
+        context.changedCount);
   return context.changedCount;
 }
 
@@ -343,7 +347,7 @@ int applyStream(const char* payload, PinManager* pinManager, AuxNodeManager* aux
   }
   finishReconcile(context);
 
-  INFOF("[ConfigApplier] Reconciled %d streamed segments (%d changed).", pinManager->getActiveCount(),
+  INFOF(FMT_COMPILE("[ConfigApplier] Reconciled {:d} streamed segments ({:d} changed)."), pinManager->getActiveCount(),
         context.changedCount);
   return context.changedCount;
 }

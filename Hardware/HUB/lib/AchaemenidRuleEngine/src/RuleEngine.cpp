@@ -227,7 +227,8 @@ void RuleEngine::handleMaxHoldTimerFired(int sourcePin, bool expectedPolarity, i
  */
 HOT_PATH RULE_ENGINE_IRAM void RuleEngine::handleInput(int sourcePin, bool newState, unsigned long durationSec,
                                                       const RuleConfig& rule) {
-  INFOF("[Input] Pin %d state changed to %s (duration: %lus)", sourcePin, newState ? "HIGH" : "LOW", durationSec);
+  INFOF(FMT_COMPILE("[Input] Pin {:d} state changed to {} (duration: {:d}s)"), sourcePin, newState ? "HIGH" : "LOW",
+        durationSec);
 
   const uint32_t nowMs = (_ctx.pinManager != nullptr) ? static_cast<uint32_t>(millis()) : 0U;
 

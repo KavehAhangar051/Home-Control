@@ -54,11 +54,11 @@ inline const char* levelName(int level) {
 // and acquires the HardwareSerial mutex only once per line (faster + atomic + huge Flash savings).
 inline __attribute__((noinline, cold)) void emitMsg(int level, const char* file, int line, const char* msg) {
 #if ACHAEMENID_LOG_INCLUDE_FILE_LINE
-  const std::string text = ::fmt::format("[{}]::[{}:{}]:{}\n", levelName(level), file, line, msg);
+  const std::string text = ::fmt::format(FMT_COMPILE("[{}]::[{}:{}]:{}\n"), levelName(level), file, line, msg);
 #else
   (void)file;
   (void)line;
-  const std::string text = ::fmt::format("[{}]: {}\n", levelName(level), msg);
+  const std::string text = ::fmt::format(FMT_COMPILE("[{}]: {}\n"), levelName(level), msg);
 #endif
 #ifdef ARDUINO
   Serial.print(text.c_str());
@@ -67,13 +67,13 @@ inline __attribute__((noinline, cold)) void emitMsg(int level, const char* file,
 #endif
 }
 
-// Type-safe, overflow-safe printf-compatible formatting via {fmt}'s safe printf
-// API. fmt::sprintf uses a 500-char inline buffer, avoiding heap allocation for
-// normal log lines while keeping all existing %-style call sites valid.
-template <typename... Args>
-inline __attribute__((noinline, cold)) void emitFmt(int level, const char* file, int line,
-                                                    const char* fmt, const Args&... args) {
-  emitMsg(level, file, line, ::fmt::sprintf(fmt, args...).c_str());
+// Compile-time-checked, compile-time-compiled {fmt} formatting for all *F log
+// macros. FMT_COMPILE parses the format string at compile time on C++17 targets
+// (zero runtime format parsing); enum arguments are promoted automatically.
+template <typename Format, typename... Args>
+inline __attribute__((noinline, cold)) void emitFmt(int level, const char* file, int line, const Format& fmt,
+                                                    const Args&... args) {
+  emitMsg(level, file, line, ::fmt::format(fmt, ::uniuno::fmt_util::normalize_printf_arg(args)...).c_str());
 }
 
 } // namespace log_detail

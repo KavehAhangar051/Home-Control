@@ -123,7 +123,7 @@ void setup() {
   loadNetworkConfig(savedSSID, savedPass, savedCount, savedMqtt);
 
   if (savedCount > 0) {
-    INFOF("[System] Found %d saved WiFi networks in NVS", savedCount);
+    INFOF(FMT_COMPILE("[System] Found {:d} saved WiFi networks in NVS"), savedCount);
     for (int i = 0; i < savedCount; i++) {
       ::network->add_access_point(savedSSID[i].c_str(), savedPass[i].c_str());
     }
@@ -136,7 +136,7 @@ void setup() {
     uniuno::fmt_util::format_bounded(cmdTopic, sizeof(cmdTopic), FMT_STRING("{}{}"), savedMqtt.baseTopic,
                                      ACHAEMENID_FALLBACK_MQTT_COMMAND_SUFFIX);
     mqttClient.subscribe(cmdTopic);
-    INFOF("[System] Restored MQTT settings from NVS (Host: %s)", savedMqtt.host);
+    INFOF(FMT_COMPILE("[System] Restored MQTT settings from NVS (Host: {})"), savedMqtt.host);
   } else {
     mqttClient.begin(ACHAEMENID_FALLBACK_MQTT_HOST, ACHAEMENID_FALLBACK_MQTT_PORT, ACHAEMENID_FALLBACK_MQTT_TOPIC,
                      ACHAEMENID_FALLBACK_MQTT_QOS, ACHAEMENID_FALLBACK_MQTT_USER, ACHAEMENID_FALLBACK_MQTT_PASS);
@@ -182,11 +182,11 @@ void setup() {
   bootManager->startBootSequenceAsync(bootCtx);
 
 #if defined(ESP32) && ACHAEMENID_TARGET_ESP32S3
-  INFOF("[Memory] Post-setup: Internal SRAM free=%lu/%lu B | PSRAM free=%lu/%lu B",
+  INFOF(FMT_COMPILE("[Memory] Post-setup: Internal SRAM free={:d}/{:d} B | PSRAM free={:d}/{:d} B"),
         static_cast<unsigned long>(ESP.getFreeHeap()), static_cast<unsigned long>(ESP.getHeapSize()),
         static_cast<unsigned long>(ESP.getFreePsram()), static_cast<unsigned long>(ESP.getPsramSize()));
 #endif
-  INFOF("[Loop] Executor v2 IRAM Priority Reactor active (idlePolicy=%d, slice=%luus).",
+  INFOF(FMT_COMPILE("[Loop] Executor v2 IRAM Priority Reactor active (idlePolicy={:d}, slice={:d}us)."),
         static_cast<int>(ACHAEMENID_EXECUTOR_IDLE_POLICY), static_cast<unsigned long>(ACHAEMENID_EXECUTOR_SLICE_US));
 }
 

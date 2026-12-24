@@ -25,7 +25,7 @@
  * @code
  *   // Setup callback
  *   ErrorHandler::getInstance().onError([](const ErrorInfo& info) {
- *       Serial.printf("[%s] %s: %s\n", severity, info.context, info.message);
+ *       uniuno::fmt_util::serialPrintf("[%s] %s: %s\n", severity, info.context, info.message);
  *   });
  *
  *   // Report error
@@ -51,6 +51,7 @@
 #include <Optimization/StaticHashMap.h>
 #include <Optimization/SmallVector.h>
 #include <Optimization/StaticString.h>
+#include <Utilities/modern_format.h>
 
 #ifdef ARDUINO
 #include <Arduino.h>
@@ -182,7 +183,7 @@ public:
    * USAGE:
    * @code
    *   ErrorHandler::getInstance().onError([](const ErrorInfo& info) {
-   *       Serial.printf("[ERROR] %s: %s\n", info.context, info.message);
+   *       uniuno::fmt_util::serialPrintf("[ERROR] %s: %s\n", info.context, info.message);
    *   });
    * @endcode
    *
@@ -546,7 +547,7 @@ public:
    *   size_t count;
    *   const ErrorInfo* history = handler.getErrorHistory(count);
    *   for (size_t i = 0; i < count; i++) {
-   *       Serial.printf("%s: %s\n", history[i].context, history[i].message);
+   *       uniuno::fmt_util::serialPrintf("%s: %s\n", history[i].context, history[i].message);
    *   }
    * @endcode
    */
@@ -578,7 +579,7 @@ public:
                         : err.severity == ErrorSeverity::WARNING ? "WARN"
                                                                  : "INFO";
 
-      Serial.printf("  [%lu] [%s] %s: %s\n", err.timestamp, sev, err.context, err.message);
+      uniuno::fmt_util::serialPrintf("  [%lu] [%s] %s: %s\n", err.timestamp, sev, err.context, err.message);
     }
     Serial.println("=====================\n");
   }
@@ -621,7 +622,8 @@ public:
   void assertEqual(int expected, int actual, const char* context, const char* message) {
     if (expected != actual) {
       char buf[128];
-      snprintf(buf, sizeof(buf), "%s (expected: %d, actual: %d)", message, expected, actual);
+      uniuno::fmt_util::format_bounded(buf, sizeof(buf), FMT_COMPILE("{} (expected: {}, actual: {})"), message,
+                                       expected, actual);
       reportError(context, buf, ErrorSeverity::CRITICAL);
     }
   }

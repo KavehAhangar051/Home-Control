@@ -136,14 +136,15 @@ void setupWatchdog(uint32_t timeoutSec) {
 
 #ifdef ESP32
   const char* reason = uniuno::diagnostics::resetReasonToString(static_cast<int>(esp_reset_reason()));
-  INFOF("[Health] Boot diagnostics: resetReason=%s, freeHeap=%lu, minFreeHeap=%lu", reason,
+  INFOF(FMT_COMPILE("[Health] Boot diagnostics: resetReason={}, freeHeap={:d}, minFreeHeap={:d}"), reason,
         static_cast<unsigned long>(ESP.getFreeHeap()), static_cast<unsigned long>(ESP.getMinFreeHeap()));
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
   const uint32_t flashBytes = ESP.getFlashChipSize();
   const uint32_t psramBytes = ESP.getPsramSize();
   const uint32_t freePsramBytes = ESP.getFreePsram();
-  INFOF("[Health] %s: flash=%lu B, PSRAM free=%lu/%lu B", ESP.getChipModel(), static_cast<unsigned long>(flashBytes),
-        static_cast<unsigned long>(freePsramBytes), static_cast<unsigned long>(psramBytes));
+  INFOF(FMT_COMPILE("[Health] {}: flash={:d} B, PSRAM free={:d}/{:d} B"), ESP.getChipModel(),
+        static_cast<unsigned long>(flashBytes), static_cast<unsigned long>(freePsramBytes),
+        static_cast<unsigned long>(psramBytes));
   if (flashBytes != 16UL * 1024 * 1024 || psramBytes == 0) {
     WARNING("[Health] Check N16R8 memory configuration: expected 16 MB flash and enabled octal PSRAM.");
   }
@@ -165,12 +166,12 @@ void setupWatchdog(uint32_t timeoutSec) {
     const esp_err_t addErr = esp_task_wdt_add(nullptr);
     if (addErr == ESP_OK || addErr == ESP_ERR_INVALID_ARG) {
       s_wdtRegistered = true;
-      INFOF("[Health] Task Watchdog armed (%lus timeout).", static_cast<unsigned long>(timeoutSec));
+      INFOF(FMT_COMPILE("[Health] Task Watchdog armed ({:d}s timeout)."), static_cast<unsigned long>(timeoutSec));
     } else {
-      WARNINGF("[Health] Failed to subscribe loopTask to TWDT (err=%d).", static_cast<int>(addErr));
+      WARNINGF(FMT_COMPILE("[Health] Failed to subscribe loopTask to TWDT (err={:d})."), static_cast<int>(addErr));
     }
   } else {
-    WARNINGF("[Health] Failed to initialize TWDT (err=%d).", static_cast<int>(wdtErr));
+    WARNINGF(FMT_COMPILE("[Health] Failed to initialize TWDT (err={:d})."), static_cast<int>(wdtErr));
   }
 #else
   (void)timeoutSec;

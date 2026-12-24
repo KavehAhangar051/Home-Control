@@ -3,6 +3,7 @@
 #include <utility>
 #include "AsyncMqttClient.hpp"
 #include "AsyncMqttAsm.h"
+#include <Utilities/modern_format.h>
 
 // File-local IRAM placement for zero-log hot paths on ESP32-S3 (preserves constrained Classic IRAM).
 #if defined(ESP32) && defined(IRAM_ATTR) && defined(ACHAEMENID_TARGET_ESP32S3) && ACHAEMENID_TARGET_ESP32S3
@@ -44,14 +45,15 @@ AsyncMqttClient::AsyncMqttClient()
   _client.onPoll([](void* obj, AsyncClient* c) { (static_cast<AsyncMqttClient*>(obj))->_onPoll(c); }, this);
 
 #ifdef ESP32
-  std::snprintf(_generatedClientId, sizeof(_generatedClientId), "esp32-%06llx",
-                static_cast<unsigned long long>(ESP.getEfuseMac()));
+  uniuno::fmt_util::format_bounded(_generatedClientId, sizeof(_generatedClientId), FMT_COMPILE("esp32-{:06x}"),
+                                   static_cast<unsigned long long>(ESP.getEfuseMac()));
   _xSemaphore = xSemaphoreCreateMutex();
 #elif defined(ESP8266)
-  std::snprintf(_generatedClientId, sizeof(_generatedClientId), "esp8266-%06x", static_cast<unsigned int>(ESP.getChipId()));
+  uniuno::fmt_util::format_bounded(_generatedClientId, sizeof(_generatedClientId), FMT_COMPILE("esp8266-{:06x}"),
+                                   static_cast<unsigned int>(ESP.getChipId()));
 #elif defined(LIBRETINY)
-  std::snprintf(_generatedClientId, sizeof(_generatedClientId), "%s-%06llx", lt_cpu_get_model_code(),
-                static_cast<unsigned long long>(lt_cpu_get_mac_id()));
+  uniuno::fmt_util::format_bounded(_generatedClientId, sizeof(_generatedClientId), FMT_COMPILE("{}-{:06x}"),
+                                   lt_cpu_get_model_code(), static_cast<unsigned long long>(lt_cpu_get_mac_id()));
   _xSemaphore = xSemaphoreCreateMutex();
 #endif
   _clientId = _generatedClientId;

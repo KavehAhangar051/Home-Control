@@ -138,7 +138,7 @@ void BusParsers::handle(const uint8_t* payload, size_t len, IEventDispatcher*) {
       rule.conditions[i].value = readU16LE(c + 2);
       rule.conditions[i].maxValue = readU16LE(c + 4);
       if (!isValidRuleCondition(rule.conditions[i])) {
-        WARNINGF("[BusParsers] Rejected bus rule %u: invalid condition %u", rule.ruleId, i);
+        WARNINGF(FMT_COMPILE("[BusParsers] Rejected bus rule {:d}: invalid condition {:d}"), rule.ruleId, i);
         return;
       }
     }

@@ -116,7 +116,7 @@ HOT_PATH void applyState(int targetPin, bool stateToApply, int16_t analogValue, 
   bool applied = false;
   if (analogValue >= 0) {
     if (UNLIKELY(!ctx.pinManager->isAnalogOutputPin(targetPin))) {
-      WARNINGF("[Rule] Rejected PWM action: GPIO %d is not an analog output segment", targetPin);
+      WARNINGF(FMT_COMPILE("[Rule] Rejected PWM action: GPIO {:d} is not an analog output segment"), targetPin);
       return;
     }
     applied = ctx.pinManager->setPinAnalogValue(targetPin, static_cast<uint16_t>(analogValue));
@@ -139,7 +139,7 @@ HOT_PATH void applyState(int targetPin, bool stateToApply, int16_t analogValue, 
       }
     }
   } else {
-    WARNINGF("[Rule] Action failed: target GPIO %d is not registered as an output segment", targetPin);
+    WARNINGF(FMT_COMPILE("[Rule] Action failed: target GPIO {:d} is not registered as an output segment"), targetPin);
   }
 }
 
@@ -301,14 +301,14 @@ HOT_PATH void executeDispatchView(const ActionDispatchView& act, RuleContext& ct
 
   if (act.analogMode == RULE_ANALOG_MODE_STEP) {
     if (UNLIKELY(!ctx.pinManager->isAnalogOutputPin(tPin))) {
-      WARNINGF("[Rule] Rejected step action: GPIO %d is not an analog output segment", tPin);
+      WARNINGF(FMT_COMPILE("[Rule] Rejected step action: GPIO {:d} is not an analog output segment"), tPin);
       return;
     }
     aVal = resolveAnalogStepValue(ctx.pinManager, tPin, act.targetValue, act.stepUnit, aState);
     if (UNLIKELY(aVal < 0)) return;
   } else if (act.analogMode == RULE_ANALOG_MODE_POWER) {
     if (UNLIKELY(!ctx.pinManager->isAnalogOutputPin(tPin))) {
-      WARNINGF("[Rule] Rejected power action: GPIO %d is not an analog output segment", tPin);
+      WARNINGF(FMT_COMPILE("[Rule] Rejected power action: GPIO {:d} is not an analog output segment"), tPin);
       return;
     }
     aState = act.powerToggle ? !originalState : act.actionState;
@@ -353,9 +353,9 @@ HOT_PATH void executeDispatchView(const ActionDispatchView& act, RuleContext& ct
   switch (act.actionType) {
   case ACTION_IMMEDIATE: {
     if (aVal >= 0) {
-      INFOF("[Rule] Executing IMMEDIATE analog action: Set Pin %d to duty %d", tPin, aVal);
+      INFOF(FMT_COMPILE("[Rule] Executing IMMEDIATE analog action: Set Pin {:d} to duty {:d}"), tPin, aVal);
     } else {
-      INFOF("[Rule] Executing IMMEDIATE action: Set Pin %d to %s", tPin, aState ? "HIGH" : "LOW");
+      INFOF(FMT_COMPILE("[Rule] Executing IMMEDIATE action: Set Pin {:d} to {}"), tPin, aState ? "HIGH" : "LOW");
     }
     applyState(tPin, aState, aVal, ctx);
     break;
@@ -363,9 +363,11 @@ HOT_PATH void executeDispatchView(const ActionDispatchView& act, RuleContext& ct
 
   case ACTION_AFTER_DELAY: {
     if (aVal >= 0) {
-      INFOF("[Rule] Executing AFTER_DELAY analog action: Set Pin %d to duty %d after %ds", tPin, aVal, actDelay);
+      INFOF(FMT_COMPILE("[Rule] Executing AFTER_DELAY analog action: Set Pin {:d} to duty {:d} after {:d}s"), tPin,
+            aVal, actDelay);
     } else {
-      INFOF("[Rule] Executing AFTER_DELAY action: Set Pin %d to %s after %ds", tPin, aState ? "HIGH" : "LOW", actDelay);
+      INFOF(FMT_COMPILE("[Rule] Executing AFTER_DELAY action: Set Pin {:d} to {} after {:d}s"), tPin,
+            aState ? "HIGH" : "LOW", actDelay);
     }
     if (ctx.appTimer != nullptr && actDelay > 0 && actDelay <= 60) {
       scheduleDeferredRuleAction(ctx, tPin, aState, aVal, actDelay, act.analogMode, act.targetValue, act.stepUnit,
@@ -378,9 +380,11 @@ HOT_PATH void executeDispatchView(const ActionDispatchView& act, RuleContext& ct
 
   case ACTION_FOR_DURATION: {
     if (aVal >= 0) {
-      INFOF("[Rule] Executing FOR_DURATION analog action: Set Pin %d to duty %d for %ds", tPin, aVal, actDelay);
+      INFOF(FMT_COMPILE("[Rule] Executing FOR_DURATION analog action: Set Pin {:d} to duty {:d} for {:d}s"), tPin, aVal,
+            actDelay);
     } else {
-      INFOF("[Rule] Executing FOR_DURATION action: Set Pin %d to %s for %ds", tPin, aState ? "HIGH" : "LOW", actDelay);
+      INFOF(FMT_COMPILE("[Rule] Executing FOR_DURATION action: Set Pin {:d} to {} for {:d}s"), tPin,
+            aState ? "HIGH" : "LOW", actDelay);
     }
     applyState(tPin, aState, aVal, ctx);
     if (ctx.appTimer != nullptr && actDelay > 0 && actDelay <= 60) {
@@ -400,13 +404,13 @@ HOT_PATH void executeDispatchView(const ActionDispatchView& act, RuleContext& ct
     const uint16_t intervalSec = act.periodicIntervalSec;
     const uint16_t durationSec = act.periodicDurationSec;
     if (UNLIKELY(!isValidRulePeriodicTiming(intervalSec, durationSec))) {
-      WARNINGF("[Rule] Rejected invalid PERIODIC timing for Pin %d (interval=%u, duration=%u)", tPin,
+      WARNINGF(FMT_COMPILE("[Rule] Rejected invalid PERIODIC timing for Pin {:d} (interval={:d}, duration={:d})"), tPin,
                static_cast<unsigned int>(intervalSec), static_cast<unsigned int>(durationSec));
       return;
     }
     const uint16_t totalTicks = static_cast<uint16_t>(durationSec / intervalSec);
-    INFOF("[Rule] Executing PERIODIC action: Pin %d every %us for %us (%u ticks, toggle=%d)", tPin,
-          static_cast<unsigned int>(intervalSec), static_cast<unsigned int>(durationSec),
+    INFOF(FMT_COMPILE("[Rule] Executing PERIODIC action: Pin {:d} every {:d}s for {:d}s ({:d} ticks, toggle={:d})"),
+          tPin, static_cast<unsigned int>(intervalSec), static_cast<unsigned int>(durationSec),
           static_cast<unsigned int>(totalTicks), act.powerToggle ? 1 : 0);
     applyState(tPin, aState, aVal, ctx);
     if (totalTicks > 1U && ctx.appTimer != nullptr) {
