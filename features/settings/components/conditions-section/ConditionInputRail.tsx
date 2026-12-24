@@ -43,6 +43,7 @@ import { DURATION, EASE_DRAWER, EASE_OUT, EXIT_DURATION } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
 import { type ConditionRuleStatusFilter, summarizeSegmentRule } from "./conditionCircuitModel";
 import { CONDITION_PALETTE_MIME, type ConditionPaletteDragPayload } from "./conditionFlowGraph";
+import { useLivePinValues, useTrackedPins } from "./useLivePinValues";
 import {
   CONDITION_COMPONENT_FILTERS,
   type ConditionComponentFilter,
@@ -132,8 +133,11 @@ export function ConditionInputRail({
     }
   }, [hasActiveSegment]);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const pinsState = useIoTStore((s) => s.pinsState);
-  const pinsAnalogValue = useIoTStore((s) => s.pinsAnalogValue);
+  // Live readouts are limited to the inputs actually listed in the rail.
+  const trackedPins = useTrackedPins(
+    useMemo(() => segments.map((segment) => segment.pin), [segments]),
+  );
+  const { pinsState, pinsAnalogValue } = useLivePinValues(trackedPins);
   const pinsPwmResolution = useIoTStore((s) => s.pinsPwmResolution);
   const dashboardReduced = useDashboardReducedMotion();
   const shouldAnimateMotion = animationsEnabled && !dashboardReduced;
