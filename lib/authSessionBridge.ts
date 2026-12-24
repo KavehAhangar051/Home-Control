@@ -100,7 +100,11 @@ export function registerAuthAuditReporter(reporter: AuditReporter | null): void 
 }
 
 export function reportAuthAuditEvent(event: BridgeAuditEventInput): void {
-  auditReporter?.(event);
+  // Defer the reporter invocation to a microtask so audit reporting never runs
+  // synchronously inside the calling dispatch path (pin toggle, macro, rollback).
+  queueMicrotask(() => {
+    auditReporter?.(event);
+  });
 }
 
 export function registerAuthSessionExpiredHandler(handler: (() => void) | null): void {
