@@ -20,14 +20,14 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
-  default: "min-h-9 px-4 py-2 has-[>svg]:ps-3.5 has-[>svg]:pe-4",
-  xs: "min-h-6 gap-1 rounded-lg px-2 py-0.5 text-xs has-[>svg]:ps-1.5 has-[>svg]:pe-2",
-  sm: "min-h-8 gap-1.5 rounded-lg px-3 py-1.5 has-[>svg]:ps-2.5 has-[>svg]:pe-3",
-  lg: "min-h-10 rounded-lg px-6 py-2 has-[>svg]:ps-5 has-[>svg]:pe-6",
-  icon: "size-9",
-  "icon-xs": "size-6 rounded-lg [&_svg:not([class*='size-'])]:size-3",
-  "icon-sm": "size-8",
-  "icon-lg": "size-10",
+  default: "min-h-9 px-4 py-2 has-[>svg]:ps-3.5 has-[>svg]:pe-4 pointer-coarse:min-h-11",
+  xs: "min-h-6 gap-1 rounded-lg px-2 py-0.5 text-xs has-[>svg]:ps-1.5 has-[>svg]:pe-2 pointer-coarse:min-h-11 pointer-coarse:px-3",
+  sm: "min-h-8 gap-1.5 rounded-lg px-3 py-1.5 has-[>svg]:ps-2.5 has-[>svg]:pe-3 pointer-coarse:min-h-11",
+  lg: "min-h-10 rounded-lg px-6 py-2 has-[>svg]:ps-5 has-[>svg]:pe-6 pointer-coarse:min-h-11",
+  icon: "size-9 pointer-coarse:size-11",
+  "icon-xs": "size-6 rounded-lg [&_svg:not([class*='size-'])]:size-3 pointer-coarse:size-11",
+  "icon-sm": "size-8 pointer-coarse:size-11",
+  "icon-lg": "size-10 pointer-coarse:size-11",
 };
 
 const tapScale = "motion-safe:active:not-disabled:scale-[0.96]";
