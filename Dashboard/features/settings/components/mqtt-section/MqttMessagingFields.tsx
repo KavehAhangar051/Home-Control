@@ -143,7 +143,7 @@ export function MqttMessagingFields({
                   }`}
                   aria-hidden="true"
                 />
-                <span className="break-words">مشاهده کانال‌های تولیدشده (۳)</span>
+                <span className="break-words">مشاهده کانال‌های تولیدشده (3)</span>
               </button>
 
               <Button

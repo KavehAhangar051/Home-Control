@@ -1,12 +1,9 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import { RefreshCw } from "@/components/ui/dashboard-direct-icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  BUS_PRESETS,
-  type BusPresetId,
-} from "@/features/iot/services/mqtt/busPresets";
+import { BUS_PRESETS, type BusPresetId } from "@/features/iot/services/mqtt/busPresets";
 
 interface BusPresetsSectionProps {
   disabled: boolean;
@@ -52,12 +49,12 @@ export default function BusPresetsSection({
                 <span className="text-xs font-bold text-text-primary">{preset.title}</span>
                 <span
                   dir="ltr"
-                  className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] text-text-secondary"
+                  className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-nano text-text-secondary"
                 >
                   {preset.protocol}
                 </span>
               </div>
-              <p className="text-[11px] leading-5 text-text-secondary">{preset.description}</p>
+              <p className="text-micro leading-5 text-text-secondary">{preset.description}</p>
             </div>
 
             <Button
@@ -76,4 +73,3 @@ export default function BusPresetsSection({
     </Card>
   );
 }
-

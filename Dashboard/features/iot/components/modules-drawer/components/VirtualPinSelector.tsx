@@ -168,7 +168,7 @@ export default function VirtualPinSelector({
           <div className="flex items-center gap-2">
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro font-medium",
                 selectedNode.online
                   ? "bg-success/15 text-success"
                   : "bg-secondary text-text-secondary",

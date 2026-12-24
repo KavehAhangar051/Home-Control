@@ -383,8 +383,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       const hasPendingVoice = Boolean(readVoiceJournal()?.pending.length);
 
       const hasPendingRules =
-        !options?.silent &&
-        Object.keys(readSegmentRuleJournal()?.rules ?? {}).length > 0;
+        !options?.silent && Object.keys(readSegmentRuleJournal()?.rules ?? {}).length > 0;
 
       if (
         outcome.kind === "remote_applied" &&

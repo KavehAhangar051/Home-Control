@@ -134,7 +134,7 @@ const CSS = `
 
 const ASCII_DIGITS = Array.from({ length: 10 }, (_, i) => `<span>${i}</span>`).join("");
 
-const PERSIAN_DIGITS = Array.from({ length: 10 }, (_, i) => `<span>${"۰۱۲۳۴۵۶۷۸۹"[i]}</span>`).join(
+const PERSIAN_DIGITS = Array.from({ length: 10 }, (_, i) => `<span>${"0123456789"[i]}</span>`).join(
   "",
 );
 

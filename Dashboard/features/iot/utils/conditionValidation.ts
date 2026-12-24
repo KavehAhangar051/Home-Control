@@ -114,7 +114,7 @@ export function validateConditionEntry(
     const windowSec = cond.windowSec ?? 0;
 
     if (!Number.isInteger(windowSec) || windowSec < 1 || windowSec > MAX_RULE_EVENT_WINDOW_SEC) {
-      return `${labelPrefix}: بازه زمانی شرط باید عددی صحیح بین ۱ تا ${MAX_RULE_EVENT_WINDOW_SEC} ثانیه باشد.`;
+      return `${labelPrefix}: بازه زمانی شرط باید عددی صحیح بین 1 تا ${MAX_RULE_EVENT_WINDOW_SEC} ثانیه باشد.`;
     }
 
     return null;
@@ -167,7 +167,7 @@ export function validateConditionEntry(
     const val = cond.value ?? -1;
 
     if (!Number.isFinite(val) || val < 0 || val > maxLimit) {
-      return `${labelPrefix}: مقدار شرط خروجی آنالوگ باید بین ۰ تا ${maxLimit} باشد.`;
+      return `${labelPrefix}: مقدار شرط خروجی آنالوگ باید بین 0 تا ${maxLimit} باشد.`;
     }
 
     if (isRangeOperator(cond.operator)) {

@@ -89,7 +89,14 @@ export const buildAddSegmentFrame = (
   const meta = extSize > 0 ? new Uint8Array(extSize) : undefined;
 
   if (meta) {
-    writeTrailingSegmentMetadata(meta, 0, isAnalogOutput, isAnalogInput, analogOptions, analogInputOptions);
+    writeTrailingSegmentMetadata(
+      meta,
+      0,
+      isAnalogOutput,
+      isAnalogInput,
+      analogOptions,
+      analogInputOptions,
+    );
   }
 
   return encodeV2SegUpsert(pin, idBytes, type, meta);

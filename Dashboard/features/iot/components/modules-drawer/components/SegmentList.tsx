@@ -118,13 +118,19 @@ function MacroListItem({ macro }: { macro: Macro }) {
           {Icon ? (
             <Icon className="size-4" strokeWidth={1.8} aria-hidden="true" />
           ) : (
-            <span className="text-base leading-none" aria-hidden="true">{macro.icon || "⚡"}</span>
+            <span className="text-base leading-none" aria-hidden="true">
+              {macro.icon || "⚡"}
+            </span>
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-text-primary">{macro.title}</span>
-          <span className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-text-secondary">
-            <span className="rounded-md border border-accent3/30 bg-accent3/10 px-1.5 py-0.5">دکمه سفارشی</span>
+          <span className="block truncate text-sm font-semibold text-text-primary">
+            {macro.title}
+          </span>
+          <span className="mt-1 flex flex-wrap items-center gap-1 text-micro text-text-secondary">
+            <span className="rounded-md border border-accent3/30 bg-accent3/10 px-1.5 py-0.5">
+              دکمه سفارشی
+            </span>
             <span className="rounded-md border border-border-color bg-bg-main px-1.5 py-0.5">
               گروه: {macro.group || "فوتر"}
             </span>
@@ -248,9 +254,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
   const totalCount = segments.length + macros.length;
 
   const resultLabel =
-    filteredCount === totalCount
-      ? `${totalCount} مورد`
-      : `${filteredCount} از ${totalCount} مورد`;
+    filteredCount === totalCount ? `${totalCount} مورد` : `${filteredCount} از ${totalCount} مورد`;
 
   return (
     <section aria-labelledby={`${id}-heading`} className="@container/seglist space-y-fluid-sm">

@@ -125,21 +125,21 @@ export default function TrellisChromeBar({
             <TabsTrigger
               value="groups"
               icon={<Layers className="size-3.5 shrink-0" aria-hidden="true" />}
-              className="min-h-10 sm:min-h-7 px-2.5 py-1 text-xs sm:text-[11px] font-semibold"
+              className="min-h-10 sm:min-h-7 px-2.5 py-1 text-xs sm:text-micro font-semibold"
             >
               نمای گروه‌ها
             </TabsTrigger>
             <TabsTrigger
               value="wall-panel"
               icon={<Tablet className="size-3.5 shrink-0" aria-hidden="true" />}
-              className="min-h-10 sm:min-h-7 px-2.5 py-1 text-xs sm:text-[11px] font-semibold"
+              className="min-h-10 sm:min-h-7 px-2.5 py-1 text-xs sm:text-micro font-semibold"
             >
               پنل دیواری
             </TabsTrigger>
             <TabsTrigger
               value="segments"
               icon={<LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />}
-              className="min-h-10 sm:min-h-7 px-2.5 py-1 text-xs sm:text-[11px] font-semibold"
+              className="min-h-10 sm:min-h-7 px-2.5 py-1 text-xs sm:text-micro font-semibold"
             >
               همه قطعات
             </TabsTrigger>
@@ -159,7 +159,7 @@ export default function TrellisChromeBar({
                     setShowHiddenMenu(false);
                     setShowLayoutsMenu((prev) => !prev);
                   }}
-                  className={`inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                  className={`inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border px-2.5 sm:px-2 text-xs sm:text-micro font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                     showLayoutsMenu || activeSavedLayoutId
                       ? "border-accent3 bg-accent3/15 text-text-primary"
                       : "border-border-color bg-secondary text-text-secondary hover:border-accent3/70 hover:text-text-primary"
@@ -168,7 +168,7 @@ export default function TrellisChromeBar({
                   <Bookmark className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
                   <span>چیدمان‌ها</span>
                   {savedLayouts.length > 0 && (
-                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-card-bg-solid px-1 font-mono text-[10px] tabular-nums text-text-secondary">
+                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-card-bg-solid px-1 font-mono text-nano tabular-nums text-text-secondary">
                       {savedLayouts.length}
                     </span>
                   )}
@@ -212,7 +212,7 @@ export default function TrellisChromeBar({
                   <button
                     type="submit"
                     aria-label="ذخیره چیدمان فعلی"
-                    className="inline-flex h-10 sm:h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-accent3 px-3 sm:px-2.5 text-xs sm:text-[11px] font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                    className="inline-flex h-10 sm:h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-accent3 px-3 sm:px-2.5 text-xs sm:text-micro font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     <Save className="size-3.5" aria-hidden="true" />
                     <span>ذخیره</span>
@@ -261,7 +261,7 @@ export default function TrellisChromeBar({
                               >
                                 {entry.name}
                               </span>
-                              <span className="shrink-0 rounded border border-border-color bg-secondary px-1.5 py-0.5 text-[10px] text-text-muted">
+                              <span className="shrink-0 rounded border border-border-color bg-secondary px-1.5 py-0.5 text-nano text-text-muted">
                                 {PRESET_LABELS[entry.preset]}
                               </span>
                             </button>
@@ -293,7 +293,7 @@ export default function TrellisChromeBar({
                   <button
                     type="button"
                     onClick={() => ws.navigation.stepOut()}
-                    className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                    className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 sm:px-2 text-xs sm:text-micro font-semibold text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     <ArrowRight className="size-3.5 shrink-0 ltr:-scale-x-100" aria-hidden="true" />
                     <span>یک سطح عقب</span>
@@ -309,7 +309,7 @@ export default function TrellisChromeBar({
                   <button
                     type="button"
                     onClick={() => ws.navigation.overview()}
-                    className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent3/30 bg-accent3-transparent px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                    className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent3/30 bg-accent3-transparent px-2.5 sm:px-2 text-xs sm:text-micro font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     <ZoomOut className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>نمای کلی</span>
@@ -329,7 +329,7 @@ export default function TrellisChromeBar({
                 setShowLayoutsMenu(false);
                 setShowHiddenMenu((prev) => !prev);
               }}
-              className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold text-text-primary hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 sm:px-2 text-xs sm:text-micro font-semibold text-text-primary hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
               <Eye className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
               <span className="tabular-nums">پنهان ({hiddenPanels.length})</span>
@@ -388,7 +388,7 @@ export default function TrellisChromeBar({
                 type="button"
                 onClick={onResetLayout}
                 aria-label="بازنشانی چیدمان پنجره‌ها"
-                className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-transparent px-2.5 sm:px-2 text-xs sm:text-[11px] font-medium text-text-secondary transition-colors hover:border-border-color hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-transparent px-2.5 sm:px-2 text-xs sm:text-micro font-medium text-text-secondary transition-colors hover:border-border-color hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
                 <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">پیش‌فرض</span>

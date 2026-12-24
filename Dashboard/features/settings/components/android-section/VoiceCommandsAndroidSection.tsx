@@ -151,8 +151,8 @@ const FRIENDLY_ERRORS = {
   model_import_cancelled: "انتخاب فایل لغو شد.",
   model_path_invalid: "مسیر فایل درست نیست. دوباره فایل را انتخاب کن.",
   empty: "یک عبارت برای بیدارباش بنویس.",
-  too_short: "عبارت بیدارباش خیلی کوتاه است. دست‌کم ۲ حرف بنویس.",
-  too_long: "عبارت بیدارباش خیلی بلند است. حداکثر ۶۴ حرف بنویس.",
+  too_short: "عبارت بیدارباش خیلی کوتاه است. دست‌کم 2 حرف بنویس.",
+  too_long: "عبارت بیدارباش خیلی بلند است. حداکثر 64 حرف بنویس.",
   wake_timeout_cancelled: "زمان کافی برای گفتن فرمان نبود؛ لغو شد.",
   early_wake_empty_final: "متنی شنیده نشد و فرمانی ثبت نشد.",
   negation_rejected: "چون جمله منفی بود (مثل «نکن»)، اجرا نشد.",
@@ -457,7 +457,7 @@ export function VoiceCommandsAndroidSection() {
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium",
+                "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-micro font-medium",
                 currentState.badgeClass,
               )}
             >
@@ -471,7 +471,7 @@ export function VoiceCommandsAndroidSection() {
             </span>
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium",
+                "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-micro font-medium",
                 voiceLivePrefs.liveDispatchOptIn
                   ? "border-warning/35 bg-warning-soft text-warning"
                   : "border-info/35 bg-info-soft text-info",
@@ -533,7 +533,7 @@ export function VoiceCommandsAndroidSection() {
             <UpdateNotice tone="error">
               {friendlyMessage(status.lastErrorCode)}
               {status.lastErrorMessage && (
-                <span className="mt-1 block text-[11px] text-text-secondary" dir="auto">
+                <span className="mt-1 block text-micro text-text-secondary" dir="auto">
                   {status.lastErrorMessage}
                 </span>
               )}
@@ -609,7 +609,7 @@ export function VoiceCommandsAndroidSection() {
             formatValueText={(value) => `${Math.round(value * 100)} درصد`}
             aria-label="حساسیت عبارت بیدارباش"
           />
-          <div className="flex justify-between gap-2 text-[11px] text-text-muted">
+          <div className="flex justify-between gap-2 text-micro text-text-muted">
             <span>سخت‌گیر (کمتر اشتباه می‌کند)</span>
             <span>حساس (راحت‌تر بیدار می‌شود)</span>
           </div>
@@ -907,7 +907,7 @@ export function VoiceCommandsAndroidSection() {
                     >
                       {opt.label}
                     </span>
-                    <span className="block text-[11px] leading-5 text-text-secondary">
+                    <span className="block text-micro leading-5 text-text-secondary">
                       {opt.description}
                     </span>
                   </span>
@@ -1032,7 +1032,7 @@ export function VoiceCommandsAndroidSection() {
         {showDebug && status && (
           <dl
             id="voice-debug-panel"
-            className="mt-2 grid min-w-0 grid-cols-1 gap-x-3 gap-y-2 rounded-xl border border-border-color bg-card-bg-solid p-3 text-[11px] leading-5 text-text-muted @sm/settings-card:grid-cols-2"
+            className="mt-2 grid min-w-0 grid-cols-1 gap-x-3 gap-y-2 rounded-xl border border-border-color bg-card-bg-solid p-3 text-micro leading-5 text-text-muted @sm/settings-card:grid-cols-2"
           >
             <div>نام‌های خانه برای دقت بیشتر: {status?.biasPhraseCount ?? 0}</div>
             <div>پردازنده: {status.computeProfile?.socTier ?? "—"}</div>

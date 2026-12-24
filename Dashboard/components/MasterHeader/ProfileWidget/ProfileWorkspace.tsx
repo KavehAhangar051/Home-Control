@@ -136,7 +136,7 @@ export default function ProfileWorkspace() {
     }
 
     if (age !== null && (!Number.isInteger(age) || age < 1 || age > 120)) {
-      setFormError("سن باید عددی بین ۱ تا ۱۲۰ باشد.");
+      setFormError("سن باید عددی بین 1 تا 120 باشد.");
 
       return;
     }
@@ -316,8 +316,8 @@ export default function ProfileWorkspace() {
                   </Button>
                 )}
               </div>
-              <p className="text-[11px] text-text-muted">
-                JPG، PNG یا WebP؛ حداکثر حجم ورودی ۸ مگابایت.
+              <p className="text-micro text-text-muted">
+                JPG، PNG یا WebP؛ حداکثر حجم ورودی 8 مگابایت.
               </p>
               <input
                 ref={fileInputRef}
@@ -387,7 +387,7 @@ export default function ProfileWorkspace() {
                   setForm((current) => ({ ...current, age: event.target.value }));
                   setFormError("");
                 }}
-                placeholder="مثلاً ۳۰"
+                placeholder="مثلاً 30"
                 error={formError.includes("سن") ? formError : undefined}
               />
             </div>
@@ -533,7 +533,7 @@ export default function ProfileWorkspace() {
                 </button>
               </div>
               <p id={`${newPasswordId}-hint`} className="text-xs leading-5 text-text-primary/85">
-                حداقل ۸ کاراکتر شامل عدد و حرف
+                حداقل 8 کاراکتر شامل عدد و حرف
               </p>
             </div>
 

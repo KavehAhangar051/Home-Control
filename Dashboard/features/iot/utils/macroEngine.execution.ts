@@ -89,7 +89,9 @@ export function evaluateMacroExecution(
     }
 
     if (rawAction.actionKind === "notify") {
-      const notifyMessage = String(rawAction.notifyMessage ?? "").trim().slice(0, 200);
+      const notifyMessage = String(rawAction.notifyMessage ?? "")
+        .trim()
+        .slice(0, 200);
 
       if (!notifyMessage) continue;
       const conditions = getMacroActionConditions(rawAction);

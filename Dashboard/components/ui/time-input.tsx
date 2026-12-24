@@ -259,7 +259,7 @@ export function TimeInput({
         >
           <div dir="rtl" className="space-y-2.5">
             <div className="flex items-center justify-between border-b border-border-color/70 pb-2">
-              <span className="text-[11px] font-semibold text-text-secondary">انتخاب زمان</span>
+              <span className="text-micro font-semibold text-text-secondary">انتخاب زمان</span>
               <div className="flex items-center gap-2">
                 <span dir="ltr" className="font-mono text-xs font-bold tabular-nums text-accent3">
                   {formattedParts}
@@ -267,7 +267,7 @@ export function TimeInput({
                 <button
                   type="button"
                   onClick={handleSelectNow}
-                  className="cursor-pointer rounded-md border border-border-color bg-bg-main px-2 py-0.5 text-[10px] font-semibold text-text-secondary [-webkit-tap-highlight-color:transparent] transition-colors hover:border-accent3 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  className="cursor-pointer rounded-md border border-border-color bg-bg-main px-2 py-0.5 text-nano font-semibold text-text-secondary [-webkit-tap-highlight-color:transparent] transition-colors hover:border-accent3 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   اکنون
                 </button>
@@ -279,7 +279,7 @@ export function TimeInput({
               dir="ltr"
             >
               <div className="space-y-1">
-                <span className="block text-center text-[10px] font-medium text-text-muted">
+                <span className="block text-center text-nano font-medium text-text-muted">
                   ساعت
                 </span>
                 <div className="custom-scrollbar grid max-h-40 grid-cols-2 gap-1 overflow-y-auto overscroll-contain rounded-lg border border-border-color/70 bg-bg-main/60 p-1">
@@ -307,7 +307,7 @@ export function TimeInput({
               </div>
 
               <div className="space-y-1">
-                <span className="block text-center text-[10px] font-medium text-text-muted">
+                <span className="block text-center text-nano font-medium text-text-muted">
                   دقیقه
                 </span>
                 <div className="custom-scrollbar grid max-h-40 grid-cols-2 gap-1 overflow-y-auto overscroll-contain rounded-lg border border-border-color/70 bg-bg-main/60 p-1">
@@ -336,7 +336,7 @@ export function TimeInput({
 
               {showSeconds && (
                 <div className="space-y-1">
-                  <span className="block text-center text-[10px] font-medium text-text-muted">
+                  <span className="block text-center text-nano font-medium text-text-muted">
                     ثانیه
                   </span>
                   <div className="custom-scrollbar grid max-h-40 grid-cols-2 gap-1 overflow-y-auto overscroll-contain rounded-lg border border-border-color/70 bg-bg-main/60 p-1">
@@ -380,7 +380,7 @@ export function TimeInput({
                       setIsOpen(false);
                     }}
                     className={cn(
-                      "h-7 cursor-pointer rounded-lg border font-mono text-[11px] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                      "h-7 cursor-pointer rounded-lg border font-mono text-micro font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                       active
                         ? "border-accent3 bg-accent3/15 text-accent3"
                         : "border-border-color bg-bg-main text-text-secondary hover:border-accent3/60 hover:text-text-primary",

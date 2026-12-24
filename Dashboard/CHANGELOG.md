@@ -1,3 +1,13 @@
+## Dashboard 1.67.0 — Icon packs stay pure, dense type roles get names
+
+- Make the icon-pack preference absolute: the Lucide, Tabler and Phosphor registries now carry every glyph the dashboard can render, so picking Lucide no longer silently draws 74 names in the Hugeicons style (`ArrowDown`, `Heart`, `Sparkles`, `LoaderCircle`, `TrendingUp`, …). `Send` was missing from all three packs and now exists in each, backed by the animated `plane-takeoff` Hugeicons source.
+- Route the last Lucide-only call sites through the factory: the boot skeleton, connectivity banner, toast viewport, auth gate, bus codes/presets/rules/quick-action bars and the firmware OTA card now render the selected pack instead of importing `lucide-react` directly. `Upload` reuses the pack-aware cloud-upload glyph and the toast tone type is typed against the factory's icon contract.
+- Add `scripts/validate-icon-packs.mjs` — `npm run icons:check`, also wired into `check` and `verify:ci`. It fails when a dashboard icon has no glyph in one of the five packs, or when a component imports `lucide-react`, `@tabler/icons-react` or `@phosphor-icons/react` outside the registries.
+- Convert the interface to Latin digits: 440 Persian-Indic numerals across 207 lines (labels, placeholders, hints, aria labels and error copy) now read 0–9 like every other numeric readout. The digit-normalising regexes that accept Persian input keep their Persian character classes.
+- Name the two dense type roles: `text-micro` (11px) and `text-nano` (10px) replace 374 arbitrary `text-[11px]`/`text-[10px]`/`text-[9px]` values in 97 files, and inherit their caller's line-height so existing `leading-*` still wins. The 9px and 9.5px values are gone, making 10px the floor for anything a user reads.
+- Balance every heading utility (`heading-panel` and `heading-item` now wrap like the page-level ones), set editorial body copy to `text-wrap: pretty`, and drop the editorial eyebrows: kicker lines above headings are out of the craft floor, and the hero's "BUILD 1.54" tag was also a stale build claim.
+- Record the role scale, the 10px floor and the one-pack icon rule in `DESIGN.md`, and extend the type section with the Dana weight ladder and the prose measure.
+
 ## Dashboard 1.66.1 — Impeccable design pass: product truth, touch floor, browser surfaces
 
 - Add `PRODUCT.md`: users (owner-operator, household member, installer), the five jobs, the four surface modes, the brand commitments and the runtime constraints, so design work starts from product truth instead of guessing from screens.

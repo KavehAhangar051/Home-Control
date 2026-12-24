@@ -307,8 +307,8 @@ export default function PinSelector({
 
         {isAnalogInput && (
           <p className="text-xs leading-6 text-text-secondary">
-            در ESP32-S3 N16R8 کانال‌های ADC1 روی پایه‌های GPIO 1 تا ۱۰ قرار دارند و با WiFi تداخل
-            ندارند. ولتاژ سنسور متصل‌شده باید بین ۰ تا ۳.۳ ولت باشد.
+            در ESP32-S3 N16R8 کانال‌های ADC1 روی پایه‌های GPIO 1 تا 10 قرار دارند و با WiFi تداخل
+            ندارند. ولتاژ سنسور متصل‌شده باید بین 0 تا 3.3 ولت باشد.
           </p>
         )}
       </div>

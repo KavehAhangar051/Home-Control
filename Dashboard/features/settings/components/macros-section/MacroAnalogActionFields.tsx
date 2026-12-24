@@ -305,7 +305,7 @@ export function MacroAnalogActionFields({
               onClick={() => onChange({ analogMode: "step", stepUnit: "raw" })}
               className="min-h-10 w-full px-1.5 font-mono text-xs font-semibold tabular-nums sm:min-h-9 sm:px-2"
             >
-              خام (۰..{maxDuty})
+              خام (0..{maxDuty})
             </Button>
           </div>
 

@@ -71,7 +71,7 @@ const StaticDashboard = memo(function StaticDashboard() {
             <span className="truncate font-semibold">{label}</span>
             <div className="flex items-center justify-between gap-1">
               <span className="text-text-secondary">
-                {index === 1 ? "۲۴°" : index === 0 ? "روشن" : "بسته"}
+                {index === 1 ? "24°" : index === 0 ? "روشن" : "بسته"}
               </span>
               <span className="h-2 w-6 rounded-full bg-accent3/50" />
             </div>
@@ -90,7 +90,7 @@ const StaticDashboard = memo(function StaticDashboard() {
         ))}
       </div>
       <div className="flex h-[22%] items-center justify-between gap-2 rounded-lg border border-border-color bg-bg-main/45 px-[3%]">
-        {["ورودی: دما", "شرط: بالاتر از ۲۶°", "خروجی: روشن‌کردن فن"].map((label, index) => (
+        {["ورودی: دما", "شرط: بالاتر از 26°", "خروجی: روشن‌کردن فن"].map((label, index) => (
           <div key={label} className="flex min-w-0 items-center gap-1">
             <span className="truncate rounded-md border border-border-color bg-card-bg-solid px-2 py-1.5 text-text-secondary">
               {label}

@@ -25,7 +25,8 @@ import {
   subscribeCloudflareWorkerUrl,
   useMediaQuery,
 } from "@/features/iot";
-import { Globe, Monitor, Smartphone } from "lucide-react";
+import { Globe, Monitor } from "@/components/ui/dashboard-direct-icons";
+import { Smartphone } from "@/components/ui/hugeicons-groups/media";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import {
   getPlatformBehaviorGuide,
@@ -303,7 +304,7 @@ export function AuthGate() {
                   <p className="font-semibold text-text-primary">
                     {connectivity.badgeLabel} · {connectivity.platformLabel}
                   </p>
-                  <p className="mt-0.5 text-[11px] leading-5 opacity-90">
+                  <p className="mt-0.5 text-micro leading-5 opacity-90">
                     {offlineReasonNotice ? `${offlineReasonNotice} ` : ""}
                     {connectivity.description}
                   </p>
@@ -314,7 +315,7 @@ export function AuthGate() {
                 type="button"
                 aria-expanded={showPlatformGuide}
                 onClick={() => setShowPlatformGuide((prev) => !prev)}
-                className="mt-2 inline-flex min-h-8 items-center gap-1 rounded-lg border border-border-color/80 bg-bg-main/70 px-2.5 py-1 text-[11px] font-medium text-text-primary hover:bg-card-hover-bg"
+                className="mt-2 inline-flex min-h-8 items-center gap-1 rounded-lg border border-border-color/80 bg-bg-main/70 px-2.5 py-1 text-micro font-medium text-text-primary hover:bg-card-hover-bg"
               >
                 <span>تفاوت موبایل/کامپیوتر و آفلاین/آنلاین</span>
                 <ChevronDown
@@ -331,7 +332,7 @@ export function AuthGate() {
                     return (
                       <div
                         key={row.platform}
-                        className={`rounded-lg border p-2 text-[11px] leading-5 ${
+                        className={`rounded-lg border p-2 text-micro leading-5 ${
                           isCurrent
                             ? "border-accent3/40 bg-bg-main/90 text-text-primary"
                             : "border-border-color/70 bg-bg-main/50 text-text-secondary"
@@ -341,7 +342,7 @@ export function AuthGate() {
                           <Icon className="size-3.5 text-accent3" aria-hidden="true" />
                           <span>{row.title}</span>
                           {isCurrent && (
-                            <span className="ms-auto text-[10px] font-normal text-accent3">
+                            <span className="ms-auto text-nano font-normal text-accent3">
                               همین دستگاه
                             </span>
                           )}
@@ -523,7 +524,7 @@ export function AuthGate() {
                             id={`${formId}-owner-pass-hint`}
                             className="text-xs leading-5 text-text-primary/85"
                           >
-                            حداقل ۸ کاراکتر شامل عدد و حرف
+                            حداقل 8 کاراکتر شامل عدد و حرف
                           </p>
                         </div>
 

@@ -12,7 +12,12 @@ import {
   useDashboardStatus,
 } from "@/features/dashboard/context/DashboardContext";
 import type { Macro, WorkspaceDisplayMode } from "@/features/iot";
-import { useBridgeAuthUser, useIoTStore, usePreferencesStore, WorkspaceSkeleton } from "@/features/iot";
+import {
+  useBridgeAuthUser,
+  useIoTStore,
+  usePreferencesStore,
+  WorkspaceSkeleton,
+} from "@/features/iot";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";
 import { scheduleFrequentWorkspacePrefetch } from "./preloadWorkspaceSection";
 import {

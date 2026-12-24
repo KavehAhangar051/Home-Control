@@ -139,7 +139,7 @@ export function MorphSelectGroup({ label, children }: MorphSelectGroupProps) {
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0">
       {label ? (
-        <legend className="px-3 py-1 text-[11px] font-semibold text-text-muted">{label}</legend>
+        <legend className="px-3 py-1 text-micro font-semibold text-text-muted">{label}</legend>
       ) : null}
       {children}
     </fieldset>

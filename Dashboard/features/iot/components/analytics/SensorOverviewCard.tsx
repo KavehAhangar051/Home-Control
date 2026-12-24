@@ -140,7 +140,7 @@ export const SensorOverviewCard = memo(function SensorOverviewCard({
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-text-primary">{title}</p>
-            <p className="truncate text-[11px] text-text-muted">
+            <p className="truncate text-micro text-text-muted">
               {profile.kindLabel} ·{" "}
               <bdi dir="ltr" className="font-sans tabular-nums">
                 GPIO {pin}
@@ -151,7 +151,7 @@ export const SensorOverviewCard = memo(function SensorOverviewCard({
 
         <span
           className={cn(
-            "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium",
+            "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-nano font-medium",
             isFresh
               ? "border-success/35 bg-success/10 text-success"
               : "border-border-color bg-bg-main text-text-muted",
@@ -179,7 +179,7 @@ export const SensorOverviewCard = memo(function SensorOverviewCard({
               {display.format(value)}
               <span className="ms-1 text-xs font-medium text-text-muted">{display.unit}</span>
             </p>
-            <p className="font-sans text-[11px] tabular-nums text-text-muted" dir="ltr">
+            <p className="font-sans text-micro tabular-nums text-text-muted" dir="ltr">
               {display.spanText}
             </p>
           </div>
@@ -204,7 +204,7 @@ export const SensorOverviewCard = memo(function SensorOverviewCard({
               )}
             </p>
             {!isDigital && (
-              <span className="font-sans text-[11px] tabular-nums text-text-muted" dir="ltr">
+              <span className="font-sans text-micro tabular-nums text-text-muted" dir="ltr">
                 {display.spanText}
               </span>
             )}
@@ -259,7 +259,7 @@ export const SensorOverviewCard = memo(function SensorOverviewCard({
           </>
         ) : (
           <div
-            className="flex h-full items-center justify-center text-[11px] text-text-muted"
+            className="flex h-full items-center justify-center text-micro text-text-muted"
             dir="rtl"
           >
             بدون داده

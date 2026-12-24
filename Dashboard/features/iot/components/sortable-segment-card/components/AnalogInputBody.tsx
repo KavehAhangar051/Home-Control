@@ -181,7 +181,7 @@ function AnalogInputBody({
             </span>
             <div className="flex shrink-0 items-baseline gap-1 font-mono tabular-nums" dir="ltr">
               <span
-                className={`font-semibold ${isUltraCompact ? "text-[11px]" : "text-sm"} ${
+                className={`font-semibold ${isUltraCompact ? "text-micro" : "text-sm"} ${
                   isAlertHigh
                     ? "text-accent3"
                     : hasReading
@@ -191,7 +191,7 @@ function AnalogInputBody({
               >
                 {displayText}
               </span>
-              <span className="text-[10px] font-medium text-text-muted">{display.unit}</span>
+              <span className="text-nano font-medium text-text-muted">{display.unit}</span>
             </div>
           </div>
         </div>

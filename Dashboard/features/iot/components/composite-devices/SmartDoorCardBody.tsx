@@ -101,7 +101,7 @@ function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
           </span>
 
           <div className="min-w-0">
-            <span className="block text-[11px] font-medium text-text-muted">وضعیت فعلی در</span>
+            <span className="block text-micro font-medium text-text-muted">وضعیت فعلی در</span>
             <span
               className={`block text-sm font-bold ${
                 evaluation.isOpen ? "text-warning" : "text-success"
@@ -114,7 +114,7 @@ function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
 
         {evaluation.hasLock && (
           <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-micro font-semibold ${
               evaluation.isLocked
                 ? "border-accent3/40 bg-accent3/12 text-accent3"
                 : "border-border-color bg-card-bg-solid text-text-secondary"
