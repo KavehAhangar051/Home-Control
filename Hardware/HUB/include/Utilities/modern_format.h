@@ -7,6 +7,15 @@
 #define FMT_HEADER_ONLY 1
 #endif
 
+// fmt 9.1.0 includes <locale> unless FMT_STATIC_THOUSANDS_SEPARATOR is set.
+// On statically linked ESP32 toolchains <locale> drags in std::locale/numpunct
+// globals (~4-8 KB of .data + .bss) plus hundreds of KB of Flash. No format
+// string in this firmware uses localized ({:L}) formatting, so use a static
+// thousands separator and keep the locale machinery out of the link entirely.
+#ifndef FMT_STATIC_THOUSANDS_SEPARATOR
+#define FMT_STATIC_THOUSANDS_SEPARATOR ','
+#endif
+
 // Parse the C++ standard library before Arduino.h: Arduino defines min()/max()
 // macros that break unguarded std::numeric_limits<T>::min/max() declarations.
 #include <algorithm>
