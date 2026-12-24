@@ -139,10 +139,13 @@ export function InlineSlider({
 
   const gesture = useRef<{
     id: number;
+    startX: number;
+    startY: number;
     left: number;
     scale: number;
     offset: number;
     x: number;
+    engaged: boolean;
   } | null>(null);
 
   useLayoutEffect(() => {
@@ -331,10 +334,21 @@ export function InlineSlider({
 
       if (!active || active.id !== event.pointerId) return;
 
+      const abandoned = event.type === "pointercancel" || event.type === "lostpointercapture";
+
       // Clear before releasing capture: its lost-capture event must not commit twice.
       gesture.current = null;
       cancelDragCommit();
       setDragging(false);
+      releasePointer(event.currentTarget, event.pointerId);
+
+      // The browser took the gesture (a vertical scroll began): leave the value
+      // and the thumb where they were — never commit on an abort.
+      if (abandoned) {
+        settleTo(restingX);
+
+        return;
+      }
 
       if (!options.disabled && geometry.width > 0) {
         const x =
@@ -362,8 +376,6 @@ export function InlineSlider({
       } else {
         settleTo(restingX);
       }
-
-      releasePointer(event.currentTarget, event.pointerId);
     },
     [
       cancelDragCommit,
@@ -478,11 +490,18 @@ export function InlineSlider({
         // Grabbing the thumb preserves the exact grab point. A track click
         // waits for release, so it glides to a dot without an intermediate jump.
         const offset = Math.abs(pointerX - thumbX - 2) <= 12 ? pointerX - thumbX : 2;
-        gesture.current = { id: event.pointerId, left: rect.left, scale, offset, x: thumbX };
-        setDragging(true);
+        gesture.current = {
+          id: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          left: rect.left,
+          scale,
+          offset,
+          x: thumbX,
+          engaged: false,
+        };
         handleX.stop();
         cancelDragCommit();
-        capturePointer(event.currentTarget, event.pointerId);
         event.currentTarget
           .querySelector<HTMLButtonElement>("[role=slider]")
           ?.focus({ preventScroll: true });
@@ -491,6 +510,26 @@ export function InlineSlider({
         const active = gesture.current;
 
         if (!active || active.id !== event.pointerId || options.disabled) return;
+
+        const dx = event.clientX - active.startX;
+        const dy = event.clientY - active.startY;
+
+        if (!active.engaged) {
+          // Vertical pull: leave the gesture to the browser so it can scroll.
+          if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+            cancelDragCommit();
+            gesture.current = null;
+            releasePointer(event.currentTarget, event.pointerId);
+
+            return;
+          }
+
+          if (Math.abs(dx) < 4) return;
+
+          active.engaged = true;
+          setDragging(true);
+          capturePointer(event.currentTarget, event.pointerId);
+        }
 
         const x = Math.min(
           endX,
@@ -505,7 +544,7 @@ export function InlineSlider({
       onPointerCancel={endGesture}
       onLostPointerCapture={endGesture}
       className={cn(
-        "relative h-10 w-full touch-none select-none overflow-hidden rounded-lg bg-secondary border border-border-color/60 transition-[border-color] duration-150",
+        "relative h-10 w-full touch-pan-y select-none overflow-hidden rounded-lg bg-secondary border border-border-color/60 transition-[border-color] duration-150",
         dragging && "border-accent3/60 ring-1 ring-accent3/25",
         TOUCH_GESTURE_CLASS,
         options.disabled ? "pointer-events-none opacity-50" : "cursor-grab active:cursor-grabbing",
@@ -574,7 +613,7 @@ export function InlineSlider({
         type="button"
         {...sliderProps}
         onKeyDown={handleSliderKeyDown}
-        className="absolute inset-0 cursor-inherit touch-none rounded-lg border-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent3"
+        className="absolute inset-0 cursor-inherit touch-pan-y rounded-lg border-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent3"
       />
     </div>
   );
