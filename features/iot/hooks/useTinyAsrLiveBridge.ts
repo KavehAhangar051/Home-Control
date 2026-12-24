@@ -32,6 +32,7 @@ import {
   getTinyAsrSimulationStatus,
   type SimulatedProposal,
   setTinyAsrContextBiasPhrases,
+  setTinyAsrWakeHapticEnabled,
   subscribeTinyAsrSimulationStatus,
   subscribeTinyAsrWakeDetected,
   type TinyAsrSimulationStatus,
@@ -364,6 +365,16 @@ export function useTinyAsrLiveBridge(): void {
 
     return () => clearTimeout(timer);
   }, [biasPhrases, canUseVoice, isAndroid]);
+
+  // Keep the native wake buzz in step with the feedback preference so waking the
+  // assistant still vibrates when the WebView is backgrounded or destroyed.
+  useEffect(() => {
+    if (!isAndroid || !canUseVoice) {
+      return;
+    }
+
+    void setTinyAsrWakeHapticEnabled(prefs.feedbackEnabled).catch(() => undefined);
+  }, [prefs.feedbackEnabled, canUseVoice, isAndroid]);
 
   useEffect(() => {
     if (!isAndroid) {
@@ -723,7 +734,8 @@ export function useTinyAsrLiveBridge(): void {
 
       lastWakeEventIdRef.current = event.wakeEventId;
       const feedbackEnabled = latestRef.current?.prefs.feedbackEnabled ?? true;
-      void triggerVoiceFeedback("wake", feedbackEnabled).catch(() => undefined);
+      // Native controller already buzzed; play the tone only (no double haptic).
+      void triggerVoiceFeedback("wake", feedbackEnabled, { haptic: false }).catch(() => undefined);
     })
       .then((remove) => {
         if (cancelled) {
