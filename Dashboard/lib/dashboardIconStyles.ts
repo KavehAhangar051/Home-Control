@@ -48,6 +48,7 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
 /** Resolves persisted dashboard icon styles safely. */
 export function resolveDashboardIconStyle(value: string | null | undefined): DashboardIconStyle {
   if (
+    value === "hugeicons" ||
     value === "lucide" ||
     value === "tabler" ||
     value === "phosphor" ||

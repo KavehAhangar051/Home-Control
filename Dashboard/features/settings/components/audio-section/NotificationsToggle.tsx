@@ -6,7 +6,7 @@ import { soundManager } from "@/lib/audio";
 import { triggerHaptic } from "@/lib/haptics";
 import { describeNotificationMode, type NotificationDisplayMode } from "@/lib/notifications/policy";
 import { cn } from "@/lib/utils";
-import { useBackgroundNotifications } from "@/features/auth/hooks/useBackgroundNotifications";
+import { useBackgroundNotifications } from "@/features/auth/public/useBackgroundNotifications";
 import SettingsSwitchRow from "../SettingsSwitchRow";
 
 /** Pressing the card toggles muting; the pill chooses what "muted enough" means. */

@@ -33,10 +33,7 @@ import {
   LiveDeviceSyncAdapter,
 } from "../features/iot/services/deviceGatewayAdapter.ts";
 import { dispatchLocalState, onLocalStateUpdate } from "../features/iot/services/localWs/client.ts";
-import {
-  setActiveAuthBackend,
-  setActiveAuthUserSnapshot,
-} from "../lib/authSessionBridge.ts";
+import { setActiveAuthBackend, setActiveAuthUserSnapshot } from "../lib/authSessionBridge.ts";
 import {
   parseMqttStateMessage,
   parseMqttStatusMessage,
@@ -47,13 +44,10 @@ import {
   buildPinCommandFrame,
 } from "../features/iot/services/mqtt/pinPublishers.ts";
 import {
-  BATCH_ACTION_SIZE,
-  BATCH_HEADER_SIZE,
-  MQTT_OPCODES,
-  PIN_COMMAND_BUFFER_SIZE,
-  PIN_STATE_HIGH,
-  PIN_STATE_LOW,
-} from "../features/iot/services/mqtt/protocol.ts";
+  GENERATED_MQTT_OPCODES as V2,
+  GENERATED_PROTOCOL_FLAGS as V2_FLAGS,
+} from "../features/iot/services/mqtt/protocol.generated.ts";
+import { MQTT_OPCODES } from "../features/iot/services/mqtt/protocol.ts";
 import {
   buildAddSegmentFrame,
   buildDeleteSegmentFrame,
@@ -73,6 +67,7 @@ import {
   retryWithBackoff,
 } from "../lib/resilience.ts";
 
+const u16le = (buf, offset) => buf[offset] | (buf[offset + 1] << 8);
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 const testOwner = {
@@ -101,17 +96,19 @@ afterEach(() => {
 });
 
 describe("Phase 1 Safety Net: MQTT Binary Wire Encoders", () => {
-  it("encodes single pin toggle frame with signed 32-bit LE timer", () => {
+  it("encodes single pin toggle as a 2-byte or 4-byte wire v2 frame", () => {
+    // [0x81][state:1|pin:7][sec:u16LE]
     const frameOn = buildPinCommandFrame("14", true, 5000);
-    assert.equal(frameOn.length, PIN_COMMAND_BUFFER_SIZE);
-    assert.equal(frameOn[0], MQTT_OPCODES.TOGGLE_PIN);
-    assert.equal(frameOn[1], 14);
-    assert.equal(frameOn[2], PIN_STATE_HIGH);
-    assert.equal(new DataView(frameOn.buffer).getInt32(3, true), 5000);
+    assert.equal(frameOn.length, 4);
+    assert.equal(frameOn[0], V2.V2_PIN_SET_TIMED);
+    assert.equal(frameOn[1], 14 | V2_FLAGS.V2_STATE_BIT);
+    assert.equal(u16le(frameOn, 2), 5000);
 
+    // No timer collapses to [0x80][state:1|pin:7]; v2 has no "timer -1" sentinel.
     const frameOffDefault = buildPinCommandFrame("2", false);
-    assert.equal(frameOffDefault[2], PIN_STATE_LOW);
-    assert.equal(new DataView(frameOffDefault.buffer).getInt32(3, true), -1);
+    assert.equal(frameOffDefault.length, 2);
+    assert.equal(frameOffDefault[0], V2.V2_PIN_SET);
+    assert.equal(frameOffDefault[1], 2);
   });
 
   it("encodes batch pin command frames and rejects empty action lists", () => {
@@ -122,32 +119,36 @@ describe("Phase 1 Safety Net: MQTT Binary Wire Encoders", () => {
       { pin: "5", state: false },
     ]);
     assert.ok(frame);
-    assert.equal(frame.length, BATCH_HEADER_SIZE + 2 * BATCH_ACTION_SIZE);
-    assert.equal(frame[0], MQTT_OPCODES.BATCH_PINS);
-    assert.equal(frame[1], 2);
+    // One action carries a timer, so the whole frame widens to 2 + 3N: [0x83][1|count] + N x [state:1|pin:7][sec:u16LE]
+    assert.equal(frame.length, 2 + 2 * 3);
+    assert.equal(frame[0], V2.V2_BATCH_SET);
+    assert.equal(frame[1], 2 | V2_FLAGS.V2_TIMER_BIT);
 
-    const view = new DataView(frame.buffer);
-    assert.equal(frame[2], 4);
-    assert.equal(frame[3], PIN_STATE_HIGH);
-    assert.equal(view.getInt32(4, true), 1200);
-    assert.equal(frame[8], 5);
-    assert.equal(frame[9], PIN_STATE_LOW);
-    assert.equal(view.getInt32(10, true), -1);
+    assert.equal(frame[2], 4 | V2_FLAGS.V2_STATE_BIT);
+    assert.equal(u16le(frame, 3), 1200);
+    assert.equal(frame[5], 5);
+    assert.equal(u16le(frame, 6), 0);
   });
 
   it("encodes add_segment, delete_segment, and update_rule binary frames", () => {
+    // Wire v2 segment upsert: [0x89][virt:1|pin:7][type:2|idLen:6][id][meta...]
     const addBuf = buildAddSegmentFrame("seg_1", "relay", 12, true);
-    assert.equal(addBuf[0], MQTT_OPCODES.ADD_SEGMENT);
+    assert.equal(addBuf[0], V2.V2_SEG_UPSERT);
     assert.equal(addBuf[1], 12);
-    assert.equal(addBuf[2], PIN_STATE_HIGH);
-    const decodedStrings = textDecoder.decode(addBuf.slice(3)).split("\0");
-    assert.equal(decodedStrings[0], "seg_1");
-    assert.equal(decodedStrings[1], "relay");
+    assert.equal(
+      addBuf[2],
+      0x05,
+      "digital type code 0 in the top 2 bits, id length 5 in the low 6",
+    );
+    assert.equal(addBuf.length, 3 + 5, "a digital segment carries no metadata tail");
+    assert.equal(textDecoder.decode(addBuf.slice(3)), "seg_1");
 
+    // Delete falls back to the by-id form: [0x8A][0xFF][idLen][id]
     const delBuf = buildDeleteSegmentFrame("seg_1");
-    assert.equal(delBuf[0], MQTT_OPCODES.DELETE_SEGMENT);
-    assert.equal(textDecoder.decode(delBuf.slice(1, delBuf.length - 1)), "seg_1");
-    assert.equal(delBuf[delBuf.length - 1], 0);
+    assert.equal(delBuf[0], V2.V2_SEG_DEL);
+    assert.equal(delBuf[1], V2_FLAGS.V2_DEL_BY_ID_SENTINEL);
+    assert.equal(delBuf[2], 5);
+    assert.equal(textDecoder.decode(delBuf.slice(3)), "seg_1");
 
     const ruleBuf = buildUpdateRuleFrame(
       5,
@@ -171,26 +172,21 @@ describe("Phase 1 Safety Net: MQTT Binary Wire Encoders", () => {
     assert.equal(ruleView.getInt32(22, true), 0);
   });
 
-  it("encodes DELETE_SEGMENT (0x03) v2 with optional pin byte and ignores invalid pins cleanly", () => {
-    const v2Frame = buildDeleteSegmentFrame("jjib4yz", 5);
-    assert.deepEqual(Array.from(v2Frame), [
-      MQTT_OPCODES.DELETE_SEGMENT,
-      ...Array.from(textEncoder.encode("jjib4yz")),
-      0x00,
-      0x05,
-    ]);
+  it("encodes DELETE_SEGMENT (0x8A) as a 2-byte pin frame or a by-id fallback", () => {
+    const pinFrame = buildDeleteSegmentFrame("jjib4yz", 5);
+    assert.deepEqual(Array.from(pinFrame), [V2.V2_SEG_DEL, 0x05]);
 
-    const legacyFrame = buildDeleteSegmentFrame("jjib4yz");
-    assert.deepEqual(Array.from(legacyFrame), [
-      MQTT_OPCODES.DELETE_SEGMENT,
+    const idFrame = buildDeleteSegmentFrame("jjib4yz");
+    assert.deepEqual(Array.from(idFrame), [
+      V2.V2_SEG_DEL,
+      V2_FLAGS.V2_DEL_BY_ID_SENTINEL,
+      textEncoder.encode("jjib4yz").length,
       ...Array.from(textEncoder.encode("jjib4yz")),
-      0x00,
     ]);
 
     for (const invalidPin of [-1, 128, "", undefined, Number.NaN]) {
       const frame = buildDeleteSegmentFrame("jjib4yz", invalidPin);
-      assert.equal(frame.length, legacyFrame.length);
-      assert.deepEqual(Array.from(frame), Array.from(legacyFrame));
+      assert.deepEqual(Array.from(frame), Array.from(idFrame));
     }
   });
 });
@@ -499,7 +495,10 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
     assert.equal(await adapter.syncAnalogPin("5", 5000, "ui", only), false);
     assert.equal(await adapter.syncAnalogPin("5", 4095, "ui", only), true);
     assert.equal(await adapter.syncAnalogPin("5", 20.6, "ui", { persist: false }), true);
-    assert.deepEqual(writes, [["3", true], ["5", 4095]]);
+    assert.deepEqual(writes, [
+      ["3", true],
+      ["5", 4095],
+    ]);
     assert.deepEqual(sent, [["5", 21]]);
   });
 
@@ -528,7 +527,7 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
 
     const adapter = new LiveDeviceSyncAdapter({
       getIsLocalWebSocketConnected: () => true,
-      getLocalWs: () => ({ readyState: 1, send: (data) => wsSent.push(JSON.parse(data)) }),
+      getLocalWs: () => ({ readyState: 1, send: (data) => wsSent.push(data) }),
       getSegments: () => [{ pin: "2", mode: "push" }],
       publishPinCommand: (pin, val, timer) => {
         mqttSent.push({ pin, val, timer });
@@ -545,7 +544,13 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
 
     const delivered = await adapter.syncSinglePin("2", true, "ui", { autoOff: 3000 });
     assert.equal(delivered, true);
-    assert.deepEqual(wsSent, [{ command: "set_state", pin: 2, state: 1, timer: 3000 }]);
+    // The Local WebSocket path speaks wire v2 too: [0x81][state:1|pin:7][sec:u16LE]
+    assert.deepEqual(Array.from(wsSent[0]), [
+      V2.V2_PIN_SET_TIMED,
+      2 | V2_FLAGS.V2_STATE_BIT,
+      0xb8,
+      0x0b,
+    ]);
     assert.equal(mqttSent.length, 0);
     assert.equal(cfSent.length, 0);
   });
@@ -592,10 +597,13 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
       },
     });
 
-    const delivered = await adapter.syncBatchPins([
-      { targetPin: "2", actionOn: true },
-      { targetPin: "4", actionOn: false },
-    ], "ui");
+    const delivered = await adapter.syncBatchPins(
+      [
+        { targetPin: "2", actionOn: true },
+        { targetPin: "4", actionOn: false },
+      ],
+      "ui",
+    );
     assert.equal(delivered, true);
     assert.deepEqual(mqttBatches[0], [
       { pin: "2", state: true, timer: 1000 },
@@ -656,7 +664,10 @@ describe("Phase 1 Safety Net: IoT Store, Local WS Client, Playlist & AP Validati
     const firstTrack = resolvePlaylistTrack(playlist[0]);
     const secondTrack = resolvePlaylistTrack(playlist[1]);
     assert.equal(firstTrack.isLocal, false);
-    assert.match(firstTrack.url, /^https:\/\/cdn\.jsdelivr\.net\/.+\/assets\/audio\/playlist\/1\.mp3$/);
+    assert.match(
+      firstTrack.url,
+      /^https:\/\/cdn\.jsdelivr\.net\/.+\/assets\/audio\/playlist\/1\.mp3$/,
+    );
     assert.match(
       getFallbackAudioUrl(firstTrack.url) ?? "",
       /^https:\/\/raw\.githubusercontent\.com\/.+\/assets\/audio\/playlist\/1\.mp3$/,
@@ -741,12 +752,13 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
 
     const failedSingle = await executeSinglePinUpdate(
       "2",
-      true, "ui",
+      true,
+      "ui",
       false,
       undefined,
       useIoTStore.getState().setPinsState,
-      () => { },
-      () => { },
+      () => {},
+      () => {},
       {
         syncSinglePin: async () => false,
         syncBatchPins: async () => false,
@@ -759,9 +771,10 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
       [
         { targetPin: "2", actionOn: true },
         { targetPin: "4", actionOn: false },
-      ], "ui",
-      () => { },
-      () => { },
+      ],
+      "ui",
+      () => {},
+      () => {},
       {
         syncSinglePin: async () => false,
         syncBatchPins: async () => {
@@ -917,9 +930,9 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
   it("serializes overlapping Cloudflare writes using the freshest shared device config", async () => {
     const persistedSegmentTitles = [];
     setActiveAuthBackend("cloudflare");
-    useIoTStore.getState().setSegments([
-      { id: "s1", type: "relay", pin: "2", title: "عنوان اول", group: "Test" },
-    ]);
+    useIoTStore
+      .getState()
+      .setSegments([{ id: "s1", type: "relay", pin: "2", title: "عنوان اول", group: "Test" }]);
     useIoTStore.getState().incrementUnsavedChanges();
 
     const p1 = persistStoreConfigToCloudflare({
@@ -931,9 +944,9 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
       },
     });
 
-    useIoTStore.getState().setSegments([
-      { id: "s1", type: "relay", pin: "2", title: "عنوان دوم", group: "Test" },
-    ]);
+    useIoTStore
+      .getState()
+      .setSegments([{ id: "s1", type: "relay", pin: "2", title: "عنوان دوم", group: "Test" }]);
     const p2 = persistStoreConfigToCloudflare({
       isEnabledFn: () => true,
       saveFn: async (cfg) => {
