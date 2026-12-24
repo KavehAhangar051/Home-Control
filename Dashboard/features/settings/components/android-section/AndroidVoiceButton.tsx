@@ -192,7 +192,8 @@ export default function AndroidVoiceButton({
       animateOnHover={!reduceMotion}
       strokeWidth={1.5}
       className={cn(
-        "size-4 shrink-0 transition-colors duration-150 motion-reduce:transition-none",
+        variant === "dock" ? "size-[18px]" : "size-4",
+        "shrink-0 transition-colors duration-150 motion-reduce:transition-none",
         isActive && !reduceMotion && "animate-pulse",
       )}
     />
@@ -255,29 +256,27 @@ export default function AndroidVoiceButton({
   const outcomeFresh =
     lastOutcome !== undefined && Date.now() - lastOutcome.atMs < OUTCOME_PILL_VISIBLE_MS;
 
-  const pillText = micDenied
+  const statusText = micDenied
     ? "دسترسی میکروفون داده نشده است"
     : recording
       ? status?.ptt?.lastPartialTranscript || "در حال شنیدن…"
       : outcomeFresh
         ? outcomePillText(lastOutcome)
-        : status?.lastFinalTranscript
-          ? `متن نهایی: ${status.lastFinalTranscript}`
-          : running
-            ? "شنود آفلاین فعال است"
-            : null;
+        : null;
 
   return (
-    <div
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-40 flex flex-col items-center gap-2 px-4 md:hidden"
-      dir="rtl"
-    >
-      {pillText && (
+    <>
+      {statusText && (
         <div
-          role="status"
-          className="max-w-[calc(100vw-2rem)] truncate rounded-lg border border-border-color bg-card-bg-solid px-3 py-1 text-[11px] text-text-secondary shadow-md"
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-40 flex justify-center px-4 md:hidden"
+          dir="rtl"
         >
-          {pillText}
+          <div
+            role="status"
+            className="max-w-[calc(100vw-2rem)] truncate rounded-lg border border-border-color bg-card-bg-solid px-3 py-1 text-[11px] text-text-secondary shadow-md"
+          >
+            {statusText}
+          </div>
         </div>
       )}
       <button
@@ -287,16 +286,14 @@ export default function AndroidVoiceButton({
         aria-label={ariaLabel}
         aria-pressed={recording}
         className={cn(
-          "pointer-events-auto flex h-11 min-w-11 select-none items-center justify-center gap-2 rounded-xl border px-3.5 text-sm font-medium shadow-md transition-[color,background-color,border-color,scale] duration-150 ease-[var(--ease-out)] motion-safe:active:not-disabled:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-opacity",
-          FOCUS_RING,
+          "relative isolate flex h-10 w-9 min-[360px]:size-11 shrink-0 touch-manipulation select-none items-center justify-center rounded-[16px] min-[360px]:rounded-[18px] border text-xs font-medium outline-none transition-[color,background-color,border-color,transform] duration-100 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] motion-safe:active:not-disabled:scale-[0.92] focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid disabled:pointer-events-none disabled:opacity-50",
           isActive
-            ? "border-accent3/45 bg-accent3-transparent text-accent3"
-            : "border-border-color bg-card-bg-solid text-text-secondary hover:border-accent3 hover:text-text-primary",
+            ? "border-sidebar-border/80 bg-sidebar-hover text-accent3 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+            : "border-transparent bg-transparent text-text-muted hover:text-text-primary",
         )}
       >
         {icon}
-        <span>{recording ? "در حال شنیدن…" : running ? "شنود فعال" : "فرمان صوتی"}</span>
       </button>
-    </div>
+    </>
   );
 }
