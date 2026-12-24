@@ -5,20 +5,18 @@ import { Effect } from "@/components/animate-ui/primitives/effects";
 import { ResizableSidebar } from "@/components/microinteractions";
 import { Button } from "@/components/ui/button";
 import {
-  ChevronLeft,
-  ChevronRight,
+  Layers,
   Network,
   PanelLeft,
   Play,
-  Redo2,
   RotateCcw,
   Save,
   SlidersHorizontal,
-  Undo2,
   Workflow,
   X,
 } from "@/components/ui/dashboard-direct-icons";
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
+import { Select } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Segment, SegmentRule } from "@/features/iot";
 import {
@@ -260,8 +258,31 @@ export default function BoardWorkflowEditor({
   const showToast = useIoTStore((state) => state.showToast);
   const manualSaveMode = useIoTStore((state) => state.manualSaveMode);
 
-  const isDesktop = useMediaQuery("(min-width: 768px)");
-  const isWideInspector = useMediaQuery("(min-width: 1180px)");
+  // Layout follows the panel's own width, so a narrow workspace behaves like a phone
+  // even on a wide screen. Until the first measurement lands, the viewport decides.
+  const rootRef = useRef<HTMLElement | null>(null);
+  const [panelWidth, setPanelWidth] = useState(0);
+  const viewportDesktop = useMediaQuery("(min-width: 768px)");
+
+  useEffect(() => {
+    const element = rootRef.current;
+
+    if (!element || typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+
+      if (typeof width === "number") setPanelWidth(Math.round(width));
+    });
+
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const effectivePanelWidth = panelWidth > 0 ? panelWidth : viewportDesktop ? 900 : 375;
+  const isDesktop = effectivePanelWidth >= 760;
+  // Side-by-side inspector only when enough canvas stays editable next to it.
+  const isWideInspector = effectivePanelWidth >= 1180;
 
   const [viewMode, setViewMode] = useState<ConditionStudioViewMode>("circuit");
   const [localRules, setLocalRules] = useState<Record<string, SegmentRule>>(() => {
@@ -601,6 +622,7 @@ export default function BoardWorkflowEditor({
 
   const handleSelectSegment = useCallback(
     (segmentId: string) => {
+      if (!segmentId) return;
       setSelectedSegmentId(segmentId);
       setSelection({ kind: "node", nodeId: "input-root" });
       const seg = inputSegments.find((s) => s.id === segmentId) ?? null;
@@ -1268,22 +1290,6 @@ export default function BoardWorkflowEditor({
     setSelection({ kind: "node", nodeId: "input-root" });
   }, [activeSegment]);
 
-  const activeIndexInFiltered = activeSegment
-    ? filteredSegments.findIndex((s) => s.id === activeSegment.id)
-    : -1;
-
-  const handleStepSegment = (delta: number) => {
-    if (filteredSegments.length === 0) return;
-    if (activeIndexInFiltered < 0) {
-      const targetIdx = delta < 0 ? filteredSegments.length - 1 : 0;
-      handleSelectSegment(filteredSegments[targetIdx].id);
-      return;
-    }
-    const nextIdx =
-      (activeIndexInFiltered + delta + filteredSegments.length) % filteredSegments.length;
-    handleSelectSegment(filteredSegments[nextIdx].id);
-  };
-
   const handleClearActiveSegment = useCallback(() => {
     setSelectedSegmentId(null);
     setSelection({ kind: "none" });
@@ -1296,8 +1302,8 @@ export default function BoardWorkflowEditor({
     icon: typeof Workflow;
   }> = [
     { id: "circuit", label: "مدار گره‌محور", icon: Workflow },
-    { id: "matrix", label: "نقشه ۲۰×N", icon: Network },
-    { id: "shared", label: "بوم مشترک", icon: Workflow },
+    { id: "matrix", label: "نقشهٔ ۲۰×N", icon: Network },
+    { id: "shared", label: "بوم مشترک", icon: Layers },
   ];
 
   const handleSelectBlock = useCallback((next: FlowSelection, openInspector = false) => {
@@ -1548,34 +1554,52 @@ export default function BoardWorkflowEditor({
 
   return (
     <section
+      ref={rootRef}
       aria-labelledby="board-workflow-heading"
-      className="relative flex size-full min-h-0 flex-1 flex-col overflow-clip bg-bg-main"
+      className="@container/board-rules relative flex size-full min-h-0 flex-1 flex-col overflow-clip bg-bg-main"
     >
       <h2 id="board-workflow-heading" className="sr-only">
-        ویرایش گردش‌های برد
+        ویرایش شرط‌های روی برد
       </h2>
 
-      {/* Workflows-Style Top Studio Header Bar */}
+      {/* Adaptive studio toolbar — same shell as WorkflowHeaderBar, two rows on narrow panels */}
       <div
         dir="rtl"
         onPointerDown={(e) => e.stopPropagation()}
-        className="relative z-40 flex min-h-12 w-full shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-border-color bg-card-bg-solid px-2.5 py-1.5 sm:h-12 sm:flex-nowrap sm:px-3 sm:py-0"
+        className="relative z-40 w-full shrink-0 border-b border-border-color bg-card-bg-solid"
       >
-        {/* Right side in RTL: Active Input Selector + Prev/Next + View Mode Tabs + Undo/Redo + Batch Save */}
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:flex-initial sm:flex-nowrap sm:gap-2">
-          {inputSegments.length > 0 && (
-            <div className="flex min-w-[170px] flex-1 items-center gap-1 sm:min-w-0 sm:flex-initial">
-              {activeSegment ? (
-                <div className="flex min-w-0 items-center gap-1">
-                  <span className="truncate text-sm font-bold text-text-primary">
-                    {dirtySegmentIds.has(activeSegment.id) && (
-                      <>
-                        <span aria-hidden="true">• </span>
-                        <span className="sr-only">تغییرات ذخیره‌نشده: </span>
-                      </>
-                    )}
-                    <bdi>{activeSegment.title}</bdi>
-                  </span>
+        <div className="flex flex-col gap-1.5 px-2 py-2 @min-[680px]/board-rules:flex-row @min-[680px]/board-rules:items-center @min-[680px]/board-rules:justify-between @min-[680px]/board-rules:gap-2 @min-[680px]/board-rules:px-3 @min-[680px]/board-rules:py-1.5">
+          {/* Current input + pending edits */}
+          <div className="flex min-w-0 items-center gap-1.5">
+            {inputSegments.length > 0 && (
+              <div className="flex min-w-0 flex-1 items-center gap-1 @min-[680px]/board-rules:flex-none">
+                <Select
+                  size="md"
+                  aria-label="انتخاب ورودی برای شرط‌گذاری"
+                  value={activeSegment?.id ?? ""}
+                  onChange={(event) => handleSelectSegment(event.target.value)}
+                  wrapperClassName="min-w-0 flex-1 @min-[680px]/board-rules:w-[clamp(9rem,20vw,13rem)] @min-[680px]/board-rules:flex-none"
+                  className="font-bold"
+                >
+                  {!activeSegment && (
+                    <option value="">
+                      {filteredSegments.length === 0
+                        ? "ورودی‌ای با این فیلتر نیست"
+                        : "انتخاب ورودی…"}
+                    </option>
+                  )}
+                  {(activeSegment && !filteredSegments.some((seg) => seg.id === activeSegment.id)
+                    ? [activeSegment, ...filteredSegments]
+                    : filteredSegments
+                  ).map((seg) => (
+                    <option key={seg.id} value={seg.id}>
+                      {dirtySegmentIds.has(seg.id) ? "• " : ""}
+                      {seg.title} · GPIO {seg.pin}
+                    </option>
+                  ))}
+                </Select>
+
+                {activeSegment && (
                   <Tooltip>
                     <TooltipTrigger
                       render={
@@ -1583,241 +1607,221 @@ export default function BoardWorkflowEditor({
                           type="button"
                           onClick={handleClearActiveSegment}
                           aria-label="بستن ورودی فعلی"
-                          title="تغییر ورودی"
-                          className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary"
+                          className="touch-target inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary @min-[680px]/board-rules:size-8 @min-[680px]/board-rules:min-h-0 @min-[680px]/board-rules:min-w-0"
                         >
-                          <X className="size-3.5" aria-hidden="true" />
+                          <X
+                            className="size-4 @min-[680px]/board-rules:size-3.5"
+                            aria-hidden="true"
+                          />
                         </button>
                       }
                     />
-                    <TooltipContent>تغییر ورودی</TooltipContent>
+                    <TooltipContent>انتخاب ورودی دیگر</TooltipContent>
                   </Tooltip>
-                </div>
-              ) : (
-                <span className="truncate text-xs font-semibold text-text-secondary">
-                  ورودی انتخاب نشده
-                </span>
-              )}
+                )}
+              </div>
+            )}
 
-              <div className="hidden items-center gap-0.5 sm:flex">
+            {/* Pending edits stay next to the title so the save action is never off-screen */}
+            {dirtySegmentIds.size > 0 && (
+              <div className="ms-auto flex shrink-0 items-center gap-1 @min-[680px]/board-rules:ms-0">
+                <button
+                  type="button"
+                  disabled={saving !== null}
+                  onClick={() => void handleSaveAllDirty()}
+                  className="inline-flex h-11 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-warning px-2.5 text-xs font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-50 @min-[680px]/board-rules:h-7 @min-[680px]/board-rules:px-2 @min-[680px]/board-rules:text-[11px]"
+                >
+                  <Save className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{saving === "batch" ? "در حال ثبت…" : `ثبت ${dirtySegmentIds.size}`}</span>
+                </button>
                 <Tooltip>
                   <TooltipTrigger
                     render={
                       <button
                         type="button"
-                        disabled={filteredSegments.length <= 1}
-                        onClick={() => handleStepSegment(-1)}
-                        aria-label="ورودی قبلی"
-                        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary disabled:opacity-35"
+                        disabled={saving !== null}
+                        onClick={handleDiscardAllDirty}
+                        aria-label="لغو تغییرات ذخیره‌نشده"
+                        className="touch-target inline-flex cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary hover:border-destructive/50 hover:text-destructive @min-[680px]/board-rules:size-7 @min-[680px]/board-rules:min-h-0 @min-[680px]/board-rules:min-w-0"
                       >
-                        <ChevronRight className="size-3.5" aria-hidden="true" />
+                        <RotateCcw
+                          className="size-4 @min-[680px]/board-rules:size-3.5"
+                          aria-hidden="true"
+                        />
                       </button>
                     }
                   />
-                  <TooltipContent>ورودی قبلی</TooltipContent>
-                </Tooltip>
-
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <button
-                        type="button"
-                        disabled={filteredSegments.length <= 1}
-                        onClick={() => handleStepSegment(1)}
-                        aria-label="ورودی بعدی"
-                        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary disabled:opacity-35"
-                      >
-                        <ChevronLeft className="size-3.5" aria-hidden="true" />
-                      </button>
-                    }
-                  />
-                  <TooltipContent>ورودی بعدی</TooltipContent>
+                  <TooltipContent>لغو تغییرات ذخیره‌نشده</TooltipContent>
                 </Tooltip>
               </div>
-            </div>
-          )}
-
-          {/* Segmented View Switch */}
-          <div
-            role="tablist"
-            aria-label="ابزارهای گردش برد"
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border-color bg-bg-main p-0.5"
-          >
-            {viewTabs.map((tab) => {
-              const TabIcon = tab.icon;
-              const isActive = viewMode === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setViewMode(tab.id)}
-                  className={`inline-flex h-7 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2 text-[11px] font-semibold transition-colors ${
-                    isActive
-                      ? "bg-accent3 text-accent3-foreground shadow-2xs"
-                      : "text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  <TabIcon className="size-3 shrink-0" aria-hidden="true" />
-                  <span className="hidden md:inline">{tab.label}</span>
-                </button>
-              );
-            })}
+            )}
           </div>
 
-          {/* Undo / Redo Header Controls */}
-          {inputSegments.length > 0 && viewMode === "circuit" && (
-            <div className="flex shrink-0 items-center gap-0.5 border-s border-border-color ps-1.5">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      disabled={!activeHistoryStats.canUndo}
-                      onClick={handleUndo}
-                      aria-label="بازگشت به مرحله قبل (Ctrl+Z)"
-                      className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary disabled:opacity-35"
-                    >
-                      <Undo2 className="size-3.5" aria-hidden="true" />
-                    </button>
-                  }
-                />
-                <TooltipContent>برگشت به عقب (Ctrl+Z)</TooltipContent>
-              </Tooltip>
-
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      disabled={!activeHistoryStats.canRedo}
-                      onClick={handleRedo}
-                      aria-label="رفتن به مرحله بعد (Ctrl+Y)"
-                      className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary disabled:opacity-35"
-                    >
-                      <Redo2 className="size-3.5" aria-hidden="true" />
-                    </button>
-                  }
-                />
-                <TooltipContent>رفتن به جلو (Ctrl+Y)</TooltipContent>
-              </Tooltip>
+          {/* View switch + studio tools */}
+          <div className="flex min-w-0 items-center gap-1.5 @min-[680px]/board-rules:flex-none">
+            <div
+              role="tablist"
+              aria-label="نمای شرط‌های برد"
+              className="inline-flex min-w-0 flex-1 items-center gap-0.5 rounded-lg border border-border-color bg-bg-main p-0.5 @min-[680px]/board-rules:flex-none"
+            >
+              {viewTabs.map((tab) => {
+                const TabIcon = tab.icon;
+                const isActive = viewMode === tab.id;
+                return (
+                  <Tooltip key={tab.id}>
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          aria-label={tab.label}
+                          onClick={() => setViewMode(tab.id)}
+                          className={`inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @min-[680px]/board-rules:h-7 @min-[680px]/board-rules:flex-none @min-[680px]/board-rules:gap-1 @min-[680px]/board-rules:px-2 @min-[680px]/board-rules:text-[11px] ${
+                            isActive
+                              ? "bg-accent3 text-accent3-foreground shadow-2xs"
+                              : "text-text-secondary hover:bg-secondary hover:text-text-primary"
+                          }`}
+                        >
+                          <TabIcon
+                            className="size-4 shrink-0 @min-[680px]/board-rules:size-3.5"
+                            aria-hidden="true"
+                          />
+                          <span className="hidden truncate @min-[560px]/board-rules:inline">
+                            {tab.label}
+                          </span>
+                        </button>
+                      }
+                    />
+                    <TooltipContent>{tab.label}</TooltipContent>
+                  </Tooltip>
+                );
+              })}
             </div>
-          )}
 
-          {/* Dirty Batch Save & Discard inline action */}
-          {dirtySegmentIds.size > 0 && (
-            <div className="flex shrink-0 items-center gap-1 border-s border-border-color ps-1.5">
-              <button
-                type="button"
-                disabled={saving !== null}
-                onClick={() => void handleSaveAllDirty()}
-                className="inline-flex h-8 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-warning px-2.5 text-[11px] font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                <Save className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  {saving === "batch" ? "در حال ثبت…" : `ثبت همه (${dirtySegmentIds.size})`}
-                </span>
-              </button>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      disabled={saving !== null}
-                      onClick={handleDiscardAllDirty}
-                      aria-label="لغو همه تغییرات ذخیره‌نشده"
-                      className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary hover:border-destructive/50 hover:text-destructive"
-                    >
-                      <RotateCcw className="size-3.5" aria-hidden="true" />
-                    </button>
-                  }
-                />
-                <TooltipContent>لغو همه تغییرات ذخیره‌نشده</TooltipContent>
-              </Tooltip>
-            </div>
-          )}
-        </div>
+            {inputSegments.length > 0 && viewMode === "circuit" && (
+              <div className="flex shrink-0 items-center gap-1">
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        aria-pressed={simulation.enabled}
+                        onClick={() =>
+                          setSimulation((prev) => ({
+                            ...prev,
+                            enabled: !prev.enabled,
+                          }))
+                        }
+                        aria-label={simulation.enabled ? "خاموش‌کردن شبیه‌ساز" : "روشن‌کردن شبیه‌ساز"}
+                        className={`inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success @min-[680px]/board-rules:h-8 @min-[680px]/board-rules:px-2.5 ${
+                          simulation.enabled
+                            ? "bg-success text-success-foreground shadow-xs hover:bg-success/90"
+                            : "border border-success/45 bg-success/10 text-success hover:bg-success hover:text-success-foreground"
+                        }`}
+                      >
+                        <Play
+                          className="size-4 shrink-0 @min-[680px]/board-rules:size-3.5"
+                          aria-hidden="true"
+                        />
+                        <span className="hidden @min-[980px]/board-rules:inline">
+                          {simulation.enabled ? "شبیه‌ساز روشن" : "شبیه‌ساز"}
+                        </span>
+                      </button>
+                    }
+                  />
+                  <TooltipContent>تست آفلاین مدار روی همین دستگاه</TooltipContent>
+                </Tooltip>
 
-        {/* Left side in RTL: Test Simulator + Inspector Toggle + Palette Toggle */}
-        <div className="flex w-full shrink-0 items-center justify-between gap-1.5 sm:w-auto sm:justify-end sm:gap-2">
-          {inputSegments.length > 0 && viewMode === "circuit" && (
-            <>
-              <button
-                type="button"
-                aria-pressed={simulation.enabled}
-                onClick={() =>
-                  setSimulation((prev) => ({
-                    ...prev,
-                    enabled: !prev.enabled,
-                  }))
-                }
-                aria-label="تست آفلاین مدار"
-                className={`inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success ${
-                  simulation.enabled
-                    ? "bg-success text-success-foreground shadow-xs hover:bg-success/90"
-                    : "border border-success/45 bg-success/10 text-success hover:bg-success hover:text-success-foreground"
-                }`}
-              >
-                <Play className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">
-                  {simulation.enabled ? "شبیه‌ساز روشن" : "تست مدار"}
-                </span>
-              </button>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        aria-pressed={isInspectorOpen}
+                        onClick={() => {
+                          setIsInspectorOpen((prev) => {
+                            if (!prev && !isDesktop) {
+                              setPaletteOverride(false);
+                            }
 
-              <button
-                type="button"
-                aria-pressed={isInspectorOpen}
-                onClick={() => setIsInspectorOpen((prev) => !prev)}
-                aria-label="تنظیمات گره"
-                className={`inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 sm:px-2.5 text-xs font-bold transition-colors ${
-                  isInspectorOpen
-                    ? "border-accent3 bg-accent3-transparent text-accent3"
-                    : "border-border-color bg-secondary text-text-primary hover:border-accent3"
-                }`}
-              >
-                <SlidersHorizontal className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden lg:inline">تنظیمات گره</span>
-              </button>
+                            return !prev;
+                          });
+                        }}
+                        aria-label="تنظیمات گره"
+                        className={`inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @min-[680px]/board-rules:h-8 @min-[680px]/board-rules:px-2.5 ${
+                          isInspectorOpen
+                            ? "border-accent3 bg-accent3-transparent text-accent3"
+                            : "border-border-color bg-secondary text-text-primary hover:border-accent3"
+                        }`}
+                      >
+                        <SlidersHorizontal
+                          className="size-4 shrink-0 @min-[680px]/board-rules:size-3.5"
+                          aria-hidden="true"
+                        />
+                        <span className="hidden @min-[980px]/board-rules:inline">تنظیمات گره</span>
+                      </button>
+                    }
+                  />
+                  <TooltipContent>تنظیمات گره انتخاب‌شده</TooltipContent>
+                </Tooltip>
 
-              <button
-                type="button"
-                aria-pressed={isPaletteOpen}
-                onClick={() => setPaletteOverride(!isPaletteOpen)}
-                aria-label="کتابخانه گره‌ها و ورودی‌ها"
-                className={`inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 sm:px-2.5 text-xs font-bold transition-colors ${
-                  isPaletteOpen
-                    ? "border-accent3 bg-accent3-transparent text-accent3"
-                    : "border-border-color bg-secondary text-text-primary hover:border-accent3"
-                }`}
-              >
-                <PanelLeft className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">کتابخانه گره‌ها</span>
-                <span className="sm:hidden">گره‌ها</span>
-              </button>
-            </>
-          )}
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        aria-pressed={isPaletteOpen}
+                        onClick={() => {
+                          if (!isPaletteOpen && !isDesktop) {
+                            setIsInspectorOpen(false);
+                          }
+
+                          setPaletteOverride(!isPaletteOpen);
+                        }}
+                        aria-label="کتابخانه گره‌ها و ورودی‌ها"
+                        className={`inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @min-[680px]/board-rules:h-8 @min-[680px]/board-rules:px-2.5 ${
+                          isPaletteOpen
+                            ? "border-accent3 bg-accent3-transparent text-accent3"
+                            : "border-border-color bg-secondary text-text-primary hover:border-accent3"
+                        }`}
+                      >
+                        <PanelLeft
+                          className="size-4 shrink-0 @min-[680px]/board-rules:size-3.5"
+                          aria-hidden="true"
+                        />
+                        <span className="hidden @min-[860px]/board-rules:inline">
+                          کتابخانه گره‌ها
+                        </span>
+                      </button>
+                    }
+                  />
+                  <TooltipContent>کتابخانه گره‌ها و ورودی‌ها</TooltipContent>
+                </Tooltip>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Compact Execution Boundary Notice (mirrors WorkflowStudio.tsx) */}
-      <div className="shrink-0 border-b border-border-color bg-card-bg/85 px-2.5 py-1.5 sm:px-3">
+      <div className="shrink-0 border-b border-border-color bg-card-bg/85 px-2 py-1.5 @min-[680px]/board-rules:px-3">
         <ExecutionBoundaryNotice kind="esp32" compact className="rounded-lg" />
       </div>
 
       {inputSegments.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center p-6">
+        <div className="custom-scrollbar flex flex-1 items-center justify-center overflow-y-auto p-3 @min-[460px]/board-rules:p-6">
           <Effect
             fade
             slide={{ direction: "up", offset: 6 }}
             transition={{ duration: 0.18, ease: EASE_OUT }}
-            className="w-full max-w-md space-y-2 rounded-2xl border border-dashed border-border-color bg-card-bg-solid px-6 py-8 text-center"
+            className="w-full max-w-md space-y-2 rounded-2xl border border-dashed border-border-color bg-card-bg-solid px-4 py-7 text-center @min-[460px]/board-rules:px-6 @min-[460px]/board-rules:py-8"
           >
             <Settings2 className="mx-auto size-6 text-text-muted opacity-60" />
-            <p className="text-sm font-bold text-text-primary">قطعه ورودی ثبت نشده است</p>
-            <p className="text-xs leading-relaxed text-text-muted">
-              ابتدا در بخش «قطعات» یک ورودی دیجیتال یا سنسور آنالوگ بسازید تا در این استودیو سیم‌کشی
-              شود.
+            <p className="text-sm font-bold text-balance text-text-primary">ورودی‌ای ثبت نشده است</p>
+            <p className="text-xs leading-relaxed text-pretty text-text-muted">
+              برای شروع، در بخش «قطعات» یک ورودی دیجیتال یا سنسور آنالوگ بسازید؛ بعد همین‌جا برایش
+              شرط بچینید.
             </p>
           </Effect>
         </div>
@@ -1918,6 +1922,7 @@ export default function BoardWorkflowEditor({
                   <ConditionBlockInspector
                     key={activeSegment.id}
                     embedded={isWideInspector}
+                    sheetMode={!isDesktop}
                     isOpen={isInspectorOpen}
                     onClose={() => setIsInspectorOpen(false)}
                     segment={activeSegment}
@@ -1940,17 +1945,14 @@ export default function BoardWorkflowEditor({
                 <div
                   dir="rtl"
                   data-testid="board-rules-input-picker"
-                  className="custom-scrollbar flex flex-1 flex-col items-center justify-center overflow-y-auto bg-bg-main p-4 sm:p-6"
+                  className="custom-scrollbar flex flex-1 flex-col items-stretch overflow-y-auto bg-bg-main p-3 @min-[460px]/board-rules:items-center @min-[460px]/board-rules:justify-center @min-[460px]/board-rules:p-6"
                 >
-                  <div className="w-full max-w-2xl rounded-2xl border border-border-color bg-card-bg-solid p-5 shadow-sm">
-                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-color pb-4">
-                      <div>
-                        <h3 className="heading-group">
-                          یک ورودی را برای شرط‌گذاری انتخاب کنید
-                        </h3>
-                        <p className="mt-1 text-xs leading-relaxed text-text-secondary">
-                          هیچ ورودی‌ای به‌صورت خودکار باز نشد تا مستقیماً پین مورد نظرتان را انتخاب
-                          کنید.
+                  <div className="w-full max-w-2xl rounded-2xl border border-border-color bg-card-bg-solid p-3 shadow-sm @min-[460px]/board-rules:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border-color pb-3 @min-[460px]/board-rules:gap-3 @min-[460px]/board-rules:pb-4">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="heading-group text-balance">برای کدام ورودی شرط بچینیم؟</h3>
+                        <p className="mt-1 text-xs leading-relaxed text-pretty text-text-secondary">
+                          ورودی مورد نظر را انتخاب کنید تا مدار شرطش باز شود.
                         </p>
                       </div>
                       <Button
@@ -1958,14 +1960,17 @@ export default function BoardWorkflowEditor({
                         variant="outline"
                         size="sm"
                         onClick={() => setViewMode("matrix")}
-                        className="min-h-8 shrink-0 gap-1.5 px-3 text-xs font-semibold"
+                        className="min-h-11 shrink-0 gap-1.5 px-3 text-xs font-semibold @min-[460px]/board-rules:min-h-8"
                       >
-                        <Network className="size-3.5" aria-hidden="true" />
+                        <Network
+                          className="size-4 @min-[460px]/board-rules:size-3.5"
+                          aria-hidden="true"
+                        />
                         نقشه ۲۰×N
                       </Button>
                     </div>
 
-                    <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="mt-3 grid grid-cols-1 gap-2 @min-[620px]/board-rules:mt-4 @min-[620px]/board-rules:grid-cols-2">
                       {filteredSegments.map((seg) => {
                         const effectiveRule = localRules[seg.id] ?? getOriginalSegmentRule(seg);
                         const summary = summarizeSegmentRule(seg, effectiveRule);
@@ -1977,7 +1982,7 @@ export default function BoardWorkflowEditor({
                             type="button"
                             data-testid={`board-rules-pick-${seg.id}`}
                             onClick={() => handleSelectSegment(seg.id)}
-                            className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-color bg-bg-main px-3.5 py-3 text-right transition-colors hover:border-accent3 hover:bg-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                            className="flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-color bg-bg-main px-3.5 py-3 text-start transition-colors hover:border-accent3 hover:bg-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">
@@ -1997,7 +2002,9 @@ export default function BoardWorkflowEditor({
                                   GPIO {seg.pin}
                                 </span>
                                 <span aria-hidden="true">•</span>
-                                <span>{summary.hasRules ? `${summary.totalOutputs} خروجی` : "بدون شرط"}</span>
+                                <span>
+                                  {summary.hasRules ? `${summary.totalOutputs} خروجی` : "بدون شرط"}
+                                </span>
                               </div>
                             </div>
                             <span
@@ -2017,18 +2024,18 @@ export default function BoardWorkflowEditor({
                 </div>
               ) : (
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-                  <p className="text-sm font-bold text-text-primary">
-                    ورودی‌ای مطابق فیلتر فعلی پیدا نشد
+                  <p className="text-sm font-bold text-balance text-text-primary">
+                    ورودی‌ای با این فیلترها پیدا نشد
                   </p>
-                  <p className="text-xs text-text-secondary">
-                    فیلتر جست‌وجو یا وضعیت شرط را تغییر دهید.
+                  <p className="text-xs text-pretty text-text-secondary">
+                    جست‌وجو یا فیلتر وضعیت را تغییر دهید.
                   </p>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     onClick={clearFilters}
-                    className="mt-1 min-h-9 px-3 text-xs font-semibold"
+                    className="mt-1 min-h-11 px-3 text-xs font-semibold"
                   >
                     نمایش همه ورودی‌ها
                   </Button>
@@ -2040,7 +2047,7 @@ export default function BoardWorkflowEditor({
       ) : (
         <div
           data-canvas-scroll-area="true"
-          className="custom-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto bg-bg-main p-3 sm:p-4"
+          className="custom-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto bg-bg-main p-2.5 @min-[460px]/board-rules:p-3 @min-[980px]/board-rules:p-4"
         >
           {viewMode === "matrix" && (
             <ConditionSegmentFilters
@@ -2068,11 +2075,12 @@ export default function BoardWorkflowEditor({
               }}
             />
           ) : (
-            <div className="relative flex h-[min(72vh,900px)] min-h-[560px] flex-col overflow-hidden rounded-xl border border-border-color bg-bg-main">
+            <div className="relative flex h-[min(72dvh,900px)] min-h-[420px] flex-col overflow-hidden rounded-xl border border-border-color bg-bg-main @min-[680px]/board-rules:min-h-[560px]">
               {sharedActiveSegment ? (
                 <>
-                  <div className="shrink-0 border-b border-border-color bg-card-bg-solid/90 px-3 py-2 text-[11px] leading-relaxed text-text-secondary">
-                    تمام مدارهای ورودی در همین بوم قرار دارند. برای وابسته‌کردن شرط یک ورودی به ورودی‌های دیگر، گره «شرط کمکی» همان مدار را انتخاب کن و منبع ورودی‌ها را در بازرس تنظیم کن.
+                  <div className="shrink-0 border-b border-border-color bg-card-bg-solid/90 px-3 py-2 text-[11px] leading-relaxed text-pretty text-text-secondary">
+                    مدار همهٔ ورودی‌ها یک‌جا روی همین بوم است. برای وابسته‌کردن یک شرط به ورودی دیگر،
+                    گره «شرط کمکی» را از همان مدار انتخاب کنید و منبع را در بازرس تنظیم کنید.
                   </div>
                   <BoardWorkflowCanvas
                     segment={sharedActiveSegment}
@@ -2093,13 +2101,12 @@ export default function BoardWorkflowEditor({
                     onUndo={handleUndo}
                     onRedo={handleRedo}
                     simulation={{ ...simulation, enabled: false }}
-                    onSimulationChange={(patch) =>
-                      setSimulation((prev) => ({ ...prev, ...patch }))
-                    }
+                    onSimulationChange={(patch) => setSimulation((prev) => ({ ...prev, ...patch }))}
                   />
                   <ConditionBlockInspector
                     key={activeSegment?.id ?? sharedActiveSegment.id}
                     embedded={isWideInspector}
+                    sheetMode={!isDesktop}
                     isOpen={isInspectorOpen && Boolean(activeSegment)}
                     onClose={() => setIsInspectorOpen(false)}
                     segment={activeSegment ?? sharedActiveSegment}

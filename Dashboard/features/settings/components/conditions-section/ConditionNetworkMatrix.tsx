@@ -135,18 +135,16 @@ export function ConditionNetworkMatrix({
   );
 
   return (
-    <div className="space-y-3 rounded-xl border border-border-color bg-card-bg-solid p-3 sm:p-4">
-      <div className="flex flex-col gap-2 border-b border-border-color pb-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="@container/matrix space-y-3 rounded-xl border border-border-color bg-card-bg-solid p-3 @min-[680px]/matrix:p-4">
+      <div className="flex flex-col gap-2 border-b border-border-color pb-3 @min-[680px]/matrix:flex-row @min-[680px]/matrix:items-center @min-[680px]/matrix:justify-between">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <Network className="size-4 text-accent3" aria-hidden="true" />
-            <h3 className="heading-group text-text-primary">
-              نقشه سراسری اتصالات (ورودی‌ها به خروجی‌ها)
-            </h3>
+            <h3 className="heading-group text-balance text-text-primary">نقشهٔ سراسری اتصال‌ها</h3>
           </div>
-          <p className="text-xs text-text-secondary">
-            روی هر ورودی یا خروجی کلیک کنید تا سیم‌کشی مرتبط ایزوله شود، یا برای ویرایش مدار روی دکمه
-            باز کردن بزنید.
+          <p className="text-xs leading-relaxed text-pretty text-text-secondary">
+            روی یک ورودی یا خروجی بزنید تا فقط سیم‌های همان مسیر بمانند. برای ویرایش، «مدار» را باز
+            کنید.
           </p>
         </div>
 
@@ -155,7 +153,7 @@ export function ConditionNetworkMatrix({
             type="button"
             aria-pressed={onlyConnectedOutputs}
             onClick={() => setOnlyConnectedOutputs((prev) => !prev)}
-            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors @min-[680px]/matrix:min-h-9 @min-[680px]/matrix:py-1 ${
               onlyConnectedOutputs
                 ? "border-accent3 bg-accent3/15 text-accent3"
                 : "border-border-color bg-bg-primary text-text-secondary hover:text-text-primary"
@@ -172,7 +170,7 @@ export function ConditionNetworkMatrix({
                 setFocusedInputId(null);
                 setFocusedOutputKey(null);
               }}
-              className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-primary px-2.5 py-1 text-xs font-semibold text-text-primary hover:border-accent3"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-primary px-2.5 text-xs font-semibold text-text-primary hover:border-accent3 @min-[680px]/matrix:min-h-9 @min-[680px]/matrix:py-1"
             >
               <X className="size-3.5" aria-hidden="true" />
               <span>نمایش همه سیم‌ها</span>
@@ -207,7 +205,7 @@ export function ConditionNetworkMatrix({
           aria-hidden="true"
           width={canvasSize.width}
           height={canvasSize.height}
-          className="pointer-events-none absolute inset-0 hidden md:block"
+          className="pointer-events-none absolute inset-0 hidden @min-[680px]/matrix:block"
         >
           {wireCoords.map(({ edge, x1, y1, x2, y2 }) => {
             const dx = Math.abs(x2 - x1) * 0.45;
@@ -234,9 +232,9 @@ export function ConditionNetworkMatrix({
           })}
         </svg>
 
-        <div className="relative z-10 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_120px_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_180px_minmax(0,1fr)]">
+        <div className="relative z-10 grid grid-cols-1 gap-3 @min-[680px]/matrix:grid-cols-[minmax(0,1fr)_120px_minmax(0,1fr)] @min-[980px]/matrix:grid-cols-[minmax(0,1fr)_180px_minmax(0,1fr)] @min-[680px]/matrix:gap-4">
           <div className="space-y-1.5">
-            <div className="text-xs font-bold text-text-secondary">بلوک‌های ورودی (AI / DI)</div>
+            <div className="heading-eyebrow font-bold">بلوک‌های ورودی (AI / DI)</div>
             <div className="space-y-1.5">
               {inputSegments.map((seg) => {
                 const effectiveRule = draftRules[seg.id] ?? seg.rule;
@@ -251,7 +249,7 @@ export function ConditionNetworkMatrix({
                 return (
                   <div
                     key={seg.id}
-                    className={`flex items-center justify-between gap-2 rounded-xl border bg-bg-primary/65 p-2 transition-opacity ${
+                    className={`flex min-h-12 items-center justify-between gap-2 rounded-xl border bg-bg-primary/65 p-2 transition-opacity @min-[680px]/matrix:min-h-0 ${
                       isFocused ? "border-accent3 ring-1 ring-accent3/40" : "border-border-color/70"
                     } ${isDimmed ? "opacity-45" : "opacity-100"}`}
                   >
@@ -301,7 +299,7 @@ export function ConditionNetworkMatrix({
                       type="button"
                       onClick={() => onOpenInputCircuit(seg.id)}
                       title={`باز کردن مدار ${seg.title}`}
-                      className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg-solid px-2 py-1 text-[11px] font-semibold text-accent3 hover:border-accent3 hover:bg-accent3 hover:text-accent3-foreground"
+                      className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg-solid px-2 text-[11px] font-semibold text-accent3 hover:border-accent3 hover:bg-accent3 hover:text-accent3-foreground @min-[680px]/matrix:min-h-8 @min-[680px]/matrix:py-1"
                     >
                       <span>مدار</span>
                       <ArrowRight className="size-3 rotate-180" aria-hidden="true" />
@@ -312,15 +310,13 @@ export function ConditionNetworkMatrix({
             </div>
           </div>
 
-          <div className="hidden md:block" aria-hidden="true" />
+          <div className="hidden @min-[680px]/matrix:block" aria-hidden="true" />
 
           <div className="space-y-1.5">
-            <div className="text-xs font-bold text-text-secondary">
-              عملگرها و خروجی‌ها (Q / HTTP)
-            </div>
+            <div className="heading-eyebrow font-bold">عملگرها و خروجی‌ها (Q / HTTP)</div>
             {visibleOutputs.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border-color p-4 text-center text-xs text-text-muted">
-                خروجی‌ای برای نمایش وجود ندارد.
+                خروجی‌ای برای نمایش نیست.
               </div>
             ) : (
               <div className="space-y-1.5">
@@ -341,7 +337,7 @@ export function ConditionNetworkMatrix({
                       onClick={() =>
                         setFocusedOutputKey((prev) => (prev === out.key ? null : out.key))
                       }
-                      className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border bg-bg-primary/65 p-2 text-start transition-opacity ${
+                      className={`flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border bg-bg-primary/65 p-2 text-start transition-opacity @min-[680px]/matrix:min-h-0 ${
                         isFocused
                           ? "border-accent3 ring-1 ring-accent3/40"
                           : "border-border-color/70 hover:border-accent3/50"
