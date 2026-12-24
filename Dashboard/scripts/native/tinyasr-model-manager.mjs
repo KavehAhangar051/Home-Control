@@ -1294,7 +1294,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
                     if (vibrator != null && vibrator.hasVibrator()) {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             // Low amplitude, short pulse: gentle/soft acknowledgment, never a harsh buzz.
-                            vibrator.vibrate(VibrationEffect.createOneShot(42L, 60));
+                            vibrator.vibrate(VibrationEffect.createOneShot(60L, 100));
                         } else {
                             vibrator.vibrate(32L);
                         }

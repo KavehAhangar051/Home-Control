@@ -351,6 +351,7 @@ public final class AlwaysOnOrchestrator {
     private long fastNoiseCancelCount = 0L;
     private long wakeEventCount = 0L;
     private boolean wakeNotifiedForCapture = false;
+    private long lastPartialChangeAtNs = -1L;
     private StatusListener statusListener = null;
     private WakeDetectedListener wakeDetectedListener = null;
 
@@ -367,6 +368,11 @@ public final class AlwaysOnOrchestrator {
     }
 
     public static final long DEFAULT_MAX_WAKE_WINDOW_MS = 1900L;
+
+    // The wake window only lapses once the partial transcript has been quiet
+    // this long, so a phrase still being decoded on a slow device is not
+    // cancelled mid-word (the old fixed window raced the ASR partials).
+    public static final long WAKE_PARTIAL_QUIET_MS = 800L;
 
     public AlwaysOnOrchestrator(
             PreRollRingBuffer preRollRing,
@@ -599,6 +605,7 @@ public final class AlwaysOnOrchestrator {
         );
         capturePurpose = purpose;
         captureStartedAtNs = timestampNs;
+        lastPartialChangeAtNs = timestampNs;
         lastPartialTranscript = "";
         state = VoicePipelineState.CAPTURING;
 
@@ -627,6 +634,10 @@ public final class AlwaysOnOrchestrator {
             snap = asrEngine.snapshot();
         }
 
+        if (!lastPartialTranscript.equals(prevPartial)) {
+            lastPartialChangeAtNs = frame.timestampNs;
+        }
+
         // Early wake detection on partial ONLY transitions state; NEVER validates/dispatches partial!
         if (capturePurpose == CapturePurpose.AWAITING_CUSTOM_WAKE
                 && !earlyWakeTriggered
@@ -648,8 +659,12 @@ public final class AlwaysOnOrchestrator {
 
         if (capturePurpose == CapturePurpose.AWAITING_CUSTOM_WAKE && !earlyWakeTriggered) {
             long wakeWindowNs = maxWakeWindowMs * 1_000_000L;
+            boolean partialQuiet = lastPartialTranscript.isEmpty()
+                    || lastPartialChangeAtNs < 0L
+                    || (frame.timestampNs - lastPartialChangeAtNs) >= WAKE_PARTIAL_QUIET_MS * 1_000_000L;
             boolean wakeTimedOut = captureStartedAtNs >= 0L
-                    && (frame.timestampNs - captureStartedAtNs) >= wakeWindowNs;
+                    && (frame.timestampNs - captureStartedAtNs) >= wakeWindowNs
+                    && partialQuiet;
             if (wakeTimedOut && !snap.isEndOfTurnDetected()) {
                 cancelUnmatchedWakeCapture(frame.timestampNs);
                 return;
@@ -737,9 +752,22 @@ public final class AlwaysOnOrchestrator {
                     true
             );
             if (wasEarlyWake && !stripWake.matched()) {
-                // Early wake already fired on partial; a final without the wake phrase is not a command.
-                falseWakeFilteredCount++;
-                lastRejectReason = "early_wake_final_mismatch";
+                // The ASR final revised the wake region away (finals often drop
+                // or rewrite the short first wake token, so the phrase no
+                // longer re-matches). The partial already proved the user
+                // addressed the assistant, so the final text is the command
+                // that followed the wake word. Confidence marks the degraded
+                // evidence; the command guard still validates the candidate
+                // (a final that is only a garbled wake phrase has no verb or
+                // device and is rejected there), as does the web-side gate.
+                validateAndSimulate(
+                        finalText,
+                        finalText,
+                        mode,
+                        finalSnap.activeLanguage(),
+                        0.5f,
+                        timestampNs
+                );
                 returnToStandbyOrContinuous(timestampNs);
                 return;
             }
