@@ -66,9 +66,9 @@ export interface Lm35GaugeArcPreset {
 
 export const LM35_GAUGE_ARC_PRESETS: readonly Lm35GaugeArcPreset[] = [
   { id: "standard", label: "کمان استاندارد (باز پایین)", startAngle: 40, endAngle: 320 },
-  { id: "wide", label: "کمان باز (۲۴۰°)", startAngle: 60, endAngle: 300 },
-  { id: "half", label: "نیم‌دایره بالا (۱۸۰°)", startAngle: 90, endAngle: 270 },
-  { id: "full", label: "دایره کامل (۳۶۰°)", startAngle: 0, endAngle: 360 },
+  { id: "wide", label: "کمان باز (240°)", startAngle: 60, endAngle: 300 },
+  { id: "half", label: "نیم‌دایره بالا (180°)", startAngle: 90, endAngle: 270 },
+  { id: "full", label: "دایره کامل (360°)", startAngle: 0, endAngle: 360 },
 ];
 
 export function normalizeLm35Unit(unit?: string | null): Lm35TemperatureUnit {

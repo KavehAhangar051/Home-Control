@@ -259,6 +259,13 @@
 }
 
 @theme {
+  /* Dense type roles below the xs step. `inherit` keeps the utility from
+     resetting line-height, so each caller keeps the leading it already sets. */
+  --text-nano: 0.625rem; /* 10px — tags inside chips, canvas badges */
+  --text-nano--line-height: inherit;
+  --text-micro: 0.6875rem; /* 11px — dense metadata, secondary labels */
+  --text-micro--line-height: inherit;
+
   --container-xs: 20rem;
   --container-sm: 24rem;
   --container-md: 28rem;
@@ -821,11 +828,11 @@
 }
 
 @utility heading-panel {
-  @apply text-[clamp(0.95rem,0.75rem_+_0.9vw,1.25rem)] font-semibold leading-[1.3] text-text-primary;
+  @apply text-[clamp(0.95rem,0.75rem_+_0.9vw,1.25rem)] font-semibold leading-[1.3] text-balance text-text-primary;
 }
 
 @utility heading-item {
-  @apply text-[clamp(0.875rem,0.8rem_+_0.35vw,1rem)] font-semibold leading-[1.35] text-text-primary;
+  @apply text-[clamp(0.875rem,0.8rem_+_0.35vw,1rem)] font-semibold leading-[1.35] text-balance text-text-primary;
 }
 
 @utility heading-group {
@@ -1049,7 +1056,8 @@ html[data-dashboard-motion="reduced"] *::after {
 html[data-dashboard-motion="reduced"]
   :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]),
 html[data-dashboard-motion="reduced"]
-  :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]) * {
+  :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"])
+  * {
   /* biome-ignore lint/complexity/noImportantStyles: Reset interactive scale feedback, including nested icon scales; disabling transitions alone still permits a one-frame transform jump. */
   scale: 1 !important;
   /* The reset above is instantaneous by design; declaring it keeps the snap
@@ -1084,7 +1092,8 @@ html[data-dashboard-motion="reduced"] [data-pressed]::before {
   html:not([data-dashboard-motion])
     :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]),
   html:not([data-dashboard-motion])
-    :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]) * {
+    :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"])
+    * {
     /* biome-ignore lint/complexity/noImportantStyles: Reset interactive scale feedback when only the OS reduced-motion preference applies. */
     scale: 1 !important;
   }
@@ -1469,14 +1478,6 @@ html {
   display: grid;
   gap: 1.75rem;
 }
-.ed-eyebrow {
-  margin: 0;
-  font-family: var(--ed-font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ed-muted);
-}
 .ed-h1 {
   margin: 0;
   font-family: var(--ed-font-serif);
@@ -1665,6 +1666,7 @@ html {
   font-size: 1.05rem;
   line-height: 1.6;
   max-width: 46ch;
+  text-wrap: pretty;
 }
 
 /* ---------- Principles ---------- */
@@ -1817,6 +1819,7 @@ html {
   line-height: 1.65;
   margin: 0 0 1.4rem;
   max-width: 54ch;
+  text-wrap: pretty;
 }
 
 /* ---------- Faux-OS window mock ---------- */

@@ -70,7 +70,7 @@ export default function SharedPersonalizationsPanel() {
     const normalizedTitle = title.trim();
 
     if (normalizedTitle.length < 2 || normalizedTitle.length > 80) {
-      showToast("عنوان تنظیمات باید بین ۲ تا ۸۰ نویسه باشد.", "warning");
+      showToast("عنوان تنظیمات باید بین 2 تا 80 نویسه باشد.", "warning");
 
       return;
     }

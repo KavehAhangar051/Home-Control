@@ -57,7 +57,7 @@ export function WifiNetworkEditor({
               نام شبکه (SSID)
             </Label>
             <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-text-secondary">
-              {ssidBytes}/۳۲ بایت
+              {ssidBytes}/32 بایت
             </span>
           </div>
           <Input
@@ -83,7 +83,7 @@ export function WifiNetworkEditor({
               </p>
             ) : (
               <p id={`${ssidId}-help`} className="text-xs leading-5 text-text-secondary">
-                حداکثر ۳۲ بایت UTF-8.
+                حداکثر 32 بایت UTF-8.
               </p>
             )}
           </div>
@@ -121,9 +121,9 @@ export function WifiNetworkEditor({
               </p>
             ) : (
               <p id={`${passwordId}-help`} className="text-xs leading-5 text-text-secondary">
-                برای شبکهٔ بدون رمز، این فیلد را خالی بگذار؛ در غیر این صورت، رمز باید ۸ تا ۶۳ بایت
+                برای شبکهٔ بدون رمز، این فیلد را خالی بگذار؛ در غیر این صورت، رمز باید 8 تا 63 بایت
                 باشد.
-                <span className="ms-1 tabular-nums">({passwordBytes}/۶۳)</span>
+                <span className="ms-1 tabular-nums">({passwordBytes}/63)</span>
               </p>
             )}
           </div>

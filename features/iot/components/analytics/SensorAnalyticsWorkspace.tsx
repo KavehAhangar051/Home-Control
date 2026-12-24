@@ -74,9 +74,9 @@ const EMPTY_ANALYTICS_SUMMARY: SensorAnalyticsComputeResult =
   });
 
 const RANGE_OPTIONS = [
-  { id: "1h", label: "۱ ساعت", seconds: 60 * 60 },
-  { id: "6h", label: "۶ ساعت", seconds: 6 * 60 * 60 },
-  { id: "24h", label: "۲۴ ساعت", seconds: 24 * 60 * 60 },
+  { id: "1h", label: "1 ساعت", seconds: 60 * 60 },
+  { id: "6h", label: "6 ساعت", seconds: 6 * 60 * 60 },
+  { id: "24h", label: "24 ساعت", seconds: 24 * 60 * 60 },
 ] as const;
 
 type RangeId = (typeof RANGE_OPTIONS)[number]["id"];
@@ -616,7 +616,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <span>آستانه هشدار</span>
-                  <span className="truncate text-[11px] font-normal tabular-nums text-text-muted">
+                  <span className="truncate text-micro font-normal tabular-nums text-text-muted">
                     <bdi dir="ltr">
                       {selectedThreshold?.min != null
                         ? formatSensorNumber(selectedThreshold.min, selectedProfile.decimals)

@@ -105,10 +105,10 @@ export default function WelcomeStageshow({
             <StageRollText
               text={meta.title}
               reducedMotion={reducedMotion}
-              className="text-[11px] font-bold text-text-primary"
+              className="text-micro font-bold text-text-primary"
             />
             <span
-              className="font-mono text-[10px] font-medium text-text-secondary tabular-nums"
+              className="font-mono text-nano font-medium text-text-secondary tabular-nums"
               dir="ltr"
             >
               ESP32
@@ -200,7 +200,7 @@ function LightingScene({
                 reducedMotion={reducedMotion}
               />
             </div>
-            <div className="mt-0.5 text-[11px] text-text-secondary">
+            <div className="mt-0.5 text-micro text-text-secondary">
               <StageRollText text={statusText} reducedMotion={reducedMotion} />
             </div>
           </div>
@@ -266,7 +266,7 @@ function ModulesScene({
               <div className="font-mono text-xs font-bold text-text-primary" dir="ltr">
                 ESP32
               </div>
-              <div className="font-mono text-[10px] text-text-secondary tabular-nums" dir="ltr">
+              <div className="font-mono text-nano text-text-secondary tabular-nums" dir="ltr">
                 GPIO 16 · 18
               </div>
             </div>
@@ -304,14 +304,14 @@ function ModulesScene({
               </span>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-text-primary">داشبورد</div>
-                <div className="flex items-center gap-1 text-[10px] text-text-secondary">
+                <div className="flex items-center gap-1 text-nano text-text-secondary">
                   {synced ? (
                     <StageCount
                       value={latencyMs}
                       unit="ms"
                       durationMs={520}
                       reducedMotion={reducedMotion}
-                      className="text-[10px] font-semibold text-success"
+                      className="text-nano font-semibold text-success"
                     />
                   ) : (
                     <StageRollText
@@ -338,9 +338,9 @@ function ModulesScene({
               opacity: rowsSettled ? 1 : 0.62,
             }}
           >
-            <span className="text-[11px] font-semibold text-text-primary">{row.title}</span>
+            <span className="text-micro font-semibold text-text-primary">{row.title}</span>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[10px] text-text-secondary tabular-nums" dir="ltr">
+              <span className="font-mono text-nano text-text-secondary tabular-nums" dir="ltr">
                 {row.pin}
               </span>
               <StageCheck
@@ -400,7 +400,7 @@ function AutomationScene({
           </span>
           <div>
             <div className="text-xs font-bold text-text-primary">زمان‌بندی غروب</div>
-            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-text-secondary">
+            <div className="mt-0.5 flex items-center gap-1.5 text-micro text-text-secondary">
               <span dir="ltr" className="inline-flex items-baseline font-mono tabular-nums">
                 <span>19:</span>
                 <StageCount
@@ -462,7 +462,7 @@ function AutomationScene({
                 reducedMotion={reducedMotion}
               />
             </div>
-            <div className="mt-0.5 text-[11px] text-text-secondary">
+            <div className="mt-0.5 text-micro text-text-secondary">
               <StageRollText text={statusText} reducedMotion={reducedMotion} />
             </div>
           </div>

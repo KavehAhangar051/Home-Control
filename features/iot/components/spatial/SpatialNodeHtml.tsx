@@ -151,7 +151,7 @@ const SpatialDimensionBadge = React.memo(function SpatialDimensionBadge({
   return (
     <div
       dir="ltr"
-      className="pointer-events-none absolute -top-7 left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-accent3/60 bg-card-bg-solid px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-text-primary shadow-md"
+      className="pointer-events-none absolute -top-7 left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-accent3/60 bg-card-bg-solid px-2 py-0.5 font-mono text-nano font-semibold tabular-nums text-text-primary shadow-md"
     >
       W {transform.width.toFixed(2)} · L {transform.height.toFixed(2)} · H{" "}
       {transform.depth.toFixed(2)}
@@ -363,7 +363,7 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
             }
           }}
           style={isLocked ? undefined : TOUCH_ACTION_NONE_STYLE}
-          className={`flex h-8 shrink-0 items-center justify-between gap-1.5 rounded-t-[13px] border-b border-border-color/65 bg-secondary/75 px-2 text-[11px] ${
+          className={`flex h-8 shrink-0 items-center justify-between gap-1.5 rounded-t-[13px] border-b border-border-color/65 bg-secondary/75 px-2 text-micro ${
             isLocked ? "cursor-default" : "cursor-grab active:cursor-grabbing"
           }`}
         >
@@ -744,7 +744,7 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
                 {auxNode ? (
                   <span
                     dir="ltr"
-                    className="mt-0.5 inline-flex max-w-full items-center gap-1 font-mono text-[10px] font-medium tabular-nums text-text-muted"
+                    className="mt-0.5 inline-flex max-w-full items-center gap-1 font-mono text-nano font-medium tabular-nums text-text-muted"
                   >
                     <span className="truncate">
                       {AUX_CHIP_META[auxNode.chipType].shortLabel} · {auxUsedCount}/
@@ -752,7 +752,7 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
                     </span>
                   </span>
                 ) : (
-                  <span className="block text-[11px] font-normal tabular-nums text-text-muted">
+                  <span className="block text-micro font-normal tabular-nums text-text-muted">
                     {groupSegments.length + groupMacros.length} مورد · {activeCount} فعال
                   </span>
                 )}

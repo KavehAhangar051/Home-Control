@@ -215,7 +215,7 @@ const CanvasGroupHeader = React.memo(function CanvasGroupHeader({
             {auxNode ? (
               <span
                 dir="ltr"
-                className="mt-0.5 inline-flex max-w-full items-center gap-1 rounded border border-accent4/40 bg-accent4-transparent px-1.5 py-0 font-mono text-[10px] font-medium tabular-nums text-text-primary"
+                className="mt-0.5 inline-flex max-w-full items-center gap-1 rounded border border-accent4/40 bg-accent4-transparent px-1.5 py-0 font-mono text-nano font-medium tabular-nums text-text-primary"
               >
                 <span
                   className={`size-1.5 shrink-0 rounded-full ${
@@ -228,7 +228,7 @@ const CanvasGroupHeader = React.memo(function CanvasGroupHeader({
                 </span>
               </span>
             ) : (
-              <span className="block text-[11px] font-normal tabular-nums text-text-muted">
+              <span className="block text-micro font-normal tabular-nums text-text-muted">
                 {segmentCount} مورد · {activeCount} فعال
               </span>
             )}

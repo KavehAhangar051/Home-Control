@@ -81,7 +81,7 @@ export default function AndroidDeviceInfoCard() {
           ? [
               {
                 label: "معماری اجرای برنامه",
-                value: device.is64BitRuntime ? "۶۴ بیتی" : "۳۲ بیتی",
+                value: device.is64BitRuntime ? "64 بیتی" : "32 بیتی",
                 Icon: Cpu,
               },
             ]

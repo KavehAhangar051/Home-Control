@@ -128,7 +128,11 @@ export class BleChunkReassembler {
         this.active = true;
       }
 
-      if (!this.active || seq !== this.nextSeq || this.totalBytes + slice.length > BLE_MAX_RX_BYTES) {
+      if (
+        !this.active ||
+        seq !== this.nextSeq ||
+        this.totalBytes + slice.length > BLE_MAX_RX_BYTES
+      ) {
         this.reset();
 
         return null;

@@ -174,8 +174,8 @@ export function AnalogRangeProportionalEditor({
                       }}
                       className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
                     >
-                      <option value="percent">درصد (۰ تا ۱۰۰٪)</option>
-                      <option value="raw">مقدار خام (۰ تا {maxDuty})</option>
+                      <option value="percent">درصد (0 تا 100٪)</option>
+                      <option value="raw">مقدار خام (0 تا {maxDuty})</option>
                     </Select>
                   </div>
                 </div>

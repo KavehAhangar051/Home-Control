@@ -21,11 +21,7 @@ import type { DissolvePreset } from "./engine";
 export type ToastTone = "default" | "neutral" | "info" | "success" | "warning" | "error";
 
 export type ToastPosition =
-  | "bottom-right"
-  | "bottom-left"
-  | "top-right"
-  | "top-left"
-  | "top-center";
+  "bottom-right" | "bottom-left" | "top-right" | "top-left" | "top-center";
 
 export type ToastAction = {
   label: string;

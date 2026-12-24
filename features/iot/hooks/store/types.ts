@@ -392,14 +392,7 @@ export type WorkspaceView =
   | "profile";
 
 export type EasySetupSubTab =
-  | "all"
-  | "segments"
-  | "board_rules"
-  | "workflows"
-  | "macros"
-  | "voice"
-  | "lighting"
-  | "system";
+  "all" | "segments" | "board_rules" | "workflows" | "macros" | "voice" | "lighting" | "system";
 
 export type ModulesSubTab = "add" | "hw-modules" | "buses" | "devices" | "list" | "customize";
 

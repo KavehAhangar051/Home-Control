@@ -7,7 +7,11 @@ import type { WorkflowTransientGeometryStore } from "./workflowTransientGeometry
 import { WorkflowDraftWire, WorkflowEdgeItem } from "./WorkflowEdgeItem";
 import { buildWorkflowBezierPath, getNodeInputCount, getPortAnchor } from "./workflowEngine";
 import type { Segment } from "@/features/iot/hooks/store/types";
-import { getWorkflowEdgeGradientId, resolveWorkflowNodeSignalColor, WORKFLOW_SIGNAL_COLORS } from "./workflowEdgeColors";
+import {
+  getWorkflowEdgeGradientId,
+  resolveWorkflowNodeSignalColor,
+  WORKFLOW_SIGNAL_COLORS,
+} from "./workflowEdgeColors";
 import type { WorkflowEdge, WorkflowNode } from "./workflowTypes";
 
 type WorkflowBezierGeometry = ReturnType<typeof buildWorkflowBezierPath>;
@@ -64,10 +68,10 @@ const WorkflowEdgeItems = React.memo(function WorkflowEdgeItems({
         sourceColor={nodeColorsById.get(edge.sourceId) ?? WORKFLOW_SIGNAL_COLORS.unknown}
         targetColor={nodeColorsById.get(edge.targetId) ?? WORKFLOW_SIGNAL_COLORS.unknown}
         isRelatedToSelection={Boolean(
-          selectedNodeId && (edge.sourceId === selectedNodeId || edge.targetId === selectedNodeId)
+          selectedNodeId && (edge.sourceId === selectedNodeId || edge.targetId === selectedNodeId),
         )}
         isDimmedBySelection={Boolean(
-          selectedNodeId && edge.sourceId !== selectedNodeId && edge.targetId !== selectedNodeId
+          selectedNodeId && edge.sourceId !== selectedNodeId && edge.targetId !== selectedNodeId,
         )}
         isActive={activeEdgeIds.has(edge.id)}
         isSelected={selectedEdgeId === edge.id}
@@ -263,8 +267,14 @@ export default React.memo(function WorkflowWiresSvg({
                 x2={geometry.endX}
                 y2={geometry.endY}
               >
-                <stop offset="0%" stopColor={nodeColorsById.get(edge.sourceId) ?? WORKFLOW_SIGNAL_COLORS.unknown} />
-                <stop offset="100%" stopColor={nodeColorsById.get(edge.targetId) ?? WORKFLOW_SIGNAL_COLORS.unknown} />
+                <stop
+                  offset="0%"
+                  stopColor={nodeColorsById.get(edge.sourceId) ?? WORKFLOW_SIGNAL_COLORS.unknown}
+                />
+                <stop
+                  offset="100%"
+                  stopColor={nodeColorsById.get(edge.targetId) ?? WORKFLOW_SIGNAL_COLORS.unknown}
+                />
               </linearGradient>
             );
           })}

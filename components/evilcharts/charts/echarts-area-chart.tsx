@@ -51,7 +51,12 @@ import {
   type FC,
   type ReactNode,
 } from "react";
-import { dotItemStyle, dotStyle, sampleGradient, type DotVariant } from "@/components/evilcharts/ui/echarts-dot";
+import {
+  dotItemStyle,
+  dotStyle,
+  sampleGradient,
+  type DotVariant,
+} from "@/components/evilcharts/ui/echarts-dot";
 import { LegendOverlay, type LegendVariant } from "@/components/evilcharts/ui/echarts-legend";
 import type { ComposeOption, ImagePatternObject } from "echarts/core";
 import { LineChart, type LineSeriesOption } from "echarts/charts";
@@ -136,30 +141,13 @@ const BRUSH_FILLER_OPACITY = 0; // selected-range wash — evil-brush draws none
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type AreaVariant =
-  | "gradient"
-  | "gradient-reverse"
-  | "solid"
-  | "dotted"
-  | "lines"
-  | "hatched"
-  | "none"; // stroke only — no fill at all
+  "gradient" | "gradient-reverse" | "solid" | "dotted" | "lines" | "hatched" | "none"; // stroke only — no fill at all
 export type StrokeVariant = "solid" | "dashed" | "animated-dashed";
 export type StackType = "default" | "stacked" | "expanded";
 export type AreaAnimationType =
-  | "none"
-  | "left-to-right"
-  | "right-to-left"
-  | "center-out"
-  | "edges-in";
+  "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
 export type CurveType =
-  | "linear"
-  | "smooth"
-  | "bump"
-  | "monotone"
-  | "monotoneX"
-  | "monotoneY"
-  | "natural"
-  | "step";
+  "linear" | "smooth" | "bump" | "monotone" | "monotoneX" | "monotoneY" | "natural" | "step";
 // DotVariant, TooltipVariant, TooltipRoundness, LegendVariant, and ChartConfig
 // now live in the shared @/registry/ui/echarts/* modules and are imported +
 // re-exported at the top of this file.
@@ -525,7 +513,9 @@ function gradientFillTexture(
   if (!ctx) return null;
 
   const colors = ctx.createLinearGradient(0, 0, canvas.width, 0);
-  slots.forEach((color, i) => colors.addColorStop(i / (slots.length - 1), color));
+  slots.forEach((color, i) => {
+    colors.addColorStop(i / (slots.length - 1), color);
+  });
   ctx.fillStyle = colors;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 

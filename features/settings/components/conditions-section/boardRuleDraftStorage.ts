@@ -61,7 +61,9 @@ export function readStoredBoardRuleDrafts(): Map<string, StoredBoardRuleDraft> {
   }
 }
 
-export function writeStoredBoardRuleDrafts(drafts: ReadonlyMap<string, StoredBoardRuleDraft>): void {
+export function writeStoredBoardRuleDrafts(
+  drafts: ReadonlyMap<string, StoredBoardRuleDraft>,
+): void {
   const key = getDraftStorageKey();
   const hasEntries = drafts.size > 0;
 

@@ -3,12 +3,7 @@
  * Semantic status colors remain shared and are not customized by presets.
  */
 export type BuiltInDashboardThemePresetId =
-  | "classic"
-  | "absolutely"
-  | "midnight"
-  | "ocean"
-  | "forest"
-  | "sunset";
+  "classic" | "absolutely" | "midnight" | "ocean" | "forest" | "sunset";
 
 export type DashboardThemePresetId = BuiltInDashboardThemePresetId | "custom";
 

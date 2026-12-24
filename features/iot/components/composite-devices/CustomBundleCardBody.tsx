@@ -84,7 +84,7 @@ function CustomBundleCardBody({
                 <div className="flex shrink-0 items-center gap-2">
                   <span
                     dir="ltr"
-                    className="font-mono text-[11px] font-semibold tabular-nums text-accent3"
+                    className="font-mono text-micro font-semibold tabular-nums text-accent3"
                   >
                     {analogDutyToPercent(duty, res)}%
                   </span>

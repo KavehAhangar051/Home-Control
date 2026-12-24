@@ -5,11 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getMqttClient, reconnectMqtt } from "@/features/iot";
 
 export type MqttBrokerConnectionStatus =
-  | "connecting"
-  | "connected"
-  | "reconnecting"
-  | "disconnected"
-  | "error";
+  "connecting" | "connected" | "reconnecting" | "disconnected" | "error";
 
 function deriveInitialStatus(client: MqttClient | null): MqttBrokerConnectionStatus {
   if (!client) return "connecting";
