@@ -400,7 +400,7 @@ export function DashboardIconPicker({
                 transition={reduceMotion ? REDUCED_TRANSITION : TRANSITION_BACKDROP_ENTER}
                 onClick={closePicker}
                 className={cn(
-                  "fixed inset-0 z-[130] flex items-end justify-center bg-black/60 md:items-center md:p-4",
+                  "fixed inset-0 z-130 flex items-end justify-center bg-black/60 md:items-center md:p-4",
                   !isLiteTier && "backdrop-blur-xs",
                 )}
               >

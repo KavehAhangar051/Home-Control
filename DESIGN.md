@@ -16,8 +16,10 @@ Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` wit
 
 ### Type and target scale
 
-- One family: Dana (`app/layout.tsx`), weights 400–900 self-hosted with
-  `display: swap` and metric overrides. The ladder tops out in practice at 700.
+- One family: Dana (`app/layout.tsx`), weights 400–700 self-hosted with
+  `display: swap` and metric overrides. 800 and 900 are not registered: nothing
+  in the interface asks for them, and every registered face is a preload on
+  every page load.
 - Roles map to named steps, not arbitrary values. Display: `heading-page`,
   `heading-hero`; section: `heading-panel`, `heading-item` (all balanced).
   Reading: `text-sm` body, `text-xs` dense text; `text-ui` (13px) is the step
@@ -41,6 +43,14 @@ Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` wit
   `--edge-highlight` and `--edge-highlight-strong` (6%/9%/15% white) are the
   only three values, so a button, a dock item and a card edge read the same.
   Never hand-roll an inset white shadow again.
+- Elevation is a ladder, not a number picked per component: `z-0`–`z-50`
+  inside a surface (sticky headers 1–2, resize handles 35), `z-100` for chrome
+  that floats over the page (confirm bar, settings menus), `z-120` for popovers
+  and dialogs opened from a control, `z-130` for sheets, `z-150` for tooltips,
+  `z-179`/`z-180` for a modal backdrop and its panel, `z-185` for a modal over
+  a modal, `z-250` for the skip link and `z-9999` for the custom cursor. Write
+  the bare number (`z-150`, never `z-[150]`); a new step is a change to this
+  ladder, not a new literal.
 - Colour has two border jobs. `--border-color` is the hairline between
   surfaces (cards, dividers, panels) and stays quiet. `--input` is the resting
   boundary of a control (field, select, textarea, checkbox, segmented option)
