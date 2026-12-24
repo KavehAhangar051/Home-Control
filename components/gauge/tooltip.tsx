@@ -482,7 +482,7 @@ export const GaugeTooltip = ({
               data-slot="gauge-tooltip"
               style={style}
               className={cn(
-                "w-max max-w-xs animate-in rounded-lg border border-border-color/40 bg-foreground px-3 py-1.5 text-xs text-background shadow-md fade-in-0 zoom-in-95",
+                "gauge-tooltip-enter w-max max-w-xs rounded-lg border border-border-color/40 bg-foreground px-3 py-1.5 text-xs text-background shadow-md",
                 className
               )}
             >

@@ -30,7 +30,7 @@
     .bar button[aria-pressed="true"] { background: rgba(255, 255, 255, .16); }
     .bar button:focus-visible { outline: 2px solid #ffd28a; outline-offset: 2px; }
     #loader { position: fixed; inset: 0; display: grid; place-items: center; background: #0d0f12; color: var(--muted);
-      font: 14px ui-sans-serif, system-ui, sans-serif; transition: opacity .8s ease; }
+      font: 14px ui-sans-serif, system-ui, sans-serif; transition: opacity var(--duration-medium, 350ms) var(--ease-smooth-out, ease); }
     #loader.done { opacity: 0; pointer-events: none; }
     @media (max-width: 560px) { .bar { width: calc(100% - 24px); justify-content: center; flex-wrap: wrap; } }
   </style>

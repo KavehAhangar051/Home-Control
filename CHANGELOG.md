@@ -1,3 +1,12 @@
+## Dashboard 1.65.0 — Motion system: one scale, one curve
+
+- Add a transitions.dev motion token layer to `app/globals.css`: the primitive duration, easing, pre-scale, travel and blur scale plus semantic `--motion-*` tokens (hover in/out, press, overlay enter/exit, hint, swap, list collapse, feedback windows, ambient loops), mirrored by the existing `lib/ease.ts` palette so CSS and JS motion land on the same beats.
+- Put the shared overlays on that scale: menus and popovers open in 250 ms and close in 150 ms from a 0.97 pre-scale with a 0.99 closing scale, their motion declared once in `globals.css` and keyed on `data-slot`; tooltips enter in 150 ms from 0.98 and leave in 50 ms, with an 80 ms intent delay on the provider so a passing cursor no longer flashes a label.
+- Give the gauge tooltip and checkbox checkmark the same treatment (tokenised enter, 0.98 pre-scale, opacity+scale swap) and stop the checkbox mark from popping in with no transition.
+- Replace literal durations across the dashboard with tokens: the editorial hero/nav/card/button hovers, the wizard field borders, the IoT input and scrollbar hovers, the elastic slider digits and the scroll-reveal stagger; decorate-only loops (marquee, drift, accent cycle, pulse, ping) now use named `--motion-ambient-*` tokens so they never read as UI timing.
+- Replace `transition: all` in the brainstorming frame template and tokenise the standalone three.js starter and dimensional-drawings demos, and drop the parked 9999s autofill transition in favour of the opaque inset shadow that already covers Chrome's yellow fill.
+- Add `npm run motion:scan` and `docs/MOTION-SYSTEM.md`; the scan moves from 16/100 to 80/100 with the remaining findings documented as pointer-tracking and menu-row exceptions.
+
 ## Dashboard 1.64.0 — Easy Setup second pass: layout, edges, and integrated tabs
 
 - Keep the Easy Setup tab strip on its own row and move quick actions into a drawer until the panel is wide enough, so tabs never clip and buttons no longer crowd the search field.
