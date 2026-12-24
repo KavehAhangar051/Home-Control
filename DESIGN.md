@@ -56,6 +56,17 @@ Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` wit
   boundary of a control (field, select, textarea, checkbox, segmented option)
   and must clear 3:1 against its surface — small text plus a field with no
   visible edge is the classic "where do I type" failure.
+- Radii come from the scale (`rounded-sm|md|lg|xl` are pinned to `--radius`,
+  `rounded-2xl`/`3xl` are the 16px/24px steps). A literal such as
+  `rounded-[18px]` stays only where the scale has no step for it — a nested
+  card inside a card, a tick on a canvas corner, a 1–2px hairline on a dot.
+  If a literal happens to equal a scale step, use the step.
+- Direction is logical by default: `ms`/`me`/`ps`/`pe`/`start`/`end`/`text-start`
+  rather than `ml`/`mr`/`pl`/`pr`/`left`/`right`/`text-left`, so a surface that
+  is mirrored still reads. Two sanctioned exceptions: a field whose content is
+  Latin — hex, thresholds, addresses — declares `dir="ltr"` and may then align
+  with `text-left`, and canvas corner ticks stay physical because a top-left
+  handle is a top-left handle in every direction.
 - One icon pack at a time, and Phosphor is the default (`DEFAULT_DASHBOARD_ICON_STYLE`).
   Every dashboard icon is created through
   `createHugeIcon` and routed to the pack the user picked in preferences, so a
