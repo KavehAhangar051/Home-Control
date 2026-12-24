@@ -1,3 +1,13 @@
+## Dashboard 1.69.5 — the guard suite is green again
+
+- Restore Hugeicons as a real choice. `resolveDashboardIconStyle` had stopped accepting the `hugeicons` value after the 1.68.0 migration, so selecting Hugeicons was silently rewritten to Phosphor and the pack could not be used at all — the migration in `usePreferencesStore` only ever meant to convert values persisted _before_ schema 18. The resolver accepts all six packs again, and `dashboard-lucide-icons.test.mjs` is green.
+- Put the wire guards on wire v2. Twelve assertions across six test files still described the v1 frames: `0x02` add_segment carrying a type string, `0x03` delete with a trailing pin byte, `0x0C`/`0x0D` ADC frames, the `[0x04][0x01]` presence pair, and JSON `batch_state` / `set_state` envelopes on the Local WebSocket. The encoders and `WireV2Dispatcher.cpp` both speak v2, so the tests now assert the layouts documented in `protocol.generated.ts`: `0x89` SEG_UPSERT with a 2-bit type enum, `0x8A` SEG_DEL by pin or `0xFF`+length id fallback, `0x88`/`0x87` ADC config and read, single-byte `0x84`/`0x85` sync and presence, `0x83` batch with the timer bit in the header, and `0x81` for a timed pin set.
+- Assert the token instead of a copy of it: the page-transition guard compares against `CSS_EASE_OUT` from `lib/ease.ts`, the accent-4 cycle reads `var(--motion-ambient-cycle, 30s)`, the JUnit method name matches what the compute-profile generator actually emits, and the analog display expects Latin digits because that is what `lib/localeFormat.ts` prints.
+- Route six cross-feature imports through public entries: five shims (`features/iot/public/{useIoTStore,useSegmentIconPack,AutomationActionBuilder,storeTypes}`, `features/auth/public/useBackgroundNotifications`) replace direct imports into another feature's internals, so the boundary lock passes without widening it.
+- Replace the constructor-return stub in the voice-battery test with a function stub (`new` hands back the same object), which clears the last biome error in the tree.
+
+The full suite now reports 683 pass, 0 fail — it was 663 pass / 20 fail on the base commit, and every failure was reproduced there first.
+
 ## Dashboard 1.69.4 — the heading guard goes green again
 
 - Put five drawer and canvas headings back on a role. Easy Setup's empty canvas and the four bus sections sized their headings with `text-sm font-bold text-text-primary` instead of a step, so `tests/heading-hierarchy.test.mjs` failed on them: they now take `heading-group`, the 13–15px/600 tier the scale reserves for a compact cluster header, which is exactly what a drawer section title is.

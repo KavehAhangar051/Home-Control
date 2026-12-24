@@ -18,7 +18,7 @@ export default function DashboardClientEntry() {
     let cancelled = false;
 
     const warmSegmentIconPack = async () => {
-      const { preloadSegmentIconPack } = await import("@/features/iot/utils/lucideSegmentIcons");
+      const { preloadSegmentIconPack } = await import("@/features/iot/public/useSegmentIconPack");
 
       if (!cancelled) preloadSegmentIconPack(usePreferencesStore.getState().dashboardIconStyle);
     };
