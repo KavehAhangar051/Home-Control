@@ -966,7 +966,7 @@ export default function EasySetupWorkspace({
                 role="status"
               >
                 <div className="flex max-w-xs flex-col items-center gap-3 rounded-2xl border border-dashed border-border-color/70 bg-card-bg-solid/70 px-6 py-5 text-center backdrop-blur-sm">
-                  <h2 className="text-sm font-bold text-text-primary">هنوز قطعه‌ای ندارید</h2>
+                  <h2 className="heading-group">هنوز قطعه‌ای ندارید</h2>
                   <p className="text-xs leading-relaxed text-text-muted">
                     با «قطعه جدید» اولین سگمنت را بسازید تا در این بوم دیده شود.
                   </p>
