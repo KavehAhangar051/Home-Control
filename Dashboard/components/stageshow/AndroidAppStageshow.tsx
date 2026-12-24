@@ -177,7 +177,7 @@ export default function AndroidAppStageshow() {
                   <StageBar widthClass="w-[58%]" />
                   <StageBar widthClass="w-[38%]" heightClass="h-1.5" />
                 </div>
-                <span className="h-5 w-9 rounded-[6px] bg-border-color/50 dark:bg-white/[0.07]" />
+                <span className="h-5 w-9 rounded-md bg-border-color/50 dark:bg-white/[0.07]" />
               </div>
             </div>
           </div>
