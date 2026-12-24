@@ -652,39 +652,51 @@ export function VoiceCommandsAndroidSection() {
             <li
               key={model.id}
               className={cn(
-                "flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3",
+                "flex min-w-0 flex-col gap-3 rounded-xl border p-3 @sm/settings-card:flex-row @sm/settings-card:items-center @sm/settings-card:justify-between",
                 model.active
                   ? "border-accent3/45 bg-accent3-transparent"
                   : "border-border-color bg-bg-main",
               )}
             >
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-sm font-medium text-text-primary">{model.displayName}</span>
-                  {model.active && (
-                    <span className="rounded-md border border-accent3/40 bg-accent3-transparent px-1.5 py-0.5 text-[11px] font-medium text-accent3">
-                      فعال
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="min-w-0 space-y-1">
+                  <p
+                    className="min-w-0 text-sm font-semibold leading-6 text-text-primary wrap-anywhere"
+                    dir="auto"
+                  >
+                    {model.displayName}
+                  </p>
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    {model.active && (
+                      <span className="rounded-md border border-accent3/40 bg-accent3-transparent px-1.5 py-0.5 text-[11px] font-medium text-accent3">
+                        فعال
+                      </span>
+                    )}
+                    <span className="max-w-full rounded-md border border-border-color px-1.5 py-0.5 text-[11px] leading-5 text-text-muted wrap-anywhere">
+                      {model.license}
                     </span>
-                  )}
-                  <span className="rounded-md border border-border-color px-1.5 py-0.5 text-[11px] text-text-muted">
-                    {model.license}
-                  </span>
+                  </div>
                 </div>
-                <p className="flex items-center gap-1.5 text-xs text-text-secondary">
+                <p className="flex min-w-0 items-start gap-1.5 text-xs leading-5 text-text-secondary">
                   {model.installed ? (
                     <>
-                      <CheckCircle className="size-3.5 shrink-0 text-success" aria-hidden="true" />
-                      نصب شده • {formatMb(model.sizeBytes)}
+                      <CheckCircle
+                        className="mt-0.5 size-3.5 shrink-0 text-success"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 wrap-anywhere">
+                        نصب شده • {formatMb(model.sizeBytes)}
+                      </span>
                     </>
                   ) : (
                     <>
-                      <Info className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
-                      نصب نشده
+                      <Info className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
+                      <span className="min-w-0 wrap-anywhere">نصب نشده</span>
                     </>
                   )}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex w-full flex-wrap items-center gap-2 @sm/settings-card:w-auto @sm/settings-card:shrink-0">
                 {model.installed && !model.active && (
                   <Button
                     type="button"
@@ -694,7 +706,7 @@ export function VoiceCommandsAndroidSection() {
                     onClick={() =>
                       void runAction(() => setActiveTinyAsrModel(model.id), "مدل فعال تغییر کرد.")
                     }
-                    className="min-h-10"
+                    className="min-h-10 flex-1 @sm/settings-card:flex-none"
                   >
                     انتخاب
                   </Button>
@@ -710,7 +722,7 @@ export function VoiceCommandsAndroidSection() {
                       `فایل ${model.displayName} وارد شد.`,
                     )
                   }
-                  className="min-h-10"
+                  className="min-h-10 flex-1 @sm/settings-card:flex-none"
                 >
                   <CloudUpload className="size-3.5 shrink-0" aria-hidden="true" />
                   وارد کردن
@@ -725,7 +737,7 @@ export function VoiceCommandsAndroidSection() {
                       void runAction(() => deleteTinyAsrModel(model.id), "فایل مدل حذف شد.")
                     }
                     aria-label={`حذف ${model.displayName}`}
-                    className="min-h-10 min-w-10 text-destructive hover:bg-destructive-soft hover:text-destructive"
+                    className="min-h-10 min-w-10 shrink-0 text-destructive hover:bg-destructive-soft hover:text-destructive"
                   >
                     <Trash2 className="size-4 shrink-0" aria-hidden="true" />
                   </Button>
@@ -734,19 +746,28 @@ export function VoiceCommandsAndroidSection() {
             </li>
           ))}
 
-          <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main p-3">
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-sm font-medium text-text-primary">Silero VAD (silero_vad.onnx)</p>
-              <p className="flex items-center gap-1.5 text-xs text-text-secondary">
+          <li className="flex min-w-0 flex-col gap-3 rounded-xl border border-border-color bg-bg-main p-3 @sm/settings-card:flex-row @sm/settings-card:items-center @sm/settings-card:justify-between">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <p className="min-w-0 text-sm font-semibold leading-6 text-text-primary wrap-anywhere">
+                Silero VAD <bdi dir="ltr">(silero_vad.onnx)</bdi>
+              </p>
+              <p className="flex min-w-0 items-start gap-1.5 text-xs leading-5 text-text-secondary">
                 {status?.vadModel.installed ? (
                   <>
-                    <CheckCircle className="size-3.5 shrink-0 text-success" aria-hidden="true" />
-                    نصب شده • {formatMb(status.vadModel.sizeBytes)}
+                    <CheckCircle
+                      className="mt-0.5 size-3.5 shrink-0 text-success"
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 wrap-anywhere">
+                      نصب شده • {formatMb(status.vadModel.sizeBytes)}
+                    </span>
                   </>
                 ) : (
                   <>
-                    <Info className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
-                    نصب نشده — برای تشخیص سکوت و گفتار ضروری است
+                    <Info className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
+                    <span className="min-w-0 wrap-anywhere">
+                      نصب نشده — برای تشخیص سکوت و گفتار ضروری است
+                    </span>
                   </>
                 )}
               </p>
@@ -759,7 +780,7 @@ export function VoiceCommandsAndroidSection() {
               onClick={() =>
                 void runAction(() => importTinyAsrVadFile(), "فایل silero_vad.onnx وارد شد.")
               }
-              className="min-h-10"
+              className="min-h-10 w-full @sm/settings-card:w-auto @sm/settings-card:shrink-0"
             >
               <CloudUpload className="size-3.5 shrink-0" aria-hidden="true" />
               وارد کردن
