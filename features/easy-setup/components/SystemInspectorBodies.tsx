@@ -93,19 +93,19 @@ export function SegmentNodeInspector({
           id={`${baseId}-title`}
           value={segment.title}
           onChange={(e) => onUpdateSegmentTitle(segment.id, e.target.value)}
-          className="h-9 bg-bg-primary text-xs"
+          className="h-11 bg-bg-primary text-base @min-[720px]/easy-setup:h-9 @min-[720px]/easy-setup:text-sm"
         />
       </div>
 
       <div className="rounded-lg border border-border-color/70 bg-bg-primary/60 p-2.5 text-xs">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-text-muted">پایه سخت‌افزاری:</span>
+          <span className="text-text-muted">پایه سخت‌افزار</span>
           <span dir="ltr" className="font-mono font-bold text-accent3">
             {formatSegmentPinLabel(segment)}
           </span>
         </div>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <span className="text-text-muted">گروه:</span>
+          <span className="text-text-muted">گروه</span>
           <span className="font-semibold text-text-primary">{segment.group || "عمومی"}</span>
         </div>
       </div>
@@ -120,9 +120,9 @@ export function SegmentNodeInspector({
                 size="sm"
                 variant={isPinOn ? "accent" : "outline"}
                 onClick={() => onTogglePin(segment.pin)}
-                className="h-8 text-xs"
+                className="min-h-11 text-xs @min-[720px]/easy-setup:min-h-8"
               >
-                {isPinOn ? "روشن (کلیک برای خاموش)" : "خاموش (کلیک برای روشن)"}
+                {isPinOn ? "روشن؛ برای خاموش کردن بزن" : "خاموش؛ برای روشن کردن بزن"}
               </Button>
             )}
           </div>
@@ -135,7 +135,7 @@ export function SegmentNodeInspector({
                 variant={isPinOn ? "accent" : "outline"}
                 onClick={() => onTogglePin(segment.pin)}
                 aria-label={isPinOn ? "خاموش کردن خروجی PWM" : "روشن کردن خروجی PWM"}
-                title={isPinOn ? "کلیک برای خاموش کردن" : "کلیک برای روشن کردن"}
+                title={isPinOn ? "برای خاموش کردن بزن" : "برای روشن کردن بزن"}
                 className="h-9 min-w-[4.5rem] shrink-0 gap-1.5 px-2 text-[11px]"
               >
                 {isPinOn ? <Power className="size-3.5" /> : <PowerOff className="size-3.5" />}
@@ -160,7 +160,7 @@ export function SegmentNodeInspector({
 
           {!isAnalogOut && (
             <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] text-text-secondary">حالت عملکرد:</span>
+              <span className="text-xs text-text-secondary">حالت عملکرد</span>
               <div className="flex gap-1">
                 {(["switch", "push"] as const).map((mode) => (
                   <button
@@ -173,7 +173,7 @@ export function SegmentNodeInspector({
                         : "border-border-color bg-bg-primary text-text-muted"
                     }`}
                   >
-                    {mode === "switch" ? "کلید (Switch)" : "لحظه‌ای (Push)"}
+                    {mode === "switch" ? "کلید" : "لحظه‌ای"}
                   </button>
                 ))}
               </div>
@@ -181,7 +181,7 @@ export function SegmentNodeInspector({
           )}
 
           <div className="flex items-center justify-between gap-2 pt-1">
-            <span className="text-[11px] text-text-secondary">دسته‌بندی:</span>
+            <span className="text-xs text-text-secondary">دسته‌بندی</span>
             <div className="flex gap-1">
               {(["other", "lighting"] as const).map((cat) => (
                 <button
@@ -204,8 +204,8 @@ export function SegmentNodeInspector({
           </div>
 
           {isAnalogOut && (
-            <p className="text-[10px] text-text-muted">
-              رزولوشن: {pwmRes}-بیتی (بیشینه خام: {pwmMaxDuty})
+            <p className="text-[11px] text-text-muted">
+              رزولوشن PWM: {pwmRes} بیت (بیشینه {pwmMaxDuty})
             </p>
           )}
         </div>
@@ -214,12 +214,12 @@ export function SegmentNodeInspector({
       {isInput && (
         <div className="space-y-2 rounded-xl border border-accent3/35 bg-accent3/5 p-2.5">
           <div className="text-xs font-bold text-text-primary">
-            {isAnalogIn ? "سنسور / ورودی آنالوگ" : "ورودی دیجیتال برد"}
+            {isAnalogIn ? "ورودی آنالوگ" : "ورودی دیجیتال"}
           </div>
           <p className="text-[11px] leading-relaxed text-text-secondary">
             {isAnalogIn
-              ? `مقدار زنده: ${rawAnalog} · تعداد بازه‌های فعال: ${segment.rule?.analogRanges?.length ?? 0}`
-              : `تعداد اکشن‌ها: ${(segment.rule?.highActions?.length ?? 0) + (segment.rule?.lowActions?.length ?? 0)}`}
+              ? `مقدار زنده: ${rawAnalog} · ${segment.rule?.analogRanges?.length ?? 0} بازه فعال`
+              : `${(segment.rule?.highActions?.length ?? 0) + (segment.rule?.lowActions?.length ?? 0)} شرط برد`}
           </p>
           <Button
             type="button"
@@ -229,13 +229,13 @@ export function SegmentNodeInspector({
             className="w-full gap-1.5 text-xs"
           >
             <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-            <span>ویرایش گرافیکی شرط‌های برد این قطعه</span>
+            <span>ویرایش شرط‌های برد</span>
           </Button>
         </div>
       )}
 
       <div className="flex items-center justify-between border-t border-border-color pt-3">
-        <span className="text-[11px] text-text-muted">حذف قطعه از سخت‌افزار و داشبورد</span>
+        <span className="text-[11px] text-text-muted">حذف قطعه از داشبورد و سخت‌افزار</span>
         <DeleteButton
           size="sm"
           resetAfter={0}
@@ -271,19 +271,19 @@ export function MacroNodeInspector({
     <div className="space-y-3">
       <div className="space-y-1">
         <Label htmlFor={`${baseId}-mtitle`} className="text-xs font-semibold text-text-secondary">
-          عنوان دکمه سفارشی
+          عنوان دکمه
         </Label>
         <Input
           id={`${baseId}-mtitle`}
           value={macro.title}
           maxLength={40}
           onChange={(e) => onUpdateMacro(macro.id, (cur) => ({ ...cur, title: e.target.value }))}
-          className="h-9 bg-bg-primary text-xs"
+          className="h-11 bg-bg-primary text-base @min-[720px]/easy-setup:h-9 @min-[720px]/easy-setup:text-sm"
         />
       </div>
 
       <DashboardIconPicker
-        label="آیکون یا ایموجی دکمه"
+        label="آیکون دکمه"
         isOptional
         selectedIcon={macro.icon ?? ""}
         onSelectIcon={(icon) => onUpdateMacro(macro.id, (cur) => ({ ...cur, icon }))}
@@ -299,7 +299,7 @@ export function MacroNodeInspector({
         className="w-full gap-1.5 text-xs font-bold"
       >
         <Play className="size-3.5" aria-hidden="true" />
-        <span>اجرای آزمایشی این دکمه</span>
+        <span>اجرای آزمایشی دکمه</span>
       </Button>
 
       <div className="space-y-2 border-t border-border-color pt-2.5">
@@ -307,7 +307,7 @@ export function MacroNodeInspector({
           <span className="text-xs font-bold text-text-primary">
             خروجی‌های متصل ({macro.actions.length})
           </span>
-          <span className="text-[10px] text-text-muted">یا با سیم از بوم وصل کن</span>
+          <span className="text-[11px] text-text-muted">یا روی بوم به آن وصل کن</span>
         </div>
 
         {withStableActionEntries(macro.actions).map(({ action: act, index: idx, key }) => {
@@ -350,7 +350,7 @@ export function MacroNodeInspector({
                           ),
                         }))
                       }
-                      className={`cursor-pointer rounded px-2 py-0.5 text-[10px] font-bold ${
+                      className={`cursor-pointer rounded px-2 py-0.5 text-[11px] font-bold ${
                         act.actionOn ? "bg-success/15 text-success" : "bg-warning/15 text-warning"
                       }`}
                     >
@@ -428,7 +428,7 @@ export function MacroNodeInspector({
                     ],
                   }));
                 }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-border-color bg-bg-main px-2 py-1 text-[10px] font-semibold text-text-secondary hover:border-accent3 hover:text-accent3"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-border-color bg-bg-main px-2 py-1 text-[11px] font-semibold text-text-secondary hover:border-accent3 hover:text-accent3"
               >
                 <Plus className="size-3" aria-hidden="true" />
                 <span>{seg.title}</span>
@@ -439,7 +439,7 @@ export function MacroNodeInspector({
       </div>
 
       <div className="flex items-center justify-between border-t border-border-color pt-3">
-        <span className="text-[11px] text-text-muted">حذف این دکمه سفارشی</span>
+        <span className="text-[11px] text-text-muted">حذف دکمه</span>
         <DeleteButton
           size="sm"
           resetAfter={0}
@@ -481,13 +481,13 @@ export function VoiceNodeInspector({
           onChange={(e) =>
             onUpdateCommand(command.id, (cur) => ({ ...cur, phrase: e.target.value }))
           }
-          placeholder="مثال: چراغ حال را روشن کن"
-          className="h-9 bg-bg-primary text-xs"
+          placeholder="چراغ حال را روشن کن"
+          className="h-11 bg-bg-primary text-base @min-[720px]/easy-setup:h-9 @min-[720px]/easy-setup:text-sm"
         />
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-text-secondary">نوع تطابق:</span>
+        <span className="text-xs font-semibold text-text-secondary">نوع تطابق</span>
         <div className="flex gap-1">
           {(["semantic", "exact"] as const).map((mode) => (
             <button
@@ -500,7 +500,7 @@ export function VoiceNodeInspector({
                   : "border-border-color bg-bg-primary text-text-muted"
               }`}
             >
-              {mode === "semantic" ? "هوشمند / معنایی" : "تطابق دقیق"}
+              {mode === "semantic" ? "معنایی" : "دقیق"}
             </button>
           ))}
         </div>
@@ -542,7 +542,7 @@ export function VoiceNodeInspector({
                         ),
                       }))
                     }
-                    className={`cursor-pointer rounded px-2 py-0.5 text-[10px] font-bold ${
+                    className={`cursor-pointer rounded px-2 py-0.5 text-[11px] font-bold ${
                       act.actionOn === false
                         ? "bg-warning/15 text-warning"
                         : "bg-success/15 text-success"
@@ -580,7 +580,7 @@ export function VoiceNodeInspector({
                   actions: [...cur.actions, { targetPin: seg.pin.trim(), actionOn: true }],
                 }))
               }
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-border-color bg-bg-main px-2 py-1 text-[10px] font-semibold text-text-secondary hover:border-accent3 hover:text-accent3"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-border-color bg-bg-main px-2 py-1 text-[11px] font-semibold text-text-secondary hover:border-accent3 hover:text-accent3"
             >
               <Plus className="size-3" />
               <span>{seg.title}</span>
@@ -596,7 +596,7 @@ export function VoiceNodeInspector({
                   actions: [...cur.actions, { targetMacro: m.id }],
                 }))
               }
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-accent3/50 bg-accent3/5 px-2 py-1 text-[10px] font-semibold text-accent3"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-accent3/50 bg-accent3/5 px-2 py-1 text-[11px] font-semibold text-accent3"
             >
               <Plus className="size-3" aria-hidden="true" />
               <span>دکمه: {m.title}</span>
@@ -606,7 +606,7 @@ export function VoiceNodeInspector({
       </div>
 
       <div className="flex items-center justify-between border-t border-border-color pt-3">
-        <span className="text-[11px] text-text-muted">حذف این فرمان صوتی</span>
+        <span className="text-[11px] text-text-muted">حذف فرمان صوتی</span>
         <DeleteButton
           size="sm"
           resetAfter={0}
@@ -669,7 +669,7 @@ export function LightingNodeInspector({
                 }`}
               >
                 <div className="text-[11px] font-bold">{effect.title}</div>
-                <div className="text-[9px] text-text-muted">{effect.badge}</div>
+                <div className="text-[11px] text-text-muted">{effect.badge}</div>
               </button>
             );
           })}
@@ -711,7 +711,7 @@ export function LightingNodeInspector({
               key={preset.label}
               type="button"
               onClick={() => updateFlasherConfig({ intervalMs: preset.intervalMs })}
-              className={`cursor-pointer rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+              className={`cursor-pointer rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
                 config.intervalMs === preset.intervalMs
                   ? "border-accent3 bg-accent3/15 text-accent3"
                   : "border-border-color bg-bg-primary text-text-muted"
@@ -729,8 +729,7 @@ export function LightingNodeInspector({
         </span>
         {lightingSegments.length === 0 ? (
           <p className="text-[11px] text-text-muted">
-            هیچ سگمنت با دسته‌بندی «روشنایی» تعریف نشده است. روی یک خروجی کلیک کن و دسته‌بندی آن را به
-            روشنایی تغییر بده.
+            هنوز خروجی روشنایی نداری. یک خروجی را انتخاب کن و دسته‌بندی‌اش را «تجهیز روشنایی» بگذار.
           </p>
         ) : (
           <div className="flex flex-wrap gap-1">
@@ -770,7 +769,7 @@ export function LightingNodeInspector({
               key={opt.value}
               type="button"
               onClick={() => updateFlasherConfig({ stopBehavior: opt.value })}
-              className={`cursor-pointer rounded-md border px-1.5 py-1 text-[10px] font-semibold ${
+              className={`cursor-pointer rounded-md border px-1.5 py-1 text-[11px] font-semibold ${
                 config.stopBehavior === opt.value
                   ? "border-accent3 bg-accent3/15 text-accent3"
                   : "border-border-color bg-bg-primary text-text-muted"
@@ -815,12 +814,12 @@ export function SystemSettingsNodeInspector({
           id={titleId}
           value={headerTitle}
           onChange={(e) => setHeaderTitle(e.target.value)}
-          className="h-11 bg-bg-primary text-xs @min-[720px]/easy-setup:h-9"
+          className="h-11 bg-bg-primary text-base @min-[720px]/easy-setup:h-9 @min-[720px]/easy-setup:text-sm"
         />
       </div>
 
       <div className="space-y-1.5">
-        <span className="block text-xs font-semibold text-text-secondary">فرم نمایش خانه</span>
+        <span className="block text-xs font-semibold text-text-secondary">حالت نمایش خانه</span>
         <div className="grid grid-cols-2 gap-1.5">
           {(
             [
@@ -905,7 +904,7 @@ export function SystemSettingsNodeInspector({
         className="min-h-11 w-full gap-1.5 text-xs font-bold @min-[720px]/easy-setup:min-h-9"
       >
         <RefreshCw className="size-3.5" aria-hidden="true" />
-        <span>ذخیره و همگام‌سازی فوری تنظیمات</span>
+        <span>ذخیره و همگام‌سازی تنظیمات</span>
       </Button>
 
       <div className="grid grid-cols-2 gap-1.5 border-t border-border-color pt-2">
@@ -969,7 +968,7 @@ export function AutomationSummaryInspector({
         onClick={onOpenWorkflows}
         className="min-h-11 w-full text-xs @min-[720px]/easy-setup:min-h-9"
       >
-        باز کردن بوم گردش‌های کاری
+        باز کردن گردش‌های کاری
       </Button>
 
       <div className="flex items-center justify-between border-t border-border-color pt-3">

@@ -1,14 +1,14 @@
 import {
+  type Automation,
   clampPwmResolution,
   isAnalogOutputSegment,
   isLightingOutputSegment,
-  percentToAnalogDuty,
-  type Automation,
   type Macro,
+  percentToAnalogDuty,
   type Segment,
   type VoiceCommand,
 } from "@/features/iot";
-import { updateFlasherConfig, type LightingEngineSnapshot } from "@/features/lighting";
+import { type LightingEngineSnapshot, updateFlasherConfig } from "@/features/lighting";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import type {
   EasySetupCustomGroup,
@@ -79,7 +79,10 @@ export function writeEasySetupPositions(
       entries.push([id, Math.round(pos.x), Math.round(pos.y)]);
     }
 
-    window.localStorage.setItem(`${STORAGE_KEYS.EASY_SETUP_LAYOUT}:${scope}`, JSON.stringify(entries));
+    window.localStorage.setItem(
+      `${STORAGE_KEYS.EASY_SETUP_LAYOUT}:${scope}`,
+      JSON.stringify(entries),
+    );
   } catch {
     // Ignore storage quota errors cleanly.
   }
@@ -104,9 +107,7 @@ export function connectEasySetupNodes(
     const targetSeg = deps.segments.find((s) => s.id === target.entityId);
     const isAnalog = Boolean(targetSeg && isAnalogOutputSegment(targetSeg));
 
-    const res = clampPwmResolution(
-      deps.pinsPwmResolution[target.pin] ?? targetSeg?.pwmResolution,
-    );
+    const res = clampPwmResolution(deps.pinsPwmResolution[target.pin] ?? targetSeg?.pwmResolution);
 
     const cleanPin = target.pin.trim();
 
@@ -182,7 +183,7 @@ export function connectEasySetupNodes(
     const targetSeg = deps.segments.find((s) => s.id === target.entityId);
 
     if (!isLightingOutputSegment(targetSeg)) {
-      deps.showToast("این سگمنت از نوع روشنایی نیست.", "warning");
+      deps.showToast("این قطعه خروجی روشنایی نیست.", "warning");
 
       return false;
     }
@@ -240,7 +241,7 @@ export function connectEasySetupNodes(
 
     const summary = summarizeCustomGroup(group, deps.segments, new Map());
     if (summary.memberSegments.length === 0) {
-      deps.showToast("این گره گروهی هیچ عضو فعالی ندارد.", "warning");
+      deps.showToast("این گره گروهی هنوز عضوی ندارد.", "warning");
       return false;
     }
 
@@ -279,9 +280,7 @@ export function connectEasySetupNodes(
       deps.setVoiceCommands((prev) =>
         prev.map((cmd) => {
           if (cmd.id !== source.entityId) return cmd;
-          const existingPins = new Set(
-            cmd.actions.map((a) => a.targetPin?.trim()).filter(Boolean),
-          );
+          const existingPins = new Set(cmd.actions.map((a) => a.targetPin?.trim()).filter(Boolean));
           const additions = summary.memberSegments
             .filter((seg) => !existingPins.has(seg.pin.trim()))
             .map((seg) => ({ targetPin: seg.pin.trim(), actionOn: true }));
@@ -322,12 +321,17 @@ export function connectEasySetupNodes(
         .filter((seg) => isLightingOutputSegment(seg))
         .map((seg) => seg.id);
       if (lightingIds.length === 0) {
-        deps.showToast("این گروه هیچ خروجی روشنایی ندارد.", "warning");
+        deps.showToast("این گروه خروجی روشنایی ندارد.", "warning");
         return false;
       }
-      const nextIds = Array.from(new Set([...deps.flasher.config.selectedSegmentIds, ...lightingIds]));
+      const nextIds = Array.from(
+        new Set([...deps.flasher.config.selectedSegmentIds, ...lightingIds]),
+      );
       updateFlasherConfig({ selectedSegmentIds: nextIds });
-      deps.showToast(`${lightingIds.length} چراغ گروه «${group.title}» به رقص نور اضافه شد.`, "success");
+      deps.showToast(
+        `${lightingIds.length} چراغ گروه «${group.title}» به رقص نور اضافه شد.`,
+        "success",
+      );
       return true;
     }
   }
@@ -392,5 +396,5 @@ export function disconnectEasySetupEdge(edge: EasySetupEdge, deps: EasySetupMuta
       return;
   }
 
-  deps.showToast("اتصال با موفقیت قطع شد.", "info");
+  deps.showToast("اتصال قطع شد.", "info");
 }
