@@ -275,7 +275,7 @@ export function EasySetupCustomGroupInspector({
       <div className="rounded-xl border border-border-color bg-bg-primary/60 p-3 space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold text-text-primary">اعضای خروجی گروه</span>
-          <span className="text-[10px] text-text-muted">
+          <span className="text-[10px] tabular-nums text-text-muted">
             {summary.activeCount}/{summary.memberCount} روشن
           </span>
         </div>
@@ -309,7 +309,7 @@ export function EasySetupCustomGroupInspector({
           })}
           {outputSegments.length === 0 && (
             <p className="py-2 text-center text-[11px] text-text-muted">
-              هیچ سگمنت خروجی‌ای برای اضافه‌کردن وجود ندارد.
+              هیچ خروجی‌ای برای گروه‌بندی وجود ندارد.
             </p>
           )}
         </div>
@@ -338,8 +338,7 @@ export function EasySetupCustomGroupInspector({
         </Button>
       </div>
       <p className="text-[11px] leading-relaxed text-text-muted">
-        اتصال هر دکمه، فرمان صوتی، اتوماسیون یا رقص نور به این گره، به‌طور هم‌زمان به همه اعضای آن
-        اعمال می‌شود.
+        اتصال هر دکمه، فرمان، اتوماسیون یا رقص نور به این گره، هم‌زمان به همه اعضا اعمال می‌شود.
       </p>
     </div>
   );

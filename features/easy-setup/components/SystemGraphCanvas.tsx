@@ -699,6 +699,7 @@ export function SystemGraphCanvas({
             e.stopPropagation();
             onTogglePin(pin);
           }}
+          aria-label={node.active ? `خاموش کردن ${node.title}` : `روشن کردن ${node.title}`}
           className={`pointer-events-auto inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[10px] font-bold transition-colors ${
             node.active
               ? "border-success/50 bg-success/15 text-success hover:bg-success hover:text-white"
@@ -828,7 +829,7 @@ export function SystemGraphCanvas({
           )}
           {activeSourceNode && (
             <span className="w-full text-[10px] leading-4 text-accent3 @min-[480px]/canvas:w-auto">
-              اتصال از «{activeSourceNode.title}» را روی پورت ورودی هدف رها یا کلیک کن
+              اتصال «{activeSourceNode.title}» را روی پورت ورودی هدف رها یا کلیک کن
             </span>
           )}
         </div>
