@@ -129,6 +129,7 @@ interface TinyAsrSimulationPluginInterface {
     listenerFunc: (event: WakeDetectedEvent) => void,
   ): Promise<{ remove: () => Promise<void> }>;
   triggerSoftWakeHaptic?(): Promise<{ vibrated?: boolean }>;
+  setWakeHapticEnabled(options: { enabled: boolean }): Promise<TinyAsrSimulationStatus>;
   setWakeWordConfig(options: {
     enabled: boolean;
     phrase: string;
@@ -249,6 +250,20 @@ export async function preloadTinyAsrModels(): Promise<TinyAsrSimulationStatus | 
   }
 
   return plugin.preloadModels();
+}
+
+/** Syncs the wake-haptic preference into the native controller, which buzzes on
+ * wake even when no JS listener (or WebView) is alive. Fire-and-forget safe. */
+export async function setTinyAsrWakeHapticEnabled(
+  enabled: boolean,
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.setWakeHapticEnabled({ enabled });
 }
 
 export async function startTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> {
