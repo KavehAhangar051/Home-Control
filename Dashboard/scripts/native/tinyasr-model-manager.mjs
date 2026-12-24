@@ -697,6 +697,10 @@ public final class TinyAsrSimulationController {
         return framesProcessed;
     }
 
+    public synchronized long vadChunksSkipped() {
+        return standaloneVad == null ? 0L : standaloneVad.chunksSkipped();
+    }
+
     public synchronized WakeWordConfig currentWakeWordConfig() {
         return wakeWordConfigSnapshot();
     }
@@ -1894,6 +1898,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("engine", TinyAsrModelSpec.ENGINE_ID);
         obj.put("modelId", TinyAsrModelSpec.MODEL_ID);
         obj.put("framesProcessed", controller.framesProcessed());
+        obj.put("vadChunksSkipped", controller.vadChunksSkipped());
         obj.put("lastErrorCode", controller.lastErrorCode());
         obj.put("lastErrorMessage", controller.lastErrorMessage());
         obj.put("engineVersion", controller.loadedEngineVersion());

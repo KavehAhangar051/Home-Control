@@ -218,6 +218,8 @@ public final class DeviceComputeProfileResolver {
         if ("flagship".equals(tier)) {
             alwaysOnThreads = Math.min(4, maxSafeThreads);
             pttThreads = Math.min(4, maxSafeThreads);
+            // Beam 2 only costs capture-time decode (episodic); idle stays VAD-gated.
+            alwaysOnBeam = 2;
             pttBeam = (preset == PerformancePreset.BALANCED || preset == PerformancePreset.AUTO) ? 2 : 1;
             maxWakeWindowMs = 2200L;
             commandWindowMs = 5500L;
@@ -226,14 +228,15 @@ public final class DeviceComputeProfileResolver {
             alwaysOnThreads = usableBig >= 4 ? 3 : Math.min(2, maxSafeThreads);
             pttThreads = Math.min(4, maxSafeThreads);
             alwaysOnBeam = 1;
-            pttBeam = 1;
+            // PTT is user-initiated and short: beam 2 buys accuracy for ~free.
+            pttBeam = 2;
             maxWakeWindowMs = 1900L;
             commandWindowMs = 4500L;
         } else if ("budget".equals(tier)) {
             alwaysOnThreads = Math.min(2, maxSafeThreads);
             pttThreads = Math.min(3, maxSafeThreads);
             alwaysOnBeam = 1;
-            pttBeam = 1;
+            pttBeam = 2;
             maxWakeWindowMs = 1800L;
             commandWindowMs = 4000L;
         } else {
@@ -544,7 +547,7 @@ import org.junit.Test;
 
 public class DeviceComputeProfileTest {
     @Test
-    public void midrangeSnapdragon680SelectsGreedyBeamAndPinnedBigCores() {
+    public void midrangeSnapdragon680SelectsBalancedPttBeamAndPinnedBigCores() {
         DeviceCapabilities redmiNote11 = new DeviceCapabilities(
                 true, false, false, 8, 4, 4096L, false, 0
         );
@@ -555,7 +558,7 @@ public class DeviceComputeProfileTest {
         assertEquals(3, profile.alwaysOnThreads());
         assertEquals(4, profile.pttThreads());
         assertEquals(1, profile.alwaysOnBeam());
-        assertEquals(1, profile.pttBeam());
+        assertEquals(2, profile.pttBeam());
         assertFalse(profile.lowCpu());
         assertTrue(profile.pinToBigCores());
     }
@@ -570,7 +573,7 @@ public class DeviceComputeProfileTest {
         );
         assertEquals("flagship", balanced.socTier());
         assertEquals(4, balanced.alwaysOnThreads());
-        assertEquals(1, balanced.alwaysOnBeam());
+        assertEquals(2, balanced.alwaysOnBeam());
         assertEquals(2, balanced.pttBeam());
         assertFalse(balanced.lowCpu());
         assertTrue(balanced.pinToBigCores());
