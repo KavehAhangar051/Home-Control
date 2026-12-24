@@ -299,7 +299,7 @@ export default function SegmentControls({
                 : { opacity: 0, y: -4, scale: 0.96, transition: TRANSITION_EXIT_QUICK }
             }
             transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
-            className="absolute top-[calc(100%+8px)] end-0 w-64 max-w-[calc(100vw-1.5rem)] origin-top-left [backface-visibility:hidden] bg-card-bg-solid border border-border-color rounded-xl shadow-xl z-[120] cursor-default text-start"
+            className="absolute top-[calc(100%+8px)] end-0 w-64 max-w-[calc(100vw-1.5rem)] origin-top-left [backface-visibility:hidden] bg-card-bg-solid border border-border-color rounded-xl shadow-xl z-120 cursor-default text-start"
           >
             <PresenceGate>
               {({ gate }) => (

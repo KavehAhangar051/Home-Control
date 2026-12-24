@@ -324,7 +324,7 @@ function ThermostatCardBody({
                     </button>
                   }
                 />
-                <TooltipContent dir="rtl" className="z-[150]">
+                <TooltipContent dir="rtl" className="z-150">
                   خواندن آنی سنسور دما
                 </TooltipContent>
               </Tooltip>
