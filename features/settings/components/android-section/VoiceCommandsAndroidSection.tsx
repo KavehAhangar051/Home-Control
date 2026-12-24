@@ -301,6 +301,9 @@ export function VoiceCommandsAndroidSection() {
   const pttRecording = status?.ptt?.recording === true;
   const lockedBusy = busy || running || pttRecording;
   const modelsReady = Boolean(status?.asrModel.installed && status?.vadModel.installed);
+  const enginesLoaded = status?.modelsReady === true;
+  const enginesLoading = status?.modelsLoading === true;
+  const vadChunksSkipped = status?.vadChunksSkipped ?? 0;
   // A model error recorded before the user picked a model is stale once that model
   // is installed; never keep showing it (the native side clears it too).
   const lastErrorStale =
@@ -522,6 +525,19 @@ export function VoiceCommandsAndroidSection() {
                 <span className="font-medium text-text-muted">فرمان شنیده‌شده:</span>{" "}
                 {status.lastFinalTranscript}
               </span>
+            </p>
+          )}
+        </div>
+      )}
+
+      {status && (enginesLoaded || enginesLoading || vadChunksSkipped > 0) && (
+        <div className="space-y-1 rounded-xl border border-border-color bg-bg-main p-3 text-sm text-text-secondary">
+          {enginesLoading && <p>مدل در حال بارگذاری در پس‌زمینه است…</p>}
+          {enginesLoaded && <p>مدل در حافظه آماده است؛ ضبط با یک فشار آغاز می‌شود.</p>}
+          {vadChunksSkipped > 0 && (
+            <p>
+              تکه‌های سکوت ردشده توسط VAD: <span dir="ltr">{vadChunksSkipped.toLocaleString("en-US")}</span>{" "}
+              (صرفه‌جویی باتری در سکوت)
             </p>
           )}
         </div>
