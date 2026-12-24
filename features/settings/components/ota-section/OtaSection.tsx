@@ -43,7 +43,7 @@ async function readCurrentBundle(CapacitorUpdater: ReturnType<typeof getCapacito
   return withTimeout(
     CapacitorUpdater.current(),
     6000,
-    "پلاگین Native به درخواست دریافت نسخه فعال پاسخ نداد (current).",
+    "دریافت نسخهٔ فعلی برنامه طول کشید. دوباره تلاش کن.",
   );
 }
 
@@ -59,7 +59,7 @@ async function fetchLatestReleaseWithTimeout() {
       signal.aborted
     ) {
       throw new Error(
-        "اتصال به GitHub پس از ۱۵ ثانیه پاسخ نداد. اینترنت یا دسترسی به GitHub را بررسی کن.",
+        "اتصال به GitHub در ۱۵ ثانیه برقرار نشد. اینترنت را بررسی کن و دوباره تلاش کن.",
         { cause: reason },
       );
     }
@@ -116,7 +116,7 @@ export default function OtaSection() {
       withTimeout(
         CapacitorUpdater.getBuiltinVersion(),
         6000,
-        "پلاگین به درخواست getBuiltinVersion پاسخ نداد.",
+        "دریافت نسخهٔ داخلی برنامه طول کشید. دوباره تلاش کن.",
       ),
       readCurrentBundle(CapacitorUpdater),
     ]).then(([builtinResult, currentResult]) => {
@@ -137,19 +137,8 @@ export default function OtaSection() {
       setActiveVersion(activeDashboardVersion);
       setNativeVersion(current?.native || builtin || "نامشخص");
 
-      const versionErrors = [
-        ...(builtinResult.status === "rejected"
-          ? [`getBuiltinVersion: ${getErrorMessage(builtinResult.reason)}`]
-          : []),
-        ...(currentResult.status === "rejected"
-          ? [`current: ${getErrorMessage(currentResult.reason)}`]
-          : []),
-      ];
-
-      if (versionErrors.length > 0) {
-        setVersionWarning(
-          `دریافت اطلاعات نسخه با مشکل مواجه شد؛ بررسی OTA همچنان قابل اجراست. ${versionErrors.join(" | ")}`,
-        );
+      if (builtinResult.status === "rejected" || currentResult.status === "rejected") {
+        setVersionWarning("اطلاعات نسخه کامل خوانده نشد، ولی بررسی به‌روزرسانی کار می‌کند.");
       }
     });
 
@@ -199,7 +188,7 @@ export default function OtaSection() {
             ? await withTimeout(
                 CapacitorUpdater.getBuiltinVersion(),
                 6000,
-                "پلاگین به درخواست getBuiltinVersion پاسخ نداد.",
+                "دریافت نسخهٔ داخلی برنامه طول کشید. دوباره تلاش کن.",
               ).catch(() => null)
             : null;
 
@@ -227,7 +216,7 @@ export default function OtaSection() {
 
         if (versionOrder === null) {
           setVersionWarning(
-            "قالب نسخه فعال قدیمی یا ناشناخته است؛ برای جلوگیری از توقف به‌روزرسانی، نسخه جدید در دسترس نمایش داده می‌شود.",
+            "نسخهٔ فعلی برنامه قدیمی است یا شناسایی نشد. برای اینکه به‌روزرسانی از کار نیفتد، نسخهٔ جدید نمایش داده می‌شود.",
           );
         }
       }
@@ -245,7 +234,7 @@ export default function OtaSection() {
                 manifest: manifest.files,
               }),
               15000,
-              "محاسبه فایل‌های موردنیاز برای به‌روزرسانی افزایشی بیش از حد طول کشید.",
+              "محاسبهٔ فایل‌های لازم برای به‌روزرسانی جزئی طول کشید.",
             );
 
             const missingNames = new Set(
@@ -268,9 +257,7 @@ export default function OtaSection() {
             };
           }
         } catch (cause) {
-          setVersionWarning(
-            "فهرست به‌روزرسانی افزایشی قابل استفاده نبود؛ فایل کامل و دارای کنترل SHA-256 در دسترس است.",
-          );
+          setVersionWarning("به‌روزرسانی جزئی در دسترس نبود؛ فایل کامل و سالم آماده است.");
           console.warn(
             "[HomeControl:OTA] Delta manifest unavailable; using verified full ZIP.",
             cause,
@@ -281,7 +268,7 @@ export default function OtaSection() {
       const existingBundles = await withTimeout(
         CapacitorUpdater.list(),
         6000,
-        "پلاگین Native به درخواست فهرست بسته‌های نصب‌شده پاسخ نداد.",
+        "فهرست نسخه‌های نصب‌شده به‌موقع نیامد. دوباره تلاش کن.",
       ).catch(() => ({ bundles: [] }));
 
       const downloadedBundle = existingBundles.bundles.find(
@@ -342,7 +329,7 @@ export default function OtaSection() {
         bundle = await withTimeout(
           download,
           5 * 60 * 1000,
-          "دریافت بسته OTA بیش از ۵ دقیقه طول کشید. اتصال شبکه را بررسی و دوباره تلاش کن.",
+          "دریافت به‌روزرسانی بیشتر از ۵ دقیقه طول کشید. اینترنت را بررسی کن و دوباره تلاش کن.",
         );
       } catch (cause) {
         const timedOut = cause instanceof Error && cause.message.includes("بیش از ۵ دقیقه");
@@ -360,7 +347,7 @@ export default function OtaSection() {
             checksum: release.sha256,
           }),
           5 * 60 * 1000,
-          "دریافت بسته کامل OTA بیش از ۵ دقیقه طول کشید. اتصال شبکه را بررسی و دوباره تلاش کن.",
+          "دریافت فایل کامل به‌روزرسانی بیشتر از ۵ دقیقه طول کشید. اینترنت را بررسی کن و دوباره تلاش کن.",
         );
       }
 

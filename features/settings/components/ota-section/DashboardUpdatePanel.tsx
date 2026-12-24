@@ -19,13 +19,7 @@ import {
 } from "@/features/settings/services/ota/otaReleaseService";
 
 export type OtaStatus =
-  | "idle"
-  | "checking"
-  | "available"
-  | "up-to-date"
-  | "downloading"
-  | "ready"
-  | "error";
+  "idle" | "checking" | "available" | "up-to-date" | "downloading" | "ready" | "error";
 
 interface DashboardUpdatePanelProps {
   nested: boolean;
@@ -61,7 +55,7 @@ export default function DashboardUpdatePanel({
         <div className="space-y-2">
           {pendingVersion && !error && (
             <UpdateNotice tone="warning">
-              نسخهٔ <bdi dir="ltr">{pendingVersion}</bdi> در انتظار انتشار است.
+              نسخهٔ <bdi dir="ltr">{pendingVersion}</bdi> هنوز منتشر نشده است.
             </UpdateNotice>
           )}
           {versionWarning && !error && <UpdateNotice tone="warning">{versionWarning}</UpdateNotice>}
@@ -96,8 +90,8 @@ export default function DashboardUpdatePanel({
                   <span>{formatPackageSize(release.deltaDownloadSize ?? release.size)}</span>
                   <span>
                     {release.manifest
-                      ? `افزایشی · ${release.deltaFileCount ?? 0} فایل`
-                      : "بستهٔ کامل"}
+                      ? `به‌روزرسانی جزئی · ${release.deltaFileCount ?? 0} فایل`
+                      : "فایل کامل"}
                   </span>
                 </div>
                 <p className="hidden wrap-anywhere text-xs leading-5 text-text-secondary sm:block">
@@ -113,7 +107,7 @@ export default function DashboardUpdatePanel({
                   rel="noreferrer"
                   className="min-h-11 w-full justify-center text-xs text-accent3 sm:w-fit"
                 >
-                  توضیحات نسخه
+                  تغییرات این نسخه
                 </PluckedLink>
               </div>
             </Effect>
@@ -127,14 +121,14 @@ export default function DashboardUpdatePanel({
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <TextShimmer duration={1.6}>در حال دریافت فایل‌ها…</TextShimmer>
+                  <TextShimmer duration={1.6}>در حال دانلود به‌روزرسانی…</TextShimmer>
                   <bdi dir="ltr" className="tabular-nums text-text-secondary">
                     {progress}%
                   </bdi>
                 </div>
                 <div
                   role="progressbar"
-                  aria-label="درصد دریافت بسته"
+                  aria-label="درصد دانلود به‌روزرسانی"
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={progress}
@@ -157,18 +151,18 @@ export default function DashboardUpdatePanel({
             >
               <div className="space-y-2">
                 <UpdateNotice tone="success">
-                  نسخه آماده است؛ برای اعمال، دکمه را نگه دار.
+                  نسخهٔ جدید آماده است. برای نصب آن، دکمه را نگه دار.
                 </UpdateNotice>
                 <HoldConfirmButton
-                  label="اعمال و راه‌اندازی مجدد"
+                  label="نصب و راه‌اندازی دوباره"
                   holdingLabel="همچنان نگه دار…"
                   confirmedLabel="در حال راه‌اندازی…"
                   dialog={{
-                    label: "تأیید اعمال نسخه جدید",
+                    label: "نصب نسخهٔ جدید",
                     question:
-                      "برای اعمال نسخه جدید، داشبورد یک‌بار راه‌اندازی مجدد می‌شود. پیش از ادامه، فرمان‌ها و عملیات جاری دستگاه‌ها را تمام کن. ادامه می‌دهی؟",
+                      "برای نصب نسخهٔ جدید، داشبورد یک‌بار بسته و دوباره باز می‌شود. اگر کاری با دستگاه‌ها داری، اول تمامش کن. ادامه می‌دهی؟",
                     cancel: "انصراف",
-                    confirm: "اعمال و راه‌اندازی مجدد",
+                    confirm: "نصب نسخهٔ جدید",
                   }}
                   onConfirm={onApply}
                   className="w-full max-sm:[&_dialog_button]:w-full"
@@ -200,7 +194,7 @@ export default function DashboardUpdatePanel({
             {status === "checking" ? (
               <TextShimmer duration={1.6}>در حال بررسی…</TextShimmer>
             ) : (
-              "بررسی نسخه جدید"
+              "بررسی نسخهٔ جدید"
             )}
           </button>
         </div>

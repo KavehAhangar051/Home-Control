@@ -26,22 +26,22 @@ const STATUS_ROWS: ReadonlyArray<{
   label: string;
   Icon: HugeIconComponent;
 }> = [
-  { id: "storage", label: "ذخیره‌سازی مرورگر", Icon: HardDrive },
-  { id: "audio", label: "صدای داشبورد", Icon: Volume2 },
-  { id: "notifications", label: "اعلان‌های پس‌زمینه", Icon: Bell },
-  { id: "wakeLock", label: "روشن‌ماندن نمایشگر", Icon: Monitor },
+  { id: "storage", label: "ذخیره‌سازی", Icon: HardDrive },
+  { id: "audio", label: "صدا", Icon: Volume2 },
+  { id: "notifications", label: "اعلان‌ها", Icon: Bell },
+  { id: "wakeLock", label: "روشن ماندن صفحه", Icon: Monitor },
 ];
 
 function getStatusReading(status?: PermissionStateStatus, detail?: string) {
   switch (status) {
     case "granted":
-      return { value: detail ?? "مجاز", color: "text-success" };
+      return { value: detail ?? "فعال", color: "text-success" };
     case "denied":
-      return { value: detail ?? "ردشده", color: "text-destructive" };
+      return { value: detail ?? "بسته", color: "text-destructive" };
     case "unsupported":
       return { value: detail ?? "پشتیبانی نمی‌شود", color: "text-text-muted" };
     case "prompt":
-      return { value: detail ?? "درخواست‌نشده", color: "text-text-secondary" };
+      return { value: detail ?? "هنوز فعال نشده", color: "text-text-secondary" };
     default:
       return { value: "در حال بررسی…", color: "text-text-muted" };
   }
@@ -96,7 +96,7 @@ export default function PermissionsStatusCard() {
     clearDashboardConsent();
     setHasCookie(false);
     openPermissionsSetupModal();
-    showToast("تنظیمات راه‌اندازی اولیه بازنشانی شد.", "success");
+    showToast("راه‌اندازی اولیه از نو شروع شد.", "success");
   };
 
   const rows = STATUS_ROWS.map(({ id, label, Icon }) => ({
@@ -110,11 +110,13 @@ export default function PermissionsStatusCard() {
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1">
           <h3 id="android-permissions-heading" className="heading-item">
-            وضعیت دسترسی‌ها
+            دسترسی‌های موردنیاز
           </h3>
           {hasCookie !== null && (
             <p className="text-xs leading-5 text-text-secondary">
-              {hasCookie ? "راه‌اندازی اولیه تکمیل شده است." : "راه‌اندازی اولیه تکمیل نشده است."}
+              {hasCookie
+                ? "راه‌اندازی اولیه انجام شده است."
+                : "راه‌اندازی اولیه هنوز انجام نشده است."}
             </p>
           )}
         </div>
@@ -123,7 +125,7 @@ export default function PermissionsStatusCard() {
           size="icon"
           variant="outline"
           onClick={() => void refresh()}
-          aria-label="تازه‌سازی وضعیت دسترسی‌ها"
+          aria-label="بررسی دوبارهٔ دسترسی‌ها"
           className="size-11 shrink-0"
         >
           <PlatformIcon icon={RefreshCw} />
@@ -133,12 +135,12 @@ export default function PermissionsStatusCard() {
       <div className="grid min-w-0 gap-2 @xl/settings-card:grid-flow-col @xl/settings-card:auto-cols-fr">
         <button type="button" onClick={handleOpenWizard} className={primaryAction}>
           <PlatformIcon icon={ShieldCheck} />
-          بازبینی دسترسی‌ها
+          بررسی دسترسی‌ها
         </button>
         {hasCookie && (
           <button type="button" onClick={handleResetConsent} className={secondaryAction}>
             <PlatformIcon icon={RefreshCw} />
-            بازنشانی راه‌اندازی
+            راه‌اندازی از نو
           </button>
         )}
       </div>
