@@ -71,7 +71,7 @@ export default function AndroidAppStageshow() {
           className="absolute top-5 right-3.5 w-[248px] rounded-[34px] border-[5px] border-[#26262a] bg-bg-main shadow-[0_22px_50px_-14px_rgba(0,0,0,0.45)] ring-1 ring-white/10 dark:border-[#2c2c31] sm:top-6 sm:right-7 sm:w-[272px]"
         >
           {/* Android status bar + centered punch-hole camera */}
-          <div className="relative flex items-center justify-between px-5 pt-3 pb-2 text-[11px] font-medium text-text-secondary">
+          <div className="relative flex items-center justify-between px-5 pt-3 pb-2 text-micro font-medium text-text-secondary">
             <span className="font-mono tabular-nums" dir="ltr">
               21:15
             </span>
@@ -103,7 +103,7 @@ export default function AndroidAppStageshow() {
                 خانه هوشمند
               </div>
               <span
-                className="font-mono text-[11px] font-medium text-text-secondary tabular-nums"
+                className="font-mono text-micro font-medium text-text-secondary tabular-nums"
                 dir="ltr"
               >
                 ESP32
@@ -140,7 +140,7 @@ export default function AndroidAppStageshow() {
                   </span>
                   <div className="min-w-0">
                     <div className="truncate text-xs font-bold text-text-primary">چراغ پذیرایی</div>
-                    <div className="mt-0.5 text-[11px] text-text-secondary">
+                    <div className="mt-0.5 text-micro text-text-secondary">
                       <StageRollText
                         text={lightOn ? "روشن" : "خاموش"}
                         reducedMotion={reducedMotion}
@@ -205,11 +205,8 @@ export default function AndroidAppStageshow() {
             reducedMotion={reducedMotion}
           />
           <div className="leading-tight">
-            <div className="text-[11px] font-bold text-text-primary">تأیید فرمان</div>
-            <div
-              className="mt-0.5 font-mono text-[11px] text-text-secondary tabular-nums"
-              dir="ltr"
-            >
+            <div className="text-micro font-bold text-text-primary">تأیید فرمان</div>
+            <div className="mt-0.5 font-mono text-micro text-text-secondary tabular-nums" dir="ltr">
               ESP32 · GPIO 16
             </div>
           </div>

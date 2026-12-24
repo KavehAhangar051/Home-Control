@@ -60,7 +60,8 @@ export function MacroActionCard({
   const isNotifyAction = action.actionKind === "notify";
   const matchedOutput = outputs.find((seg) => seg.pin.trim() === action.targetPin.trim());
   const isAnalogTarget = !isHttpAction && !isNotifyAction && isAnalogOutputSegment(matchedOutput);
-  const isLightingTarget = !isHttpAction && !isNotifyAction && isLightingOutputSegment(matchedOutput);
+  const isLightingTarget =
+    !isHttpAction && !isNotifyAction && isLightingOutputSegment(matchedOutput);
 
   const pwmResolution = clampPwmResolution(
     pinsPwmResolution[action.targetPin] ?? matchedOutput?.pwmResolution,
@@ -303,7 +304,9 @@ export function MacroActionCard({
               placeholder="متن اعلان را وارد کن"
               className="min-h-10 bg-card-bg-solid"
             />
-            <p className="text-[11px] text-text-muted">حداکثر ۲۰۰ نویسه؛ فقط هنگام باز بودن داشبورد نمایش داده می‌شود.</p>
+            <p className="text-micro text-text-muted">
+              حداکثر 200 نویسه؛ فقط هنگام باز بودن داشبورد نمایش داده می‌شود.
+            </p>
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${baseId}-notify-tone`} className="text-xs font-semibold">
@@ -384,93 +387,103 @@ export function MacroActionCard({
             />
           ) : (
             <div className="space-y-2">
-            {isLightingTarget && (
-              <div className="space-y-1.5">
-                <Label htmlFor={`${baseId}-digital-effect`} className="text-xs font-semibold">
-                  حالت خروجی روشنایی
-                </Label>
-                <Select
-                  id={`${baseId}-digital-effect`}
-                  value={action.analogMode === "effect" ? "effect" : "power"}
-                  onChange={(event) => {
-                    if (event.target.value === "effect") {
-                      onChange({
-                        analogMode: "effect",
-                        actionOn: true,
-                        actionType: undefined,
-                        delay: undefined,
-                        periodicIntervalSec: undefined,
-                        powerToggle: undefined,
-                        effectConfig: normalizeRuleEffectConfig(action.effectConfig, false),
-                      });
-                    } else {
-                      onChange({
-                        analogMode: undefined,
-                        effectConfig: undefined,
-                        powerToggle: undefined,
-                        actionOn: true,
-                      });
-                    }
-                  }}
-                  className="min-h-10 bg-bg-primary"
-                >
-                  <option value="power">روشن / خاموش</option>
-                  <option value="effect">افکت چشمک‌زن</option>
-                </Select>
-              </div>
-            )}
-            {action.analogMode === "effect" && isLightingTarget ? (
-              <RuleEffectActionFields
-                index={index + 1}
-                isAnalog={false}
-                value={action.effectConfig}
-                executionTarget="dashboard"
-                onChange={(effectConfig) => onChange({ effectConfig })}
-              />
-            ) : (
-            <fieldset className="min-w-0 space-y-1.5 rounded-xl border border-border-color bg-bg-primary p-2">
-              <legend className="px-1 text-xs font-semibold text-text-secondary">
-                وضعیت خروجی
-              </legend>
-              <div className="grid grid-cols-3 gap-1.5">
-                <Button
-                  type="button"
-                  variant={!action.powerToggle && action.actionOn ? "accent" : "outline"}
-                  size="sm"
-                  aria-pressed={!action.powerToggle && action.actionOn}
-                  onClick={() => onChange({ actionOn: true, powerToggle: undefined, targetValue: undefined })}
-                  className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
-                >
-                  روشن
-                </Button>
-                <Button
-                  type="button"
-                  variant={!action.powerToggle && !action.actionOn ? "accent" : "outline"}
-                  size="sm"
-                  aria-pressed={!action.powerToggle && !action.actionOn}
-                  onClick={() => onChange({ actionOn: false, powerToggle: undefined, targetValue: undefined })}
-                  className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
-                >
-                  خاموش
-                </Button>
-                <Button
-                  type="button"
-                  variant={action.powerToggle ? "accent" : "outline"}
-                  size="sm"
-                  aria-pressed={Boolean(action.powerToggle)}
-                  onClick={() => onChange({ actionOn: true, powerToggle: true, targetValue: undefined })}
-                  className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
-                >
-                  تغییر وضعیت
-                </Button>
-              </div>
-              {action.powerToggle && (
-                <p className="text-[11px] leading-5 text-text-muted">
-                  وضعیت فعلی خروجی در لحظه اجرای دکمه معکوس می‌شود.
-                </p>
+              {isLightingTarget && (
+                <div className="space-y-1.5">
+                  <Label htmlFor={`${baseId}-digital-effect`} className="text-xs font-semibold">
+                    حالت خروجی روشنایی
+                  </Label>
+                  <Select
+                    id={`${baseId}-digital-effect`}
+                    value={action.analogMode === "effect" ? "effect" : "power"}
+                    onChange={(event) => {
+                      if (event.target.value === "effect") {
+                        onChange({
+                          analogMode: "effect",
+                          actionOn: true,
+                          actionType: undefined,
+                          delay: undefined,
+                          periodicIntervalSec: undefined,
+                          powerToggle: undefined,
+                          effectConfig: normalizeRuleEffectConfig(action.effectConfig, false),
+                        });
+                      } else {
+                        onChange({
+                          analogMode: undefined,
+                          effectConfig: undefined,
+                          powerToggle: undefined,
+                          actionOn: true,
+                        });
+                      }
+                    }}
+                    className="min-h-10 bg-bg-primary"
+                  >
+                    <option value="power">روشن / خاموش</option>
+                    <option value="effect">افکت چشمک‌زن</option>
+                  </Select>
+                </div>
               )}
-            </fieldset>
-            )}
+              {action.analogMode === "effect" && isLightingTarget ? (
+                <RuleEffectActionFields
+                  index={index + 1}
+                  isAnalog={false}
+                  value={action.effectConfig}
+                  executionTarget="dashboard"
+                  onChange={(effectConfig) => onChange({ effectConfig })}
+                />
+              ) : (
+                <fieldset className="min-w-0 space-y-1.5 rounded-xl border border-border-color bg-bg-primary p-2">
+                  <legend className="px-1 text-xs font-semibold text-text-secondary">
+                    وضعیت خروجی
+                  </legend>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <Button
+                      type="button"
+                      variant={!action.powerToggle && action.actionOn ? "accent" : "outline"}
+                      size="sm"
+                      aria-pressed={!action.powerToggle && action.actionOn}
+                      onClick={() =>
+                        onChange({ actionOn: true, powerToggle: undefined, targetValue: undefined })
+                      }
+                      className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
+                    >
+                      روشن
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={!action.powerToggle && !action.actionOn ? "accent" : "outline"}
+                      size="sm"
+                      aria-pressed={!action.powerToggle && !action.actionOn}
+                      onClick={() =>
+                        onChange({
+                          actionOn: false,
+                          powerToggle: undefined,
+                          targetValue: undefined,
+                        })
+                      }
+                      className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
+                    >
+                      خاموش
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={action.powerToggle ? "accent" : "outline"}
+                      size="sm"
+                      aria-pressed={Boolean(action.powerToggle)}
+                      onClick={() =>
+                        onChange({ actionOn: true, powerToggle: true, targetValue: undefined })
+                      }
+                      className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
+                    >
+                      تغییر وضعیت
+                    </Button>
+                  </div>
+                  {action.powerToggle && (
+                    <p className="text-micro leading-5 text-text-muted">
+                      وضعیت فعلی خروجی در لحظه اجرای دکمه معکوس می‌شود.
+                    </p>
+                  )}
+                </fieldset>
+              )}
             </div>
           )}
         </>

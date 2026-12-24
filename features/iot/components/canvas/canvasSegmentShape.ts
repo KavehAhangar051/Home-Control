@@ -154,7 +154,7 @@ export function isDefaultSegmentShapeConfig(
 export function normalizeAngleDeg(deg: number): number {
   if (!Number.isFinite(deg)) return 0;
 
-  let normalized = ((deg + 180) % 360 + 360) % 360 - 180;
+  let normalized = ((((deg + 180) % 360) + 360) % 360) - 180;
 
   if (normalized === -180) normalized = 180;
 
@@ -222,7 +222,12 @@ export function normalizeSegmentShapeConfig(
       left: isEdgeShapeKind(rawEdges?.left) ? rawEdges.left : "flat",
     },
     tabRatio: roundCoord(
-      clampNumber(input?.tabRatio ?? DEFAULT_TAB_RATIO, MIN_TAB_RATIO, MAX_TAB_RATIO, DEFAULT_TAB_RATIO),
+      clampNumber(
+        input?.tabRatio ?? DEFAULT_TAB_RATIO,
+        MIN_TAB_RATIO,
+        MAX_TAB_RATIO,
+        DEFAULT_TAB_RATIO,
+      ),
     ),
     tabDepthPx: Math.round(
       clampNumber(
@@ -345,7 +350,8 @@ function resolveEdgeMetrics(
 
   if (maxSpan < 26) return null;
 
-  const desiredSpan = edgeLength * clampNumber(tabRatio, MIN_TAB_RATIO, MAX_TAB_RATIO, DEFAULT_TAB_RATIO);
+  const desiredSpan =
+    edgeLength * clampNumber(tabRatio, MIN_TAB_RATIO, MAX_TAB_RATIO, DEFAULT_TAB_RATIO);
   const span = Math.min(maxSpan, Math.max(26, desiredSpan));
   const halfSpan = span * 0.5;
   const minCenter = safeMargin + halfSpan;
@@ -559,7 +565,9 @@ function resolveStorage(storage?: StorageLike | null): StorageLike | null {
   return typeof window !== "undefined" ? resolveKvStorage() : null;
 }
 
-export function readStoredCanvasSegmentShapes(storage?: StorageLike | null): CanvasSegmentShapesMap {
+export function readStoredCanvasSegmentShapes(
+  storage?: StorageLike | null,
+): CanvasSegmentShapesMap {
   if (storage === undefined && memoryShapesCache !== null) {
     return memoryShapesCache;
   }

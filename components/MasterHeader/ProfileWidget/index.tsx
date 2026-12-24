@@ -41,7 +41,7 @@ export default function ProfileWidget({ isSidebarCollapsed = false }: ProfileWid
           {!isSidebarCollapsed && (
             <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
               <span className="w-full truncate text-xs font-semibold">مهمان محلی</span>
-              <span className="w-full truncate text-[10px]">بدون حساب · فقط این دستگاه</span>
+              <span className="w-full truncate text-nano">بدون حساب · فقط این دستگاه</span>
             </span>
           )}
         </button>
@@ -76,7 +76,7 @@ export default function ProfileWidget({ isSidebarCollapsed = false }: ProfileWid
         {!isSidebarCollapsed && (
           <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
             <div className="w-full truncate text-xs font-semibold text-sidebar-text">{label}</div>
-            <div className="w-full truncate text-[10px] font-medium text-sidebar-muted">
+            <div className="w-full truncate text-nano font-medium text-sidebar-muted">
               {subtitle}
             </div>
           </div>

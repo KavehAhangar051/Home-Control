@@ -340,7 +340,10 @@ export default function MacrosSection() {
                   inputId="custom-macro-icon"
                 />
                 <div className="space-y-1.5">
-                  <label htmlFor="custom-macro-group" className="block text-xs font-semibold leading-snug text-text-primary">
+                  <label
+                    htmlFor="custom-macro-group"
+                    className="block text-xs font-semibold leading-snug text-text-primary"
+                  >
                     نمایش در گروه
                   </label>
                   <Select
@@ -352,7 +355,9 @@ export default function MacrosSection() {
                   >
                     <option value="">فقط از فوتر / منوی سفارشی</option>
                     {groupOptions.map((groupName) => (
-                      <option key={groupName} value={groupName}>{groupName}</option>
+                      <option key={groupName} value={groupName}>
+                        {groupName}
+                      </option>
                     ))}
                   </Select>
                   {isCreatingGroup ? (
@@ -421,8 +426,9 @@ export default function MacrosSection() {
                       ساخت گروه جدید
                     </Button>
                   )}
-                  <p className="text-[11px] leading-5 text-text-muted">
-                    با انتخاب یا ساخت گروه، دکمه کنار سگمنت‌های همان گروه نمایش داده می‌شود و از فوتر حذف خواهد شد.
+                  <p className="text-micro leading-5 text-text-muted">
+                    با انتخاب یا ساخت گروه، دکمه کنار سگمنت‌های همان گروه نمایش داده می‌شود و از فوتر
+                    حذف خواهد شد.
                   </p>
                 </div>
               </div>

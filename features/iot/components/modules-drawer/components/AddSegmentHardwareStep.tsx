@@ -323,19 +323,19 @@ export default function AddSegmentHardwareStep({
                         className="h-11 rounded-xl font-sans text-base sm:text-sm"
                       >
                         <option value={8} className="bg-card-bg-solid">
-                          ۸ بیت (۰ تا ۲۵۵ — پیش‌فرض)
+                          8 بیت (0 تا 255 — پیش‌فرض)
                         </option>
                         <option value={9} className="bg-card-bg-solid">
-                          ۹ بیت (۰ تا ۵۱۱)
+                          9 بیت (0 تا 511)
                         </option>
                         <option value={10} className="bg-card-bg-solid">
-                          ۱۰ بیت (۰ تا ۱۰۲۳)
+                          10 بیت (0 تا 1023)
                         </option>
                         <option value={11} className="bg-card-bg-solid">
-                          ۱۱ بیت (۰ تا ۲۰۴۷)
+                          11 بیت (0 تا 2047)
                         </option>
                         <option value={12} className="bg-card-bg-solid">
-                          ۱۲ بیت (۰ تا ۴۰۹۵)
+                          12 بیت (0 تا 4095)
                         </option>
                       </Select>
                       <p className="text-xs leading-5 text-text-secondary">

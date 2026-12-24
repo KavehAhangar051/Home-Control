@@ -1,7 +1,10 @@
 "use client";
 
 import type { LayoutDocument } from "@danfessler/trellis-react";
-import type { SharedCanvasWorkspace, SharedPersonalizationSnapshot } from "@/features/auth/public/AuthTypes";
+import type {
+  SharedCanvasWorkspace,
+  SharedPersonalizationSnapshot,
+} from "@/features/auth/public/AuthTypes";
 import { THEME_VARIANTS } from "@/components/motion/theme-toggle-config";
 import { readLayoutDocument } from "../components/trellis/trellisDocumentBoundary";
 import {
@@ -375,9 +378,10 @@ export function readSharedPersonalizationSnapshot(
   const segmentPersonalizations = normalizeSegmentPersonalizations(value.segmentPersonalizations);
   const groupPersonalizations = normalizeGroupPersonalizations(value.groupPersonalizations);
   const savedTrellisLayouts = normalizeSavedTrellisLayouts(value.savedTrellisLayouts);
-  const canvasWorkspace = value.canvasWorkspace === undefined
-    ? undefined
-    : normalizeSharedCanvasWorkspace(value.canvasWorkspace);
+  const canvasWorkspace =
+    value.canvasWorkspace === undefined
+      ? undefined
+      : normalizeSharedCanvasWorkspace(value.canvasWorkspace);
   const groupsCols = value.groupsCols ?? null;
   const darkBlackness = value.darkBlackness ?? null;
   const lightWhiteness = value.lightWhiteness ?? null;

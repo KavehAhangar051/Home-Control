@@ -287,9 +287,7 @@ export default function CanvasWorkspace({
                 data-canvas-node-y={rect.y}
                 data-canvas-node-width={rect.width}
                 data-canvas-node-height={rect.height}
-                data-canvas-node-active={
-                  isSelected || isDragging || isRotating ? "true" : "false"
-                }
+                data-canvas-node-active={isSelected || isDragging || isRotating ? "true" : "false"}
                 dir="rtl"
                 onPointerDown={(event) => {
                   if (event.button === 2) return;
@@ -303,12 +301,7 @@ export default function CanvasWorkspace({
                 <m.div
                   data-canvas-node-motion="true"
                   initial={animationsEnabled ? { opacity: 0, scale: 0.94, y: 8 } : false}
-                  animate={resolveCanvasNodeMotionState(
-                    animationsEnabled,
-                    isDragging,
-                    0,
-                    1.022,
-                  )}
+                  animate={resolveCanvasNodeMotionState(animationsEnabled, isDragging, 0, 1.022)}
                   transition={isDragging ? SPRING_MOUSE : SPRING_PANEL}
                   className="group/canvas-macro-node relative size-full"
                 >

@@ -287,12 +287,12 @@ export default function LdrCalibrationEditor({
       </div>
 
       {calibration.applied && !draftMatchesApplied && (
-        <p className="text-[11px] leading-5 text-text-muted">
+        <p className="text-micro leading-5 text-text-muted">
           تغییرات جدید تا زمان اعمال، روی نمایش فعلی اثر ندارند.
         </p>
       )}
       {calibration.applied && (
-        <p className="text-[11px] leading-5 text-text-muted">
+        <p className="text-micro leading-5 text-text-muted">
           بیرون از بازه کالیبراسیون، نزدیک‌ترین مقدار مرجع استفاده می‌شود.
         </p>
       )}

@@ -70,8 +70,8 @@ export default function WorkflowStageshow() {
         >
           {/* Quiet 36px canvas bar */}
           <div className="flex h-9 shrink-0 items-center justify-between border-b border-border-color/80 px-3.5">
-            <span className="text-[11px] font-bold text-text-primary">مدار نمونه اتوماسیون</span>
-            <span className="font-mono text-[10px] font-medium text-text-secondary" dir="ltr">
+            <span className="text-micro font-bold text-text-primary">مدار نمونه اتوماسیون</span>
+            <span className="font-mono text-nano font-medium text-text-secondary" dir="ltr">
               AND
             </span>
           </div>
@@ -116,7 +116,7 @@ export default function WorkflowStageshow() {
                     )}
                   />
                 </div>
-                <div className="mt-1.5 truncate text-[11px] font-semibold text-text-primary">
+                <div className="mt-1.5 truncate text-micro font-semibold text-text-primary">
                   سنسور دما
                 </div>
               </div>
@@ -149,7 +149,7 @@ export default function WorkflowStageshow() {
                     18:00
                   </span>
                 </div>
-                <div className="mt-1.5 truncate text-[11px] font-semibold text-text-primary">
+                <div className="mt-1.5 truncate text-micro font-semibold text-text-primary">
                   بازه عصر
                 </div>
               </div>
@@ -249,7 +249,7 @@ export default function WorkflowStageshow() {
               <span
                 dir="ltr"
                 className={cn(
-                  "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold shadow-xs",
+                  "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md border px-2 py-0.5 font-mono text-nano font-bold shadow-xs",
                   reducedMotion ? "" : "transition-colors duration-250",
                   inputsReady
                     ? "border-accent3/50 bg-card-bg-solid text-text-primary"
@@ -290,7 +290,7 @@ export default function WorkflowStageshow() {
                       reducedMotion={reducedMotion}
                     />
                   </div>
-                  <div className="mt-0.5 text-[11px] text-text-secondary">
+                  <div className="mt-0.5 text-micro text-text-secondary">
                     <StageRollText text={fanStatus} reducedMotion={reducedMotion} />
                   </div>
                 </div>

@@ -57,7 +57,7 @@ export default function StatusList({
               <PlatformIcon icon={Icon} className="size-4" />
             </span>
             <div className="min-w-0 flex-1 space-y-0.5">
-              <dt className="min-w-0 text-[11px] leading-4 text-text-secondary">{label}</dt>
+              <dt className="min-w-0 text-micro leading-4 text-text-secondary">{label}</dt>
               <dd
                 className={cn(
                   "min-w-0 text-xs font-semibold leading-5 wrap-break-word",
@@ -77,7 +77,7 @@ export default function StatusList({
                 </span>
               </dd>
               {detail && (
-                <dd className="min-w-0 text-[11px] leading-4 text-text-muted wrap-break-word">
+                <dd className="min-w-0 text-micro leading-4 text-text-muted wrap-break-word">
                   {detail}
                 </dd>
               )}

@@ -79,7 +79,7 @@ export function UsersManagementDeviceAccess({
 
             {availableGroups.length > 0 && (
               <div className="space-y-1.5">
-                <span className="block text-[11px] font-bold text-text-muted">گروه‌ها</span>
+                <span className="block text-micro font-bold text-text-muted">گروه‌ها</span>
                 <div className="flex flex-wrap gap-2">
                   {availableGroups.map((group) => {
                     const checked = draft.permissions.deviceAccess.groups.includes(group);
@@ -127,7 +127,7 @@ export function UsersManagementDeviceAccess({
 
             {compositeDevices.length > 0 && (
               <div className="space-y-1.5">
-                <span className="block text-[11px] font-bold text-text-muted">
+                <span className="block text-micro font-bold text-text-muted">
                   تجهیزات ترکیبی (درب، ترموستات، RGB و ...)
                 </span>
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
@@ -181,7 +181,7 @@ export function UsersManagementDeviceAccess({
 
             {selectableSegments.length > 0 && (
               <div className="space-y-1.5">
-                <span className="block text-[11px] font-bold text-text-muted">قطعات منفرد</span>
+                <span className="block text-micro font-bold text-text-muted">قطعات منفرد</span>
                 <div className="custom-scrollbar grid max-h-[min(50dvh,28rem)] grid-cols-1 gap-1.5 overflow-y-auto overscroll-contain sm:grid-cols-2">
                   {selectableSegments.map((seg) => {
                     const checked = draft.permissions.deviceAccess.segmentIds.includes(seg.id);
@@ -224,7 +224,7 @@ export function UsersManagementDeviceAccess({
                             {seg.title}
                           </span>
                         </span>
-                        <span dir="ltr" className="shrink-0 font-mono text-[10px] text-text-muted">
+                        <span dir="ltr" className="shrink-0 font-mono text-nano text-text-muted">
                           {resolveSegmentGroup(seg.group)} · {seg.pin}
                         </span>
                       </label>

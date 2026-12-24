@@ -125,7 +125,7 @@ function PinToggle({
             />
           </span>
           <span
-            className={`text-[10px] font-semibold tabular-nums ${
+            className={`text-nano font-semibold tabular-nums ${
               isPinOn ? "text-accent3" : "text-text-muted"
             }`}
           >

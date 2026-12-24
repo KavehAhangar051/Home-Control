@@ -44,22 +44,22 @@ const ABI_DISPLAY_META: ReadonlyArray<{
   {
     abi: "arm64-v8a",
     shortLabel: "ARM64",
-    optionTitle: "ARM64 (arm64-v8a) — اکثر گوشی‌های ۶۴ بیتی مدرن",
+    optionTitle: "ARM64 (arm64-v8a) — اکثر گوشی‌های 64 بیتی مدرن",
   },
   {
     abi: "armeabi-v7a",
     shortLabel: "ARMv7",
-    optionTitle: "ARMv7 (armeabi-v7a) — گوشی‌های ۳۲ بیتی قدیمی‌تر",
+    optionTitle: "ARMv7 (armeabi-v7a) — گوشی‌های 32 بیتی قدیمی‌تر",
   },
   {
     abi: "x86_64",
     shortLabel: "x86_64",
-    optionTitle: "x86_64 — شبیه‌سازها و دستگاه‌های ۶۴ بیتی اینتل",
+    optionTitle: "x86_64 — شبیه‌سازها و دستگاه‌های 64 بیتی اینتل",
   },
   {
     abi: "x86",
     shortLabel: "x86",
-    optionTitle: "x86 — شبیه‌سازهای ۳۲ بیتی",
+    optionTitle: "x86 — شبیه‌سازهای 32 بیتی",
   },
 ];
 
@@ -290,7 +290,7 @@ export default function AndroidDownloadCard({ surface = "settings" }: AndroidDow
             )}
             {!downloadPage && (
               <p id={`${id}-compatibility`} className="text-xs text-text-secondary">
-                برای اندروید ۷ به بالا
+                برای اندروید 7 به بالا
               </p>
             )}
           </div>

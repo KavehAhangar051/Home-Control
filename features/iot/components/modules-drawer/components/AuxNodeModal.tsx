@@ -586,7 +586,7 @@ export default function AuxNodeModal() {
                               htmlFor={capacityId}
                               className="text-sm font-semibold text-text-primary"
                             >
-                              تعداد پایه‌های قابل استفاده (۱ تا {MAX_AUX_PIN_CAPACITY})
+                              تعداد پایه‌های قابل استفاده (1 تا {MAX_AUX_PIN_CAPACITY})
                             </Label>
                           </div>
                           <Input

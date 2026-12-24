@@ -16,11 +16,27 @@ Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` wit
 
 ### Type and target scale
 
-- Heading sizes are utilities, not ad-hoc classes: `heading-page` (20→32px),
-  `heading-hero` (18→24px), `heading-panel` (15.2→20px), each with balanced
-  wrapping; body copy stays at `text-sm`/`text-xs` with `leading-relaxed`.
+- One family: Dana (`app/layout.tsx`), weights 400–900 self-hosted with
+  `display: swap` and metric overrides. The ladder tops out in practice at 700.
+- Roles map to named steps, not arbitrary values. Display: `heading-page`,
+  `heading-hero`; section: `heading-panel`, `heading-item` (all balanced).
+  Reading: `text-sm` body, `text-xs` dense text. Dense metadata: `text-micro`
+  (11px); tags inside chips and on-canvas badges: `text-nano` (10px). Both
+  micro steps inherit their caller's line-height, so an existing `leading-*`
+  always wins. Never introduce a new `text-[Npx]` value — pick the nearest role
+  or add a token to `@theme` in `app/globals.css`.
+- 10px is the floor for any glyph a user must read, including Persian script
+  inside chips; 9px/9.5px values were retired for that reason.
 - Numeric UI (live values, ADC ranges, timings, IDs) uses `tabular-nums`;
   `font-mono` is for identifiers, code and measurement only.
+- Prose keeps a 46–54ch measure on the editorial surface and wraps with
+  `text-wrap: pretty`; headings balance their own wrap.
+- One icon pack at a time. Every dashboard icon is created through
+  `createHugeIcon` and routed to the pack the user picked in preferences, so a
+  screen never mixes two drawing styles. Adding an icon means adding its glyph
+  to *every* pack: `npm run icons:check` fails the build otherwise, and it also
+  rejects direct `lucide-react` / `@tabler/icons-react` /
+  `@phosphor-icons/react` imports outside the registries.
 - Touch targets are 44px minimum on coarse pointers. Font sizes stay compact on
   desktop, so the lift is done with the `pointer-coarse:` variant (`min-h-11`
   and `size-11` in `components/ui/button-variants.ts`, `min-h-11` on tab

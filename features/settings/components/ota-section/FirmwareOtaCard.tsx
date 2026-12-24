@@ -1,6 +1,7 @@
 "use client";
 
-import { Cpu, Upload } from "lucide-react";
+import { Cpu } from "@/components/ui/dashboard-direct-icons";
+import { CloudUpload as Upload } from "@/components/ui/hugeicons-groups/shell";
 import type React from "react";
 import { useCallback, useId, useRef, useState } from "react";
 import { Alert } from "@/components/reui/alert";

@@ -1651,7 +1651,7 @@ export default function BoardWorkflowEditor({
                   type="button"
                   disabled={saving !== null}
                   onClick={() => void handleSaveAllDirty()}
-                  className="inline-flex h-11 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-warning px-2.5 text-xs font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-50 @min-[760px]/board-rules:h-7 @min-[760px]/board-rules:px-2 @min-[760px]/board-rules:text-[11px]"
+                  className="inline-flex h-11 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-warning px-2.5 text-xs font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-50 @min-[760px]/board-rules:h-7 @min-[760px]/board-rules:px-2 @min-[760px]/board-rules:text-micro"
                 >
                   <Save className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{saving === "batch" ? "در حال ثبت…" : `ثبت ${dirtySegmentIds.size}`}</span>
@@ -1706,7 +1706,7 @@ export default function BoardWorkflowEditor({
                           aria-label={tab.label}
                           tabIndex={isActive ? 0 : -1}
                           onClick={() => setViewMode(tab.id)}
-                          className={`inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @min-[760px]/board-rules:h-7 @min-[760px]/board-rules:flex-none @min-[760px]/board-rules:gap-1 @min-[760px]/board-rules:px-2 @min-[760px]/board-rules:text-[11px] ${
+                          className={`inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @min-[760px]/board-rules:h-7 @min-[760px]/board-rules:flex-none @min-[760px]/board-rules:gap-1 @min-[760px]/board-rules:px-2 @min-[760px]/board-rules:text-micro ${
                             isActive
                               ? "bg-accent3 text-accent3-foreground shadow-2xs"
                               : "text-text-secondary hover:bg-secondary hover:text-text-primary"

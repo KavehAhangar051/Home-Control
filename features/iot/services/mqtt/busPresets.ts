@@ -1,8 +1,4 @@
-import type {
-  BusCodeItem,
-  BusConfigItem,
-  BusRuleItem,
-} from "./busFrames";
+import type { BusCodeItem, BusConfigItem, BusRuleItem } from "./busFrames";
 
 export type BusPresetId = "sim800" | "dfplayer" | "pcf8574";
 
@@ -203,7 +199,7 @@ export function buildBusPreset(
       {
         codeId: cIds[0],
         busId,
-        label: "پخش ترک ۱",
+        label: "پخش ترک 1",
         direction: 1,
         encoding: 0,
         enabled: true,
@@ -245,7 +241,7 @@ export function buildBusPreset(
       {
         codeId: cIds[3],
         busId,
-        label: "ولوم متوسط (۲۰)",
+        label: "ولوم متوسط (20)",
         direction: 1,
         encoding: 0,
         enabled: true,
@@ -322,7 +318,7 @@ export function buildBusPreset(
     {
       codeId: cIds[2],
       busId,
-      label: "Polling ورودی بیت ۰",
+      label: "Polling ورودی بیت 0",
       direction: 0,
       encoding: 0,
       enabled: true,
@@ -337,4 +333,3 @@ export function buildBusPreset(
 
   return { bus, codes, rules: [] };
 }
-

@@ -2,17 +2,7 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 type GridCols =
-  | 1
-  | 2
-  | 3
-  | 4
-  | 5
-  | 6
-  | "auto-sm"
-  | "auto-md"
-  | "auto-lg"
-  | "container-2"
-  | "container-3";
+  1 | 2 | 3 | 4 | 5 | 6 | "auto-sm" | "auto-md" | "auto-lg" | "container-2" | "container-3";
 
 type GridGap = "none" | "sm" | "md" | "lg" | "xl" | "fluid-sm" | "fluid-md" | "fluid-lg";
 

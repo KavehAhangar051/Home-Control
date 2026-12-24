@@ -430,7 +430,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
               <section aria-label="نتایج جستجوی آیکون" className="pb-2">
                 <div className={cn(SECTION_HEADER_CLASS, "justify-between")}>
                   <span>نتایج جستجو</span>
-                  <span className="font-mono text-[11px] tabular-nums">{searchResults.length}</span>
+                  <span className="font-mono text-micro tabular-nums">{searchResults.length}</span>
                 </div>
                 <div className={GRID_CLASS}>
                   {searchResults.map((item) => (
@@ -484,7 +484,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                     className={cn(SECTION_HEADER_CLASS, "justify-between")}
                   >
                     <span>{category.label}</span>
-                    <span className="font-mono text-[11px] tabular-nums">
+                    <span className="font-mono text-micro tabular-nums">
                       {category.items.length}
                     </span>
                   </div>

@@ -15,20 +15,20 @@ interface GroupColsOption {
 const GROUP_COLS_OPTIONS: readonly GroupColsOption[] = [
   {
     cols: 1,
-    label: "۱",
-    description: "نمایش گروه‌ها در ۱ ستون",
+    label: "1",
+    description: "نمایش گروه‌ها در 1 ستون",
     icon: Rows2,
   },
   {
     cols: 2,
-    label: "۲",
-    description: "نمایش گروه‌ها در ۲ ستون",
+    label: "2",
+    description: "نمایش گروه‌ها در 2 ستون",
     icon: Columns2,
   },
   {
     cols: 3,
-    label: "۳",
-    description: "نمایش گروه‌ها در ۳ ستون",
+    label: "3",
+    description: "نمایش گروه‌ها در 3 ستون",
     icon: Columns3,
   },
 ];
@@ -78,7 +78,7 @@ export default function GroupColsSelector() {
                         aria-hidden="true"
                       />
                     }
-                    className="min-h-11 w-full min-w-0 max-w-full justify-center gap-0.5 min-[360px]:gap-1 overflow-hidden px-1 py-1 text-[11px] min-[360px]:text-xs font-semibold tabular-nums"
+                    className="min-h-11 w-full min-w-0 max-w-full justify-center gap-0.5 min-[360px]:gap-1 overflow-hidden px-1 py-1 text-micro min-[360px]:text-xs font-semibold tabular-nums"
                   >
                     <span className="truncate">{option.label} ستون</span>
                   </TabsTrigger>
