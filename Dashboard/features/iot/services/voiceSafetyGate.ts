@@ -230,6 +230,49 @@ export function consumeConfirmation(
  * Runs the eight fail-closed checks in order. Returns the first rejection, or the strongest
  * allowed outcome. `"live_dispatch_allowed"` requires `policy.liveDispatchUnlocked === true`.
  */
+// Proposal authorization runs on every voice command. Indexing the caller-memoized
+// allowlist array in a WeakMap turns the linear scan into an O(1) hash lookup.
+// Arrays containing non-string fields fall back to the exact linear comparison,
+// so malformed-entry semantics are unchanged.
+const allowlistIndexes = new WeakMap<readonly AuthorizedVoiceTarget[], Set<string>>();
+
+function isAuthorizedTargetEntry(value: unknown): value is AuthorizedVoiceTarget {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    "targetId" in value &&
+    "targetKind" in value &&
+    typeof value.targetId === "string" &&
+    typeof value.targetKind === "string"
+  );
+}
+
+function isTargetAuthorized(
+  allowlist: readonly AuthorizedVoiceTarget[],
+  targetId: string,
+  targetKind: string,
+): boolean {
+  let index = allowlistIndexes.get(allowlist);
+
+  if (!index) {
+    index = new Set<string>();
+
+    for (const entry of allowlist) {
+      if (!isAuthorizedTargetEntry(entry)) {
+        return allowlist.some(
+          (candidate) => candidate.targetId === targetId && candidate.targetKind === targetKind,
+        );
+      }
+
+      index.add(`${entry.targetKind}\u0000${entry.targetId}`);
+    }
+
+    allowlistIndexes.set(allowlist, index);
+  }
+
+  return index.has(`${targetKind}\u0000${targetId}`);
+}
+
 export function evaluateVoiceCommandSafety(
   proposal: VoiceCommandProposal,
   policy: VoiceSafetyPolicy,
@@ -311,9 +354,7 @@ export function evaluateVoiceCommandSafety(
     return reject("authorization_acl_check", "target_not_authorized");
   }
 
-  const authorized = allowlist.some(
-    (entry) => entry.targetId === targetId && entry.targetKind === targetKind,
-  );
+  const authorized = isTargetAuthorized(allowlist, targetId, targetKind);
 
   if (!authorized) return reject("authorization_acl_check", "target_not_authorized");
 
