@@ -5,7 +5,7 @@ file(GLOB_RECURSE app_sources
 
 idf_component_register(
     SRCS ${app_sources}
-    INCLUDE_DIRS "." "../../../Shared" "../../../include"
+    INCLUDE_DIRS "." "../../../Shared" "../../include"
 )
 
 target_compile_definitions(${COMPONENT_LIB} PRIVATE FMT_HEADER_ONLY=1)
