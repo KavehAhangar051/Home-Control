@@ -122,6 +122,7 @@ export function SegmentNodeInspector({
                 size="sm"
                 variant={isPinOn ? "accent" : "outline"}
                 onClick={() => onTogglePin(segment.pin)}
+                aria-pressed={isPinOn}
                 aria-label={isPinOn ? `خاموش کردن ${segment.title}` : `روشن کردن ${segment.title}`}
                 className="min-h-11 text-xs @min-[720px]/easy-setup:min-h-8"
               >
@@ -137,6 +138,7 @@ export function SegmentNodeInspector({
                 size="sm"
                 variant={isPinOn ? "accent" : "outline"}
                 onClick={() => onTogglePin(segment.pin)}
+                aria-pressed={isPinOn}
                 aria-label={
                   isPinOn
                     ? `خاموش کردن خروجی PWM ${segment.title}`
@@ -173,6 +175,7 @@ export function SegmentNodeInspector({
                     key={mode}
                     type="button"
                     onClick={() => onUpdateSegmentMode(segment.id, mode)}
+                    aria-pressed={(segment.mode ?? "switch") === mode}
                     className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
                       (segment.mode ?? "switch") === mode
                         ? "border-accent3 bg-accent3/15 text-accent3"
@@ -189,23 +192,27 @@ export function SegmentNodeInspector({
           <div className="flex items-center justify-between gap-2 pt-1">
             <span className="text-xs text-text-secondary">دسته‌بندی</span>
             <div className="flex gap-1">
-              {(["other", "lighting"] as const).map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => onUpdateOutputCategory(segment.id, cat)}
-                  className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
-                    (
-                      segment.outputCategory ??
-                        (isLightingOutputSegment(segment) ? "lighting" : "other")
-                    ) === cat
-                      ? "border-accent3 bg-accent3/15 text-accent3"
-                      : "border-border-color bg-bg-primary text-text-muted"
-                  }`}
-                >
-                  {cat === "lighting" ? "تجهیز روشنایی" : "سایر خروجی‌ها"}
-                </button>
-              ))}
+              {(["other", "lighting"] as const).map((cat) => {
+                const resolvedCategory =
+                  segment.outputCategory ??
+                  (isLightingOutputSegment(segment) ? "lighting" : "other");
+
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => onUpdateOutputCategory(segment.id, cat)}
+                    aria-pressed={resolvedCategory === cat}
+                    className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
+                      resolvedCategory === cat
+                        ? "border-accent3 bg-accent3/15 text-accent3"
+                        : "border-border-color bg-bg-primary text-text-muted"
+                    }`}
+                  >
+                    {cat === "lighting" ? "تجهیز روشنایی" : "سایر خروجی‌ها"}
+                  </button>
+                );
+              })}
             </div>
           </div>
 

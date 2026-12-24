@@ -699,6 +699,7 @@ export function SystemGraphCanvas({
             e.stopPropagation();
             onTogglePin(pin);
           }}
+          aria-pressed={node.active}
           aria-label={node.active ? `خاموش کردن ${node.title}` : `روشن کردن ${node.title}`}
           className={`pointer-events-auto inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[10px] font-bold transition-colors ${
             node.active
@@ -723,6 +724,7 @@ export function SystemGraphCanvas({
             e.stopPropagation();
             onSetCustomGroupAllState(node.entityId, !allOn);
           }}
+          aria-pressed={allOn}
           className={`pointer-events-auto inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[10px] font-bold transition-colors disabled:opacity-40 ${
             allOn
               ? "border-success/50 bg-success/15 text-success hover:bg-success hover:text-white"
