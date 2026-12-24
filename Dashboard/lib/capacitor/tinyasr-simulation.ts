@@ -86,6 +86,7 @@ export interface TinyAsrSimulationStatus {
   engine: string;
   modelId: string;
   framesProcessed: number;
+  vadChunksSkipped?: number;
   lastErrorCode: string;
   lastErrorMessage?: string;
   engineVersion?: number;
