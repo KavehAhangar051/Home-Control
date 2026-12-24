@@ -157,6 +157,17 @@ describe("Android voice quick button mounting", () => {
     assert.match(button, /isAndroidTinyAsrAvailable\(\)/);
   });
 
+  it("holds to talk: pointer press starts, release stops, models preload on mount", () => {
+    const button = read(BUTTON);
+
+    assert.match(button, /onPointerDown=\{handlePointerDown\}/);
+    assert.match(button, /onPointerUp=\{handlePressEnd\}/);
+    assert.match(button, /onPointerCancel=\{handlePressEnd\}/);
+    assert.match(button, /setPointerCapture/);
+    assert.match(button, /preloadTinyAsrModels/);
+    assert.doesNotMatch(button, /onClick=/);
+  });
+
   it("mounts the live bridge host only on Android with voice permission", () => {
     const main = read("features/dashboard/components/layout/DashboardMain.tsx");
 

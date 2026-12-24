@@ -377,6 +377,9 @@ import android.os.SystemClock;
 import androidx.core.content.ContextCompat;
 import java.util.Collections;
 import java.util.List;
+import java.util.ArrayDeque;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class TinyAsrSimulationController {
@@ -402,6 +405,26 @@ public final class TinyAsrSimulationController {
     private volatile float customBiasWeight = DEFAULT_BIAS_WEIGHT;
     private volatile PttSessionController pttController = null;
     private volatile boolean pttOnlyMode = false;
+    // Shared warm models: loaded once on the TinyAsrModelLoad thread and kept resident
+    // so a PTT press never pays disk read + hash verify + native init on the press path.
+    private static final int MODEL_STATE_NOT_LOADED = 0;
+    private static final int MODEL_STATE_LOADING = 1;
+    private static final int MODEL_STATE_READY = 2;
+    private static final int MODEL_STATE_FAILED = 3;
+    private static final int MODEL_AWAIT_TIMEOUT_MS = 20000;
+    private static final int PTT_BUFFER_MAX_FRAMES = 150;
+    private final ExecutorService modelLoadExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "TinyAsrModelLoad");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private volatile int modelsState = MODEL_STATE_NOT_LOADED;
+    private volatile String modelsErrorCode = "";
+    private volatile TinyAsrEngine sharedAsrEngine = null;
+    private volatile StandaloneSileroVad sharedVad = null;
+    private final ArrayDeque<AudioFrame> pttBuffer = new ArrayDeque<>();
+    private volatile boolean pttBuffering = false;
+    private volatile long pttBufferStartNs = -1L;
     private boolean resumeAlwaysOnAfterPtt = false;
     private DeviceComputeProfile activeComputeProfile = null;
     // Cached wake-word state: the status stream fires for every partial (up to ~8x per second)
@@ -595,6 +618,12 @@ public final class TinyAsrSimulationController {
         TinyAsrModelDescriptor saved = TinyAsrActiveModelStore.saveActiveModelId(appContext, modelId);
         cachedActiveModelDescriptor = saved;
         clearStaleModelError();
+        invalidateSharedModelsLocked();
+        if (modelsState != MODEL_STATE_LOADING) {
+            modelsState = MODEL_STATE_NOT_LOADED;
+            modelsErrorCode = "";
+        }
+        preloadModelsAsync();
         return saved;
     }
 
@@ -621,6 +650,13 @@ public final class TinyAsrSimulationController {
             throw new IllegalStateException("Stop active session before deleting active model");
         }
         modelManager.deleteModelFile(descriptor.fileName());
+        if (descriptor.id().equals(activeModelDescriptor().id())) {
+            invalidateSharedModelsLocked();
+            if (modelsState != MODEL_STATE_LOADING) {
+                modelsState = MODEL_STATE_NOT_LOADED;
+                modelsErrorCode = "";
+            }
+        }
     }
 
     public synchronized boolean isRunning() {
@@ -721,6 +757,195 @@ public final class TinyAsrSimulationController {
         return "";
     }
 
+    public boolean isModelsReady() {
+        return modelsState == MODEL_STATE_READY;
+    }
+
+    public boolean isModelsLoading() {
+        return modelsState == MODEL_STATE_LOADING;
+    }
+
+    /**
+     * Starts the one-time background model warm-up (disk read, hash verify and native
+     * load) if it is not already running or done. Returns immediately; the audio path
+     * never waits on this except the always-on service start, which awaits readiness
+     * on its service thread.
+     */
+    public void preloadModelsAsync() {
+        synchronized (this) {
+            if (modelsState == MODEL_STATE_READY || modelsState == MODEL_STATE_LOADING) {
+                return;
+            }
+            ensureSharedShellsLocked();
+            modelsState = MODEL_STATE_LOADING;
+            modelsErrorCode = "";
+        }
+        try {
+            modelLoadExecutor.execute(this::loadSharedModels);
+        } catch (RuntimeException rejected) {
+            synchronized (this) {
+                if (modelsState == MODEL_STATE_LOADING) {
+                    modelsState = MODEL_STATE_NOT_LOADED;
+                }
+            }
+        }
+    }
+
+    private void loadSharedModels() {
+        TinyAsrModelDescriptor activeModel;
+        String loadingModelId = "";
+        TinyAsrEngine engine;
+        StandaloneSileroVad vad;
+        try {
+            activeModel = activeModelDescriptor();
+            loadingModelId = activeModel.id();
+            DeviceComputeProfile profile = currentComputeProfile();
+            byte[] asrBytes = modelManager.readVerifiedBytes(
+                    activeModel.fileName(),
+                    TinyAsrModelManager.MAX_ASR_BYTES
+            );
+            TinyAsrModelRegistry.validateAsrBytes(activeModel, asrBytes);
+            byte[] vadBytes = modelManager.readVerifiedBytes(
+                    TinyAsrModelManager.VAD_FILE_NAME,
+                    TinyAsrModelManager.MAX_VAD_BYTES
+            );
+            engine = sharedAsrEngine;
+            vad = sharedVad;
+            if (engine == null || vad == null) {
+                synchronized (this) {
+                    ensureSharedShellsLocked();
+                    engine = sharedAsrEngine;
+                    vad = sharedVad;
+                }
+            }
+            vad.loadOrFail(vadBytes, null);
+            engine.loadVerifiedModels(
+                    asrBytes,
+                    activeModel.expectedSizeBytes(),
+                    activeModel.hasPinnedSha256() ? activeModel.expectedSha256() : null,
+                    vadBytes,
+                    null,
+                    profile.pttThreads()
+            );
+            try {
+                lastEngineVersion = engine.engineVersion();
+            } catch (LinkageError | RuntimeException ignored) {
+                lastEngineVersion = -1;
+            }
+        } catch (LinkageError error) {
+            failSharedModelLoad("native_library_incompatible", error);
+            return;
+        } catch (RuntimeException error) {
+            String code = error instanceof TinyAsrUnavailableException
+                    ? ((TinyAsrUnavailableException) error).errorCode()
+                    : (error instanceof VadUnavailableException
+                            ? ((VadUnavailableException) error).errorCode()
+                            : "tinyasr_load_failed");
+            failSharedModelLoad(code, error);
+            return;
+        }
+        TinyAsrModelDescriptor currentModel = cachedActiveModelDescriptor;
+        boolean staleLoad = currentModel == null || !loadingModelId.equals(currentModel.id());
+        if (!staleLoad) {
+            // Publish readiness before taking the lock so an awaiting always-on
+            // start (which polls while holding it) can observe and release it.
+            modelsErrorCode = "";
+            modelsState = MODEL_STATE_READY;
+        }
+        synchronized (this) {
+            if (staleLoad) {
+                modelsState = MODEL_STATE_NOT_LOADED;
+                modelsErrorCode = "";
+                invalidateSharedModelsLocked();
+            }
+            this.notifyAll();
+        }
+        if (staleLoad) {
+            // The selection changed mid-load: warm the newly selected model now.
+            preloadModelsAsync();
+            return;
+        }
+        notifyStatus("models_preloaded");
+    }
+
+    private void failSharedModelLoad(String code, Throwable error) {
+        lastErrorCode = code;
+        lastErrorMessage = describeThrowable(error);
+        TinyAsrEngine engineToClose = sharedAsrEngine;
+        StandaloneSileroVad vadToClose = sharedVad;
+        try {
+            if (vadToClose != null) {
+                vadToClose.close();
+            }
+        } catch (LinkageError | RuntimeException ignored) {
+        }
+        try {
+            if (engineToClose != null) {
+                engineToClose.closeModels();
+            }
+        } catch (LinkageError | RuntimeException ignored) {
+        }
+        modelsErrorCode = code;
+        modelsState = MODEL_STATE_FAILED;
+        synchronized (this) {
+            sharedAsrEngine = null;
+            sharedVad = null;
+            this.notifyAll();
+        }
+        StatusCallback cb = statusCallback;
+        if (cb != null) {
+            cb.onStatusChanged("error");
+        }
+    }
+
+    private boolean awaitSharedModelsReady() {
+        long deadlineNs = System.nanoTime() + (long) MODEL_AWAIT_TIMEOUT_MS * 1000000L;
+        while (System.nanoTime() < deadlineNs) {
+            int state = modelsState;
+            if (state == MODEL_STATE_READY) {
+                return true;
+            }
+            if (state == MODEL_STATE_FAILED) {
+                return false;
+            }
+            try {
+                Thread.sleep(25L);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return modelsState == MODEL_STATE_READY;
+    }
+
+    private void ensureSharedShellsLocked() {
+        if (sharedVad == null) {
+            sharedVad = new StandaloneSileroVad(new TinyAsrVadBridge());
+        }
+        if (sharedAsrEngine == null) {
+            sharedAsrEngine = new TinyAsrEngine(new TinyAsrEngineBridge());
+        }
+    }
+
+    private void invalidateSharedModelsLocked() {
+        TinyAsrEngine engineToClose = sharedAsrEngine;
+        StandaloneSileroVad vadToClose = sharedVad;
+        sharedAsrEngine = null;
+        sharedVad = null;
+        if (engineToClose != null) {
+            try {
+                engineToClose.closeModels();
+            } catch (LinkageError | RuntimeException ignored) {
+            }
+        }
+        if (vadToClose != null) {
+            try {
+                vadToClose.close();
+            } catch (LinkageError | RuntimeException ignored) {
+            }
+        }
+    }
+
     public void clearStatusCallbackIfCurrent(StatusCallback expected) {
         if (statusCallback == expected) {
             statusCallback = null;
@@ -780,7 +1005,16 @@ public final class TinyAsrSimulationController {
         openPipeline(false);
         pttOnlyMode = true;
         try {
-            pttController.start(SystemClock.elapsedRealtimeNanos());
+            if (modelsState == MODEL_STATE_READY) {
+                pttController.start(SystemClock.elapsedRealtimeNanos());
+            } else {
+                // Models are still warming on the loader thread: capture starts now
+                // and the worker buffers frames, then starts the session backdated
+                // to this press instant and replays the buffer (see runLoop).
+                pttBuffer.clear();
+                pttBufferStartNs = SystemClock.elapsedRealtimeNanos();
+                pttBuffering = true;
+            }
         } catch (RuntimeException error) {
             lastErrorCode = pttErrorCode(error);
             releaseResources();
@@ -800,7 +1034,6 @@ public final class TinyAsrSimulationController {
     private void openPipeline(boolean alwaysOn) {
         lastErrorCode = "";
         lastErrorMessage = "";
-        lastEngineVersion = -1;
         int permission = ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO);
         if (permission != PackageManager.PERMISSION_GRANTED) {
             lastErrorCode = "record_audio_permission_denied";
@@ -819,80 +1052,37 @@ public final class TinyAsrSimulationController {
             throw new TinyAsrUnavailableException("vad_model_not_installed", "silero_vad.onnx is not installed");
         }
 
-        DeviceComputeProfile profile = DeviceComputeProfileResolver.resolve(
-                DeviceHardwareProbe.probe(appContext),
-                DeviceComputeProfileStore.loadPreset(appContext),
-                DeviceComputeProfileStore.loadBenchmarkedThreads(appContext)
-        );
-        byte[] asrBytes = modelManager.readVerifiedBytes(
-                activeModel.fileName(),
-                TinyAsrModelManager.MAX_ASR_BYTES
-        );
-        TinyAsrModelRegistry.validateAsrBytes(activeModel, asrBytes);
-        byte[] vadBytes = modelManager.readVerifiedBytes(
-                TinyAsrModelManager.VAD_FILE_NAME,
-                TinyAsrModelManager.MAX_VAD_BYTES
-        );
+        DeviceComputeProfile profile = currentComputeProfile();
 
-        StandaloneSileroVad newVad = new StandaloneSileroVad(new TinyAsrVadBridge());
-        TinyAsrEngine newAsr = new TinyAsrEngine(new TinyAsrEngineBridge());
-        try {
-            newVad.loadOrFail(vadBytes, null);
-            newAsr.loadVerifiedModels(
-                    asrBytes,
-                    activeModel.expectedSizeBytes(),
-                    activeModel.hasPinnedSha256() ? activeModel.expectedSha256() : null,
-                    vadBytes,
-                    null,
-                    alwaysOn ? profile.alwaysOnThreads() : profile.pttThreads()
-            );
-            try {
-                lastEngineVersion = newAsr.engineVersion();
-            } catch (LinkageError | RuntimeException ignored) {
-                lastEngineVersion = -1;
+        // Adopt the shared warm models. The heavy disk read + hash verify + native
+        // load runs once on the TinyAsrModelLoad thread (see preloadModelsAsync);
+        // the always-on start awaits readiness on its service thread, while the
+        // PTT path proceeds immediately and buffers mic frames until READY.
+        TinyAsrEngine newAsr;
+        StandaloneSileroVad newVad;
+        synchronized (this) {
+            ensureSharedShellsLocked();
+            newAsr = sharedAsrEngine;
+            newVad = sharedVad;
+        }
+        if (modelsState == MODEL_STATE_READY) {
+            newAsr.setThreads(alwaysOn ? profile.alwaysOnThreads() : profile.pttThreads());
+        } else {
+            preloadModelsAsync();
+            if (alwaysOn && awaitSharedModelsReady()) {
+                newAsr.setThreads(profile.alwaysOnThreads());
             }
-        } catch (LinkageError error) {
-            lastErrorCode = "native_library_incompatible";
-            lastErrorMessage = describeThrowable(error);
-            try {
-                newVad.close();
-            } catch (LinkageError | RuntimeException ignored) {
-            }
-            try {
-                newAsr.closeModels();
-            } catch (LinkageError | RuntimeException ignored) {
-            }
-            StatusCallback cb = statusCallback;
-            if (cb != null) {
-                cb.onStatusChanged("error");
-            }
-            throw new TinyAsrUnavailableException(
-                    "native_library_incompatible",
-                    lastErrorMessage,
-                    error
-            );
-        } catch (RuntimeException error) {
-            newVad.close();
-            newAsr.closeModels();
-            lastErrorCode = error instanceof TinyAsrUnavailableException
-                    ? ((TinyAsrUnavailableException) error).errorCode()
-                    : (error instanceof VadUnavailableException
-                            ? ((VadUnavailableException) error).errorCode()
-                            : "simulation_load_failed");
-            lastErrorMessage = describeThrowable(error);
-            StatusCallback cb = statusCallback;
-            if (cb != null) {
-                cb.onStatusChanged("error");
-            }
-            throw error;
+        }
+        if (alwaysOn && modelsState != MODEL_STATE_READY) {
+            String code = modelsErrorCode.isEmpty() ? "tinyasr_models_not_loaded" : modelsErrorCode;
+            lastErrorCode = code;
+            throw new TinyAsrUnavailableException(code, "TinyASR models are not loaded");
         }
 
         AudioManager manager = (AudioManager) appContext.getSystemService(Context.AUDIO_SERVICE);
         stopRequested.set(false);
         AudioRecordOwner opened = AudioRecordOwner.open(appContext, manager, 16000 * 2, stopRequested);
         if (opened == null) {
-            newVad.close();
-            newAsr.closeModels();
             lastErrorCode = "audio_record_open_failed";
             throw new IllegalStateException("AudioRecordOwner failed to open microphone");
         }
@@ -947,8 +1137,6 @@ public final class TinyAsrSimulationController {
                     newDetector.release();
                 }
                 opened.close();
-                newVad.close();
-                newAsr.closeModels();
             } catch (LinkageError | RuntimeException ignored) {
             }
             StatusCallback cb = statusCallback;
@@ -965,8 +1153,6 @@ public final class TinyAsrSimulationController {
                 newDetector.release();
             }
             opened.close();
-            newVad.close();
-            newAsr.closeModels();
             lastErrorCode = "simulation_start_failed";
             lastErrorMessage = describeThrowable(error);
             throw error;
@@ -981,6 +1167,45 @@ public final class TinyAsrSimulationController {
         this.pendingPinBigCores = profile.pinToBigCores();
         this.pinnedBigCoresCount = 0;
         this.framesProcessed = 0L;
+    }
+
+    private boolean startBufferedPttSession(PttSessionController ptt, AudioFrame latestFrame) {
+        AudioFrame tail = new AudioFrame(FRAME_SAMPLES);
+        tail.copyFrom(latestFrame);
+        java.util.ArrayList<AudioFrame> replay;
+        long pressTimestampNs;
+        synchronized (this) {
+            if (pttBuffer.size() >= PTT_BUFFER_MAX_FRAMES) {
+                pttBuffer.pollFirst();
+            }
+            pttBuffer.addLast(tail);
+            replay = new java.util.ArrayList<>(pttBuffer);
+            pttBuffer.clear();
+            pttBuffering = false;
+            pressTimestampNs = pttBufferStartNs;
+            pttBufferStartNs = -1L;
+        }
+        if (!running.get()) {
+            return false;
+        }
+        try {
+            ptt.start(pressTimestampNs >= 0L ? pressTimestampNs : latestFrame.timestampNs);
+        } catch (RuntimeException error) {
+            lastErrorCode = pttErrorCode(error);
+            lastErrorMessage = describeThrowable(error);
+            return false;
+        }
+        if (!running.get()) {
+            ptt.cancel();
+            return false;
+        }
+        for (int i = 0; i < replay.size(); i++) {
+            ptt.processFrame(replay.get(i));
+            if (!ptt.isRecording()) {
+                break;
+            }
+        }
+        return true;
     }
 
     private void startWorker() {
@@ -1013,7 +1238,8 @@ public final class TinyAsrSimulationController {
                 AlwaysOnOrchestrator orch = this.orchestrator;
                 PttSessionController ptt = this.pttController;
                 boolean pttRecording = ptt != null && ptt.isRecording();
-                if (!pttRecording && (pttOnlyMode || orch == null)) {
+                boolean buffering = pttBuffering && ptt != null && !pttRecording;
+                if (!pttRecording && !buffering && (pttOnlyMode || orch == null)) {
                     break;
                 }
                 if (owner.outputSampleRateHz() != 16000) {
@@ -1025,6 +1251,41 @@ public final class TinyAsrSimulationController {
                     continue;
                 }
                 framesProcessed++;
+                if (buffering) {
+                    if (modelsState == MODEL_STATE_READY) {
+                        if (startBufferedPttSession(ptt, reusable)) {
+                            notifyStatus("partial");
+                            if (!ptt.isRecording()) {
+                                notifyStatus("ptt_final");
+                                if (onPttEndedInLoop()) {
+                                    break;
+                                }
+                            }
+                            continue;
+                        }
+                        notifyStatus("error");
+                        break;
+                    }
+                    if (modelsState == MODEL_STATE_FAILED) {
+                        lastErrorCode = modelsErrorCode.isEmpty() ? "tinyasr_models_not_loaded" : modelsErrorCode;
+                        lastErrorMessage = lastErrorCode;
+                        synchronized (this) {
+                            pttBuffer.clear();
+                            pttBuffering = false;
+                            pttBufferStartNs = -1L;
+                        }
+                        break;
+                    }
+                    AudioFrame bufferedFrame = new AudioFrame(FRAME_SAMPLES);
+                    bufferedFrame.copyFrom(reusable);
+                    synchronized (this) {
+                        if (pttBuffer.size() >= PTT_BUFFER_MAX_FRAMES) {
+                            pttBuffer.pollFirst();
+                        }
+                        pttBuffer.addLast(bufferedFrame);
+                    }
+                    continue;
+                }
                 if (pttRecording) {
                     ptt.processFrame(reusable);
                     if (!ptt.isRecording()) {
@@ -1122,14 +1383,12 @@ public final class TinyAsrSimulationController {
         }
         pttOnlyMode = false;
         resumeAlwaysOnAfterPtt = false;
-        if (asrEngine != null) {
-            asrEngine.closeModels();
-            asrEngine = null;
-        }
-        if (standaloneVad != null) {
-            standaloneVad.close();
-            standaloneVad = null;
-        }
+        // Shared engines stay warm for the next press; only detach this pipeline.
+        asrEngine = null;
+        standaloneVad = null;
+        pttBuffer.clear();
+        pttBuffering = false;
+        pttBufferStartNs = -1L;
     }
 
     public void stopPtt() {
@@ -1226,6 +1485,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         statusCallback = this::onControllerStatus;
         controller.setStatusCallback(statusCallback);
         controller.setWakeDetectedCallback(wakeDetectedCallback);
+        controller.preloadModelsAsync();
     }
 
     @Override
@@ -1460,6 +1720,12 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void preloadModels(PluginCall call) {
+        controller.preloadModelsAsync();
+        call.resolve(buildStatusObject());
+    }
+
+    @PluginMethod
     public void startPtt(PluginCall call) {
         ioExecutor.execute(() -> {
             try {
@@ -1631,6 +1897,8 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("lastErrorCode", controller.lastErrorCode());
         obj.put("lastErrorMessage", controller.lastErrorMessage());
         obj.put("engineVersion", controller.loadedEngineVersion());
+        obj.put("modelsReady", controller.isModelsReady());
+        obj.put("modelsLoading", controller.isModelsLoading());
         obj.put("biasPhraseCount", controller.activeBiasPhraseCount());
         obj.put("state", orch == null ? VoicePipelineState.STOPPED.name() : orch.state().name());
         obj.put("lastPartialTranscript", orch == null ? "" : orch.lastPartialTranscript());

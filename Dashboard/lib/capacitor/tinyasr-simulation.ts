@@ -105,6 +105,8 @@ export interface TinyAsrSimulationStatus {
   activeModelId?: string;
   models?: RegisteredAsrModelInfo[];
   earlyWakeCount?: number;
+  modelsReady?: boolean;
+  modelsLoading?: boolean;
   fastNoiseCancelCount?: number;
   wakeEventCount?: number;
 }
@@ -135,6 +137,7 @@ interface TinyAsrSimulationPluginInterface {
   importVadModel(options?: { expectedSha256?: string }): Promise<TinyAsrSimulationStatus>;
   startSimulation(): Promise<TinyAsrSimulationStatus>;
   stopSimulation(): Promise<TinyAsrSimulationStatus>;
+  preloadModels(): Promise<TinyAsrSimulationStatus>;
   startPtt(): Promise<TinyAsrSimulationStatus>;
   stopPtt(): Promise<TinyAsrSimulationStatus>;
   cancelPtt(): Promise<TinyAsrSimulationStatus>;
@@ -231,6 +234,20 @@ export async function stopTinyAsrSimulation(): Promise<TinyAsrSimulationStatus |
   }
 
   return plugin.stopSimulation();
+}
+
+/**
+ * Kicks off the background model warm-up (disk read, hash verify, native load) so a
+ * later PTT press never waits on it. Fire-and-forget: safe to call on every mount.
+ */
+export async function preloadTinyAsrModels(): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.preloadModels();
 }
 
 export async function startTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> {
