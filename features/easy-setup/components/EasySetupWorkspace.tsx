@@ -590,7 +590,10 @@ export default function EasySetupWorkspace({
 
   const handleAddQuickMacro = useCallback(() => {
     const id = `macro_${Date.now()}`;
-    const nextNumber = macros.length + 1;
+    const usedNumbers = macros
+      .map((m) => Number(/^دکمه سفارشی (\d+)$/.exec(m.title.trim())?.[1] ?? 0))
+      .filter((n) => Number.isSafeInteger(n) && n > 0);
+    const nextNumber = Math.max(0, ...usedNumbers) + 1;
 
     setMacros((prev) => [
       ...prev,
@@ -609,7 +612,7 @@ export default function EasySetupWorkspace({
     }
 
     showToast("دکمه سفارشی ساخته شد.", "success");
-  }, [activeTab, macros.length, setActiveEasySetupTab, setMacros, showToast]);
+  }, [activeTab, macros, setActiveEasySetupTab, setMacros, showToast]);
 
   const handleOpenBoardRules = useCallback(
     (segmentId: string) => {
@@ -638,13 +641,15 @@ export default function EasySetupWorkspace({
   const showUnifiedCanvas = isGraphLens(activeTab);
 
   const primaryQuickActionId =
-    lens === "system"
-      ? canEditHardware
-        ? "add-aux"
-        : "add-macro"
-      : canEditHardware
-        ? "add-segment"
-        : "add-macro";
+    lens === "macros"
+      ? "add-macro"
+      : lens === "system"
+        ? canEditHardware
+          ? "add-aux"
+          : "add-macro"
+        : canEditHardware
+          ? "add-segment"
+          : "add-macro";
 
   const quickActions = [
     ...(canEditHardware
