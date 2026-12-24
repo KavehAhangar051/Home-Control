@@ -80,6 +80,8 @@ const TIMER_PRESETS = [1, 3, 5, 10, 30] as const;
 interface ConditionBlockInspectorProps {
   isOpen?: boolean;
   embedded?: boolean;
+  /** Narrow panels get a bottom sheet instead of a side drawer. */
+  sheetMode?: boolean;
   onClose?: () => void;
   segment: Segment;
   rule: SegmentRule;
@@ -116,6 +118,7 @@ function BackToInputHeader({ title, onBack }: { title: string; onBack: () => voi
 export function ConditionBlockInspector({
   isOpen = true,
   embedded = true,
+  sheetMode = false,
   onClose,
   segment,
   rule,
@@ -1163,7 +1166,7 @@ export function ConditionBlockInspector({
               <button
                 type="button"
                 onClick={() => onAddFlowNode({ kind: "analog_range" })}
-                className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-lg border border-success/50 bg-success/10 px-2 text-[11px] font-bold text-success hover:bg-success hover:text-white"
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-success/50 bg-success/10 px-2 text-xs font-bold md:text-[11px] text-success hover:bg-success hover:text-white"
               >
                 <Plus className="size-3" aria-hidden="true" />
                 <span>بازه آستانه</span>
@@ -1172,7 +1175,7 @@ export function ConditionBlockInspector({
               <button
                 type="button"
                 onClick={() => onAddFlowNode({ kind: "digital_state", reqHold: 0 })}
-                className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-lg border border-success/50 bg-success/10 px-2 text-[11px] font-bold text-success hover:bg-success hover:text-white"
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-success/50 bg-success/10 px-2 text-xs font-bold md:text-[11px] text-success hover:bg-success hover:text-white"
               >
                 <Plus className="size-3" aria-hidden="true" />
                 <span>حالت محرک</span>
@@ -1182,7 +1185,7 @@ export function ConditionBlockInspector({
             <button
               type="button"
               onClick={() => onAddFlowNode({ kind: "timer", actionType: 1, delay: 3 })}
-              className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-lg border border-warning/50 bg-warning/10 px-2 text-[11px] font-bold text-warning hover:bg-warning hover:text-black"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-warning/50 bg-warning/10 px-2 text-xs font-bold md:text-[11px] text-warning hover:bg-warning hover:text-black"
             >
               <ClockIcon className="size-3" aria-hidden="true" />
               <span>تایمر</span>
@@ -1191,7 +1194,7 @@ export function ConditionBlockInspector({
             <button
               type="button"
               onClick={() => onAddFlowNode({ kind: "guard", conditionLogic: "and" })}
-              className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border-color bg-bg-primary px-2 text-[11px] font-semibold text-text-primary hover:border-accent3"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-border-color bg-bg-primary px-2 text-xs font-semibold md:text-[11px] text-text-primary hover:border-accent3"
             >
               <ShieldCheck className="size-3" aria-hidden="true" />
               <span>شرط کمکی</span>
@@ -1206,16 +1209,16 @@ export function ConditionBlockInspector({
                   targetPin: outputSegments[0]?.pin ?? "",
                 })
               }
-              className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-lg border border-accent3/50 bg-accent3/10 px-2 text-[11px] font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg md:min-h-9 border border-accent3/50 bg-accent3/10 px-2 text-xs font-bold md:text-[11px] text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
             >
               <Plus className="size-3" aria-hidden="true" />
               <span>سگمنت خروجی</span>
             </button>
           </div>
 
-          <p className="text-[11px] leading-relaxed text-text-muted">
-            هر گره را روی بوم بکشید و پورت خروجی را به گره بعدی سیم‌کشی کنید. برای لغو تغییرات اشتباه
-            از Ctrl+Z استفاده کنید.
+          <p className="text-[11px] leading-relaxed text-pretty text-text-muted">
+            گره‌ها را روی بوم بکشید و پورت خروجی هر گره را به ورودی گره بعد وصل کنید. تغییر اشتباه را
+            با Ctrl+Z برگردانید.
           </p>
         </div>
       </div>
@@ -1241,11 +1244,11 @@ export function ConditionBlockInspector({
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
             <SlidersHorizontal className="size-4 shrink-0 text-accent3" aria-hidden="true" />
-            <h3 className="heading-group truncate text-text-primary">
+            <h3 className="heading-group min-w-0 truncate text-text-primary">
               {showRuleFields ? "تنظیمات کامل قاعده" : "تنظیمات گره"}
             </h3>
             {isDirty && (
-              <span className="shrink-0 text-[10px] font-bold text-warning">· ذخیره‌نشده</span>
+              <span className="shrink-0 text-[11px] font-bold text-warning">· ذخیره‌نشده</span>
             )}
           </div>
           {onClose && (
@@ -1253,7 +1256,7 @@ export function ConditionBlockInspector({
               type="button"
               onClick={onClose}
               aria-label="بستن پنل تنظیمات گره"
-              className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-secondary hover:text-text-primary"
+              className="touch-target inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-secondary hover:text-text-primary md:min-h-0 md:min-w-0 md:size-8"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -1272,7 +1275,7 @@ export function ConditionBlockInspector({
 
         {/* 4-Stage Pipeline Indicator */}
         {!showRuleFields && (
-          <div className="grid grid-cols-4 gap-1 rounded-lg border border-border-color bg-bg-main p-0.5 text-[10px] font-semibold">
+          <div className="grid grid-cols-4 gap-1 rounded-lg border border-border-color bg-bg-main p-0.5 text-[11px] font-semibold">
             {stageLabels.map((label, idx) => {
               const isCurrent = activeStageIndex === idx;
               const isPast = idx < activeStageIndex;
@@ -1319,7 +1322,7 @@ export function ConditionBlockInspector({
 
       <div
         className={`flex shrink-0 flex-wrap items-center gap-2 border-t border-border-color bg-bg-main/70 p-2.5 ${
-          embedded
+          embedded || sheetMode
             ? "pb-[max(0.625rem,env(safe-area-inset-bottom,0px))]"
             : "pb-[max(5rem,calc(env(safe-area-inset-bottom,0px)+4.5rem))] md:pb-2.5"
         }`}
@@ -1359,7 +1362,7 @@ export function ConditionBlockInspector({
         aria-label="بازرس تنظیمات گره"
         onPointerDown={(e) => e.stopPropagation()}
         onContextMenu={(e) => e.stopPropagation()}
-        className="flex h-full min-h-0 w-[336px] shrink-0 flex-col border-s border-border-color bg-card-bg-solid"
+        className="flex h-full min-h-0 w-[clamp(17rem,26vw,21rem)] shrink-0 flex-col border-s border-border-color bg-card-bg-solid"
       >
         {inspectorInner}
       </aside>
@@ -1373,10 +1376,15 @@ export function ConditionBlockInspector({
           key="conditions-inspector-drawer"
           dir="rtl"
           aria-label="بازرس تنظیمات گره"
-          initial={shouldAnimateMotion ? { opacity: 0, x: "100%" } : false}
+          initial={
+            shouldAnimateMotion
+              ? { opacity: 0, ...(sheetMode ? { y: "100%" } : { x: "100%" }) }
+              : false
+          }
           animate={{
             opacity: 1,
             x: 0,
+            y: 0,
             transition: {
               duration: shouldAnimateMotion ? DURATION.standard : 0,
               ease: EASE_DRAWER,
@@ -1386,7 +1394,7 @@ export function ConditionBlockInspector({
             shouldAnimateMotion
               ? {
                   opacity: 0,
-                  x: "100%",
+                  ...(sheetMode ? { y: "100%" } : { x: "100%" }),
                   transition: {
                     duration: EXIT_DURATION.standard,
                     ease: EASE_OUT,
@@ -1396,8 +1404,18 @@ export function ConditionBlockInspector({
           }
           onPointerDown={(e) => e.stopPropagation()}
           onContextMenu={(e) => e.stopPropagation()}
-          className="absolute inset-y-0 right-0 z-30 flex w-[340px] max-w-[92vw] flex-col border-l border-border-color bg-card-bg-solid shadow-xl"
+          className={
+            sheetMode
+              ? "absolute inset-x-0 bottom-0 z-30 flex max-h-[min(86dvh,44rem)] w-full flex-col rounded-t-2xl border-t border-border-color bg-card-bg-solid pb-[env(safe-area-inset-bottom,0px)] shadow-2xl"
+              : "absolute inset-y-0 right-0 z-30 flex max-h-[100dvh] w-[min(20rem,92vw)] flex-col border-l border-border-color bg-card-bg-solid shadow-xl"
+          }
         >
+          {sheetMode && (
+            <div
+              aria-hidden="true"
+              className="mx-auto mt-1.5 h-1 w-10 shrink-0 rounded-full bg-border-color"
+            />
+          )}
           <PresenceGate>
             {({ gate }) => (
               <div inert={gate.inert} style={gate.style} className="flex min-h-0 flex-1 flex-col">

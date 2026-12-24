@@ -215,7 +215,7 @@ export function BoardWorkflowCanvas({
   const isAnalog = isAnalogInputSegment(segment);
   const isSensor = !isAnalog && isDigitalSensorInput(segment.type, segment.digitalInputSource);
   const getNodeSegment = useCallback(
-    (node: FlowNode) => (node.segmentId ? nodeSegments?.[node.segmentId] ?? segment : segment),
+    (node: FlowNode) => (node.segmentId ? (nodeSegments?.[node.segmentId] ?? segment) : segment),
     [nodeSegments, segment],
   );
 
@@ -241,7 +241,14 @@ export function BoardWorkflowCanvas({
     const completeNodeIds = new Set<string>();
     const unwiredNodeIds = new Set<string>();
     const danglingNodeIds = new Set<string>();
-    const edgeBranchById = new Map<string, { side?: "high" | "low"; analogEdge?: "enter" | "exit" | "proportional"; rangeNodeId?: string }>();
+    const edgeBranchById = new Map<
+      string,
+      {
+        side?: "high" | "low";
+        analogEdge?: "enter" | "exit" | "proportional";
+        rangeNodeId?: string;
+      }
+    >();
 
     for (const owner of Object.values(nodeSegments)) {
       const prefix = `${owner.id}::`;
@@ -264,7 +271,13 @@ export function BoardWorkflowCanvas({
       for (const [id, branch] of local.edgeBranchById) edgeBranchById.set(`${prefix}${id}`, branch);
     }
 
-    return { reachableFromInputIds, completeNodeIds, unwiredNodeIds, danglingNodeIds, edgeBranchById };
+    return {
+      reachableFromInputIds,
+      completeNodeIds,
+      unwiredNodeIds,
+      danglingNodeIds,
+      edgeBranchById,
+    };
   }, [flowGraph, multiSegmentMode, nodeSegments, segment]);
 
   const simResult = useMemo(
@@ -325,10 +338,7 @@ export function BoardWorkflowCanvas({
       const liveDisp = toDisp(liveRaw);
       const span = Math.max(0.0001, displayRange.max - displayRange.min);
       const activeValue = simulation.enabled ? simulation.analogDisplayValue : liveDisp;
-      const markerPct = Math.max(
-        0,
-        Math.min(100, ((activeValue - displayRange.min) / span) * 100),
-      );
+      const markerPct = Math.max(0, Math.min(100, ((activeValue - displayRange.min) / span) * 100));
       return { resolution, displayRange, toDisp, liveDisp, activeValue, markerPct };
     },
     [pinsAnalogValue, pinsPwmResolution, simulation.analogDisplayValue, simulation.enabled],
@@ -341,7 +351,15 @@ export function BoardWorkflowCanvas({
       }
       const availW = Math.max(260, rect.width - 28);
       const availH = Math.max(240, rect.height - 28);
-      const minZoom = multiSegmentMode ? 0.16 : 0.38;
+      // Phones keep a readable node size and rely on panning instead of shrinking text away.
+      const isNarrowCanvas = rect.width < 480;
+      const minZoom = multiSegmentMode
+        ? isNarrowCanvas
+          ? 0.3
+          : 0.16
+        : isNarrowCanvas
+          ? 0.55
+          : 0.38;
       const fitZoom = Math.max(
         minZoom,
         Math.min(
@@ -350,8 +368,9 @@ export function BoardWorkflowCanvas({
         ),
       );
       const zoom = Number(fitZoom.toFixed(2));
-      const x = Math.max(16, Math.round((rect.width - bounds.width * zoom) / 2));
-      const y = Math.max(16, Math.round((rect.height - bounds.height * zoom) / 2));
+      const inset = rect.width < 480 ? 10 : 16;
+      const x = Math.max(inset, Math.round((rect.width - bounds.width * zoom) / 2));
+      const y = Math.max(inset, Math.round((rect.height - bounds.height * zoom) / 2));
       return { x, y, zoom };
     },
     [bounds.height, bounds.width, flowGraph.nodes.length, multiSegmentMode],
@@ -373,7 +392,13 @@ export function BoardWorkflowCanvas({
       syncViewportToDom(fitted);
       setViewport(fitted);
     }
-  }, [computeFittedViewport, flowGraph.nodes.length, multiSegmentMode, segment.id, syncViewportToDom]);
+  }, [
+    computeFittedViewport,
+    flowGraph.nodes.length,
+    multiSegmentMode,
+    segment.id,
+    syncViewportToDom,
+  ]);
 
   // Auto-fit when a newly added node extends outside the visible canvas bounds
   useEffect(() => {
@@ -804,92 +829,100 @@ export function BoardWorkflowCanvas({
   return (
     <div
       dir="rtl"
-      className="relative flex size-full min-h-0 flex-1 flex-col overflow-clip bg-bg-main"
+      className="@container/canvas relative flex size-full min-h-0 flex-1 flex-col overflow-clip bg-bg-main"
     >
-      {/* Sleek Step-by-Step Canvas Quick Add Strip */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border-color bg-card-bg/85 px-3 py-1.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            dir="ltr"
-            className="rounded-md border border-border-color bg-bg-main px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent3"
-          >
-            {isAnalog ? "AI" : "DI"} · GPIO {segment.pin}
-          </span>
-          <span className="truncate text-xs font-bold text-text-primary">{segment.title}</span>
-          {!isAnalog && (
+      {/* Quick-add strip: one row on wide panels, horizontally scrollable on phones */}
+      <div className="shrink-0 border-b border-border-color bg-card-bg/85 px-2 py-1.5 @min-[460px]/canvas:px-3">
+        <div className="flex flex-col gap-1.5 @min-[680px]/canvas:flex-row @min-[680px]/canvas:items-center @min-[680px]/canvas:justify-between @min-[680px]/canvas:gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 @min-[460px]/canvas:gap-2">
             <span
-              className={`text-[11px] font-semibold ${
-                liveDigitalState ? "text-success" : "text-text-muted"
-              }`}
+              dir="ltr"
+              className="shrink-0 rounded-md border border-border-color bg-bg-main px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-accent3"
             >
-              · {liveDigitalState ? "فعال" : "عادی"}
+              {isAnalog ? "AI" : "DI"} · GPIO {segment.pin}
             </span>
-          )}
-        </div>
+            <span className="min-w-0 truncate text-xs font-bold text-text-primary">
+              <bdi>{segment.title}</bdi>
+            </span>
+            {!isAnalog && (
+              <span
+                className={`shrink-0 text-[11px] font-semibold ${
+                  liveDigitalState ? "text-success" : "text-text-muted"
+                }`}
+              >
+                · {liveDigitalState ? "فعال" : "عادی"}
+              </span>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-1">
-          {isAnalog ? (
+          <div
+            data-canvas-chrome="true"
+            onPointerDown={STOP_POINTER_DOWN}
+            className="custom-scrollbar -mx-1 flex min-w-0 items-center gap-1 overflow-x-auto px-1 pb-0.5 @min-[680px]/canvas:mx-0 @min-[680px]/canvas:overflow-visible @min-[680px]/canvas:px-0 @min-[680px]/canvas:pb-0"
+          >
+            {isAnalog ? (
+              <button
+                type="button"
+                onClick={() => onDropPaletteNode({ kind: "analog_range" })}
+                className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-success/45 bg-success/10 px-2.5 text-xs font-bold text-success transition-colors hover:bg-success hover:text-white @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-[11px]"
+              >
+                <Plus className="size-3.5 shrink-0 @min-[680px]/canvas:size-3" aria-hidden="true" />
+                <span>بازه آستانه</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onDropPaletteNode({ kind: "digital_state", reqHold: 0 })}
+                className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-success/45 bg-success/10 px-2.5 text-xs font-bold text-success transition-colors hover:bg-success hover:text-white @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-[11px]"
+              >
+                <Plus className="size-3.5 shrink-0 @min-[680px]/canvas:size-3" aria-hidden="true" />
+                <span>حالت محرک</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => onDropPaletteNode({ kind: "analog_range" })}
-              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-success/45 bg-success/10 px-2 text-[11px] font-bold text-success transition-colors hover:bg-success hover:text-white"
+              onClick={() => onDropPaletteNode({ kind: "timer", actionType: 1, delay: 3 })}
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-warning/45 bg-warning/10 px-2.5 text-xs font-bold text-warning transition-colors hover:bg-warning hover:text-black @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-[11px]"
             >
-              <Plus className="size-3" aria-hidden="true" />
-              <span>بازه آستانه</span>
+              <Plus className="size-3.5 shrink-0 @min-[680px]/canvas:size-3" aria-hidden="true" />
+              <span>تایمر</span>
             </button>
-          ) : (
+
             <button
               type="button"
-              onClick={() => onDropPaletteNode({ kind: "digital_state", reqHold: 0 })}
-              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-success/45 bg-success/10 px-2 text-[11px] font-bold text-success transition-colors hover:bg-success hover:text-white"
+              onClick={() => onDropPaletteNode({ kind: "guard", conditionLogic: "and" })}
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-border-color bg-bg-main px-2.5 text-xs font-semibold text-text-primary transition-colors hover:border-accent3 hover:text-accent3 @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-[11px]"
             >
-              <Plus className="size-3" aria-hidden="true" />
-              <span>حالت محرک</span>
+              <Plus className="size-3.5 shrink-0 @min-[680px]/canvas:size-3" aria-hidden="true" />
+              <span>شرط کمکی</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => onDropPaletteNode({ kind: "timer", actionType: 1, delay: 3 })}
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-warning/45 bg-warning/10 px-2 text-[11px] font-bold text-warning transition-colors hover:bg-warning hover:text-black"
-          >
-            <Plus className="size-3" aria-hidden="true" />
-            <span>تایمر</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onDropPaletteNode({ kind: "guard", conditionLogic: "and" })}
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3 hover:text-accent3"
-          >
-            <Plus className="size-3" aria-hidden="true" />
-            <span>شرط کمکی</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              onDropPaletteNode({
-                kind: "output",
-                actionKind: allOutputSegments.length > 0 ? "segment" : "http",
-                targetPin: allOutputSegments[0]?.pin ?? "",
-              })
-            }
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent3/50 bg-accent3/10 px-2 text-[11px] font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground"
-          >
-            <Plus className="size-3" aria-hidden="true" />
-            <span>سگمنت خروجی</span>
-          </button>
+            <button
+              type="button"
+              onClick={() =>
+                onDropPaletteNode({
+                  kind: "output",
+                  actionKind: allOutputSegments.length > 0 ? "segment" : "http",
+                  targetPin: allOutputSegments[0]?.pin ?? "",
+                })
+              }
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-accent3/50 bg-accent3/10 px-2.5 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-[11px]"
+            >
+              <Plus className="size-3.5 shrink-0 @min-[680px]/canvas:size-3" aria-hidden="true" />
+              <span>سگمنت خروجی</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Analog Spectrum Bar */}
       {isAnalog && analogMeta && (
-        <div className="shrink-0 border-b border-border-color/70 bg-card-bg/60 px-3 py-1.5">
-          <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[10px]">
-            <span className="font-semibold text-text-secondary">
-              طیف بازه‌های مقایسه ({analogMeta.displayRange.min} تا {analogMeta.displayRange.max}{" "}
-              {analogMeta.displayRange.unit})
+        <div className="shrink-0 border-b border-border-color/70 bg-card-bg/60 px-2 py-1.5 @min-[460px]/canvas:px-3">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] leading-5">
+            <span className="text-pretty font-semibold text-text-secondary">
+              بازهٔ مقایسه: {analogMeta.displayRange.min} تا {analogMeta.displayRange.max}{" "}
+              {analogMeta.displayRange.unit}
             </span>
             <span dir="ltr" className="font-mono font-bold tabular-nums text-text-primary">
               {simulation.enabled ? "شبیه‌سازی: " : "زنده: "}
@@ -970,18 +1003,18 @@ export function BoardWorkflowCanvas({
       {simulation.enabled && (
         <section
           aria-label="کنترل شبیه‌ساز آفلاین مدار"
-          className="shrink-0 space-y-1.5 border-b border-success/35 bg-success/5 px-3 py-2"
+          className="shrink-0 space-y-1.5 border-b border-success/35 bg-success/5 px-2 py-2 @min-[460px]/canvas:px-3"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-success">
-              <Activity className="size-3.5" aria-hidden="true" />
-              <span>تست آفلاین مدار (بدون ارسال دستور به سخت‌افزار)</span>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-success">
+              <Activity className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="text-pretty">شبیه‌ساز آفلاین · بدون فرمان به سخت‌افزار</span>
             </div>
 
             <button
               type="button"
               onClick={() => onSimulationChange({ guardsPass: !simulation.guardsPass })}
-              className={`cursor-pointer rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+              className={`min-h-9 shrink-0 cursor-pointer rounded-md border px-2 text-[11px] font-semibold @min-[680px]/canvas:min-h-0 @min-[680px]/canvas:py-0.5 ${
                 simulation.guardsPass
                   ? "border-success/50 bg-success/15 text-success"
                   : "border-destructive/50 bg-destructive/10 text-destructive"
@@ -1007,7 +1040,7 @@ export function BoardWorkflowCanvas({
                 onChange={(e) =>
                   onSimulationChange({ analogDisplayValue: Number.parseFloat(e.target.value) })
                 }
-                className="h-2 flex-1 cursor-pointer accent-success"
+                className="h-11 min-w-0 flex-1 cursor-pointer accent-success @min-[680px]/canvas:h-6"
               />
               <span dir="ltr" className="min-w-16 font-mono text-xs font-bold tabular-nums">
                 {analogMeta.displayRange.precision > 0
@@ -1022,7 +1055,7 @@ export function BoardWorkflowCanvas({
                 <button
                   type="button"
                   onClick={() => onSimulationChange({ digitalEdge: "high" })}
-                  className={`cursor-pointer rounded-md px-2.5 py-0.5 text-[11px] font-bold ${
+                  className={`min-h-9 cursor-pointer rounded-md px-2.5 text-[11px] font-bold @min-[680px]/canvas:min-h-0 @min-[680px]/canvas:py-0.5 ${
                     simulation.digitalEdge === "high"
                       ? "bg-success text-white"
                       : "text-text-secondary"
@@ -1033,7 +1066,7 @@ export function BoardWorkflowCanvas({
                 <button
                   type="button"
                   onClick={() => onSimulationChange({ digitalEdge: "low" })}
-                  className={`cursor-pointer rounded-md px-2.5 py-0.5 text-[11px] font-bold ${
+                  className={`min-h-9 cursor-pointer rounded-md px-2.5 text-[11px] font-bold @min-[680px]/canvas:min-h-0 @min-[680px]/canvas:py-0.5 ${
                     simulation.digitalEdge === "low"
                       ? "bg-warning text-black"
                       : "text-text-secondary"
@@ -1050,7 +1083,7 @@ export function BoardWorkflowCanvas({
                       key={pat.hold}
                       type="button"
                       onClick={() => onSimulationChange({ holdPattern: pat.hold })}
-                      className={`cursor-pointer rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                      className={`min-h-9 cursor-pointer rounded-md border px-2 text-[11px] font-semibold @min-[680px]/canvas:min-h-0 @min-[680px]/canvas:py-0.5 ${
                         simulation.holdPattern === pat.hold
                           ? "border-accent3 bg-accent3 text-accent3-foreground"
                           : "border-border-color bg-card-bg-solid text-text-secondary"
@@ -1098,7 +1131,7 @@ export function BoardWorkflowCanvas({
         onDragOver={handleCanvasDragOver}
         onDragLeave={() => setIsCanvasDragOver(false)}
         onDrop={handleCanvasDrop}
-        className={`min-h-[380px] select-none transition-colors ${
+        className={`min-h-[320px] select-none transition-colors @min-[680px]/canvas:min-h-[380px] ${
           isPanning ? "cursor-grabbing" : "cursor-default"
         } ${isCanvasDragOver ? "ring-2 ring-inset ring-accent3/50" : ""}`}
       >
@@ -1384,10 +1417,16 @@ export function BoardWorkflowCanvas({
             const nodeSegment = getNodeSegment(node);
             const nodeIsAnalog = isAnalogInputSegment(nodeSegment);
             const nodeIsSensor =
-              !nodeIsAnalog && isDigitalSensorInput(nodeSegment.type, nodeSegment.digitalInputSource);
+              !nodeIsAnalog &&
+              isDigitalSensorInput(nodeSegment.type, nodeSegment.digitalInputSource);
             const nodeAnalogMeta = nodeIsAnalog ? getAnalogMetaForSegment(nodeSegment) : null;
             const ports = getFlowNodePorts(node, nodeIsAnalog);
-            const cardMeta = describeFlowNodeCard(node, nodeSegment, allSegments, pinsPwmResolution);
+            const cardMeta = describeFlowNodeCard(
+              node,
+              nodeSegment,
+              allSegments,
+              pinsPwmResolution,
+            );
             const isDisabledAnalogRange =
               node.kind === "analog_range" && !(node.data as FlowAnalogRangeData).enabled;
             const isMagneticTarget = wireDraft?.magneticTarget?.nodeId === node.id;
@@ -1639,79 +1678,84 @@ export function BoardWorkflowCanvas({
                     </div>
                   )}
 
-                  {node.kind === "analog_range" && (() => {
-                    const ar = node.data as FlowAnalogRangeData;
-                    const maxAdc = getAdcMaxValue(nodeAnalogMeta?.resolution ?? 12);
-                    const dispD1 = nodeAnalogMeta ? nodeAnalogMeta.toDisp(ar.minValue) : ar.minValue;
-                    const dispD2 = nodeAnalogMeta ? nodeAnalogMeta.toDisp(ar.maxValue) : ar.maxValue;
-                    const miniGeom = computeRangeTrackGeometry({
-                      domainMin: nodeAnalogMeta?.displayRange.min ?? 0,
-                      domainMax: nodeAnalogMeta?.displayRange.max ?? maxAdc,
-                      minValue: Math.min(dispD1, dispD2),
-                      maxValue: Math.max(dispD1, dispD2),
-                      hysteresis: ar.hysteresis,
-                    });
+                  {node.kind === "analog_range" &&
+                    (() => {
+                      const ar = node.data as FlowAnalogRangeData;
+                      const maxAdc = getAdcMaxValue(nodeAnalogMeta?.resolution ?? 12);
+                      const dispD1 = nodeAnalogMeta
+                        ? nodeAnalogMeta.toDisp(ar.minValue)
+                        : ar.minValue;
+                      const dispD2 = nodeAnalogMeta
+                        ? nodeAnalogMeta.toDisp(ar.maxValue)
+                        : ar.maxValue;
+                      const miniGeom = computeRangeTrackGeometry({
+                        domainMin: nodeAnalogMeta?.displayRange.min ?? 0,
+                        domainMax: nodeAnalogMeta?.displayRange.max ?? maxAdc,
+                        minValue: Math.min(dispD1, dispD2),
+                        maxValue: Math.max(dispD1, dispD2),
+                        hysteresis: ar.hysteresis,
+                      });
 
-                    return (
-                      <div className="space-y-1.5 pt-0.5">
-                        <div className="space-y-1 text-[10px] font-bold">
-                          <div className="flex items-center justify-end gap-1 text-success">
-                            <span>{ar.triggerOnBoot ? "ورود / درون بازه" : "ورود"}</span>
-                            <span className="size-1.5 rounded-full bg-success" />
+                      return (
+                        <div className="space-y-1.5 pt-0.5">
+                          <div className="space-y-1 text-[10px] font-bold">
+                            <div className="flex items-center justify-end gap-1 text-success">
+                              <span>{ar.triggerOnBoot ? "ورود / درون بازه" : "ورود"}</span>
+                              <span className="size-1.5 rounded-full bg-success" />
+                            </div>
+                            <div className="flex items-center justify-end gap-1 text-warning">
+                              <span>خروج</span>
+                              <span className="size-1.5 rounded-full bg-warning" />
+                            </div>
+                            <div className="flex items-center justify-end gap-1 text-accent3">
+                              <span>تناسب</span>
+                              <span className="size-1.5 rounded-full bg-accent3" />
+                            </div>
                           </div>
-                          <div className="flex items-center justify-end gap-1 text-warning">
-                            <span>خروج</span>
-                            <span className="size-1.5 rounded-full bg-warning" />
-                          </div>
-                          <div className="flex items-center justify-end gap-1 text-accent3">
-                            <span>تناسب</span>
-                            <span className="size-1.5 rounded-full bg-accent3" />
-                          </div>
-                        </div>
 
-                        <div
-                          dir="ltr"
-                          aria-hidden="true"
-                          className="relative h-2 w-full overflow-hidden rounded-full border border-border-color bg-bg-main"
-                        >
                           <div
-                            className={`absolute inset-y-0 rounded-full ${
-                              isSimActive ? "bg-success/85" : "bg-accent3/65"
-                            }`}
-                            style={{
-                              left: `${miniGeom.minPct}%`,
-                              width: `${Math.max(3, miniGeom.bandWidthPct)}%`,
-                            }}
-                          />
-                          {nodeAnalogMeta && (
-                            <span
-                              className="absolute inset-y-[-1px] w-0.5 bg-text-primary"
-                              style={{ left: `${nodeAnalogMeta.markerPct}%` }}
+                            dir="ltr"
+                            aria-hidden="true"
+                            className="relative h-2 w-full overflow-hidden rounded-full border border-border-color bg-bg-main"
+                          >
+                            <div
+                              className={`absolute inset-y-0 rounded-full ${
+                                isSimActive ? "bg-success/85" : "bg-accent3/65"
+                              }`}
+                              style={{
+                                left: `${miniGeom.minPct}%`,
+                                width: `${Math.max(3, miniGeom.bandWidthPct)}%`,
+                              }}
                             />
-                          )}
-                        </div>
+                            {nodeAnalogMeta && (
+                              <span
+                                className="absolute inset-y-[-1px] w-0.5 bg-text-primary"
+                                style={{ left: `${nodeAnalogMeta.markerPct}%` }}
+                              />
+                            )}
+                          </div>
 
-                        <button
-                          type="button"
-                          onPointerDown={STOP_POINTER_DOWN}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onUpdateNodeData(node.id, () => ({
-                              ...ar,
-                              triggerOnBoot: !ar.triggerOnBoot,
-                            }));
-                          }}
-                          className={`pointer-events-auto flex h-5 w-full cursor-pointer items-center justify-center rounded-md border text-[9px] font-bold transition-colors ${
-                            ar.triggerOnBoot
-                              ? "border-success/55 bg-success/15 text-success"
-                              : "border-border-color bg-bg-main text-text-muted hover:border-accent3 hover:text-text-primary"
-                          }`}
-                        >
-                          {ar.triggerOnBoot ? "شروع درون بازه: فعال" : "شروع درون بازه: خاموش"}
-                        </button>
-                      </div>
-                    );
-                  })()}
+                          <button
+                            type="button"
+                            onPointerDown={STOP_POINTER_DOWN}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onUpdateNodeData(node.id, () => ({
+                                ...ar,
+                                triggerOnBoot: !ar.triggerOnBoot,
+                              }));
+                            }}
+                            className={`pointer-events-auto flex h-5 w-full cursor-pointer items-center justify-center rounded-md border text-[9px] font-bold transition-colors ${
+                              ar.triggerOnBoot
+                                ? "border-success/55 bg-success/15 text-success"
+                                : "border-border-color bg-bg-main text-text-muted hover:border-accent3 hover:text-text-primary"
+                            }`}
+                          >
+                            {ar.triggerOnBoot ? "شروع درون بازه: فعال" : "شروع درون بازه: خاموش"}
+                          </button>
+                        </div>
+                      );
+                    })()}
 
                   {/* Inline Quick Controls for Digital State */}
                   {node.kind === "digital_state" && !nodeIsSensor && (

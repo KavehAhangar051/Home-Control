@@ -34,18 +34,18 @@ export function ConditionSegment({ segment, rule, updateLocalRule, updateAnalogR
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-lg border border-border-color/70 bg-card-bg-solid p-2.5 [content-visibility:auto] [contain-intrinsic-size:auto_220px] [contain:layout_style] sm:gap-4 sm:rounded-xl sm:border-border-color"
+      className="@container/rule flex flex-col gap-3 rounded-lg border border-border-color/70 bg-card-bg-solid p-2.5 [content-visibility:auto] [contain-intrinsic-size:auto_220px] [contain:layout_style] @min-[420px]/rule:gap-4 @min-[420px]/rule:rounded-xl @min-[420px]/rule:border-border-color"
     >
-      <header className="flex flex-col gap-2.5 border-b border-border-color/70 pb-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:pb-4">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-          <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent3-transparent text-accent3 sm:size-10 sm:rounded-xl">
-            <Settings2 aria-hidden="true" className="size-4 sm:size-5" />
+      <header className="flex flex-col gap-2.5 border-b border-border-color/70 pb-3.5 @min-[420px]/rule:flex-row @min-[420px]/rule:flex-wrap @min-[420px]/rule:items-center @min-[420px]/rule:justify-between @min-[420px]/rule:gap-3 @min-[420px]/rule:pb-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 @min-[420px]/rule:gap-3">
+          <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent3-transparent text-accent3 @min-[420px]/rule:size-10 @min-[420px]/rule:rounded-xl">
+            <Settings2 aria-hidden="true" className="size-4 @min-[420px]/rule:size-5" />
           </div>
           <div className="min-w-0 space-y-0.5">
             <h3 id={titleId} className="heading-item min-w-0 break-words">
               {segment.title}
             </h3>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-relaxed sm:gap-x-3 sm:text-xs">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-relaxed @min-[420px]/rule:gap-x-3">
               <span className="font-semibold text-accent3">
                 {isAnalogInput ? "ورودی آنالوگ" : "ورودی دیجیتال"}
               </span>
@@ -60,7 +60,7 @@ export function ConditionSegment({ segment, rule, updateLocalRule, updateAnalogR
         {isAnalogInput && (
           <span
             dir="ltr"
-            className="w-fit shrink-0 rounded-md border border-border-color bg-bg-primary px-2 py-1 font-mono text-xs font-medium tabular-nums text-text-secondary sm:rounded-lg sm:px-3 sm:py-2 sm:text-xs"
+            className="w-fit shrink-0 rounded-md border border-border-color bg-bg-primary px-2 py-1 font-mono text-xs font-medium tabular-nums text-text-secondary @min-[420px]/rule:rounded-lg @min-[420px]/rule:px-3 @min-[420px]/rule:py-2"
           >
             ADC {resolution}-bit · 0..{maxAdcValue}
           </span>
@@ -74,7 +74,7 @@ export function ConditionSegment({ segment, rule, updateLocalRule, updateAnalogR
           onUpdate={updateAnalogRanges}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 sm:gap-3">
+        <div className="grid grid-cols-1 gap-2.5 @min-[420px]/rule:gap-3">
           <ConditionActionsList
             type="high"
             inputPin={segment.pin}

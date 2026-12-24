@@ -123,9 +123,7 @@ export function ConditionInputRail({
   onAddFlowNode,
   totalCounts,
 }: ConditionInputRailProps) {
-  const [paletteTab, setPaletteTab] = useState<PaletteTabMode>(
-    activeSegment ? "blocks" : "inputs",
-  );
+  const [paletteTab, setPaletteTab] = useState<PaletteTabMode>(activeSegment ? "blocks" : "inputs");
   const [blocksQuery, setBlocksQuery] = useState("");
   const hasActiveSegment = Boolean(activeSegment);
   useEffect(() => {
@@ -282,13 +280,13 @@ export function ConditionInputRail({
       conditionLogic: "and",
       code: "B·AND",
       title: "پیش‌شرط منطقی (AND)",
-      sub: "همه شروط کمکی (ساعت / پایه) باید برقرار باشند",
+      sub: "همهٔ شرط‌های کمکی (ساعت یا ورودی دیگر) باید برقرار باشند",
     },
     {
       conditionLogic: "or",
       code: "B·OR",
       title: "پیش‌شرط منطقی (OR)",
-      sub: "برقراری یکی از شروط کمکی کافی است",
+      sub: "کافی است یکی از شرط‌های کمکی برقرار باشد",
     },
   ];
   const filteredGuards = guardEntries.filter((g) =>
@@ -301,7 +299,7 @@ export function ConditionInputRail({
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="heading-group truncate">کتابخانه گره‌ها و ورودی‌ها</h2>
-            <p className="text-[10px] tabular-nums text-text-muted">
+            <p className="text-[11px] tabular-nums text-text-muted md:text-[10px]">
               {allInputSegments.length} ورودی ثبت‌شده · {totalCounts.configured} شرط‌دار
             </p>
           </div>
@@ -329,7 +327,7 @@ export function ConditionInputRail({
                 key={id}
                 value={id}
                 icon={<Icon className="size-3 shrink-0" aria-hidden="true" />}
-                className="min-h-7 flex-1 px-2 py-1 text-[11px] font-semibold"
+                className="min-h-11 flex-1 px-2 py-1 text-xs font-semibold md:min-h-7 md:text-[11px]"
               >
                 {label}
               </TabsTrigger>
@@ -350,7 +348,7 @@ export function ConditionInputRail({
                 onChange={(e) => onSearchQueryChange(e.target.value)}
                 aria-label="جستجو در ورودی‌ها"
                 placeholder="نام ورودی یا GPIO…"
-                className="h-8 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-7 text-[11px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35"
+                className="h-11 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-8 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35 md:h-8 md:text-[11px]"
               />
               {searchQuery.length > 0 && (
                 <button
@@ -404,7 +402,7 @@ export function ConditionInputRail({
                     type="button"
                     aria-pressed={active}
                     onClick={() => onStatusFilterChange(tab.id)}
-                    className={`flex min-h-7 cursor-pointer items-center justify-between gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                    className={`flex min-h-10 cursor-pointer items-center justify-between gap-1 rounded-md px-2 text-[11px] font-semibold transition-colors md:min-h-7 md:py-0.5 md:text-[10px] ${
                       active
                         ? "bg-accent3 text-accent3-foreground shadow-2xs"
                         : "text-text-secondary hover:bg-card-bg-solid hover:text-text-primary"
@@ -430,7 +428,7 @@ export function ConditionInputRail({
                 onChange={(e) => setBlocksQuery(e.target.value)}
                 aria-label="جستجو در گره‌ها و خروجی‌ها"
                 placeholder="جستجو در گره‌ها و خروجی‌ها…"
-                className="h-8 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-7 text-[11px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35"
+                className="h-11 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-8 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35 md:h-8 md:text-[11px]"
               />
               {blocksQuery.length > 0 && (
                 <button
@@ -443,9 +441,9 @@ export function ConditionInputRail({
                 </button>
               )}
             </div>
-            <p className="px-0.5 text-[10px] leading-4 text-text-muted">
-              گره‌ها را روی بوم <strong className="text-text-secondary">بکشید</strong> یا{" "}
-              <strong className="text-text-secondary">کلیک</strong> کنید، سپس پورت‌ها را به هم وصل
+            <p className="px-0.5 text-[11px] leading-5 text-pretty text-text-muted md:text-[10px] md:leading-4">
+              گره را روی بوم <strong className="text-text-secondary">بکشید</strong> یا{" "}
+              <strong className="text-text-secondary">بزنید</strong>، بعد پورت‌هایشان را به هم وصل
               کنید.
             </p>
           </div>
@@ -524,7 +522,7 @@ export function ConditionInputRail({
                     }
                     aria-current={isSelected ? "true" : undefined}
                     onClick={() => onSelectSegment(segment.id)}
-                    className={`group flex w-full cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-start transition-colors md:cursor-grab md:active:cursor-grabbing ${
+                    className={`group flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-start transition-colors md:min-h-0 md:cursor-grab md:active:cursor-grabbing ${
                       isSelected
                         ? "border-accent3 bg-accent3/10"
                         : "border-border-color/70 bg-bg-main/70 hover:border-accent3/50 hover:bg-secondary/60"
@@ -559,7 +557,7 @@ export function ConditionInputRail({
                         />
                       </div>
 
-                      <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[10px] text-text-muted">
+                      <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[11px] text-text-muted md:text-[10px]">
                         <span className="truncate">
                           <bdi dir="ltr" className="font-mono tabular-nums">
                             GPIO {segment.pin}
@@ -599,7 +597,9 @@ export function ConditionInputRail({
             </div>
           )
         ) : !activeSegment ? (
-          <p className="py-6 text-center text-xs text-text-muted">ابتدا یک ورودی انتخاب کنید.</p>
+          <p className="py-6 text-center text-xs text-pretty text-text-muted">
+            برای دیدن مراحل مدار، اول یک ورودی انتخاب کنید.
+          </p>
         ) : (
           <div className="space-y-4">
             {/* Step 1: Base Input Node */}
@@ -627,7 +627,7 @@ export function ConditionInputRail({
                     <span className="block truncate text-[11px] font-bold text-text-primary">
                       {activeSegment.title} (GPIO {activeSegment.pin})
                     </span>
-                    <span className="block text-[10px] text-text-muted">
+                    <span className="block text-[11px] text-text-muted md:text-[10px]">
                       {activeIsAnalog
                         ? "۱ پورت خروجی سیگنال آنالوگ"
                         : "۲ پورت خروجی: فعال (HIGH) و غیرفعال (LOW)"}
@@ -661,7 +661,7 @@ export function ConditionInputRail({
                       <span className="block text-[11px] font-bold text-text-primary">
                         بازه آستانه (CMP · بازه)
                       </span>
-                      <span className="block text-[10px] text-text-muted">
+                      <span className="block text-[11px] text-text-muted md:text-[10px]">
                         دارای خروجی‌های ورود، خروج و تناسب PWM
                       </span>
                     </span>
@@ -695,7 +695,7 @@ export function ConditionInputRail({
                             {trig.code}
                           </span>
                         </span>
-                        <span className="block truncate text-[10px] text-text-muted">
+                        <span className="block truncate text-[11px] text-text-muted md:text-[10px]">
                           {trig.sub}
                         </span>
                       </span>
@@ -747,7 +747,9 @@ export function ConditionInputRail({
                             {t.code}
                           </span>
                         </span>
-                        <span className="block truncate text-[10px] text-text-muted">{t.sub}</span>
+                        <span className="block truncate text-[11px] text-text-muted md:text-[10px]">
+                          {t.sub}
+                        </span>
                       </span>
                     </button>
                   ))}
@@ -793,7 +795,9 @@ export function ConditionInputRail({
                             {g.code}
                           </span>
                         </span>
-                        <span className="block truncate text-[10px] text-text-muted">{g.sub}</span>
+                        <span className="block truncate text-[11px] text-text-muted md:text-[10px]">
+                          {g.sub}
+                        </span>
                       </span>
                     </button>
                   ))}
@@ -843,7 +847,10 @@ export function ConditionInputRail({
                           <span className="block truncate text-[11px] font-bold text-text-primary">
                             {out.title}
                           </span>
-                          <span dir="ltr" className="block font-mono text-[10px] text-text-muted">
+                          <span
+                            dir="ltr"
+                            className="block font-mono text-[11px] text-text-muted md:text-[10px]"
+                          >
                             GPIO {out.pin} {isPwm ? "· PWM" : ""}
                           </span>
                         </span>
@@ -909,7 +916,7 @@ export function ConditionInputRail({
                         <span className="block truncate text-[11px] font-bold text-accent3">
                           نمایش پیام اعلان
                         </span>
-                        <span className="block text-[10px] text-text-muted">
+                        <span className="block text-[11px] text-text-muted md:text-[10px]">
                           اعلان داخل داشبورد (بدون سخت‌افزار)
                         </span>
                       </span>
@@ -946,7 +953,7 @@ export function ConditionInputRail({
                         <span className="block truncate text-[11px] font-bold text-accent3">
                           درخواست وب (HTTP)
                         </span>
-                        <span className="block text-[10px] text-text-muted">
+                        <span className="block text-[11px] text-text-muted md:text-[10px]">
                           Webhook / API ابری
                         </span>
                       </span>
@@ -1015,7 +1022,7 @@ export function ConditionInputRail({
           }
           onPointerDown={(e) => e.stopPropagation()}
           onContextMenu={(e) => e.stopPropagation()}
-          className="absolute inset-y-0 left-0 z-30 flex w-[292px] max-w-[86vw] flex-col border-r border-border-color bg-card-bg-solid shadow-xl"
+          className="absolute inset-y-0 left-0 z-30 flex max-h-[100dvh] w-[min(19rem,90vw)] flex-col border-r border-border-color bg-card-bg-solid shadow-xl"
         >
           <PresenceGate>
             {({ gate }) => (
