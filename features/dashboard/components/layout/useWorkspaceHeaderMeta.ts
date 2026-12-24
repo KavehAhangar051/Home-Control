@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import {
   AUTOMATIONS_TABS,
+  EASY_SETUP_TABS,
   LIGHTING_TABS,
   MODULES_TABS,
   resolveSettingsTabId,
@@ -11,7 +12,8 @@ import {
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
 import type { WorkspaceView } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
+import { useBridgeAuthUser, useIoTStore } from "@/features/iot";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 
 export interface WorkspaceHeaderMeta {
@@ -27,6 +29,9 @@ export interface WorkspaceHeaderMeta {
  */
 export function useWorkspaceHeaderMeta(activeView: WorkspaceView): WorkspaceHeaderMeta {
   const isAndroidNative = useIsAndroidNative();
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+  const activeEasySetupTab = useIoTStore((s) => s.activeEasySetupTab);
   const activeModulesTab = useIoTStore((s) => s.activeModulesTab);
   const activeLightingTab = useIoTStore((s) => s.activeLightingTab);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
@@ -35,18 +40,25 @@ export function useWorkspaceHeaderMeta(activeView: WorkspaceView): WorkspaceHead
   return useMemo(() => {
     const viewMeta = WORKSPACE_VIEW_META[activeView];
 
+    const easySetupTabs = canEditHardware
+      ? EASY_SETUP_TABS
+      : EASY_SETUP_TABS.filter((t) => t.id !== "segments" && t.id !== "board_rules");
+
     const subSection =
-      activeView === "modules"
-        ? MODULES_TABS.find((t) => t.id === activeModulesTab)
-        : activeView === "lighting"
-          ? LIGHTING_TABS.find((t) => t.id === activeLightingTab)
-          : activeView === "automations"
-            ? AUTOMATIONS_TABS.find((t) => t.id === activeAutomationsTab)
-            : activeView === "settings"
-              ? SETTINGS_TABS.find(
-                  (t) => t.id === resolveSettingsTabId(rawSettingsTab, isAndroidNative),
-                )
-              : null;
+      activeView === "easy_setup"
+        ? (easySetupTabs.find((t) => t.id === activeEasySetupTab) ??
+          easySetupTabs.find((t) => t.id === "all"))
+        : activeView === "modules"
+          ? MODULES_TABS.find((t) => t.id === activeModulesTab)
+          : activeView === "lighting"
+            ? LIGHTING_TABS.find((t) => t.id === activeLightingTab)
+            : activeView === "automations"
+              ? AUTOMATIONS_TABS.find((t) => t.id === activeAutomationsTab)
+              : activeView === "settings"
+                ? SETTINGS_TABS.find(
+                    (t) => t.id === resolveSettingsTabId(rawSettingsTab, isAndroidNative),
+                  )
+                : null;
 
     return {
       title: viewMeta.title,
@@ -55,9 +67,11 @@ export function useWorkspaceHeaderMeta(activeView: WorkspaceView): WorkspaceHead
     };
   }, [
     activeAutomationsTab,
+    activeEasySetupTab,
     activeLightingTab,
     activeModulesTab,
     activeView,
+    canEditHardware,
     isAndroidNative,
     rawSettingsTab,
   ]);

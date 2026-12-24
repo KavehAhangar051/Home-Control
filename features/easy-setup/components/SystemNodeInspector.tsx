@@ -1,6 +1,7 @@
 "use client";
 
-import { SlidersHorizontal, Scissors, X } from "@/components/ui/dashboard-direct-icons";
+import { Button } from "@/components/ui/button";
+import { Scissors, SlidersHorizontal, X } from "@/components/ui/dashboard-direct-icons";
 import type {
   Automation,
   AuxNodeConfig,
@@ -107,14 +108,16 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
             )}
           </div>
           {selectedEdge.deletable && (
-            <button
+            <Button
               type="button"
+              variant="destructive"
+              size="sm"
               onClick={() => props.onDisconnectEdge(selectedEdge)}
-              className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-destructive/50 bg-destructive-soft px-3 py-2 text-xs font-bold text-destructive hover:bg-destructive hover:text-destructive-foreground"
+              className="min-h-11 w-full gap-1.5 text-xs font-bold"
             >
               <Scissors className="size-3.5" aria-hidden="true" />
               <span>قطع این اتصال</span>
-            </button>
+            </Button>
           )}
         </div>
       );
@@ -239,13 +242,15 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
               <div className="mt-1 font-mono text-text-muted">{aux?.mac}</div>
             </div>
             {aux && (
-              <button
+              <Button
                 type="button"
+                variant="accent"
+                size="sm"
                 onClick={() => openAuxNodeModal(aux.nodeId)}
-                className="inline-flex min-h-9 w-full cursor-pointer items-center justify-center rounded-xl border border-accent3/60 bg-accent3/10 px-3 py-1.5 text-xs font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
+                className="min-h-11 w-full text-xs font-bold @min-[720px]/easy-setup:min-h-9"
               >
                 ویرایش تنظیمات برد کمکی
-              </button>
+              </Button>
             )}
           </div>
         );
@@ -261,13 +266,15 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
               <div className="mt-1 text-text-muted">{selectedNode.subtitle}</div>
             </div>
             {dev && (
-              <button
+              <Button
                 type="button"
+                variant="accent"
+                size="sm"
                 onClick={() => openCompositeDeviceEditor({ deviceId: dev.id })}
-                className="inline-flex min-h-9 w-full cursor-pointer items-center justify-center rounded-xl border border-accent3/60 bg-accent3/10 px-3 py-1.5 text-xs font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
+                className="min-h-11 w-full text-xs font-bold @min-[720px]/easy-setup:min-h-9"
               >
                 ویرایش تجهیز ترکیبی
-              </button>
+              </Button>
             )}
           </div>
         );
@@ -306,12 +313,18 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
     <aside
       dir="rtl"
       aria-label="تنظیمات گره انتخاب‌شده"
-      className="flex h-full w-full flex-col border-s border-border-color bg-card-bg md:w-84"
+      className="absolute inset-x-2 bottom-[calc(var(--workspace-dock-clearance)-0.5rem)] z-30 flex max-h-[55%] w-auto flex-col overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid shadow-2xl md:bottom-2 @min-[720px]/easy-setup:static @min-[720px]/easy-setup:z-auto @min-[720px]/easy-setup:h-full @min-[720px]/easy-setup:max-h-none @min-[720px]/easy-setup:w-84 @min-[720px]/easy-setup:rounded-none @min-[720px]/easy-setup:border-0 @min-[720px]/easy-setup:border-s @min-[720px]/easy-setup:shadow-none"
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-color px-3 py-2.5">
+      <div
+        aria-hidden="true"
+        className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-border-color @min-[720px]/easy-setup:hidden"
+      />
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-color px-3 py-2 @min-[360px]/easy-setup:px-3.5 @min-[720px]/easy-setup:px-3 @min-[720px]/easy-setup:py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <SlidersHorizontal className="size-4 shrink-0 text-accent3" aria-hidden="true" />
-          <span className="truncate text-xs font-bold text-text-primary">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent3/10 text-accent3">
+            <SlidersHorizontal className="size-4" aria-hidden="true" />
+          </span>
+          <span className="heading-group min-w-0 truncate">
             {selectedFrame
               ? selectedFrame.title
               : isMultiSelect
@@ -321,18 +334,21 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
                   : "تنظیمات اتصال"}
           </span>
         </div>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-lg"
           aria-label="بستن پنل تنظیمات"
           onClick={props.onClose}
-          className="grid size-8 cursor-pointer place-items-center rounded-lg text-text-muted hover:bg-bg-primary hover:text-text-primary"
+          className="size-11 min-h-11 min-w-11 shrink-0 rounded-lg p-0 text-text-muted hover:bg-bg-primary hover:text-text-primary @min-[720px]/easy-setup:size-8 @min-[720px]/easy-setup:min-h-8 @min-[720px]/easy-setup:min-w-8"
         >
           <X className="size-4" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
 
-      <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-3">{renderContent()}</div>
+      <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 @min-[360px]/easy-setup:p-3.5 @min-[720px]/easy-setup:p-3">
+        {renderContent()}
+      </div>
     </aside>
   );
 }
-
