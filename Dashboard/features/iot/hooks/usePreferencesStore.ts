@@ -627,7 +627,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           showSegmentSettingsMenus: true,
           setShowSegmentSettingsMenus: (showSegmentSettingsMenus) =>
             set({ showSegmentSettingsMenus }),
-          dragDropLockEnabled: false,
+          dragDropLockEnabled: true,
           setDragDropLockEnabled: (dragDropLockEnabled) => set({ dragDropLockEnabled }),
           swipeGroupNavigationEnabled: false,
           setSwipeGroupNavigationEnabled: (swipeGroupNavigationEnabled) =>
@@ -820,7 +820,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 : true,
               dragDropLockEnabled: isJsonBoolean(persisted.dragDropLockEnabled)
                 ? persisted.dragDropLockEnabled
-                : false,
+                : true,
               swipeGroupNavigationEnabled: isJsonBoolean(persisted.swipeGroupNavigationEnabled)
                 ? persisted.swipeGroupNavigationEnabled
                 : false,
