@@ -7,13 +7,42 @@
 #define FMT_HEADER_ONLY 1
 #endif
 
-// Arduino-ESP32 defines the PROGMEM macro F(x), which collides with fmt 9.1.0's
-// `template <typename F> normalize(...)` and its `F(1)` expression in format.h.
-// Temporarily hide F while parsing {fmt} headers, then restore it for firmware code.
+// Parse the C++ standard library before Arduino.h: Arduino defines min()/max()
+// macros that break unguarded std::numeric_limits<T>::min/max() declarations.
+#include <algorithm>
+#include <cstddef>
+#include <cstdio>
+#include <cstring>
+#include <limits>
+#include <string>
+#include <type_traits>
+#include <utility>
+
+// On Arduino builds, include Arduino.h before defining serialPrintf: ESP32 Core
+// defines `Serial` as a macro (Serial0) in HardwareSerial.h, and two-phase name
+// lookup requires that macro to exist when the template body is parsed.
+#ifdef ARDUINO
+#include <Arduino.h>
+#endif
+
+// Arduino-ESP32 defines PROGMEM macro F(x) and function-like min()/max() macros.
+// F collides with fmt 9.1.0's `template <typename F> normalize(...)` and its
+// `F(1)` expression in format.h; min/max collide with STL headers pulled in by
+// fmt. Hide these macros while parsing {fmt} headers, then restore them.
 #ifdef F
 #pragma push_macro("F")
 #undef F
 #define ACHAEMENID_FMT_F_MACRO_SAVED 1
+#endif
+#ifdef min
+#pragma push_macro("min")
+#undef min
+#define ACHAEMENID_FMT_MIN_MACRO_SAVED 1
+#endif
+#ifdef max
+#pragma push_macro("max")
+#undef max
+#define ACHAEMENID_FMT_MAX_MACRO_SAVED 1
 #endif
 
 #include <fmt/compile.h>
@@ -21,17 +50,18 @@
 #include <fmt/format.h>
 #include <fmt/printf.h>
 
+#ifdef ACHAEMENID_FMT_MAX_MACRO_SAVED
+#pragma pop_macro("max")
+#undef ACHAEMENID_FMT_MAX_MACRO_SAVED
+#endif
+#ifdef ACHAEMENID_FMT_MIN_MACRO_SAVED
+#pragma pop_macro("min")
+#undef ACHAEMENID_FMT_MIN_MACRO_SAVED
+#endif
 #ifdef ACHAEMENID_FMT_F_MACRO_SAVED
 #pragma pop_macro("F")
 #undef ACHAEMENID_FMT_F_MACRO_SAVED
 #endif
-
-#include <cstddef>
-#include <cstdio>
-#include <cstring>
-#include <string>
-#include <type_traits>
-#include <utility>
 
 namespace uniuno {
 namespace fmt_util {
