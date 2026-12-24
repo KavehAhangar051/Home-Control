@@ -1,3 +1,12 @@
+## Dashboard 1.69.1 — Polish pass: hidden states, one edge highlight, semantic colours
+
+- Fix the icon-style preview in settings: the tile was `bg-white` while its glyph is `text-accent3` (`#ededed` in the dark theme), so every pack preview was a near-white icon on white. The tile now takes `bg-card-bg-solid`, which is white in the light theme and `#19191b` in the dark one.
+- Give `Input` the disabled state its sibling already had: disabled fields now dim to 50% with `cursor-not-allowed`, and the hover border stops firing while disabled. `Textarea` always had this, so a disabled text field and a disabled text area looked like different kinds of control.
+- Collapse the hand-rolled edge highlights: 26 inset white shadows drifting between 5% and 15% alpha in ten different spellings became three tokens (`--edge-highlight-soft`, `--edge-highlight`, `--edge-highlight-strong`). The largest alpha change at any site is 0.01.
+- Remove the last of the Tailwind palette from components: six `amber-400`/`emerald-500` usages in Easy Setup and the stage mocks now read `--warning` and `--success`, so the warning chips follow the theme instead of assuming one.
+- Put four off-scale spacing values back on the scale (`p-[2px]` → `p-0.5`, `p-[3px]` → `p-0.75`, `bottom-[8px]`/`left-[8px]` → `bottom-2`/`left-2` with `sm:bottom-1.5`), and document the edge-highlight rule in `DESIGN.md`.
+- Repoint the utilities that were resolving to nothing. Five `danger` classes — the validation-error banner in `CompositeDevicesWorkspace` and the reset button in the segment shape toolbar — named a colour family the theme never defined, so the error painted no border, no tint and no colour; they now read `destructive`. `hover:bg-card-hover` on a board-workflow rule row becomes `hover:bg-card-hover-bg`, and two `cursor-inherit` slider overlays become `cursor-[inherit]`. A Tailwind pass over every class string in `app/`, `components/` and `features/` now resolves everything except the intended custom classes (`ed-*`, `dd-*`, `hc-toast-*`, `style-nova`, `custom-scrollbar`).
+
 ## Dashboard 1.69.0 — Readable controls, one numeral system, no kicker grid
 
 - Give every field a boundary you can see: the shared `Input`, `Select`, `Textarea`, `TimeInput`, `Checkbox` and the morphing select clone now take their resting edge from `--input` (5.3:1 on the dark background, 4.14:1 on the light one) instead of the `--border-color` hairline that measured 1.24:1. `DESIGN.md` records the split: hairlines between surfaces, `--input` for control boundaries.

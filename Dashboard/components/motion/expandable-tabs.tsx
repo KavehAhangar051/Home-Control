@@ -319,7 +319,7 @@ export function ExpandableTabs({
                     transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
                     style={{ backfaceVisibility: "hidden", willChange: "transform" }}
                     className={cn(
-                      "absolute inset-0 -z-10 rounded-[16px] min-[360px]:rounded-[18px] border border-sidebar-border/80 bg-sidebar-hover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
+                      "absolute inset-0 -z-10 rounded-[16px] min-[360px]:rounded-[18px] border border-sidebar-border/80 bg-sidebar-hover dark:shadow-[inset_0_1px_0_var(--edge-highlight)]",
                       classNames?.pill,
                     )}
                   />

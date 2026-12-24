@@ -750,8 +750,7 @@ export default function EasySetupWorkspace({
           compact
             ? "min-h-11 flex-1 basis-[calc(50%-0.375rem)] px-2.5"
             : "min-h-11 px-2.5 @min-[640px]/easy-setup:min-h-9",
-          isFrameAction &&
-            "border-amber-400/70 bg-amber-400/10 text-amber-800 hover:bg-amber-400/20 dark:text-amber-200",
+          isFrameAction && "border-warning/70 bg-warning/10 text-warning hover:bg-warning/20",
         )}
       >
         <ActionIcon

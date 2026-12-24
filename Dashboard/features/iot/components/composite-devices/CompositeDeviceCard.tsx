@@ -134,7 +134,7 @@ function CompositeDeviceCard({
       <Card
         data-composite-device-id={device.id}
         data-composite-device-kind={device.kind}
-        className="@container/composite group relative flex h-full flex-col justify-between !overflow-visible !gap-0 !rounded-xl !border !border-accent3/35 !bg-card-bg !p-0 !ring-0 transition-[border-color,background-color] duration-150 ease-[var(--ease-out)] hover:!border-accent3/70 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.08)]"
+        className="@container/composite group relative flex h-full flex-col justify-between !overflow-visible !gap-0 !rounded-xl !border !border-accent3/35 !bg-card-bg !p-0 !ring-0 transition-[border-color,background-color] duration-150 ease-[var(--ease-out)] hover:!border-accent3/70 dark:shadow-[inset_0_1px_0_var(--edge-highlight)]"
       >
         {/* Header Row: Device Icon + Custom Title + Edit/Delete Controls */}
         <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-3">

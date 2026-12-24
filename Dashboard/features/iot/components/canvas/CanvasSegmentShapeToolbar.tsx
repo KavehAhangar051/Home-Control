@@ -246,7 +246,7 @@ export const CanvasSegmentShapeToolbar = React.memo(function CanvasSegmentShapeT
               onClick={() => onReset(nodeId)}
               aria-label={`بازنشانی شکل ${segmentTitle}`}
               title="بازنشانی شکل و زاویه"
-              className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary/70 text-text-muted transition-colors hover:border-danger/60 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary/70 text-text-muted transition-colors hover:border-destructive/60 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
               <RotateCcw className="size-3.5" aria-hidden="true" />
             </button>

@@ -214,7 +214,7 @@ function AnalogOutputBody({
   const topRowInsetClass = hasExternalHeader ? "" : "pe-24";
 
   const surfaceTone = effectiveOn
-    ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
+    ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_var(--edge-highlight)]"
     : "bg-transparent text-text-primary";
 
   const statusDotClass = effectiveOn ? "bg-success" : "bg-text-muted opacity-45";
@@ -443,7 +443,7 @@ function AnalogOutputBody({
           onClick={handlePowerClick}
           aria-pressed={effectiveOn}
           aria-label={`${segment.title} - ${effectiveOn ? "روشن" : "خاموش"} - ${effectiveOn ? "خاموش کردن" : "روشن کردن"}`}
-          className={`min-h-11 min-w-11 flex items-center justify-center rounded-lg border text-text-primary transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.95] cursor-pointer touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.badge} ${effectiveOn ? "dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]" : ""}`}
+          className={`min-h-11 min-w-11 flex items-center justify-center rounded-lg border text-text-primary transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.95] cursor-pointer touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.badge} ${effectiveOn ? "dark:shadow-[inset_0_1px_0_var(--edge-highlight)]" : ""}`}
           style={iconProgressStyle}
         >
           {showEmojiIcon ? (
