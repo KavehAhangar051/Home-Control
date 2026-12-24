@@ -1,12 +1,5 @@
 export type FlasherEffectId =
-  | "sync"
-  | "chase"
-  | "pingpong"
-  | "alternate"
-  | "breathe"
-  | "wave"
-  | "random"
-  | "strobe";
+  "sync" | "chase" | "pingpong" | "alternate" | "breathe" | "wave" | "random" | "strobe";
 
 export type FlasherStopBehavior = "restore" | "off" | "keep";
 
@@ -32,56 +25,56 @@ export const FLASHER_EFFECT_META: readonly FlasherEffectMeta[] = [
   {
     id: "sync",
     title: "فلاشر هم‌زمان",
-    description: "روشن و خاموش شدن هم‌زمان همه چراغ‌های انتخاب‌شده با ریتم ثابت",
+    description: "هم‌زمان روشن و خاموش شدن همه چراغ‌ها با ریتم ثابت",
     badge: "همه با هم",
     supportsAnalogFade: false,
   },
   {
     id: "chase",
     title: "رقص نور نوبتی",
-    description: "روشن شدن چراغ‌ها یکی‌یکی پشت سر هم به‌صورت چرخشی",
+    description: "یکی‌یکی روشن شدن چراغ‌ها به‌ترتیب و به‌صورت چرخشی",
     badge: "تعقیبی",
     supportsAnalogFade: false,
   },
   {
     id: "pingpong",
     title: "رفت و برگشتی",
-    description: "حرکت موج نور از اولین چراغ تا آخرین چراغ و برگشت به ابتدا",
+    description: "حرکت نور از اولین چراغ تا آخرین و برگشت به ابتدا",
     badge: "دوطرفه",
     supportsAnalogFade: false,
   },
   {
     id: "alternate",
     title: "چشمک‌زن متناوب",
-    description: "جفت‌های فرد و زوج به‌صورت متناوب و معکوس روشن و خاموش می‌شوند",
+    description: "متناوب و معکوس روشن و خاموش شدن جفت‌های فرد و زوج",
     badge: "پلیسی",
     supportsAnalogFade: false,
   },
   {
     id: "breathe",
     title: "نفس‌کش نرم (دیمر)",
-    description: "تغییر تدریجی شدت نور بالا و پایین (ایده‌آل برای خروجی آنالوگ PWM)",
+    description: "افزایش و کاهش تدریجی شدت نور (مناسب برای خروجی آنالوگ PWM)",
     badge: "محوشونده",
     supportsAnalogFade: true,
   },
   {
     id: "wave",
     title: "موج نوری",
-    description: "ایجاد موج سینوسی پیوسته با اختلاف فاز بین چراغ‌های روشنایی",
+    description: "موج سینوسی پیوسته با اختلاف فاز بین چراغ‌ها",
     badge: "موجی",
     supportsAnalogFade: true,
   },
   {
     id: "random",
     title: "مهمانی تصادفی",
-    description: "الگوی پویا و غیرتکراری با تغییر تصادفی وضعیت و شدت چراغ‌ها",
+    description: "الگوی پویا با تغییر تصادفی وضعیت و شدت چراغ‌ها",
     badge: "مهمانی",
     supportsAnalogFade: true,
   },
   {
     id: "strobe",
     title: "استروب سریع",
-    description: "پالس‌های کوتاه و تیز نور با مکث کوتاه بین هر ضربه",
+    description: "پالس‌های کوتاه و تیز نور با مکث کوتاه میان هر ضربه",
     badge: "فلاش تند",
     supportsAnalogFade: false,
   },
