@@ -874,38 +874,42 @@ function MobileDockNav() {
   const isDragging = Boolean(activeGroupId || activeSegmentId);
 
   return (
-    <>
-      {isAndroidNative && canUseVoice && <LazyAndroidVoiceButton variant="dock" />}
-
-      <m.nav
-        ref={dockRootRef}
-        aria-label="ناوبری پایین موبایل"
-        aria-hidden={isDragging || undefined}
-        inert={isDragging}
-        initial={false}
-        animate={{
-          opacity: isDragging ? 0 : 1,
-          y: reduceMotion ? 0 : isDragging ? 16 : 0,
-        }}
-        style={{ willChange: isDragging && !reduceMotion ? "transform, opacity" : undefined }}
-        transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
-        className="@container/mobile-dock pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center ps-[max(0.5rem,env(safe-area-inset-right,0px))] pe-[max(0.5rem,env(safe-area-inset-left,0px))] pb-[env(safe-area-inset-bottom,0px)] [contain:layout_style] md:hidden"
-      >
-        <div className={isDragging ? "pointer-events-none" : "pointer-events-auto"}>
-          <ExpandableTabs
-            items={items}
-            value={openPanel}
-            onValueChange={handleOpenPanelChange}
-            onTabClick={handleTabClick}
-            onTabPointerDown={handleTabIntent}
-            onTabFocus={handleTabIntent}
-            activeNavId={activeWorkspaceView}
-            classNames={MOBILE_DOCK_CLASS_NAMES}
-            dir="rtl"
-          />
-        </div>
-      </m.nav>
-    </>
+    <m.nav
+      ref={dockRootRef}
+      aria-label="ناوبری پایین موبایل"
+      aria-hidden={isDragging || undefined}
+      inert={isDragging}
+      initial={false}
+      animate={{
+        opacity: isDragging ? 0 : 1,
+        y: reduceMotion ? 0 : isDragging ? 16 : 0,
+      }}
+      style={{ willChange: isDragging && !reduceMotion ? "transform, opacity" : undefined }}
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
+      className="@container/mobile-dock pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center ps-[max(0.5rem,env(safe-area-inset-right,0px))] pe-[max(0.5rem,env(safe-area-inset-left,0px))] pb-[env(safe-area-inset-bottom,0px)] [contain:layout_style] md:hidden"
+    >
+      <div className={isDragging ? "pointer-events-none" : "pointer-events-auto"}>
+        <ExpandableTabs
+          items={items}
+          value={openPanel}
+          onValueChange={handleOpenPanelChange}
+          onTabClick={handleTabClick}
+          onTabPointerDown={handleTabIntent}
+          onTabFocus={handleTabIntent}
+          activeNavId={activeWorkspaceView}
+          classNames={MOBILE_DOCK_CLASS_NAMES}
+          dir="rtl"
+          trailing={
+            isAndroidNative && canUseVoice ? (
+              <>
+                <span aria-hidden="true" className="mx-0.5 h-6 w-px shrink-0 bg-border-color/70" />
+                <LazyAndroidVoiceButton variant="dock" />
+              </>
+            ) : undefined
+          }
+        />
+      </div>
+    </m.nav>
   );
 }
 
