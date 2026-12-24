@@ -49,6 +49,21 @@ export function buildHomeContextBiasPhrases(input: HomeBiasInput): string[] {
 
   pushClean(input.wakePhrase);
 
+  // The ASR often surfaces the wake phrase in its colloquial spellings; bias
+  // those forms too so the decoded tokens stay recognisable as the wake word.
+  const wakePhrase = input.wakePhrase?.replace(/\s+/g, " ").trim();
+
+  if (wakePhrase?.startsWith("هی ")) {
+    const tail = wakePhrase.slice(3);
+    pushClean(`ای ${tail}`);
+    pushClean(`های ${tail}`);
+
+    if (tail.endsWith("خانه")) {
+      pushClean(`ای ${tail.slice(0, -4)}خونه`);
+      pushClean(`هی ${tail.slice(0, -4)}خونه`);
+    }
+  }
+
   for (const name of input.devices ?? []) {
     pushClean(name);
   }
