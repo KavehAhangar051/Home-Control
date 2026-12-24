@@ -61,13 +61,13 @@ export async function fetchLatestFirmwareRelease(
   });
 
   if (!response.ok) {
-    throw new Error(`دریافت اطلاعات Release گیت‌هاب ناموفق بود (HTTP ${response.status}).`);
+    throw new Error("ارتباط با سرور به‌روزرسانی برقرار نشد. اینترنت را بررسی کن و دوباره تلاش کن.");
   }
 
   const raw: unknown = await response.json();
 
   if (!isJsonObject(raw) || !Array.isArray(raw.assets)) {
-    throw new Error("پاسخ گیت‌هاب ساختار Release معتبری ندارد.");
+    throw new Error("پاسخ سرور به‌روزرسانی معتبر نبود. دوباره تلاش کن.");
   }
 
   const tagName = isJsonString(raw.tag_name) ? raw.tag_name : "unknown";
@@ -93,7 +93,7 @@ export async function fetchLatestFirmwareRelease(
   }
 
   if (!binUrl) {
-    throw new Error(`فایل ${env}-firmware.bin در آخرین Release گیت‌هاب پیدا نشد.`);
+    throw new Error("فایل به‌روزرسانی برای این مدل برد پیدا نشد.");
   }
 
   let sha256 = "";
@@ -141,13 +141,13 @@ export async function streamFirmwareOverLocalWs({
   const shaBytes = parseSha256Hex(expectedSha256Hex);
 
   if (!shaBytes) {
-    throw new Error("هش SHA-256 فریمور نامعتبر است.");
+    throw new Error("فایل به‌روزرسانی معتبر نیست. دوباره دریافتش کن.");
   }
 
   const beginFrame = buildOtaBeginFrame(firmwareBytes.length, shaBytes);
 
   if (!beginFrame) {
-    throw new Error("اندازه فایل فریمور برای OTA نامعتبر است.");
+    throw new Error("حجم فایل برای فرستادن به برد مناسب نیست.");
   }
 
   const ws = new WebSocket(wsUrl);
@@ -161,7 +161,7 @@ export async function streamFirmwareOverLocalWs({
       const timer = window.setTimeout(() => {
         pendingResolve = null;
         pendingReject = null;
-        reject(new Error(`پاسخ OTA در مرحله ${expectedStage} پس از ${timeoutMs / 1000} ثانیه دریافت نشد.`));
+        reject(new Error("برد جواب نداد. اتصال و برق برد را بررسی کن و دوباره تلاش کن."));
       }, timeoutMs);
 
       pendingResolve = (ack) => {
@@ -210,16 +210,19 @@ export async function streamFirmwareOverLocalWs({
   };
 
   ws.onerror = () => {
-    pendingReject?.(new Error("خطای اتصال WebSocket محلی به میکروکنترلر."));
+    pendingReject?.(new Error("ارتباط با برد برقرار نشد. نشانی برد و شبکهٔ خانه را بررسی کن."));
   };
 
   ws.onclose = () => {
-    pendingReject?.(new Error("اتصال WebSocket محلی قطع شد."));
+    pendingReject?.(new Error("ارتباط با برد قطع شد. دوباره تلاش کن."));
   };
 
   try {
     await new Promise<void>((resolve, reject) => {
-      const openTimer = window.setTimeout(() => reject(new Error("اتصال به WebSocket محلی Timeout شد.")), 8000);
+      const openTimer = window.setTimeout(
+        () => reject(new Error("ارتباط با برد برقرار نشد. نشانی برد و شبکهٔ خانه را بررسی کن.")),
+        8000,
+      );
 
       ws.onopen = () => {
         window.clearTimeout(openTimer);
@@ -227,13 +230,13 @@ export async function streamFirmwareOverLocalWs({
       };
     });
 
-    onProgress(0, 0, firmwareBytes.length, "شروع نشست OTA روی برد...");
+    onProgress(0, 0, firmwareBytes.length, "در حال آماده‌سازی برد…");
     const beginAckPromise = waitForAck("begin");
     ws.send(toOwnedArrayBuffer(beginFrame));
     const beginAck = await beginAckPromise;
 
     if (!beginAck.ok) {
-      throw new Error(`شروع OTA روی برد رد شد (${beginAck.err ?? "unknown"}).`);
+      throw new Error("برد آمادهٔ دریافت نسخهٔ جدید نشد. دوباره تلاش کن.");
     }
 
     const chunkSize = Math.min(
@@ -248,7 +251,7 @@ export async function streamFirmwareOverLocalWs({
     while (offset < firmwareBytes.length) {
       if (signal?.aborted) {
         ws.send(toOwnedArrayBuffer(buildOtaAbortFrame()));
-        throw new Error("آپدیت توسط کاربر لغو شد.");
+        throw new Error("به‌روزرسانی لغو شد.");
       }
 
       const end = Math.min(offset + chunkSize, firmwareBytes.length);
@@ -256,7 +259,7 @@ export async function streamFirmwareOverLocalWs({
       const frame = buildOtaChunkFrame(offset, chunk);
 
       if (!frame) {
-        throw new Error("ساخت بسته chunk ناموفق بود.");
+        throw new Error("فرستادن نسخهٔ جدید به برد انجام نشد. دوباره تلاش کن.");
       }
 
       const ackPromise = waitForAck("chunk");
@@ -264,21 +267,21 @@ export async function streamFirmwareOverLocalWs({
       const ack = await ackPromise;
 
       if (!ack.ok) {
-        throw new Error(`ارسال chunk در offset=${offset} ناموفق بود (${ack.err ?? "unknown"}).`);
+        throw new Error("فرستادن نسخهٔ جدید به برد انجام نشد. دوباره تلاش کن.");
       }
 
       offset = end;
       const percent = Math.round((offset / firmwareBytes.length) * 100);
-      onProgress(percent, offset, firmwareBytes.length, "در حال انتقال فریمور به اسلات غیرفعال...");
+      onProgress(percent, offset, firmwareBytes.length, "در حال فرستادن به برد…");
     }
 
-    onProgress(100, firmwareBytes.length, firmwareBytes.length, "بررسی SHA-256 و فعال‌سازی...");
+    onProgress(100, firmwareBytes.length, firmwareBytes.length, "در حال فعال‌سازی نسخهٔ جدید…");
     const finishAckPromise = waitForAck("finish", 25000);
     ws.send(toOwnedArrayBuffer(buildOtaFinishFrame()));
     const finishAck = await finishAckPromise;
 
     if (!finishAck.ok) {
-      throw new Error(`تأیید نهایی فریمور ناموفق بود (${finishAck.err ?? "unknown"}).`);
+      throw new Error("فعال‌سازی نسخهٔ جدید روی برد انجام نشد. دوباره تلاش کن.");
     }
   } finally {
     if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
