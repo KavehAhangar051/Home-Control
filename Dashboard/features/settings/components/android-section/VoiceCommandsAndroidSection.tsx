@@ -53,6 +53,7 @@ import {
 } from "@/lib/capacitor/tinyasr-simulation";
 import { cn } from "@/lib/utils";
 import { PlatformHeading, PlatformIcon, UpdateNotice } from "../PlatformSettingsUI";
+import { VoiceCommandList } from "./VoiceCommandList";
 import SettingsSwitchRow from "../SettingsSwitchRow";
 
 type PresetId = "AUTO" | "FASTEST" | "BALANCED" | "LOW_POWER";
@@ -625,6 +626,23 @@ export function VoiceCommandsAndroidSection() {
         >
           ذخیرهٔ تنظیمات بیدارباش
         </Button>
+      </section>
+
+      <section
+        aria-labelledby="voice-commands-heading"
+        className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md"
+      >
+        <div className="flex min-w-0 flex-col gap-1">
+          <PlatformHeading as="h3" id="voice-commands-heading" icon={Mic}>
+            فرمان‌های من
+          </PlatformHeading>
+          <p className="text-xs leading-5 text-text-secondary">
+            جمله‌ای که می‌گویی و کاری که باید انجام شود را اینجا تعریف کن. این فرمان‌ها وقتی شنیده
+            می‌شوند که شنود روشن باشد.
+          </p>
+        </div>
+
+        <VoiceCommandList />
       </section>
 
       <section
