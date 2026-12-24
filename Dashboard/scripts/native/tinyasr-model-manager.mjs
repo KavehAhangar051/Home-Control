@@ -1449,6 +1449,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
             item.put("commandText", p.commandText());
             item.put("finalTranscript", p.finalTranscript());
             item.put("wakeMode", p.wakeMode().name());
+            item.put("origin", p.origin());
             item.put("language", p.language());
             item.put("confidence", p.confidence());
             item.put("timestampNs", p.timestampNs());

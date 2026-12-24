@@ -31,6 +31,7 @@ public final class VoiceCommandProposal {
     private final String language;
     private final float confidence;
     private final long timestampNs;
+    private final String origin;
 
     public VoiceCommandProposal(
             String commandText,
@@ -42,6 +43,30 @@ public final class VoiceCommandProposal {
             float confidence,
             long timestampNs
     ) {
+        this(
+                commandText,
+                normalizedCommand,
+                finalTranscript,
+                configuredPhrase,
+                wakeMode,
+                language,
+                confidence,
+                timestampNs,
+                "voice_always_on"
+        );
+    }
+
+    public VoiceCommandProposal(
+            String commandText,
+            String normalizedCommand,
+            String finalTranscript,
+            String configuredPhrase,
+            WakeWordMode wakeMode,
+            String language,
+            float confidence,
+            long timestampNs,
+            String origin
+    ) {
         this.commandText = commandText == null ? "" : commandText;
         this.normalizedCommand = normalizedCommand == null ? "" : normalizedCommand;
         this.finalTranscript = finalTranscript == null ? "" : finalTranscript;
@@ -50,6 +75,7 @@ public final class VoiceCommandProposal {
         this.language = language == null ? "" : language;
         this.confidence = confidence;
         this.timestampNs = timestampNs;
+        this.origin = (origin == null || origin.trim().isEmpty()) ? "voice_always_on" : origin.trim();
     }
 
     public String commandText() {
@@ -70,6 +96,10 @@ public final class VoiceCommandProposal {
 
     public WakeWordMode wakeMode() {
         return wakeMode;
+    }
+
+    public String origin() {
+        return origin;
     }
 
     public String language() {
@@ -1105,6 +1135,7 @@ public class AlwaysOnOrchestratorTest {
         assertEquals(1, h.sink.count());
         assertEquals("لامپ اتاق روشن", h.sink.lastProposal().commandText());
         assertEquals(WakeWordMode.CUSTOM_PHRASE_VAD_GATED_ASR, h.sink.lastProposal().wakeMode());
+        assertEquals("voice_always_on", h.sink.lastProposal().origin());
     }
 
     @Test
@@ -1236,6 +1267,7 @@ public class AlwaysOnOrchestratorTest {
 
         assertEquals(1, h.sink.count());
         assertEquals(WakeWordMode.DISABLED, h.sink.lastProposal().wakeMode());
+        assertEquals("voice_always_on", h.sink.lastProposal().origin());
         assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
     }
 

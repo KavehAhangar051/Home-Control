@@ -156,3 +156,62 @@ describe("Android voice quick button mounting", () => {
     assert.match(main, /isAndroidNative && canUseVoice && <TinyAsrLiveBridgeHost/);
   });
 });
+
+describe("Path A Step 3: definitive proposal origin, FIFO dedup, mic gate", () => {
+  it("tags PTT proposals with voice_ptt in native code and tests", () => {
+    const ptt = read("scripts/native/tinyasr-ptt.mjs");
+    const orchestrator = read("scripts/native/voice-orchestrator.mjs");
+
+    assert.match(orchestrator, /private final String origin;/);
+    assert.match(orchestrator, /public String origin\(\)/);
+    assert.match(orchestrator, /"voice_always_on"\s*\n\s*\);/);
+    assert.match(ptt, /"voice_ptt"/);
+    assert.match(ptt, /assertEquals\("voice_ptt", proposal\.origin\(\)\)/);
+    assert.match(
+      orchestrator,
+      /assertEquals\("voice_always_on", h\.sink\.lastProposal\(\)\.origin\(\)\)/,
+    );
+  });
+
+  it("exposes proposal origin in status and the TS surface", () => {
+    const manager = read("scripts/native/tinyasr-model-manager.mjs");
+    const simulation = read("lib/capacitor/tinyasr-simulation.ts");
+
+    assert.match(manager, /item\.put\("origin", p\.origin\(\)\)/);
+    assert.match(simulation, /origin\?: "voice_always_on" \| "voice_ptt" \| string/);
+  });
+
+  it("derives bridge origin from the proposal tag, not the recording flag", () => {
+    const bridge = read(BRIDGE);
+
+    assert.match(bridge, /proposal\.origin === "voice_ptt" \? "voice_ptt" : "voice_always_on"/);
+    assert.doesNotMatch(bridge, /status\.ptt\?\.recording \? "voice_ptt"/);
+    assert.match(bridge, /mode: origin === "voice_always_on" \? "conversational" : "direct"/);
+  });
+
+  it("evicts processed keys FIFO instead of clearing the whole history", () => {
+    const bridge = read(BRIDGE);
+
+    assert.match(bridge, /keys\.values\(\)\.next\(\)\.value/);
+    assert.match(bridge, /keys\.delete\(oldest\)/);
+    assert.doesNotMatch(bridge, /keys\.clear\(\)/);
+  });
+
+  it("checks microphone permission before PTT and subtitles from the PTT partial", () => {
+    const button = read(BUTTON);
+
+    assert.match(button, /requestAndroidPermission\("microphone"\)/);
+    assert.match(button, /دسترسی میکروفون داده نشده است/);
+    assert.match(button, /status\?\.ptt\?\.lastPartialTranscript/);
+  });
+
+  it("shows PTT errors in the Android panel when no always-on error is shown", () => {
+    const panel = read(
+      "features/settings/components/android-section/VoiceCommandsAndroidSection.tsx",
+    );
+
+    assert.match(panel, /status\?\.ptt\?\.lastErrorCode/);
+    assert.match(panel, /خطای ضبط دستی/);
+    assert.match(panel, /status\?\.biasPhraseCount \?\? 0/);
+  });
+});
