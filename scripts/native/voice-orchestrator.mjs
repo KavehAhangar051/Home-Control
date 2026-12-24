@@ -372,7 +372,9 @@ public final class AlwaysOnOrchestrator {
     // The wake window only lapses once the partial transcript has been quiet
     // this long, so a phrase still being decoded on a slow device is not
     // cancelled mid-word (the old fixed window raced the ASR partials).
-    public static final long WAKE_PARTIAL_QUIET_MS = 800L;
+    // 1000ms (was 800): a slow two-word wake phrase with an inter-word pause must
+    // not be cancelled as unmatched noise; noise captures just stream ~200ms longer.
+    public static final long WAKE_PARTIAL_QUIET_MS = 1000L;
 
     public AlwaysOnOrchestrator(
             PreRollRingBuffer preRollRing,
@@ -1114,6 +1116,9 @@ public class AlwaysOnOrchestratorTest {
         f.timestampNs = (seq + 1L) * 32_000_000L;
         f.sampleRateHz = 16000;
         f.sampleCount = 512;
+        // Speech-energy fixture: the energy pre-gate would skip all-zero frames, so
+        // scripted FakeVadBackend probabilities only take effect with real energy.
+        java.util.Arrays.fill(f.pcmFloat, 0.2f);
         return f;
     }
 
