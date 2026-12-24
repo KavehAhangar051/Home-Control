@@ -132,7 +132,7 @@ export function MorphSelectTrigger({
             style={radiusStyle}
             className={cn(
               ROW,
-              "absolute inset-x-0 top-0 z-10 border border-border-color bg-bg-main text-base text-text-primary outline-none transition-colors hover:border-accent3-medium hover:bg-card-hover-bg/45 focus-visible:ring-2 focus-visible:ring-accent3/25 disabled:pointer-events-none disabled:opacity-50 sm:text-sm",
+              "absolute inset-x-0 top-0 z-10 border border-input bg-bg-main text-base text-text-primary outline-none transition-colors hover:border-accent3-medium hover:bg-card-hover-bg/45 focus-visible:ring-2 focus-visible:ring-accent3/25 disabled:pointer-events-none disabled:opacity-50 sm:text-sm",
               sizeClassName,
               className,
             )}

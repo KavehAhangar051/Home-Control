@@ -20,17 +20,28 @@ Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` wit
   `display: swap` and metric overrides. The ladder tops out in practice at 700.
 - Roles map to named steps, not arbitrary values. Display: `heading-page`,
   `heading-hero`; section: `heading-panel`, `heading-item` (all balanced).
-  Reading: `text-sm` body, `text-xs` dense text. Dense metadata: `text-micro`
-  (11px); tags inside chips and on-canvas badges: `text-nano` (10px). Both
-  micro steps inherit their caller's line-height, so an existing `leading-*`
-  always wins. Never introduce a new `text-[Npx]` value — pick the nearest role
-  or add a token to `@theme` in `app/globals.css`.
+  Reading: `text-sm` body, `text-xs` dense text; `text-ui` (13px) is the step
+  between them for control text and secondary copy. Dense metadata:
+  `text-micro` (11px); tags inside chips and on-canvas badges: `text-nano`
+  (10px). Every custom step inherits its caller's line-height, so an existing
+  `leading-*` always wins. Never introduce a new `text-[Npx]` value — pick the
+  nearest role or add a token to `@theme` in `app/globals.css`.
 - 10px is the floor for any glyph a user must read, including Persian script
   inside chips; 9px/9.5px values were retired for that reason.
 - Numeric UI (live values, ADC ranges, timings, IDs) uses `tabular-nums`;
   `font-mono` is for identifiers, code and measurement only.
+- Numbers print Latin digits everywhere. Any Persian-locale formatting goes
+  through `lib/localeFormat.ts`, which pins `fa-IR` with
+  `numberingSystem: "latn"`: dates stay on the Persian calendar and copy stays
+  Persian, numerals stay Latin. A bare `new Intl.NumberFormat("fa-IR")` prints
+  ۱٬۲۳۴٫۸ and is a bug.
 - Prose keeps a 46–54ch measure on the editorial surface and wraps with
   `text-wrap: pretty`; headings balance their own wrap.
+- Colour has two border jobs. `--border-color` is the hairline between
+  surfaces (cards, dividers, panels) and stays quiet. `--input` is the resting
+  boundary of a control (field, select, textarea, checkbox, segmented option)
+  and must clear 3:1 against its surface — small text plus a field with no
+  visible edge is the classic "where do I type" failure.
 - One icon pack at a time, and Phosphor is the default (`DEFAULT_DASHBOARD_ICON_STYLE`).
   Every dashboard icon is created through
   `createHugeIcon` and routed to the pack the user picked in preferences, so a

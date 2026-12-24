@@ -319,7 +319,7 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
                 onClick={() => executeMacro(singleMacro)}
                 aria-label={`اجرای دکمه سفارشی ${singleMacro.title}`}
                 className={cn(
-                  "group inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border bg-card-bg-solid @max-xs/macro-sidebar:gap-1.5 text-[13px] font-semibold text-text-primary shadow-xs transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main [-webkit-tap-highlight-color:transparent] active:scale-[0.96] motion-reduce:transition-none",
+                  "group inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border bg-card-bg-solid @max-xs/macro-sidebar:gap-1.5 text-ui font-semibold text-text-primary shadow-xs transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main [-webkit-tap-highlight-color:transparent] active:scale-[0.96] motion-reduce:transition-none",
                   triggerPadding,
                   isRunning
                     ? "border-accent3/60 bg-accent3/12"
@@ -393,7 +393,7 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
               aria-haspopup="menu"
               aria-label="انتخاب و اجرای دکمه‌های سفارشی"
               className={cn(
-                "group inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border bg-card-bg-solid @max-xs/macro-sidebar:gap-1.5 text-[13px] font-semibold text-text-primary shadow-xs transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main [-webkit-tap-highlight-color:transparent] active:scale-[0.96] motion-reduce:transition-none",
+                "group inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border bg-card-bg-solid @max-xs/macro-sidebar:gap-1.5 text-ui font-semibold text-text-primary shadow-xs transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main [-webkit-tap-highlight-color:transparent] active:scale-[0.96] motion-reduce:transition-none",
                 triggerPadding,
                 isOpen || hasRecentExecution
                   ? "border-accent3/60 bg-accent3/10"

@@ -127,7 +127,7 @@ export function FaqPanel({ items, defaultValue, onValueChange, className }: FaqP
             </button>
           </h3>
           <section className="overflow-hidden" hidden={item.value !== open} data-answer>
-            <div className="px-3 pb-3 text-[13px] leading-6 text-pretty text-text-primary/85">
+            <div className="px-3 pb-3 text-ui leading-6 text-pretty text-text-primary/85">
               {item.answer}
             </div>
           </section>

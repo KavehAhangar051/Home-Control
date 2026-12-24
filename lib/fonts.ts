@@ -94,7 +94,7 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
     description: "فونت پیش‌فرض داشبورد؛ متعادل با ارقام فارسی یکپارچه",
     cssVar: "var(--font-dana)",
     cssFamily: "var(--font-dana)",
-    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — ۱۲:۴۵",
+    sampleText: "کنترل هوشمند روشنایی و دما · 24°C — 12:45",
     isDefault: true,
   },
   {
@@ -113,7 +113,7 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
       { path: "/Fonts/Kalameh/KalamehWeb(FaNum)-Bold.woff", weight: 700 },
       { path: "/Fonts/Kalameh/KalamehWeb(FaNum)-Black.woff", weight: 900 },
     ],
-    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — ۱۲:۴۵",
+    sampleText: "کنترل هوشمند روشنایی و دما · 24°C — 12:45",
   },
   {
     id: "pinar",
@@ -134,7 +134,7 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
       { path: "/Fonts/Pinar/EN/Pinar-800-EN-NUM.woff2", weight: 800, family: PINAR_LATIN_FAMILY },
       { path: "/Fonts/Pinar/EN/Pinar-900-EN-NUM.woff2", weight: 900, family: PINAR_LATIN_FAMILY },
     ],
-    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — ۱۲:۴۵",
+    sampleText: "کنترل هوشمند روشنایی و دما · 24°C — 12:45",
   },
   {
     id: "shabnam",
@@ -151,7 +151,7 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
       { path: "/Fonts/Shabnam/Shabnam-Medium.woff2", weight: 500 },
       { path: "/Fonts/Shabnam/Shabnam-Bold.woff2", weight: 700 },
     ],
-    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — ۱۲:۴۵",
+    sampleText: "کنترل هوشمند روشنایی و دما · 24°C — 12:45",
   },
   {
     id: "vazir",
@@ -168,7 +168,7 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
       { path: "/Fonts/Vazir/Vazir-Medium.woff2", weight: 500 },
       { path: "/Fonts/Vazir/Vazir-Bold.woff2", weight: 700 },
     ],
-    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — ۱۲:۴۵",
+    sampleText: "کنترل هوشمند روشنایی و دما · 24°C — 12:45",
   },
 ] as const;
 

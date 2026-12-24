@@ -12,6 +12,7 @@ import {
   normalizeLm35Unit,
 } from "@/features/iot/utils/analogInput";
 import { isJsonNumber } from "@/lib/json";
+import { createPersianNumberFormat } from "@/lib/localeFormat";
 import type { SensorHistoryPoint } from "./sensorAnalytics";
 
 export type SensorCategory = "analog" | "digital";
@@ -144,10 +145,10 @@ export function countTimelineGaps(
 }
 
 const VALUE_FORMATTERS: readonly Intl.NumberFormat[] = [
-  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 }),
-  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }),
-  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }),
-  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 3 }),
+  createPersianNumberFormat({ maximumFractionDigits: 0 }),
+  createPersianNumberFormat({ maximumFractionDigits: 1 }),
+  createPersianNumberFormat({ maximumFractionDigits: 2 }),
+  createPersianNumberFormat({ maximumFractionDigits: 3 }),
 ];
 
 /** Returns true for non-virtual analog or digital input segments eligible for analytics. */
