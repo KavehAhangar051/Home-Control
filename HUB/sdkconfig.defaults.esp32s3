@@ -19,12 +19,16 @@ CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions/default_16MB.csv"
 
 # --- Octal PSRAM: 8 MB OPI @ 80 MHz (IDF v4.4 & v5.x Kconfig keys) ---
+# 120 MHz PSRAM freq-scan tuning fails on this board's Boya/Poindie AP 64 Mbit
+# octal PSRAM ("MSPI Timing: freq scan tuning fail, best point is fallen back to
+# index 2"), causing IllegalInstruction when .text is mapped to SPIRAM. 80 MHz is
+# stable for heap/Wi-Fi/NimBLE/mbedTLS allocations.
 CONFIG_ESP32S3_SPIRAM_SUPPORT=y
 CONFIG_SPIRAM=y
 CONFIG_IDF_EXPERIMENTAL_FEATURES=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_TYPE_AUTO=y
-CONFIG_SPIRAM_SPEED_120M=y
+CONFIG_SPIRAM_SPEED_80M=y
 # Disabled: IDF 6.1.1 temperature-tuning init only allowlists GD (0xC8) / XMC (0x20) flash and aborts on Boya.
 # Note: monitor stability across >20C temperature swings on 120 MHz Octal PSRAM.
 # CONFIG_SPIRAM_TIMING_TUNING_POINT_VIA_TEMPERATURE_SENSOR is not set
