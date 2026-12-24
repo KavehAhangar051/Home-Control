@@ -713,7 +713,11 @@ export function useTinyAsrLiveBridge(): void {
 
       const lastId = lastWakeEventIdRef.current;
 
-      if (lastId !== null && event.wakeEventId <= lastId) {
+      // Only an exact replay is a duplicate. A lower id means the native
+      // orchestrator restarted and its counter reset to zero; the previous
+      // `<=` check dropped every wake after such a restart until the new
+      // counter climbed past the old baseline, silencing wake haptics.
+      if (lastId !== null && event.wakeEventId === lastId) {
         return;
       }
 
