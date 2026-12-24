@@ -121,9 +121,9 @@ void HwModuleManager::flushSlotHardware(ModuleSlot& slot) {
 
 bool HwModuleManager::upsertModule(const HwModuleConfig& config) {
   if (!validateConfig(config)) {
-    WARNINGF("[HwModule] Rejected invalid module #%u (kind=%u, ch=%u, pins=%d,%d,%d)", config.moduleId,
-             static_cast<unsigned int>(config.kind), static_cast<unsigned int>(config.channelCount), config.pins[0],
-             config.pins[1], config.pins[2]);
+    WARNINGF(FMT_COMPILE("[HwModule] Rejected invalid module #{:d} (kind={:d}, ch={:d}, pins={:d},{:d},{:d})"),
+             config.moduleId, static_cast<unsigned int>(config.kind), static_cast<unsigned int>(config.channelCount),
+             config.pins[0], config.pins[1], config.pins[2]);
     return false;
   }
 
@@ -141,9 +141,9 @@ bool HwModuleManager::upsertModule(const HwModuleConfig& config) {
   slot.dirty = false;
   initSlotHardware(slot);
 
-  INFOF("[HwModule] Registered module #%u (%s, ch=%u, DS=%d, SHCP=%d, STCP=%d)", slot.config.moduleId,
-        moduleKindLabel(slot.config.kind), static_cast<unsigned int>(slot.config.channelCount), slot.config.pins[0],
-        slot.config.pins[1], slot.config.pins[2]);
+  INFOF(FMT_COMPILE("[HwModule] Registered module #{:d} ({}, ch={:d}, DS={:d}, SHCP={:d}, STCP={:d})"),
+        slot.config.moduleId, moduleKindLabel(slot.config.kind), static_cast<unsigned int>(slot.config.channelCount),
+        slot.config.pins[0], slot.config.pins[1], slot.config.pins[2]);
   return true;
 }
 
@@ -160,7 +160,7 @@ bool HwModuleManager::removeModule(uint8_t moduleId) {
   slot.outputStateMask = 0UL;
   slot.hardwareReady = false;
   slot.dirty = false;
-  INFOF("[HwModule] Removed module #%u", moduleId);
+  INFOF(FMT_COMPILE("[HwModule] Removed module #{:d}"), moduleId);
   return true;
 }
 
@@ -261,14 +261,14 @@ void HwModuleManager::flushAll() {
 
 void HwModuleManager::printStatus() const {
   Serial.println("========= HW Module Status =========");
-  Serial.printf("  Active modules: %d / %d\n", getActiveCount(), MAX_HW_MODULES);
+  uniuno::fmt_util::serialPrintf("  Active modules: %d / %d\n", getActiveCount(), MAX_HW_MODULES);
   for (int i = 0; i < MAX_HW_MODULES; ++i) {
     const ModuleSlot& slot = _slots[i];
     if (!slot.config.valid) continue;
-    Serial.printf("  [mod#%u] %s ch=%u pins=(%d,%d,%d) mask=0x%08lX\n", slot.config.moduleId,
-                  moduleKindLabel(slot.config.kind), static_cast<unsigned int>(slot.config.channelCount),
-                  slot.config.pins[0], slot.config.pins[1], slot.config.pins[2],
-                  static_cast<unsigned long>(slot.outputStateMask));
+    uniuno::fmt_util::serialPrintf(
+        "  [mod#%u] %s ch=%u pins=(%d,%d,%d) mask=0x%08lX\n", slot.config.moduleId, moduleKindLabel(slot.config.kind),
+        static_cast<unsigned int>(slot.config.channelCount), slot.config.pins[0], slot.config.pins[1],
+        slot.config.pins[2], static_cast<unsigned long>(slot.outputStateMask));
   }
   Serial.println("====================================");
 }

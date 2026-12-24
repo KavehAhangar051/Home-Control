@@ -1,4 +1,5 @@
 #include "WebSocketServer.h"
+#include <Utilities/modern_format.h>
 #include "WebSocketConfig.h"
 #include "../parsers/WsServerParser.h"
 #include <Optimization/CompilerTraits.h>
@@ -128,7 +129,7 @@ void AchaemenidWebSocketServer::begin(uint16_t port) {
     serverTaskHandle_.scheduleAfter(WS_SERVER_ACCEPT_INTERVAL_MS);
 #endif
   }
-  Serial.printf("[LocalWS] Server started on port %d\n", port);
+  uniuno::fmt_util::serialPrintf("[LocalWS] Server started on port %d\n", port);
 }
 
 void AchaemenidWebSocketServer::acceptPendingClients() {
@@ -141,7 +142,7 @@ void AchaemenidWebSocketServer::acceptPendingClients() {
       syncTaskPriority();
     }
 
-    Serial.printf("[LocalWS] New client connected (slot %d/%d)\n", idx + 1, WS_SERVER_MAX_CLIENTS);
+    uniuno::fmt_util::serialPrintf("[LocalWS] New client connected (slot %d/%d)\n", idx + 1, WS_SERVER_MAX_CLIENTS);
 
     clients[idx].onMessage([this, idx](const websockets::WebsocketsMessage& msg) { this->handleMessage(idx, msg); });
     clients[idx].onEvent(
@@ -175,7 +176,7 @@ WS_SERVER_IRAM void AchaemenidWebSocketServer::pollConnectedClients() {
         lwip_unregister_sock_rx_hook(closedFd);
       }
 #endif
-      Serial.printf("[LocalWS] Client %d disconnected\n", i + 1);
+      uniuno::fmt_util::serialPrintf("[LocalWS] Client %d disconnected\n", i + 1);
       if (i < clientCount - 1) {
         const uint8_t lastIdx = clientCount - 1;
         clients[i] = std::move(clients[lastIdx]);
@@ -278,7 +279,7 @@ void AchaemenidWebSocketServer::handleEvent(uint8_t idx, websockets::WebsocketsE
     if (idx < WS_SERVER_MAX_CLIENTS) {
       clientIdentified_[idx] = false;
     }
-    Serial.printf("[LocalWS] Connection closed (slot %d)\n", idx + 1);
+    uniuno::fmt_util::serialPrintf("[LocalWS] Connection closed (slot %d)\n", idx + 1);
   }
 }
 

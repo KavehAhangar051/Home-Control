@@ -5,6 +5,7 @@
 #include <Arduino.h>
 #include <cstdio>
 #include <cstring>
+#include <Utilities/modern_format.h>
 
 static const int MAX_SEGMENTS = uniuno::binary_protocol::MAX_SEGMENTS;
 static constexpr int LOCAL_GPIO_MIN = uniuno::binary_protocol::LOCAL_GPIO_MIN;
@@ -179,7 +180,7 @@ inline void formatMacAddress(const uint8_t mac[6], char* outBuf, size_t outSize)
     outBuf[0] = '\0';
     return;
   }
-  snprintf(outBuf, outSize, "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+  uniuno::fmt_util::format_bounded(outBuf, outSize, FMT_COMPILE("{:02X}"), fmt::join(mac, mac + 6, ":"));
 }
 
 struct AuxNodeConfig {

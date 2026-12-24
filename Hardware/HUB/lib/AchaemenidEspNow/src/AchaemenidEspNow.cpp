@@ -179,7 +179,8 @@ void AchaemenidEspNow::onRadioChannelOrModeChanged() {
     syncAllPeers();
   }
   if (prevChannel != cachedChannel_ && auxNodes_ != nullptr) {
-    INFOF("[ESP-NOW] Radio channel changed (%u -> %u); re-beaconing registered nodes.", prevChannel, cachedChannel_);
+    INFOF(FMT_COMPILE("[ESP-NOW] Radio channel changed ({:d} -> {:d}); re-beaconing registered nodes."), prevChannel,
+          cachedChannel_);
     for (int slot = 0; slot < MAX_AUX_NODES; ++slot) {
       const AuxNodeConfig* node = auxNodes_->getNodeBySlot(slot);
       if (node != nullptr && node->valid && !isZeroMac(node->mac)) {
@@ -226,7 +227,8 @@ bool AchaemenidEspNow::ensureStarted() {
 
   const esp_err_t initErr = esp_now_init();
   if (initErr != ESP_OK) {
-    WARNINGF("[ESP-NOW] esp_now_init failed: %s (0x%x)", esp_err_to_name(initErr), static_cast<unsigned>(initErr));
+    WARNINGF(FMT_COMPILE("[ESP-NOW] esp_now_init failed: {} (0x{:x})"), esp_err_to_name(initErr),
+             static_cast<unsigned>(initErr));
     return false;
   }
 
@@ -235,7 +237,7 @@ bool AchaemenidEspNow::ensureStarted() {
   started_ = true;
   ensurePeerAdded(BROADCAST_MAC, true);
   syncAllPeers();
-  INFOF("[ESP-NOW] Hub wireless bridge active (ch=%u, iface=%s)", currentRadioChannel(),
+  INFOF(FMT_COMPILE("[ESP-NOW] Hub wireless bridge active (ch={:d}, iface={})"), currentRadioChannel(),
         resolveActiveInterface() == WIFI_IF_AP ? "AP" : "STA");
   return true;
 }
@@ -270,8 +272,8 @@ bool AchaemenidEspNow::ensurePeerAdded(const uint8_t mac[6], bool forceDriverChe
   peer.encrypt = false;
   const esp_err_t err = esp_now_add_peer(&peer);
   if (err != ESP_OK && err != ESP_ERR_ESPNOW_EXIST) {
-    WARNINGF("[ESP-NOW] Failed adding peer %02X:%02X:%02X:%02X:%02X:%02X (err=0x%x)", mac[0], mac[1], mac[2], mac[3],
-             mac[4], mac[5], static_cast<unsigned>(err));
+    WARNINGF(FMT_COMPILE("[ESP-NOW] Failed adding peer {:02X}:{:02X}:{:02X}:{:02X}:{:02X}:{:02X} (err=0x{:x})"), mac[0],
+             mac[1], mac[2], mac[3], mac[4], mac[5], static_cast<unsigned>(err));
     return false;
   }
   cachePeer(mac, ifidx);
@@ -374,7 +376,8 @@ ESPNOW_IRAM bool AchaemenidEspNow::sendPinCommand(const VirtualPinCommandEvent& 
   const esp_err_t err = esp_now_send(cmd.mac, reinterpret_cast<const uint8_t*>(&pkt), sizeof(pkt));
   enqueueCommandRetry(cmd.nodeId, cmd.mac, pkt);
   if (err != ESP_OK) {
-    WARNINGF("[ESP-NOW] TX failed -> node#%u rpin=%u (err=0x%x)", cmd.nodeId, cmd.remotePin, static_cast<unsigned>(err));
+    WARNINGF(FMT_COMPILE("[ESP-NOW] TX failed -> node#{:d} rpin={:d} (err=0x{:x})"), cmd.nodeId, cmd.remotePin,
+             static_cast<unsigned>(err));
     return false;
   }
   return true;
@@ -431,7 +434,8 @@ void AchaemenidEspNow::handleDiscoverReq(const RxSlot& slot, const espnow_proto:
   recordNodeActivity(node->nodeId, req.bootId, true);
   sendHubBeacon(node->mac, node->nodeId);
   sendStateSync(node->nodeId);
-  INFOF("[ESP-NOW] Paired discover from node#%u (%s) ch=%u", node->nodeId, node->name, currentRadioChannel());
+  INFOF(FMT_COMPILE("[ESP-NOW] Paired discover from node#{:d} ({}) ch={:d}"), node->nodeId, node->name,
+        currentRadioChannel());
 }
 
 void AchaemenidEspNow::handleHeartbeat(const RxSlot& slot, const espnow_proto::HeartbeatPacket& hb) {
@@ -507,7 +511,7 @@ bool AchaemenidEspNow::recordNodeActivity(uint8_t nodeId, uint16_t bootId, bool 
 void AchaemenidEspNow::setNodeOnlineAndNotify(uint8_t nodeId, bool online) {
   if (auxNodes_ == nullptr) return;
   if (auxNodes_->setNodeOnline(nodeId, online) && eventBus_ != nullptr) {
-    INFOF("[ESP-NOW] Aux Node #%u is now %s", nodeId, online ? "ONLINE" : "OFFLINE");
+    INFOF(FMT_COMPILE("[ESP-NOW] Aux Node #{:d} is now {}"), nodeId, online ? "ONLINE" : "OFFLINE");
     eventBus_->post(StateSyncRequestEvent{});
   }
 }

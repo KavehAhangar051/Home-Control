@@ -97,7 +97,7 @@ bool saveNetworkConfig(const ConfigLoadedEvent& config, bool* outHasSavedWifi) {
       if (i >= prevCount || prevSsid[i] != mergedSsid[i]) {
         wifiChanged = true;
         prefs.putString(ssidKey.c_str(), mergedSsid[i]);
-        INFOF("[NetworkStorage] Updated WiFi SSID slot %d.", i + 1);
+        INFOF(FMT_COMPILE("[NetworkStorage] Updated WiFi SSID slot {:d}."), i + 1);
       }
       if (i >= prevCount || prevPass[i] != mergedPass[i]) {
         wifiChanged = true;
@@ -137,7 +137,7 @@ bool saveNetworkConfig(const ConfigLoadedEvent& config, bool* outHasSavedWifi) {
       const String prevApPass = prefs.getString("apPass", "");
       if (prevApSsid != nextApSsid) {
         prefs.putString("apSsid", nextApSsid);
-        INFOF("[NetworkStorage] Updated custom AP SSID: '%s'", nextApSsid);
+        INFOF(FMT_COMPILE("[NetworkStorage] Updated custom AP SSID: '{}'"), nextApSsid);
       }
       if (prevApPass != nextApPass) {
         prefs.putString("apPass", nextApPass);
@@ -162,7 +162,7 @@ bool saveNetworkConfig(const ConfigLoadedEvent& config, bool* outHasSavedWifi) {
       }
     } else if (prevMdns != nextMdns) {
       prefs.putString("mdnsHost", nextMdns);
-      INFOF("[NetworkStorage] Updated mDNS hostname: '%s'", nextMdns);
+      INFOF(FMT_COMPILE("[NetworkStorage] Updated mDNS hostname: '{}'"), nextMdns);
     }
   }
 
@@ -171,13 +171,14 @@ bool saveNetworkConfig(const ConfigLoadedEvent& config, bool* outHasSavedWifi) {
     String currentHost = prefs.getString("mqHost", "");
     if (currentHost != config.mqtt.host) {
       prefs.putString("mqHost", config.mqtt.host);
-      INFOF("[NetworkStorage] MQTT Host updated: '%s' -> '%s'", currentHost.c_str(), config.mqtt.host);
+      INFOF(FMT_COMPILE("[NetworkStorage] MQTT Host updated: '{}' -> '{}'"), currentHost.c_str(), config.mqtt.host);
     }
 
     String currentTopic = prefs.getString("mqTopic", "");
     if (currentTopic != config.mqtt.baseTopic) {
       prefs.putString("mqTopic", config.mqtt.baseTopic);
-      INFOF("[NetworkStorage] MQTT Topic updated: '%s' -> '%s'", currentTopic.c_str(), config.mqtt.baseTopic);
+      INFOF(FMT_COMPILE("[NetworkStorage] MQTT Topic updated: '{}' -> '{}'"), currentTopic.c_str(),
+            config.mqtt.baseTopic);
     }
 
     int currentPort = prefs.getInt("mqPort", -1);
@@ -242,7 +243,7 @@ void loadNetworkConfig(String ssid[5], String pass[5], int& count, MqttConfig& m
 
     ssid[i] = prefs.getString(ssidKey.c_str(), "");
     pass[i] = prefs.getString(passKey.c_str(), "");
-    INFOF("[NetworkStorage] Stored WiFi network %d - SSID: '%s' (passLen=%u)", i + 1, ssid[i].c_str(),
+    INFOF(FMT_COMPILE("[NetworkStorage] Stored WiFi network {:d} - SSID: '{}' (passLen={:d})"), i + 1, ssid[i].c_str(),
           static_cast<unsigned int>(pass[i].length()));
   }
 
@@ -263,8 +264,7 @@ void loadNetworkConfig(String ssid[5], String pass[5], int& count, MqttConfig& m
     // Invalidate only the known legacy EMQX configuration and let main.cpp apply
     // the current broker defaults. Preserve Wi-Fi and all device configuration.
     if (host == "broker.emqx.io" || port == 1883) {
-      WARNINGF("[NetworkStorage] Migrating legacy MQTT endpoint '%s:%d' to firmware "
-               "defaults.",
+      WARNINGF(FMT_COMPILE("[NetworkStorage] Migrating legacy MQTT endpoint '{}:{:d}' to firmware defaults."),
                host.c_str(), port);
       prefs.remove("mqHost");
       prefs.remove("mqPort");
@@ -289,8 +289,8 @@ void loadNetworkConfig(String ssid[5], String pass[5], int& count, MqttConfig& m
       mqttConfig.qos = qos;
       mqttConfig.valid = true;
 
-      INFOF("[NetworkStorage] Stored MQTT Config - Host: '%s', Port: %d, Topic: '%s', QOS: %d", mqttConfig.host,
-            mqttConfig.port, mqttConfig.baseTopic, mqttConfig.qos);
+      INFOF(FMT_COMPILE("[NetworkStorage] Stored MQTT Config - Host: '{}', Port: {:d}, Topic: '{}', QOS: {:d}"),
+            mqttConfig.host, mqttConfig.port, mqttConfig.baseTopic, mqttConfig.qos);
     } else {
       mqttConfig.valid = false;
       WARNING("[NetworkStorage] Stored MQTT config in NVS is invalid; ignoring.");
@@ -301,5 +301,5 @@ void loadNetworkConfig(String ssid[5], String pass[5], int& count, MqttConfig& m
   }
 
   prefs.end();
-  INFOF("[NetworkStorage] Loaded %d WiFi networks and MQTT config from NVS", count);
+  INFOF(FMT_COMPILE("[NetworkStorage] Loaded {:d} WiFi networks and MQTT config from NVS"), count);
 }

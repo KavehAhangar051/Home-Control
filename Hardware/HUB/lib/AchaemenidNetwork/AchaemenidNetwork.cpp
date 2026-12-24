@@ -27,8 +27,8 @@ Future<void, void, Error> AchaemenidNetwork::connectAsync() {
   return _wifiConnector.connect().and_then([this] {
     this->_connected = true;
     IPAddress ip = WiFi.localIP();
-    INFOF("[AchaemenidNetwork] Successfully connected to WiFi! Network: %s, IP: %d.%d.%d.%d", WiFi.SSID().c_str(),
-          ip[0], ip[1], ip[2], ip[3]);
+    INFOF(FMT_COMPILE("[AchaemenidNetwork] Successfully connected to WiFi! Network: {}, IP: {:d}.{:d}.{:d}.{:d}"),
+          WiFi.SSID().c_str(), ip[0], ip[1], ip[2], ip[3]);
 #ifdef ESP32
     static bool sntpConfigured = false;
     if (!sntpConfigured) {

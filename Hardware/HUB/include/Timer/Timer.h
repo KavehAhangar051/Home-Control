@@ -54,7 +54,7 @@
  *   // Interval with counter
  *   int count = 0;
  *   timer.set_interval([&count]() {
- *     Serial.printf("Tick %d\n", count++);
+ *     uniuno::fmt_util::serialPrintf("Tick %d\n", count++);
  *   }, 1000);
  *
  *   void loop() {
@@ -228,7 +228,7 @@ public:
    *   // With counter (capture by reference)
    *   int count = 0;
    *   timer.set_interval([&count]() {
-   *     Serial.printf("Count: %d\n", count++);
+   *     uniuno::fmt_util::serialPrintf("Count: %d\n", count++);
    *   }, 1000);
    *
    *   // Toggle LED (capture by value)

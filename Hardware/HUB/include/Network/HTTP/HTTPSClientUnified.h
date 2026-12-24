@@ -308,7 +308,7 @@ private:
     if (LIKELY(http.begin(body->get_wifi_client(), request.url))) {
       const char* method = this->getMethod(request.method);
 
-      DEBUGF("[HTTP] %s %s\n", method, request.url);
+      DEBUGF(FMT_COMPILE("[HTTP] {} {}\n"), method, request.url);
 
       for (auto& h : request.headers) {
         http.addHeader(h.first, h.second);
@@ -325,10 +325,10 @@ private:
       }
 
       if (LIKELY(http_status_code > 0)) {
-        DEBUGF("[HTTP] %s... code: %d\n", method, http_status_code);
+        DEBUGF(FMT_COMPILE("[HTTP] {}... code: {:d}\n"), method, http_status_code);
         return AsyncResult<Response>::resolve(Response{http_status_code, body});
       } else {
-        ERRORF("[HTTP] %s... failed, error: %s\n", method, http.errorToString(http_status_code).c_str());
+        ERRORF(FMT_COMPILE("[HTTP] {}... failed, error: {}\n"), method, http.errorToString(http_status_code).c_str());
         return AsyncResult<Response>::reject(Error(http.errorToString(http_status_code).c_str()));
       }
     } else {

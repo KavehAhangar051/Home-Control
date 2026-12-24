@@ -2,6 +2,7 @@
 #include <NetworkConfigHelper.h>
 #include <RadioCoordinator.h>
 #include <Utilities/SystemDiagnostics.h>
+#include <Utilities/fmt_arduino.h>
 #include <Utilities/logging.h>
 #include <Optimization/CompilerTraits.h>
 #include <Optimization/PsramAlloc.h>
@@ -29,7 +30,7 @@ AchaemenidMQTT::AchaemenidMQTT() : _config(uniuno::psramNew<MqttConfig>()), _con
   String mac = WiFi.macAddress();
   mac.replace(":", "");
   char cidBuf[32];
-  std::snprintf(cidBuf, sizeof(cidBuf), "ESP32-%s", mac.c_str());
+  uniuno::fmt_util::format_bounded(cidBuf, sizeof(cidBuf), FMT_COMPILE("ESP32-{}"), mac);
   if (_config != nullptr) {
     _config->clientId = cidBuf;
   }
@@ -255,19 +256,20 @@ void AchaemenidMQTT::begin(const char* server, uint16_t port, const char* baseTo
   nextConfig.user = safeUser;
   nextConfig.password = safePass;
 
-  std::snprintf(topicBuf, sizeof(topicBuf), "%s/Status", normalizedTopic);
+  uniuno::fmt_util::format_bounded(topicBuf, sizeof(topicBuf), FMT_COMPILE("{}/Status"), normalizedTopic);
   nextConfig.willTopic = topicBuf;
-  std::snprintf(topicBuf, sizeof(topicBuf), "%s%s", normalizedTopic, ACHAEMENID_FALLBACK_MQTT_COMMAND_SUFFIX);
+  uniuno::fmt_util::format_bounded(topicBuf, sizeof(topicBuf), FMT_COMPILE("{}{}"), normalizedTopic,
+                                   ACHAEMENID_FALLBACK_MQTT_COMMAND_SUFFIX);
   nextConfig.commandTopic = topicBuf;
-  std::snprintf(topicBuf, sizeof(topicBuf), "%s/State", normalizedTopic);
+  uniuno::fmt_util::format_bounded(topicBuf, sizeof(topicBuf), FMT_COMPILE("{}/State"), normalizedTopic);
   nextConfig.stateTopic = topicBuf;
 
   const bool configChanged = _configured && !_config->matchesConnectionParams(nextConfig);
 
   if (configChanged) {
-    Serial.printf("[MQTT] Configuration changed (%s:%u, topic=%s, qos=%u).\n", nextConfig.server.c_str(),
-                  static_cast<unsigned int>(nextConfig.port), nextConfig.baseTopic.c_str(),
-                  static_cast<unsigned int>(nextConfig.qos));
+    uniuno::fmt_util::serialPrintf("[MQTT] Configuration changed (%s:%u, topic=%s, qos=%u).\n",
+                                   nextConfig.server.c_str(), static_cast<unsigned int>(nextConfig.port),
+                                   nextConfig.baseTopic.c_str(), static_cast<unsigned int>(nextConfig.qos));
     _connManager.cancelReconnect();
     _connManager.resetRetries();
     _subscribed.store(false, std::memory_order_release);
@@ -354,14 +356,14 @@ void AchaemenidMQTT::connect() {
     }
   }
 #endif
-  Serial.printf("[MQTT] Connecting to %s:%u (TLS)...\n", _config->server.c_str(),
-                static_cast<unsigned int>(_config->port));
+  uniuno::fmt_util::serialPrintf("[MQTT] Connecting to %s:%u (TLS)...\n", _config->server.c_str(),
+                                 static_cast<unsigned int>(_config->port));
 #ifdef ESP32
-  Serial.printf("[MQTT] Heap before TLS connect: free8=%u min8=%u maxAlloc8=%u (internal=%lu)\n",
-                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
-                static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)),
-                static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
-                static_cast<unsigned long>(ESP.getFreeHeap()));
+  uniuno::fmt_util::serialPrintf("[MQTT] Heap before TLS connect: free8=%u min8=%u maxAlloc8=%u (internal=%lu)\n",
+                                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
+                                 static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)),
+                                 static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
+                                 static_cast<unsigned long>(ESP.getFreeHeap()));
 #endif
   _connectStartMs.store(static_cast<uint32_t>(millis()), std::memory_order_relaxed);
   _connecting.store(true, std::memory_order_release);
@@ -482,17 +484,18 @@ void AchaemenidMQTT::subscribe(const char* topic) {
 #ifdef UNIUNO_NATIVE_TEST
     _mqttClient.subscribe(_config->commandTopic.c_str(), _config->qos);
     _subscribed.store(true, std::memory_order_release);
-    Serial.printf("[MQTT] Subscribed to topic: %s\n", _config->commandTopic.c_str());
+    uniuno::fmt_util::serialPrintf("[MQTT] Subscribed to topic: %s\n", _config->commandTopic.c_str());
 #else
     const uint16_t packetId = _mqttClient.subscribe(_config->commandTopic.c_str(), _config->qos);
     if (packetId != 0U) {
       _subscribed.store(true, std::memory_order_release);
       _wakeCore0Worker();
-      Serial.printf("[MQTT] Subscribing to topic: %s (packetId=%u, qos=%u)\n", _config->commandTopic.c_str(),
-                    static_cast<unsigned>(packetId), static_cast<unsigned>(_config->qos));
+      uniuno::fmt_util::serialPrintf("[MQTT] Subscribing to topic: %s (packetId=%u, qos=%u)\n",
+                                     _config->commandTopic.c_str(), static_cast<unsigned>(packetId),
+                                     static_cast<unsigned>(_config->qos));
     } else {
       _subscribed.store(false, std::memory_order_release);
-      Serial.printf("[MQTT] Failed to queue subscribe for topic: %s\n", _config->commandTopic.c_str());
+      uniuno::fmt_util::serialPrintf("[MQTT] Failed to queue subscribe for topic: %s\n", _config->commandTopic.c_str());
     }
 #endif
   }
@@ -568,11 +571,11 @@ void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
   (void)sessionPresent;
   Serial.println("[MQTT] Connected to MQTT broker (TLS).");
 #ifdef ESP32
-  Serial.printf("[MQTT] Heap after TLS handshake: free8=%u min8=%u maxAlloc8=%u stackHWM=%lu\n",
-                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
-                static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)),
-                static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
-                static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
+  uniuno::fmt_util::serialPrintf("[MQTT] Heap after TLS handshake: free8=%u min8=%u maxAlloc8=%u stackHWM=%lu\n",
+                                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
+                                 static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)),
+                                 static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
+                                 static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
 #endif
   _reconnectAfterDisconnect.store(false, std::memory_order_release);
   _connManager.onConnect();
@@ -598,16 +601,18 @@ void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
 #ifdef UNIUNO_NATIVE_TEST
     _mqttClient.subscribe(_config->commandTopic.c_str(), _config->qos);
     _subscribed.store(true, std::memory_order_release);
-    Serial.printf("[MQTT] Subscribed to topic: %s\n", _config->commandTopic.c_str());
+    uniuno::fmt_util::serialPrintf("[MQTT] Subscribed to topic: %s\n", _config->commandTopic.c_str());
 #else
     const uint16_t packetId = _mqttClient.subscribe(_config->commandTopic.c_str(), _config->qos);
     if (packetId != 0U) {
       _subscribed.store(true, std::memory_order_release);
-      Serial.printf("[MQTT] Subscribed to topic: %s (packetId=%u, qos=%u)\n", _config->commandTopic.c_str(),
-                    static_cast<unsigned>(packetId), static_cast<unsigned>(_config->qos));
+      uniuno::fmt_util::serialPrintf("[MQTT] Subscribed to topic: %s (packetId=%u, qos=%u)\n",
+                                     _config->commandTopic.c_str(), static_cast<unsigned>(packetId),
+                                     static_cast<unsigned>(_config->qos));
     } else {
       _subscribed.store(false, std::memory_order_release);
-      Serial.printf("[MQTT] Failed to queue subscribe on connect: %s\n", _config->commandTopic.c_str());
+      uniuno::fmt_util::serialPrintf("[MQTT] Failed to queue subscribe on connect: %s\n",
+                                     _config->commandTopic.c_str());
     }
 #endif
   }
@@ -616,11 +621,12 @@ void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
 void AchaemenidMQTT::_onMqttSubscribe(uint16_t packetId, bool rejected, const char* grantedLabel) {
   if (rejected) {
     _subscribed.store(false, std::memory_order_release);
-    Serial.printf("[MQTT] Subscribe REJECTED by broker (packetId=%u, topic=%s)\n", static_cast<unsigned>(packetId),
-                  _config->commandTopic.c_str());
+    uniuno::fmt_util::serialPrintf("[MQTT] Subscribe REJECTED by broker (packetId=%u, topic=%s)\n",
+                                   static_cast<unsigned>(packetId), _config->commandTopic.c_str());
   } else {
-    Serial.printf("[MQTT] Subscribe ACK (packetId=%u, topic=%s, %s)\n", static_cast<unsigned>(packetId),
-                  _config->commandTopic.c_str(), grantedLabel != nullptr ? grantedLabel : "ok");
+    uniuno::fmt_util::serialPrintf("[MQTT] Subscribe ACK (packetId=%u, topic=%s, %s)\n",
+                                   static_cast<unsigned>(packetId), _config->commandTopic.c_str(),
+                                   grantedLabel != nullptr ? grantedLabel : "ok");
   }
 }
 
@@ -631,13 +637,14 @@ void AchaemenidMQTT::_onMqttDisconnect(const char* reason) {
   RadioCoordinator::instance().releaseTls(RadioCoordinator::TlsOwner::Mqtt);
 #endif
   if (_reconnectAfterDisconnect.exchange(false, std::memory_order_acq_rel)) {
-    Serial.printf("[MQTT] Disconnected for reconfiguration (%s); connecting with new settings...\n",
-                  reason != nullptr ? reason : "unknown");
+    uniuno::fmt_util::serialPrintf("[MQTT] Disconnected for reconfiguration (%s); connecting with new settings...\n",
+                                   reason != nullptr ? reason : "unknown");
     _connManager.scheduleImmediateReconnect(0.15F);
     _healthTaskHandle.wake();
     return;
   }
-  Serial.printf("[MQTT] Disconnected from MQTT (reason=%s).\n", reason != nullptr ? reason : "unknown");
+  uniuno::fmt_util::serialPrintf("[MQTT] Disconnected from MQTT (reason=%s).\n",
+                                 reason != nullptr ? reason : "unknown");
   _connManager.onDisconnect();
   _healthTaskHandle.wake();
 }
@@ -653,8 +660,8 @@ HOT_PATH void AchaemenidMQTT::_onMqttMessage(const char* /*topic*/, const uint8_
     if (LIKELY(_rxRing.push(raw, total))) {
       _rxTaskHandle.wake();
     } else {
-      Serial.printf("[MQTT] RX ring full; dropped %u-byte command (total dropped=%lu)\n", static_cast<unsigned>(total),
-                    static_cast<unsigned long>(_rxRing.droppedCount()));
+      uniuno::fmt_util::serialPrintf("[MQTT] RX ring full; dropped %u-byte command (total dropped=%lu)\n",
+                                     static_cast<unsigned>(total), static_cast<unsigned long>(_rxRing.droppedCount()));
     }
 #else
     _messageCallback(raw, total);
@@ -669,8 +676,9 @@ HOT_PATH void AchaemenidMQTT::_onMqttMessage(const char* /*topic*/, const uint8_
 
   if (UNLIKELY(total > MAX_COMMAND_PAYLOAD || total != _messageTotal || index != _messageReceived || index > total ||
                len > total - index)) {
-    Serial.printf("[MQTT] Dropped malformed/oversized command fragment (index=%u len=%u total=%u)\n",
-                  static_cast<unsigned>(index), static_cast<unsigned>(len), static_cast<unsigned>(total));
+    uniuno::fmt_util::serialPrintf("[MQTT] Dropped malformed/oversized command fragment (index=%u len=%u total=%u)\n",
+                                   static_cast<unsigned>(index), static_cast<unsigned>(len),
+                                   static_cast<unsigned>(total));
     _messageTotal = 0;
     _messageReceived = 0;
     return;
@@ -693,8 +701,9 @@ HOT_PATH void AchaemenidMQTT::_onMqttMessage(const char* /*topic*/, const uint8_
     if (LIKELY(_rxRing.push(_messageBuffer, _messageTotal))) {
       _rxTaskHandle.wake();
     } else {
-      Serial.printf("[MQTT] RX ring full; dropped %u-byte reassembled command (total dropped=%lu)\n",
-                    static_cast<unsigned>(_messageTotal), static_cast<unsigned long>(_rxRing.droppedCount()));
+      uniuno::fmt_util::serialPrintf("[MQTT] RX ring full; dropped %u-byte reassembled command (total dropped=%lu)\n",
+                                     static_cast<unsigned>(_messageTotal),
+                                     static_cast<unsigned long>(_rxRing.droppedCount()));
     }
 #else
     _messageCallback(_messageBuffer, _messageTotal);

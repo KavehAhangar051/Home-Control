@@ -2,8 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
+#include <Utilities/modern_format.h>
 
 namespace uniuno {
 
@@ -70,23 +70,22 @@ public:
 
   void appendBool(bool value) { appendRaw(value ? "true" : "false"); }
 
-  void appendInt(int value) {
-    char tmp[16];
-    std::snprintf(tmp, sizeof(tmp), "%d", value);
-    appendRaw(tmp);
+  /** Appends compile-time-compiled {fmt} output directly into the bounded buffer. */
+  template <typename Format, typename... Args> void appendCompiled(const Format& format, const Args&... args) {
+    if (buf_ == nullptr || cap_ == 0 || len_ >= cap_ - 1) {
+      overflow_ = true;
+      return;
+    }
+    const size_t avail = (cap_ - 1) - len_;
+    const auto result = fmt::format_to_n(buf_ + len_, avail, format, args...);
+    if (result.size > avail) overflow_ = true;
+    len_ += (result.size < avail) ? result.size : avail;
+    buf_[len_] = '\0';
   }
 
-  void appendUInt(unsigned int value) {
-    char tmp[16];
-    std::snprintf(tmp, sizeof(tmp), "%u", value);
-    appendRaw(tmp);
-  }
-
-  void appendULong(unsigned long value) {
-    char tmp[24];
-    std::snprintf(tmp, sizeof(tmp), "%lu", value);
-    appendRaw(tmp);
-  }
+  void appendInt(int value) { appendCompiled(FMT_COMPILE("{}"), value); }
+  void appendUInt(unsigned int value) { appendCompiled(FMT_COMPILE("{}"), value); }
+  void appendULong(unsigned long value) { appendCompiled(FMT_COMPILE("{}"), value); }
 
   size_t length() const { return len_; }
   bool overflowed() const { return overflow_; }

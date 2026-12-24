@@ -7,6 +7,7 @@
 #define FMT_HEADER_ONLY 1
 #endif
 
+#include <fmt/compile.h>
 #include <fmt/core.h>
 #include <fmt/format.h>
 #include <fmt/printf.h>
@@ -15,20 +16,46 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 namespace uniuno {
 namespace fmt_util {
 
+/** Promotes enum arguments to their underlying integer for fmt's printf API. */
+template <typename T>
+inline auto normalize_printf_arg(const T& value) ->
+    typename std::enable_if<std::is_enum<T>::value, typename std::underlying_type<T>::type>::type {
+  return static_cast<typename std::underlying_type<T>::type>(value);
+}
+
+template <typename T>
+inline auto normalize_printf_arg(const T& value) -> typename std::enable_if<!std::is_enum<T>::value, const T&>::type {
+  return value;
+}
+
+// Match printf's "(null)" behavior for null C strings instead of asserting in {fmt}.
+inline const char* normalize_printf_arg(const char* value) {
+  return value != nullptr ? value : "(null)";
+}
+inline const char* normalize_printf_arg(char* value) {
+  return value != nullptr ? value : "(null)";
+}
+
+/** Safe printf-compatible formatting with enum promotion. */
+template <typename... Args> inline std::string sprintf(const char* format, const Args&... args) {
+  return ::fmt::sprintf(format, normalize_printf_arg(args)...);
+}
+
 /**
  * Bounded, compile-time-checked {fmt} formatting into a fixed-size stack buffer.
- * Always null-terminates when capacity > 0 and returns the length the full
+ * Accepts FMT_STRING(...) (checked) or FMT_COMPILE(...) (checked + compiled at
+ * compile time on C++17 targets, no runtime format-string parsing).
+ * Always NUL-terminates when capacity > 0 and returns the length the full
  * formatted output would have (snprintf semantics) so truncation is detectable.
  */
-template <typename... Args>
-inline std::size_t format_bounded(char* out, std::size_t capacity,
-                                  fmt::format_string<Args...> format,
-                                  Args&&... args) {
+template <typename Format, typename... Args>
+inline std::size_t format_bounded(char* out, std::size_t capacity, const Format& format, Args&&... args) {
   if (!out || capacity == 0) return 0;
   const auto result = fmt::format_to_n(out, capacity - 1, format, std::forward<Args>(args)...);
   out[result.size < capacity - 1 ? result.size : capacity - 1] = '\0';
@@ -41,14 +68,27 @@ inline std::size_t format_bounded(char* out, std::size_t capacity,
  * and truncates explicitly to the caller's capacity.
  */
 template <typename... Args>
-inline std::size_t printf_bounded(char* out, std::size_t capacity, const char* format,
-                                  const Args&... args) {
+inline std::size_t printf_bounded(char* out, std::size_t capacity, const char* format, const Args&... args) {
   if (!out || capacity == 0) return 0;
-  const std::string formatted = fmt::sprintf(format, args...);
+  const std::string formatted = sprintf(format, args...);
   const std::size_t copyLen = formatted.size() < capacity - 1 ? formatted.size() : capacity - 1;
   std::memcpy(out, formatted.data(), copyLen);
   out[copyLen] = '\0';
   return formatted.size();
+}
+
+/**
+ * Type-safe, overflow-safe drop-in replacement for Serial.printf.
+ * Keeps %-style format strings working while eliminating varargs UB and
+ * newlib's unbounded printf formatter. On native builds writes to stdout.
+ */
+template <typename... Args> inline void serialPrintf(const char* format, const Args&... args) {
+  const std::string line = sprintf(format, args...);
+#ifdef ARDUINO
+  Serial.print(line.c_str());
+#else
+  ::fputs(line.c_str(), stdout);
+#endif
 }
 
 } // namespace fmt_util

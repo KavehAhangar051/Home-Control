@@ -1,7 +1,6 @@
 #include "LocalWsOtaManager.h"
 #include <Optimization/PsramAlloc.h>
 #include <Utilities/logging.h>
-#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 
@@ -101,7 +100,8 @@ void LocalWsOtaManager::handleBegin(const uint8_t* payload, size_t len) {
 
   // Writes strictly to the inactive ota_0/ota_1 partition; NVS (0x9000) is never touched.
   if (!Update.begin(totalSize, U_FLASH)) {
-    ERRORF("[OTA] Update.begin(%lu) failed: %s", static_cast<unsigned long>(totalSize), Update.errorString());
+    ERRORF(FMT_COMPILE("[OTA] Update.begin({:d}) failed: {}"), static_cast<unsigned long>(totalSize),
+           Update.errorString());
     sendReply("{\"type\":\"ota_ack\",\"stage\":\"begin\",\"ok\":false,\"err\":\"begin_failed\"}");
     return;
   }
@@ -115,7 +115,7 @@ void LocalWsOtaManager::handleBegin(const uint8_t* payload, size_t len) {
   totalSize_ = totalSize;
   receivedBytes_ = 0U;
   active_ = true;
-  INFOF("[OTA] Session started (size=%lu B, fw=%s, NVS preserved)", static_cast<unsigned long>(totalSize),
+  INFOF(FMT_COMPILE("[OTA] Session started (size={:d} B, fw={}, NVS preserved)"), static_cast<unsigned long>(totalSize),
         ACHAEMENID_FW_VERSION);
   sendReply("{\"type\":\"ota_ack\",\"stage\":\"begin\",\"ok\":true,\"offset\":0,\"chunkMax\":%u,\"fw\":\"%s\"}",
             static_cast<unsigned>(binary_protocol::MAX_OTA_CHUNK_BYTES), ACHAEMENID_FW_VERSION);
@@ -152,7 +152,8 @@ void LocalWsOtaManager::handleChunk(const uint8_t* payload, size_t len) {
   const uint8_t* data = payload + binary_protocol::OTA_CHUNK_HEADER_SIZE;
   const size_t written = Update.write(const_cast<uint8_t*>(data), chunkLen);
   if (written != chunkLen) {
-    ERRORF("[OTA] Update.write failed at %lu: %s", static_cast<unsigned long>(offset), Update.errorString());
+    ERRORF(FMT_COMPILE("[OTA] Update.write failed at {:d}: {}"), static_cast<unsigned long>(offset),
+           Update.errorString());
     resetSession();
     sendReply("{\"type\":\"ota_ack\",\"stage\":\"chunk\",\"ok\":false,\"err\":\"write_failed\"}");
     return;
@@ -194,7 +195,7 @@ void LocalWsOtaManager::handleFinish() {
   }
 
   if (!Update.end(true)) {
-    ERRORF("[OTA] Update.end failed: %s", Update.errorString());
+    ERRORF(FMT_COMPILE("[OTA] Update.end failed: {}"), Update.errorString());
     resetSession();
     sendReply("{\"type\":\"ota_ack\",\"stage\":\"finish\",\"ok\":false,\"err\":\"end_failed\"}");
     return;
@@ -225,21 +226,6 @@ void LocalWsOtaManager::resetSession() noexcept {
   totalSize_ = 0U;
   receivedBytes_ = 0U;
   std::memset(expectedSha256_, 0, sizeof(expectedSha256_));
-}
-
-void LocalWsOtaManager::sendReply(const char* fmt, ...) {
-  if (replyFn_ == nullptr) {
-    return;
-  }
-  char buf[160];
-  va_list args;
-  va_start(args, fmt);
-  const int n = std::vsnprintf(buf, sizeof(buf), fmt, args);
-  va_end(args);
-  if (n > 0) {
-    const size_t len = (static_cast<size_t>(n) < sizeof(buf)) ? static_cast<size_t>(n) : (sizeof(buf) - 1U);
-    replyFn_(replyCtx_, buf, len);
-  }
 }
 
 void LocalWsOtaManager::scheduleReboot() {

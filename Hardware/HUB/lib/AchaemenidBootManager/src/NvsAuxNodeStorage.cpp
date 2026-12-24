@@ -1,4 +1,5 @@
 #include "NvsAuxNodeStorage.h"
+#include <Utilities/modern_format.h>
 #include "NvsStorageHelper.h"
 #include <AuxNodeManager.h>
 #include <Arduino.h>
@@ -44,13 +45,13 @@ template <typename OutResult> bool loadAuxBank(Preferences& prefs, char bank, Ou
   for (int i = 0; i < count; ++i) {
     nvs_helper::formatBankIndexKey(key, bank, i);
     if (prefs.getBytesLength(key) != sizeof(StoredAuxNodeV1)) {
-      Serial.printf("[NodeStorage] Bank %c rejected: invalid size for %s\n", bank, key);
+      uniuno::fmt_util::serialPrintf("[NodeStorage] Bank %c rejected: invalid size for %s\n", bank, key);
       return false;
     }
 
     StoredAuxNodeV1 record{};
     if (prefs.getBytes(key, &record, sizeof(record)) != sizeof(record)) {
-      Serial.printf("[NodeStorage] Bank %c rejected: failed reading %s\n", bank, key);
+      uniuno::fmt_util::serialPrintf("[NodeStorage] Bank %c rejected: failed reading %s\n", bank, key);
       return false;
     }
 
@@ -58,18 +59,18 @@ template <typename OutResult> bool loadAuxBank(Preferences& prefs, char bank, Ou
     if (!nameTerminated || !isValidAuxNodeId(record.nodeId) || !isValidUnicastMac(record.mac) ||
         record.pinCapacity < 1 || record.pinCapacity > MAX_AUX_NODE_PIN_CAPACITY ||
         record.chipType > static_cast<uint8_t>(AUX_CHIP_MAX)) {
-      Serial.printf("[NodeStorage] Bank %c rejected: invalid node record %s\n", bank, key);
+      uniuno::fmt_util::serialPrintf("[NodeStorage] Bank %c rejected: invalid node record %s\n", bank, key);
       return false;
     }
 
     const uint32_t nodeBit = 1UL << record.nodeId;
     if ((seenNodeMask & nodeBit) != 0U) {
-      Serial.printf("[NodeStorage] Bank %c rejected: duplicate nodeId or MAC in %s\n", bank, key);
+      uniuno::fmt_util::serialPrintf("[NodeStorage] Bank %c rejected: duplicate nodeId or MAC in %s\n", bank, key);
       return false;
     }
     for (int prev = 0; prev < out.auxNodeCount; ++prev) {
       if (macEquals(out.auxNodes[prev].mac, record.mac)) {
-        Serial.printf("[NodeStorage] Bank %c rejected: duplicate nodeId or MAC in %s\n", bank, key);
+        uniuno::fmt_util::serialPrintf("[NodeStorage] Bank %c rejected: duplicate nodeId or MAC in %s\n", bank, key);
         return false;
       }
     }
@@ -109,7 +110,7 @@ template <typename NodeProvider> void writeAuxNodes(Preferences& prefs, NodeProv
     if (!isValidAuxNodeId(node->nodeId) || !isValidUnicastMac(node->mac) || node->pinCapacity < 1 ||
         node->pinCapacity > MAX_AUX_NODE_PIN_CAPACITY) {
       writeOk = false;
-      Serial.printf("[NodeStorage] Refusing invalid aux node at slot %d\n", i);
+      uniuno::fmt_util::serialPrintf("[NodeStorage] Refusing invalid aux node at slot %d\n", i);
       break;
     }
 
@@ -126,7 +127,7 @@ template <typename NodeProvider> void writeAuxNodes(Preferences& prefs, NodeProv
     nvs_helper::formatBankIndexKey(key, targetBank, savedCount);
     if (prefs.putBytes(key, &record, sizeof(record)) != sizeof(record)) {
       writeOk = false;
-      Serial.printf("[NodeStorage] Failed writing record %s\n", key);
+      uniuno::fmt_util::serialPrintf("[NodeStorage] Failed writing record %s\n", key);
       break;
     }
     ++savedCount;
@@ -153,7 +154,8 @@ template <typename NodeProvider> void writeAuxNodes(Preferences& prefs, NodeProv
 
   prefs.end();
   if (writeOk) {
-    Serial.printf("[NodeStorage] Saved %d auxiliary ESP node(s) to NVS bank %c\n", savedCount, targetBank);
+    uniuno::fmt_util::serialPrintf("[NodeStorage] Saved %d auxiliary ESP node(s) to NVS bank %c\n", savedCount,
+                                   targetBank);
   } else {
     Serial.println("[NodeStorage] Save failed; previous active NVS bank was preserved");
   }
@@ -177,16 +179,17 @@ template <typename OutResult> bool loadAuxNodesImpl(OutResult& out) {
 
     if (loadAuxBank(prefs, active, out)) {
       prefs.end();
-      Serial.printf("[NodeStorage] Loaded %d auxiliary ESP node(s) from active NVS bank %c\n", out.auxNodeCount,
-                    active);
+      uniuno::fmt_util::serialPrintf("[NodeStorage] Loaded %d auxiliary ESP node(s) from active NVS bank %c\n",
+                                     out.auxNodeCount, active);
       return true;
     }
 
-    Serial.printf("[NodeStorage] Active bank %c is invalid; checking backup bank %c\n", active, backup);
+    uniuno::fmt_util::serialPrintf("[NodeStorage] Active bank %c is invalid; checking backup bank %c\n", active,
+                                   backup);
     if (loadAuxBank(prefs, backup, out)) {
       prefs.end();
-      Serial.printf("[NodeStorage] Recovered %d auxiliary ESP node(s) from backup NVS bank %c\n", out.auxNodeCount,
-                    backup);
+      uniuno::fmt_util::serialPrintf("[NodeStorage] Recovered %d auxiliary ESP node(s) from backup NVS bank %c\n",
+                                     out.auxNodeCount, backup);
       return true;
     }
   }
