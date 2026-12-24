@@ -125,7 +125,7 @@ export function WormDots({
           data-strip
         >
           <span
-            className="pointer-events-none absolute top-[calc(50%-var(--wd-ring)/2)] left-(--wd-reach) size-(--wd-ring) rounded-full bg-accent3/15 opacity-0 origin-left transition-[transform,opacity] duration-100 ease-[var(--ease-out)] data-visible:opacity-100 forced-colors:bg-transparent forced-colors:shadow-[inset_0_0_0_1px_CanvasText] motion-reduce:transition-opacity"
+            className="pointer-events-none absolute top-[calc(50%-var(--wd-ring)/2)] left-(--wd-reach) size-(--wd-ring) rounded-full bg-accent3/15 opacity-0 origin-left transition-[transform,opacity] duration-120 ease-[var(--ease-out)] data-visible:opacity-100 forced-colors:bg-transparent forced-colors:shadow-[inset_0_0_0_1px_CanvasText] motion-reduce:transition-opacity"
             aria-hidden="true"
             data-ring
           />
@@ -148,7 +148,7 @@ export function WormDots({
           ))}
         </div>
         <p
-          className="justify-self-end font-mono text-[11px] whitespace-nowrap text-text-muted tabular-nums"
+          className="justify-self-end font-mono text-micro whitespace-nowrap text-text-muted tabular-nums"
           aria-hidden="true"
           data-counter
         >

@@ -22,12 +22,7 @@ export const V2_PRESENCE_ON_FRAME = new Uint8Array([GENERATED_MQTT_OPCODES.V2_PR
 export const V2_PRESENCE_OFF_FRAME = new Uint8Array([GENERATED_MQTT_OPCODES.V2_PRESENCE_OFF]);
 export const V2_PING_FRAME = new Uint8Array([GENERATED_MQTT_OPCODES.V2_PING]);
 
-export type V2PinOrigin =
-  | "local"
-  | "dashboard"
-  | "automation"
-  | "physical_input"
-  | "cloudflare";
+export type V2PinOrigin = "local" | "dashboard" | "automation" | "physical_input" | "cloudflare";
 
 const ORIGIN_BY_CODE: readonly V2PinOrigin[] = [
   "local",
@@ -275,7 +270,14 @@ export type DecodedV2Uplink =
       values: Record<string, number>;
       resolutions: Record<string, number>;
       virtual: Record<string, { node: number; rpin: number }>;
-      nodes: Array<{ id: number; mac: string; cap: number; chip: number; name: string; online: boolean }>;
+      nodes: Array<{
+        id: number;
+        mac: string;
+        cap: number;
+        chip: number;
+        name: string;
+        online: boolean;
+      }>;
     }
   | { kind: "ir_learned"; busId: number; encoding: 4 | 5; hex: string }
   | { kind: "pong" };
@@ -504,4 +506,3 @@ export function decodeV2UplinkFrame(bytes: Uint8Array): DecodedV2Uplink | null {
       return null;
   }
 }
-

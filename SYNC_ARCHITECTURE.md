@@ -29,9 +29,12 @@ After reconciling child modules, `sync-modules.yml` runs `bun install --lockfile
 ## Conflict policy
 
 - Non-conflicting changes are merged and propagated in both directions.
-- A same-file conflict stops synchronization and reports the conflicted paths.
-- The workflow never resolves conflicts with `--ours`, `--theirs`, `reset --hard`, or a snapshot overwrite.
-- Resolve conflicts by preparing the intended combined content, then request synchronization again. Do not force-push either repository.
+- The coordinator may automatically reconcile conflicts only in the known release-metadata files: `<module>/package.json`, `<module>/version.json`, and `<module>/CHANGELOG.md`.
+- JSON metadata is merged structurally against Git's actual merge-base, parent, and child stages. Disjoint fields from both sides are retained; `version`, `dashboard`, and `native` use the highest valid SemVer; `androidVersionCode` uses the highest integer. If both sides make incompatible edits to the same field, or the legacy baseline differs, synchronization stops for manual review.
+- Changelog sections from both sides are retained. Duplicate unchanged sections are emitted once, distinct release entries are retained, and newly imported entries are inserted in descending SemVer order within their own release track. If both sides rewrite the same section differently, synchronization stops for manual review.
+- Every other same-file conflict remains a hard failure. The resolver never uses `--ours`, `--theirs`, `reset --hard`, snapshot overwrites, force pushes, or automatic selection of an entire side.
+- A successful metadata reconciliation is committed as the original subtree merge, then the resulting parent tree is split and propagated back to the child. If any resolution or commit step fails, the merge is aborted and neither repository is advanced by that attempt.
+- The resolver is covered by focused Node regression tests, which run before the synchronization script.
 
 ## Required repository secrets
 

@@ -33,7 +33,6 @@ export function filterVisibleMacros(
   });
 }
 
-
 /** Group-assigned macros are launched from their group card, not the footer. */
 export function filterFooterMacros(
   macros: readonly Macro[],

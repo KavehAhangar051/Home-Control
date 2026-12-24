@@ -210,10 +210,7 @@ export function useCanvasController({
   );
 
   const updateSegmentShape = React.useCallback(
-    (
-      nodeId: string,
-      updater: (prev: CanvasSegmentShapeConfig) => CanvasSegmentShapeConfig,
-    ) => {
+    (nodeId: string, updater: (prev: CanvasSegmentShapeConfig) => CanvasSegmentShapeConfig) => {
       setSegmentShapes((prev) => {
         const current = prev[nodeId] ?? DEFAULT_SEGMENT_SHAPE_CONFIG;
         const normalized = normalizeSegmentShapeConfig(updater(current));
@@ -568,7 +565,15 @@ export function useCanvasController({
     );
 
     animateToViewport(computeFitCanvasViewport(fresh, visibleNodeIds, width, height, fitPadding));
-  }, [activeSubMode, animateToViewport, groupsOrder, segments, visibleMacros, containerSize, visibleNodeIds]);
+  }, [
+    activeSubMode,
+    animateToViewport,
+    groupsOrder,
+    segments,
+    visibleMacros,
+    containerSize,
+    visibleNodeIds,
+  ]);
 
   const handleChangeSubMode = React.useCallback(
     (nextMode: CanvasSubMode) => {

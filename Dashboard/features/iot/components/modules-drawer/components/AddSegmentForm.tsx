@@ -43,6 +43,7 @@ interface AddSegmentFormProps {
   segments: Segment[];
   animationsEnabled: boolean;
   targetPlaceholder?: Segment;
+  embeddedInModal?: boolean;
 }
 
 export default function AddSegmentForm({
@@ -51,6 +52,7 @@ export default function AddSegmentForm({
   segments,
   animationsEnabled,
   targetPlaceholder,
+  embeddedInModal = false,
 }: AddSegmentFormProps) {
   const openAuxNodeModal = useIoTStore((state) => state.openAuxNodeModal);
   const dashboardReduced = useDashboardReducedMotion();
@@ -184,39 +186,46 @@ export default function AddSegmentForm({
       data-wizard-root
       className="flex w-full min-w-0 scroll-mt-24 flex-col"
     >
-      <div className="min-w-0 sm:bezel-shell">
-        <Card className="bezel-core flex w-full min-w-0 flex-col overflow-hidden !gap-0 !p-fluid-md">
+      <div className={cn("min-w-0", !embeddedInModal && "sm:bezel-shell")}>
+        <Card
+          className={cn(
+            "flex w-full min-w-0 flex-col overflow-hidden !gap-0",
+            embeddedInModal ? "border-0 bg-transparent !p-0 shadow-none" : "bezel-core !p-fluid-md",
+          )}
+        >
           <header className="flex flex-col gap-fluid-xs pb-fluid-sm">
-            <div className="flex flex-wrap items-center justify-between gap-fluid-xs">
-              <button
-                type="button"
-                onClick={() => openAuxNodeModal()}
-                className={cn(
-                  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  animationsEnabled ? "transition-colors" : "transition-none",
-                  "motion-reduce:transition-none",
-                )}
-              >
-                <Cpu
-                  className="size-3.5 shrink-0 text-accent3"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <span>افزودن برد کمکی</span>
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="بستن فرم افزودن قطعه"
-                className={cn(
-                  "inline-flex shrink-0 cursor-pointer items-center rounded-lg px-2 py-1.5 text-xs font-medium text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  animationsEnabled ? "transition-colors" : "transition-none",
-                  "motion-reduce:transition-none",
-                )}
-              >
-                بستن
-              </button>
-            </div>
+            {!embeddedInModal && (
+              <div className="flex flex-wrap items-center justify-between gap-fluid-xs">
+                <button
+                  type="button"
+                  onClick={() => openAuxNodeModal()}
+                  className={cn(
+                    "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    animationsEnabled ? "transition-colors" : "transition-none",
+                    "motion-reduce:transition-none",
+                  )}
+                >
+                  <Cpu
+                    className="size-3.5 shrink-0 text-accent3"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>افزودن برد کمکی</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="بستن فرم افزودن قطعه"
+                  className={cn(
+                    "inline-flex shrink-0 cursor-pointer items-center rounded-lg px-2 py-1.5 text-xs font-medium text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    animationsEnabled ? "transition-colors" : "transition-none",
+                    "motion-reduce:transition-none",
+                  )}
+                >
+                  بستن
+                </button>
+              </div>
+            )}
 
             <ProgressSteps
               steps={STEP_LABELS}

@@ -274,7 +274,7 @@ export function ConditionActionItem({
                 id={`${baseId}-notify-message`}
                 type="text"
                 maxLength={200}
-                placeholder="مثال: درب ورودی باز شد!"
+                placeholder="درب ورودی باز شد!"
                 value={action.notifyMessage ?? ""}
                 onChange={(event) => onUpdate({ notifyMessage: event.target.value })}
                 className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm"
@@ -346,9 +346,9 @@ export function ConditionActionItem({
               <>
                 <option value={0}>یک‌بار فشردن (لحظه‌ای)</option>
                 <option value={-1}>دو بار فشردن سریع</option>
-                <option value={3}>نگه‌داشتن به‌مدت ۳ ثانیه</option>
-                <option value={5}>نگه‌داشتن به‌مدت ۵ ثانیه</option>
-                <option value={10}>نگه‌داشتن به‌مدت ۱۰ ثانیه</option>
+                <option value={3}>نگه‌داشتن به‌مدت 3 ثانیه</option>
+                <option value={5}>نگه‌داشتن به‌مدت 5 ثانیه</option>
+                <option value={10}>نگه‌داشتن به‌مدت 10 ثانیه</option>
                 <option value="repeat">تکرار پیوسته حین نگه‌داشتن (میلی‌ثانیه)</option>
               </>
             )}
@@ -399,7 +399,7 @@ export function ConditionActionItem({
               />
               <p className="text-xs leading-relaxed text-text-muted">
                 تا زمانی که کلید نگه داشته شود، هر {repeatIntervalMs} میلی‌ثانیه یک‌بار بدون تداخل با
-                نگه‌داشتن‌های ۳/۵/۱۰ ثانیه اجرا می‌شود.
+                نگه‌داشتن‌های 3/5/10 ثانیه اجرا می‌شود.
               </p>
             </div>
           )}
@@ -420,7 +420,7 @@ export function ConditionActionItem({
               className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
             >
               <option value="">
-                {outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف…"}
+                {outputSegments.length === 0 ? "اول یک قطعه خروجی بساز" : "انتخاب خروجی هدف…"}
               </option>
               {hasOrphanTarget && (
                 <option value={normalizedPin}>GPIO {normalizedPin} (قطعه ثبت‌شده قبلی)</option>
@@ -497,7 +497,9 @@ export function ConditionActionItem({
               >
                 <option value="1">روشن</option>
                 <option value="0">خاموش</option>
-                {isPeriodic && <option value="toggle">تغییر وضعیت (Toggle — مستقل روی میکرو)</option>}
+                {isPeriodic && (
+                  <option value="toggle">تغییر وضعیت (Toggle — مستقل روی میکرو)</option>
+                )}
                 {isLightingTarget && !needsWorker && !isPeriodic && (
                   <option value="effect">افکت چشمک‌زن (مستقل روی میکرو)</option>
                 )}
@@ -580,14 +582,8 @@ export function ConditionActionItem({
               const nextType = Number.parseInt(e.target.value, 10);
 
               if (nextType === 3) {
-                const nextInterval = Math.min(
-                  3600,
-                  Math.max(1, action.periodicIntervalSec || 1),
-                );
-                const nextDuration = Math.min(
-                  3600,
-                  Math.max(nextInterval, action.delay || 10),
-                );
+                const nextInterval = Math.min(3600, Math.max(1, action.periodicIntervalSec || 1));
+                const nextDuration = Math.min(3600, Math.max(nextInterval, action.delay || 10));
                 onUpdate({
                   actionType: 3,
                   periodicIntervalSec: nextInterval,

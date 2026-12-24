@@ -61,12 +61,7 @@ export interface CircuitPort {
 }
 
 export type CircuitNodeKind =
-  | "input"
-  | "digital_trigger"
-  | "analog_range"
-  | "logic_guard"
-  | "timing_fx"
-  | "output_action";
+  "input" | "digital_trigger" | "analog_range" | "logic_guard" | "timing_fx" | "output_action";
 
 export interface CircuitNode {
   id: string;
@@ -108,13 +103,7 @@ export interface CircuitNode {
 }
 
 export type CircuitEdgeKind =
-  | "high"
-  | "low"
-  | "enter"
-  | "exit"
-  | "proportional"
-  | "guard"
-  | "timing";
+  "high" | "low" | "enter" | "exit" | "proportional" | "guard" | "timing";
 
 export interface CircuitEdge {
   id: string;
@@ -198,13 +187,13 @@ export function areSegmentRulesEqual(a?: SegmentRule | null, b?: SegmentRule | n
 
 export function formatTriggerPatternLabel(reqHold: number, isDigitalSensor = false): string {
   if (isDigitalSensor) return "تغییر وضعیت (فوری)";
-  if (reqHold === RULE_TRIGGER_DOUBLE_CLICK) return "دابل‌کلیک";
+  if (reqHold === RULE_TRIGGER_DOUBLE_CLICK) return "دو کلیک";
   if (isHoldRepeatTrigger(reqHold)) {
     return `تکرار هر ${getHoldRepeatIntervalMs(reqHold)}ms`;
   }
-  if (reqHold === 3) return "نگه‌داشتن ۳ ثانیه";
-  if (reqHold === 5) return "نگه‌داشتن ۵ ثانیه";
-  if (reqHold === 10) return "نگه‌داشتن ۱۰ ثانیه";
+  if (reqHold === 3) return "نگه‌داشتن 3 ثانیه";
+  if (reqHold === 5) return "نگه‌داشتن 5 ثانیه";
+  if (reqHold === 10) return "نگه‌داشتن 10 ثانیه";
   return "تک‌کلیک (لحظه‌ای)";
 }
 
@@ -1384,7 +1373,7 @@ export function buildGlobalConnectionsMatrix(
         id: `${inputSeg.id}->${targetKey}`,
         inputSegmentId: inputSeg.id,
         targetKey,
-        label: info.count > 1 ? `${info.count} قانون` : "۱ قانون",
+        label: info.count > 1 ? `${info.count} شرط برد` : "1 شرط برد",
         count: info.count,
         requiresWorker: info.requiresWorker,
         isAnalog: summary.isAnalog,

@@ -85,7 +85,7 @@ const SECTION_HEADER_CLASS =
    glyph never changes size. Selected paint matches the emoji picker's
    `bg-primary/10` + inset ring. */
 const CELL_CLASS =
-  "relative mx-auto flex size-(--icon-picker-cell) cursor-pointer items-center justify-center rounded-lg transition-[background-color,color,transform] duration-100 hover:bg-card-hover-bg hover:text-text-primary data-selected:bg-accent3/10 data-selected:text-accent3 data-selected:inset-ring-1 data-selected:inset-ring-accent3/30 active:scale-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none";
+  "relative mx-auto flex size-(--icon-picker-cell) cursor-pointer items-center justify-center rounded-lg transition-[background-color,color,transform] duration-120 hover:bg-card-hover-bg hover:text-text-primary data-selected:bg-accent3/10 data-selected:text-accent3 data-selected:inset-ring-1 data-selected:inset-ring-accent3/30 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none";
 
 /* No scrollbar; a fade at each end that has rows scrolled out of view says
    there is more, exactly as the emoji grid does. */
@@ -430,7 +430,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
               <section aria-label="نتایج جستجوی آیکون" className="pb-2">
                 <div className={cn(SECTION_HEADER_CLASS, "justify-between")}>
                   <span>نتایج جستجو</span>
-                  <span className="font-mono text-[11px] tabular-nums">{searchResults.length}</span>
+                  <span className="font-mono text-micro tabular-nums">{searchResults.length}</span>
                 </div>
                 <div className={GRID_CLASS}>
                   {searchResults.map((item) => (
@@ -484,7 +484,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                     className={cn(SECTION_HEADER_CLASS, "justify-between")}
                   >
                     <span>{category.label}</span>
-                    <span className="font-mono text-[11px] tabular-nums">
+                    <span className="font-mono text-micro tabular-nums">
                       {category.items.length}
                     </span>
                   </div>

@@ -70,8 +70,8 @@ export default function WorkflowStageshow() {
         >
           {/* Quiet 36px canvas bar */}
           <div className="flex h-9 shrink-0 items-center justify-between border-b border-border-color/80 px-3.5">
-            <span className="text-[11px] font-bold text-text-primary">مدار نمونه اتوماسیون</span>
-            <span className="font-mono text-[10px] font-medium text-text-secondary" dir="ltr">
+            <span className="text-micro font-bold text-text-primary">مدار نمونه اتوماسیون</span>
+            <span className="font-mono text-nano font-medium text-text-secondary" dir="ltr">
               AND
             </span>
           </div>
@@ -82,7 +82,7 @@ export default function WorkflowStageshow() {
               <div
                 className={cn(
                   "rounded-xl border p-2.5",
-                  reducedMotion ? "" : "transition-colors duration-260",
+                  reducedMotion ? "" : "transition-colors duration-250",
                   tempHigh
                     ? "border-accent3/45 bg-bg-main/75"
                     : "border-border-color bg-bg-main/45",
@@ -92,7 +92,7 @@ export default function WorkflowStageshow() {
                   <span
                     className={cn(
                       "flex size-6.5 shrink-0 items-center justify-center rounded-lg border",
-                      reducedMotion ? "" : "transition-colors duration-260",
+                      reducedMotion ? "" : "transition-colors duration-250",
                       tempHigh
                         ? "border-accent3/35 bg-accent3/15 text-accent3"
                         : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -116,7 +116,7 @@ export default function WorkflowStageshow() {
                     )}
                   />
                 </div>
-                <div className="mt-1.5 truncate text-[11px] font-semibold text-text-primary">
+                <div className="mt-1.5 truncate text-micro font-semibold text-text-primary">
                   سنسور دما
                 </div>
               </div>
@@ -124,7 +124,7 @@ export default function WorkflowStageshow() {
               <div
                 className={cn(
                   "rounded-xl border p-2.5",
-                  reducedMotion ? "" : "transition-colors duration-260",
+                  reducedMotion ? "" : "transition-colors duration-250",
                   inputsReady
                     ? "border-accent3/40 bg-bg-main/75"
                     : "border-border-color bg-bg-main/45",
@@ -134,7 +134,7 @@ export default function WorkflowStageshow() {
                   <span
                     className={cn(
                       "flex size-6.5 shrink-0 items-center justify-center rounded-lg border",
-                      reducedMotion ? "" : "transition-colors duration-260",
+                      reducedMotion ? "" : "transition-colors duration-250",
                       inputsReady
                         ? "border-accent3/35 bg-accent3/15 text-accent3"
                         : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -149,7 +149,7 @@ export default function WorkflowStageshow() {
                     18:00
                   </span>
                 </div>
-                <div className="mt-1.5 truncate text-[11px] font-semibold text-text-primary">
+                <div className="mt-1.5 truncate text-micro font-semibold text-text-primary">
                   بازه عصر
                 </div>
               </div>
@@ -249,8 +249,8 @@ export default function WorkflowStageshow() {
               <span
                 dir="ltr"
                 className={cn(
-                  "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold shadow-xs",
-                  reducedMotion ? "" : "transition-colors duration-240",
+                  "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md border px-2 py-0.5 font-mono text-nano font-bold shadow-xs",
+                  reducedMotion ? "" : "transition-colors duration-250",
                   inputsReady
                     ? "border-accent3/50 bg-card-bg-solid text-text-primary"
                     : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -264,7 +264,7 @@ export default function WorkflowStageshow() {
             <div
               className={cn(
                 "flex items-center justify-between gap-3 rounded-xl border p-3",
-                reducedMotion ? "" : "transition-colors duration-260",
+                reducedMotion ? "" : "transition-colors duration-250",
                 fanActive ? "border-accent3/45 bg-bg-main/80" : "border-border-color bg-bg-main/40",
               )}
             >
@@ -272,7 +272,7 @@ export default function WorkflowStageshow() {
                 <span
                   className={cn(
                     "flex size-7.5 shrink-0 items-center justify-center rounded-lg border",
-                    reducedMotion ? "" : "transition-colors duration-260",
+                    reducedMotion ? "" : "transition-colors duration-250",
                     fanActive
                       ? "border-accent3/35 bg-accent3/15 text-accent3"
                       : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -290,7 +290,7 @@ export default function WorkflowStageshow() {
                       reducedMotion={reducedMotion}
                     />
                   </div>
-                  <div className="mt-0.5 text-[11px] text-text-secondary">
+                  <div className="mt-0.5 text-micro text-text-secondary">
                     <StageRollText text={fanStatus} reducedMotion={reducedMotion} />
                   </div>
                 </div>

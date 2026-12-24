@@ -33,6 +33,7 @@ import {
   type SimulatedProposal,
   setTinyAsrContextBiasPhrases,
   subscribeTinyAsrSimulationStatus,
+  subscribeTinyAsrWakeDetected,
   type TinyAsrSimulationStatus,
 } from "@/lib/capacitor/tinyasr-simulation";
 import {
@@ -206,6 +207,38 @@ export function voiceSafetyReasonLabel(reasonCode: string): string {
   return SAFETY_REASON_LABELS.get(reasonCode) ?? "فرمان صوتی رد شد.";
 }
 
+interface GroupPinSet {
+  pins: Set<string>;
+  count: number;
+}
+
+/** Hash index from group name to its authorized member pins, built once per segment change. */
+function buildGroupPinIndex(
+  segments: readonly { group?: string | null; pin: string }[],
+): Map<string, GroupPinSet> {
+  const index = new Map<string, GroupPinSet>();
+
+  for (const segment of segments) {
+    const name = segment.group?.trim();
+
+    if (!name) {
+      continue;
+    }
+
+    let entry = index.get(name);
+
+    if (!entry) {
+      entry = { pins: new Set<string>(), count: 0 };
+      index.set(name, entry);
+    }
+
+    entry.pins.add(segment.pin.trim());
+    entry.count += 1;
+  }
+
+  return index;
+}
+
 interface BridgeLatestState {
   actions: ReturnType<typeof useDashboardActions>;
   bridgeUser: ReturnType<typeof useBridgeAuthUser>;
@@ -214,6 +247,8 @@ interface BridgeLatestState {
   macros: Macro[];
   voiceCommands: ReturnType<typeof useIoTStore.getState>["voiceCommands"];
   authorizedSegments: ReturnType<typeof useIoTStore.getState>["segments"];
+  authorizedTargets: AuthorizedVoiceTarget[];
+  groupPinIndex: Map<string, GroupPinSet>;
   safeGroupNames: string[];
   canUseVoice: boolean;
   prefs: VoiceLivePrefsSnapshot;
@@ -249,6 +284,22 @@ export function useTinyAsrLiveBridge(): void {
     [authorizedSegments, segments],
   );
 
+  const authorizedTargets = useMemo<AuthorizedVoiceTarget[]>(
+    () => [
+      ...authorizedSegments.map((segment) => ({
+        targetId: segment.pin,
+        targetKind: "device" as const,
+      })),
+      ...safeGroupNames.map((name) => ({ targetId: name, targetKind: "group" as const })),
+      ...macros
+        .filter((macro) => canBridgeUserExecuteMacro(bridgeUser, macro, segments, compositeDevices))
+        .map((macro) => ({ targetId: macro.id, targetKind: "macro" as const })),
+    ],
+    [authorizedSegments, bridgeUser, compositeDevices, macros, safeGroupNames, segments],
+  );
+
+  const groupPinIndex = useMemo(() => buildGroupPinIndex(authorizedSegments), [authorizedSegments]);
+
   const visibleGroups = useMemo(
     () => filterVisibleBridgeGroups(bridgeUser, groupsOrder, segments, compositeDevices),
     [bridgeUser, compositeDevices, groupsOrder, segments],
@@ -259,7 +310,7 @@ export function useTinyAsrLiveBridge(): void {
   const latestRef = useRef<BridgeLatestState | null>(null);
   const safetyStateRef = useRef<VoiceSafetyState | null>(null);
   const processedKeysRef = useRef<Set<string>>(new Set());
-  const prevWakeCountsRef = useRef<{ earlyWake: number; wakeOnly: number } | null>(null);
+  const lastWakeEventIdRef = useRef<number | null>(null);
 
   if (safetyStateRef.current === null) {
     safetyStateRef.current = createVoiceSafetyState();
@@ -274,6 +325,8 @@ export function useTinyAsrLiveBridge(): void {
       macros,
       voiceCommands,
       authorizedSegments,
+      authorizedTargets,
+      groupPinIndex,
       safeGroupNames,
       canUseVoice,
       prefs,
@@ -319,6 +372,7 @@ export function useTinyAsrLiveBridge(): void {
 
     let cancelled = false;
     let unsubscribe: (() => Promise<void>) | null = null;
+    let unsubscribeWake: (() => Promise<void>) | null = null;
 
     const rememberKey = (key: string) => {
       const keys = processedKeysRef.current;
@@ -341,10 +395,12 @@ export function useTinyAsrLiveBridge(): void {
         rememberKey(`${proposal.timestampNs}:${proposal.commandText}`);
       }
 
-      prevWakeCountsRef.current = {
-        earlyWake: status.earlyWakeCount ?? 0,
-        wakeOnly: status.wakeOnlyCount,
-      };
+      if (status.wakeEventCount !== undefined) {
+        lastWakeEventIdRef.current = Math.max(
+          lastWakeEventIdRef.current ?? 0,
+          status.wakeEventCount,
+        );
+      }
 
       const phrase = status.wakeWord?.phrase ?? "";
       setWakePhrase((prev) => (prev === phrase ? prev : phrase));
@@ -452,15 +508,19 @@ export function useTinyAsrLiveBridge(): void {
         const batchPinSet = new Set(batchActions.map((item) => item.targetPin.trim()));
 
         const groupName = ctx.safeGroupNames.find((name) => {
-          const members = ctx.authorizedSegments.filter(
-            (segment) => segment.group?.trim() === name,
-          );
+          const entry = ctx.groupPinIndex.get(name);
 
-          return (
-            members.length > 0 &&
-            members.length === batchPinSet.size &&
-            members.every((segment) => batchPinSet.has(segment.pin.trim()))
-          );
+          if (!entry || entry.count !== batchPinSet.size) {
+            return false;
+          }
+
+          for (const pin of entry.pins) {
+            if (!batchPinSet.has(pin)) {
+              return false;
+            }
+          }
+
+          return true;
         });
 
         targetId = groupName ?? batchActions[0]?.targetPin ?? "";
@@ -482,18 +542,7 @@ export function useTinyAsrLiveBridge(): void {
         action = singleActions[0]?.state ? "on" : "off";
       }
 
-      const authorizedTargets: AuthorizedVoiceTarget[] = [
-        ...ctx.authorizedSegments.map((segment) => ({
-          targetId: segment.pin,
-          targetKind: "device" as const,
-        })),
-        ...ctx.safeGroupNames.map((name) => ({ targetId: name, targetKind: "group" as const })),
-        ...ctx.macros
-          .filter((macro) =>
-            canBridgeUserExecuteMacro(ctx.bridgeUser, macro, ctx.segments, ctx.compositeDevices),
-          )
-          .map((macro) => ({ targetId: macro.id, targetKind: "macro" as const })),
-      ];
+      const authorizedTargets = ctx.authorizedTargets;
 
       const nowMs = Date.now();
 
@@ -537,7 +586,7 @@ export function useTinyAsrLiveBridge(): void {
           reasonCode: decision.reason,
           atMs: nowMs,
         });
-        triggerVoiceFeedback("rejected", ctx.prefs.feedbackEnabled);
+        void triggerVoiceFeedback("rejected", ctx.prefs.feedbackEnabled).catch(() => undefined);
         ctx.showToast(`فرمان صوتی رد شد: ${voiceSafetyReasonLabel(decision.reason)}`, "error");
 
         return;
@@ -601,7 +650,7 @@ export function useTinyAsrLiveBridge(): void {
           reasonCode: "dispatch_failed",
           atMs: nowMs,
         });
-        triggerVoiceFeedback("rejected", ctx.prefs.feedbackEnabled);
+        void triggerVoiceFeedback("rejected", ctx.prefs.feedbackEnabled).catch(() => undefined);
         ctx.showToast("اجرای فرمان صوتی ناموفق بود.", "error");
 
         return;
@@ -614,7 +663,7 @@ export function useTinyAsrLiveBridge(): void {
         outcome: "executed",
         atMs: Date.now(),
       });
-      triggerVoiceFeedback("accepted", ctx.prefs.feedbackEnabled);
+      void triggerVoiceFeedback("accepted", ctx.prefs.feedbackEnabled).catch(() => undefined);
       ctx.showToast(`فرمان صوتی اجرا شد: ${matchedLabel}`, "success");
     };
 
@@ -633,17 +682,6 @@ export function useTinyAsrLiveBridge(): void {
 
       const phrase = status.wakeWord?.phrase ?? "";
       setWakePhrase((prev) => (prev === phrase ? prev : phrase));
-
-      const prevCounts = prevWakeCountsRef.current;
-      const earlyWake = status.earlyWakeCount ?? 0;
-      const wakeOnly = status.wakeOnlyCount;
-
-      if (prevCounts && (earlyWake > prevCounts.earlyWake || wakeOnly > prevCounts.wakeOnly)) {
-        const feedbackEnabled = latestRef.current?.prefs.feedbackEnabled ?? true;
-        triggerVoiceFeedback("wake", feedbackEnabled);
-      }
-
-      prevWakeCountsRef.current = { earlyWake, wakeOnly };
 
       for (const proposal of status.simulatedProposals ?? []) {
         const key = `${proposal.timestampNs}:${proposal.commandText}`;
@@ -665,11 +703,42 @@ export function useTinyAsrLiveBridge(): void {
       })
       .catch(() => undefined);
 
+    // Wake acknowledgment is driven by the dedicated native event: soft haptic fires
+    // immediately when the wake phrase is detected, while the ASR session stays open
+    // for the command. Nothing here waits on status serialization or command matching.
+    void subscribeTinyAsrWakeDetected((event) => {
+      if (cancelled || !event || !Number.isFinite(event.wakeEventId)) {
+        return;
+      }
+
+      const lastId = lastWakeEventIdRef.current;
+
+      if (lastId !== null && event.wakeEventId <= lastId) {
+        return;
+      }
+
+      lastWakeEventIdRef.current = event.wakeEventId;
+      const feedbackEnabled = latestRef.current?.prefs.feedbackEnabled ?? true;
+      void triggerVoiceFeedback("wake", feedbackEnabled).catch(() => undefined);
+    })
+      .then((remove) => {
+        if (cancelled) {
+          void remove?.();
+        } else {
+          unsubscribeWake = remove;
+        }
+      })
+      .catch(() => undefined);
+
     return () => {
       cancelled = true;
 
       if (unsubscribe) {
         void unsubscribe();
+      }
+
+      if (unsubscribeWake) {
+        void unsubscribeWake();
       }
     };
     // The subscription is installed once for the Android host; live values are read

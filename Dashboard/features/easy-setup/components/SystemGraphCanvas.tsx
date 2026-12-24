@@ -58,6 +58,13 @@ import {
 } from "../model/easySetupWorkspaceMeta";
 import { canConnectEasySetupPorts } from "../model/systemGraphBuilder";
 
+export interface SystemGraphCanvasEmptyState {
+  title: string;
+  description?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
 interface SystemGraphCanvasProps {
   graph: EasySetupGraph;
   frames: readonly EasySetupFrame[];
@@ -87,6 +94,7 @@ interface SystemGraphCanvasProps {
   onCreateCustomGroupFromSelection: () => void;
   onDuplicateSelectedBlock: () => void;
   onDeleteSelectedBlock: () => void;
+  emptyState?: SystemGraphCanvasEmptyState;
 }
 
 interface WireDraftState {
@@ -158,6 +166,7 @@ export function SystemGraphCanvas({
   onCreateCustomGroupFromSelection,
   onDuplicateSelectedBlock,
   onDeleteSelectedBlock,
+  emptyState,
 }: SystemGraphCanvasProps) {
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const reduceMotion = useDashboardReducedMotion();
@@ -652,7 +661,9 @@ export function SystemGraphCanvas({
             e.stopPropagation();
             onExecuteMacro(node.entityId);
           }}
-          className="pointer-events-auto inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-accent3/50 bg-accent3/10 px-2 text-[11px] font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground pointer-coarse:min-h-9"
+          aria-label={`اجرای دکمه ${node.title}`}
+          title={`اجرای دکمه ${node.title}`}
+          className="pointer-events-auto inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-accent3/50 bg-accent3/10 px-2 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground pointer-coarse:min-h-9"
         >
           <Play className="size-3.5" aria-hidden="true" />
           <span>اجرا</span>
@@ -669,7 +680,9 @@ export function SystemGraphCanvas({
             e.stopPropagation();
             onToggleFlasher();
           }}
-          className={`pointer-events-auto inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[10px] font-bold transition-colors ${
+          aria-label={node.active ? "توقف رقص نور" : "شروع رقص نور"}
+          title={node.active ? "توقف رقص نور" : "شروع رقص نور"}
+          className={`pointer-events-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-bold transition-colors ${
             node.active
               ? "border-destructive/50 bg-destructive-soft text-destructive hover:bg-destructive hover:text-destructive-foreground"
               : "border-success/50 bg-success/15 text-success hover:bg-success hover:text-white"
@@ -702,7 +715,8 @@ export function SystemGraphCanvas({
           }}
           aria-pressed={node.active}
           aria-label={node.active ? `خاموش کردن ${node.title}` : `روشن کردن ${node.title}`}
-          className={`pointer-events-auto inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[10px] font-bold transition-colors ${
+          title={node.active ? `خاموش کردن ${node.title}` : `روشن کردن ${node.title}`}
+          className={`pointer-events-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-bold transition-colors ${
             node.active
               ? "border-success/50 bg-success/15 text-success hover:bg-success hover:text-white"
               : "border-border-color bg-bg-main text-text-secondary hover:border-accent3 hover:text-accent3"
@@ -726,7 +740,13 @@ export function SystemGraphCanvas({
             onSetCustomGroupAllState(node.entityId, !allOn);
           }}
           aria-pressed={allOn}
-          className={`pointer-events-auto inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[10px] font-bold transition-colors disabled:opacity-40 ${
+          aria-label={
+            allOn ? `خاموش کردن همه خروجی‌های ${node.title}` : `روشن کردن همه خروجی‌های ${node.title}`
+          }
+          title={
+            allOn ? `خاموش کردن همه خروجی‌های ${node.title}` : `روشن کردن همه خروجی‌های ${node.title}`
+          }
+          className={`pointer-events-auto inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-bold transition-colors disabled:opacity-40 pointer-coarse:min-h-9 ${
             allOn
               ? "border-success/50 bg-success/15 text-success hover:bg-success hover:text-white"
               : "border-border-color bg-bg-main text-text-secondary hover:border-accent3 hover:text-accent3"
@@ -747,7 +767,9 @@ export function SystemGraphCanvas({
             e.stopPropagation();
             onOpenBoardRules(node.entityId);
           }}
-          className="pointer-events-auto inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-accent3/50 bg-accent3/10 px-2 text-[10px] font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground"
+          aria-label={`ویرایش شرط‌های برد ${node.title}`}
+          title={`ویرایش شرط‌های برد ${node.title}`}
+          className="pointer-events-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-accent3/50 bg-accent3/10 px-2 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground"
         >
           <SlidersHorizontal className="size-3" aria-hidden="true" />
           <span>شرط برد</span>
@@ -764,7 +786,9 @@ export function SystemGraphCanvas({
             e.stopPropagation();
             onToggleAutomation(node.entityId);
           }}
-          className={`pointer-events-auto inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[10px] font-bold transition-colors ${
+          aria-label={node.active ? `غیرفعال کردن ${node.title}` : `فعال کردن ${node.title}`}
+          title={node.active ? `غیرفعال کردن ${node.title}` : `فعال کردن ${node.title}`}
+          className={`pointer-events-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-bold transition-colors ${
             node.active
               ? "border-success/50 bg-success/15 text-success"
               : "border-border-color bg-bg-main text-text-muted"
@@ -790,7 +814,7 @@ export function SystemGraphCanvas({
       onPointerDown={handleRootPointerDown}
       onKeyDown={handleKeyDown}
       onContextMenu={handleCanvasContextMenu}
-      className={`@container/canvas h-full min-h-0 flex-1 bg-bg-primary/50 focus-visible:outline-none ${
+      className={`@container/canvas h-full min-h-0 flex-1 bg-bg-primary/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent3 ${
         isPanning
           ? "cursor-grabbing"
           : interactionMode === "select"
@@ -806,13 +830,13 @@ export function SystemGraphCanvas({
         data-block-interactive="true"
         className="pointer-events-none absolute top-2 right-2 left-2 z-20 flex flex-col gap-1.5 @min-[360px]/canvas:top-2.5 @min-[360px]/canvas:right-2.5 @min-[360px]/canvas:left-2.5 @min-[480px]/canvas:top-3 @min-[480px]/canvas:flex-row @min-[480px]/canvas:flex-wrap @min-[480px]/canvas:items-start @min-[480px]/canvas:justify-between @min-[480px]/canvas:gap-2 @min-[640px]/canvas:right-3 @min-[640px]/canvas:left-3"
       >
-        <div className="pointer-events-auto flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-xl border border-border-color bg-card-bg/95 px-2 py-1 text-[11px] font-semibold text-text-secondary tabular-nums shadow-md backdrop-blur-md @min-[360px]/canvas:px-2.5 @min-[360px]/canvas:py-1.5 @min-[360px]/canvas:text-xs">
+        <div className="pointer-events-auto flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-xl border border-border-color bg-card-bg/95 px-2 py-1 text-xs font-semibold text-text-secondary tabular-nums shadow-md backdrop-blur-md @min-[360px]/canvas:px-2.5 @min-[360px]/canvas:py-1.5 @min-[360px]/canvas:text-xs">
           <span className="inline-flex items-center gap-1.5">
             <span>{nodes.length} گره</span>
             <span aria-hidden="true" className="text-border-color">
               •
             </span>
-            <span>{graph.edges.length} اتصال</span>
+            <span>{graph.edges.length > 0 ? `${graph.edges.length} اتصال` : "بدون اتصال"}</span>
           </span>
           {frames.length > 0 && (
             <span className="hidden items-center gap-1.5 @min-[420px]/canvas:inline-flex">
@@ -827,11 +851,13 @@ export function SystemGraphCanvas({
               <span aria-hidden="true" className="text-border-color">
                 •
               </span>
-              <span className="font-bold text-accent3">{selectedNodesList.length} انتخاب‌شده</span>
+              <span className="font-bold text-accent3">
+                {selectedNodesList.length} گره انتخاب‌شده
+              </span>
             </span>
           )}
           {activeSourceNode && (
-            <span className="w-full text-[11px] leading-4 text-accent3 @min-[480px]/canvas:w-auto">
+            <span className="w-full text-xs leading-4 text-accent3 @min-[480px]/canvas:w-auto">
               سیم «{activeSourceNode.title}» را به پورت ورودی گره مقصد وصل کن
             </span>
           )}
@@ -851,7 +877,7 @@ export function SystemGraphCanvas({
               onClick={() => setInteractionMode("select")}
               aria-pressed={interactionMode === "select"}
               title="حالت انتخاب گروهی گره‌ها"
-              className="min-h-11 gap-1 rounded-lg px-2.5 text-[11px] font-bold @min-[480px]/canvas:min-h-8 @min-[480px]/canvas:px-2"
+              className="min-h-11 gap-1 rounded-lg px-2.5 text-xs font-bold @min-[480px]/canvas:min-h-8 @min-[480px]/canvas:px-2"
             >
               <MousePointerClick className="size-3.5 shrink-0" aria-hidden="true" />
               <span>انتخاب</span>
@@ -864,7 +890,7 @@ export function SystemGraphCanvas({
               onClick={() => setInteractionMode("pan")}
               aria-pressed={interactionMode === "pan"}
               title="حالت جابه‌جایی بوم"
-              className="min-h-11 gap-1 rounded-lg px-2.5 text-[11px] font-bold @min-[480px]/canvas:min-h-8 @min-[480px]/canvas:px-2"
+              className="min-h-11 gap-1 rounded-lg px-2.5 text-xs font-bold @min-[480px]/canvas:min-h-8 @min-[480px]/canvas:px-2"
             >
               <Hand className="size-3.5 shrink-0" aria-hidden="true" />
               <span>جابه‌جایی</span>
@@ -903,14 +929,14 @@ export function SystemGraphCanvas({
           onPointerDown={STOP_POINTER_DOWN}
           className="absolute bottom-3 left-1/2 z-30 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center gap-1.5 rounded-2xl border border-accent3/60 bg-card-bg-solid/95 px-2.5 py-1.5 shadow-xl backdrop-blur-md @min-[640px]/canvas:flex"
         >
-          <span className="px-1 text-[11px] font-bold text-accent3 tabular-nums">
+          <span className="px-1 text-xs font-bold text-accent3 tabular-nums">
             {selectedNodesList.length} گره
           </span>
           <span className="h-4 w-px bg-border-color" aria-hidden="true" />
           <button
             type="button"
             onClick={onCreateFrameFromSelection}
-            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/70 bg-amber-400/15 px-2.5 text-[11px] font-bold text-amber-800 hover:bg-amber-400/25 dark:text-amber-200"
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/70 bg-amber-400/15 px-2.5 text-xs font-bold text-amber-800 hover:bg-amber-400/25 dark:text-amber-200"
           >
             <Frame className="size-3.5" aria-hidden="true" />
             <span>ساخت کادر</span>
@@ -919,16 +945,20 @@ export function SystemGraphCanvas({
             type="button"
             disabled={selectedOutputCount === 0}
             onClick={onCreateCustomGroupFromSelection}
-            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-accent3/60 bg-accent3/10 px-2.5 text-[11px] font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground disabled:opacity-40"
+            aria-label="ساخت گره گروهی از خروجی‌های انتخاب‌شده"
+            title="خروجی‌های انتخاب‌شده را در یک گره گروهی کن"
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-accent3/60 bg-accent3/10 px-2.5 text-xs font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground disabled:opacity-40"
           >
             <Boxes className="size-3.5" aria-hidden="true" />
-            <span>ساخت گروه</span>
+            <span>ساخت گره گروهی</span>
           </button>
           <button
             type="button"
             disabled={selectedDuplicableCount === 0}
             onClick={onDuplicateSelectedBlock}
-            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2.5 text-[11px] font-bold text-text-primary hover:border-accent3 disabled:opacity-40"
+            aria-label="کپی گره‌های انتخاب‌شده"
+            title="کپی گره‌های انتخاب‌شده"
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2.5 text-xs font-bold text-text-primary hover:border-accent3 disabled:opacity-40"
           >
             <Copy className="size-3.5" aria-hidden="true" />
             <span>کپی</span>
@@ -937,7 +967,9 @@ export function SystemGraphCanvas({
             type="button"
             disabled={selectedDuplicableCount === 0}
             onClick={onDeleteSelectedBlock}
-            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-destructive/50 bg-destructive-soft px-2.5 text-[11px] font-bold text-destructive hover:bg-destructive hover:text-destructive-foreground disabled:opacity-40"
+            aria-label="حذف گره‌های انتخاب‌شده"
+            title="حذف گره‌های انتخاب‌شده"
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-destructive/50 bg-destructive-soft px-2.5 text-xs font-bold text-destructive hover:bg-destructive hover:text-destructive-foreground disabled:opacity-40"
           >
             <Trash2 className="size-3.5" aria-hidden="true" />
             <span>حذف</span>
@@ -950,6 +982,34 @@ export function SystemGraphCanvas({
           >
             <X className="size-3.5" aria-hidden="true" />
           </button>
+        </div>
+      )}
+
+      {emptyState && nodes.length === 0 && (
+        <div
+          dir="rtl"
+          data-block-interactive="true"
+          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4"
+        >
+          <div className="pointer-events-auto w-full max-w-sm rounded-2xl border border-dashed border-border-color bg-card-bg-solid/95 px-4 py-6 text-center shadow-sm backdrop-blur-sm">
+            <p className="text-sm font-bold text-balance text-text-primary">{emptyState.title}</p>
+            {emptyState.description && (
+              <p className="mt-1.5 text-xs leading-6 text-pretty text-text-secondary">
+                {emptyState.description}
+              </p>
+            )}
+            {emptyState.actionLabel && emptyState.onAction && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={emptyState.onAction}
+                className="mt-4 min-h-11 px-3 text-xs font-semibold @min-[480px]/canvas:min-h-9"
+              >
+                {emptyState.actionLabel}
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
@@ -998,6 +1058,7 @@ export function SystemGraphCanvas({
                 type="button"
                 data-block-interactive="true"
                 aria-label={`جابه‌جایی ${frame.title}`}
+                title={`جابه‌جایی کادر ${frame.title}`}
                 onPointerDown={(e) => {
                   e.stopPropagation();
                   onSelectFrame(frame.id);
@@ -1028,14 +1089,17 @@ export function SystemGraphCanvas({
                     height: frame.height,
                   };
                 }}
-                className={`pointer-events-auto absolute -top-7 right-2 flex max-w-[90%] cursor-move items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold shadow-xs ${colorMeta.badge}`}
+                className={`pointer-events-auto absolute -top-7 right-2 flex max-w-[90%] cursor-move items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold shadow-xs ${colorMeta.badge}`}
               >
                 <Frame className="size-3 shrink-0" aria-hidden="true" />
                 <span className="truncate">{frame.title}</span>
               </button>
 
               {frame.note && (
-                <div className="absolute right-3 bottom-2 left-8 truncate text-[10px] font-medium text-text-muted">
+                <div
+                  title={frame.note}
+                  className="absolute right-3 bottom-2 left-8 truncate text-xs font-medium text-text-muted"
+                >
                   {frame.note}
                 </div>
               )}
@@ -1131,10 +1195,10 @@ export function SystemGraphCanvas({
                 />
                 {(edge.label || edge.deletable) && (
                   <foreignObject
-                    x={curve.midX - 48}
-                    y={curve.midY - 15}
-                    width={96}
-                    height={30}
+                    x={curve.midX - 72}
+                    y={curve.midY - 18}
+                    width={144}
+                    height={36}
                     className="overflow-visible"
                   >
                     <div
@@ -1145,6 +1209,7 @@ export function SystemGraphCanvas({
                       {edge.label && (
                         <button
                           type="button"
+                          title={edge.label}
                           onPointerDown={STOP_POINTER_DOWN}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -1152,7 +1217,7 @@ export function SystemGraphCanvas({
                             onSelectNodes([]);
                             onSelectFrame(null);
                           }}
-                          className={`cursor-pointer rounded-md border px-1.5 py-0.5 text-[10px] font-bold shadow-xs ${
+                          className={`cursor-pointer rounded-md border px-2 py-0.5 text-xs font-bold shadow-xs ${
                             isSelected
                               ? "border-accent3 bg-accent3 text-accent3-foreground"
                               : "border-border-color bg-card-bg-solid text-text-secondary"
@@ -1182,7 +1247,7 @@ export function SystemGraphCanvas({
                               e.stopPropagation();
                               onDisconnectEdge(edge);
                             }}
-                            className="flex size-5 cursor-pointer items-center justify-center rounded border border-destructive/60 bg-card-bg-solid text-destructive hover:bg-destructive hover:text-destructive-foreground"
+                            className="flex size-6 cursor-pointer items-center justify-center rounded border border-destructive/60 bg-card-bg-solid text-destructive hover:bg-destructive hover:text-destructive-foreground pointer-coarse:size-8"
                           >
                             {isSelected ? (
                               <X className="size-3" aria-hidden="true" />
@@ -1400,7 +1465,7 @@ export function SystemGraphCanvas({
                       aria-hidden="true"
                     />
                   )}
-                  <span className="truncate text-[10px] font-bold text-text-secondary">
+                  <span className="truncate text-xs font-bold text-text-secondary">
                     {node.code}
                   </span>
                 </span>
@@ -1409,10 +1474,12 @@ export function SystemGraphCanvas({
               </GraphNodeHeader>
 
               <div className="pointer-events-none relative z-10 flex flex-1 flex-col justify-center gap-0.5 p-2.5">
-                <div className="truncate text-xs font-bold text-text-primary" title={node.title}>
+                <div title={node.title} className="truncate text-sm font-bold text-text-primary">
                   {node.title}
                 </div>
-                <div className="truncate text-[10px] text-text-muted">{node.subtitle}</div>
+                <div title={node.subtitle} className="truncate text-xs leading-5 text-text-muted">
+                  {node.subtitle}
+                </div>
               </div>
             </div>
           );

@@ -363,7 +363,7 @@ export function useWorkflowHistoryAndClipboard({
       }
     } catch {
       triggerHaptic("error");
-      showToast?.("خطا در اشتراک‌گذاری گردش کار.", "error");
+      showToast?.("گردش کار به اشتراک گذاشته نشد. دوباره تلاش کن.", "error");
     }
   }, [activeWorkflow, showToast]);
 
@@ -390,10 +390,13 @@ export function useWorkflowHistoryAndClipboard({
       setSelectedNodeId(null);
       setSelectedEdgeId(null);
       triggerHaptic("success");
-      showToast?.("سناریوی گردش کار با موفقیت وارد شد.", "success");
+      showToast?.("گردش کار وارد شد.", "success");
     } catch (error) {
       triggerHaptic("error");
-      const msg = error instanceof Error ? error.message : "فایل گردش کار معتبر نیست.";
+      const msg =
+        error instanceof Error
+          ? error.message
+          : "فایل گردش کار معتبر نیست؛ فایل JSON سالم را انتخاب کن.";
       showToast?.(msg, "error");
     }
   }, [setSelectedEdgeId, setSelectedNodeId, setStudioState, showToast]);

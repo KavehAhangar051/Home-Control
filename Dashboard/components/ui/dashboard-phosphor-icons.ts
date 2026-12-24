@@ -151,6 +151,7 @@ import {
   User as DirectPhosphorUserRound,
   Volleyball as DirectPhosphorVolleyball,
   MagnifyingGlassMinus as DirectPhosphorZoomOut,
+  PaperPlaneTilt as DirectPhosphorSend,
 } from "@phosphor-icons/react";
 
 /** Named open-key contract for stable catalog-name lookups at the rendering boundary. */
@@ -322,4 +323,5 @@ export const PHOSPHOR_ICONS_BY_HUGEICON_NAME: PhosphorIconRegistry = {
   UserRound: DirectPhosphorUserRound,
   Volleyball: DirectPhosphorVolleyball,
   ZoomOut: DirectPhosphorZoomOut,
+  Send: DirectPhosphorSend,
 };

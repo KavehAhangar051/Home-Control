@@ -63,7 +63,7 @@ export function getUtilityStyles({
       accent4CycleEnabled && animationsEnabled
         ? `
       :root[data-dashboard-motion="enabled"][data-accent4-cycle-supported="true"] {
-        animation: accent4-color-cycle 30s linear infinite;
+        animation: accent4-color-cycle var(--motion-ambient-cycle, 30s) linear infinite;
       }
     `
         : ""

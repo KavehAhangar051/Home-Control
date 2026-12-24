@@ -1,35 +1,90 @@
+"use client";
+
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
+import { cn } from "@/lib/utils";
 import { PlatformIcon } from "../PlatformSettingsUI";
 
-interface Reading {
+export type StatusTone = "success" | "destructive" | "warning" | "muted";
+
+export interface StatusReading {
   label: string;
   value: string;
   Icon: HugeIconComponent;
-  color?: string;
+  tone?: StatusTone;
+  detail?: string;
 }
 
-/** Single-column right-aligned reading layout on narrow screens (<370px), two-column on wider cards. */
-export default function StatusList({ rows }: { rows: readonly Reading[] }) {
+const TONE_STYLES: Record<StatusTone, { icon: string; value: string }> = {
+  success: { icon: "bg-success-soft text-success", value: "text-success" },
+  destructive: { icon: "bg-destructive-soft text-destructive", value: "text-destructive" },
+  warning: { icon: "bg-warning-soft text-warning", value: "text-warning" },
+  muted: { icon: "bg-card-hover-bg text-text-muted", value: "text-text-muted" },
+};
+
+/**
+ * Responsive reading tiles shared by the Android permissions and device info sections.
+ * One column on narrow cards (<352px), two on phones/tablets, and optional three on wide
+ * cards; each tile keeps its icon, label, reading and optional detail in one compact block.
+ */
+export default function StatusList({
+  rows,
+  wideColumns = 2,
+}: {
+  rows: readonly StatusReading[];
+  wideColumns?: 2 | 3;
+}) {
   return (
-    <dl className="min-w-0 divide-y divide-border-color/70 border-y border-border-color/70 text-xs leading-5">
-      {rows.map(({ label, value, Icon, color }) => (
-        <div
-          key={label}
-          className="grid min-w-0 grid-cols-1 items-baseline gap-x-3 gap-y-1.5 py-2.5 @min-[22rem]/settings-card:grid-cols-2 @min-[22rem]/settings-card:gap-y-1"
-        >
-          <dt className="flex min-w-0 items-baseline gap-1.5 text-text-secondary">
-            <PlatformIcon icon={Icon} className={`mt-0.5 size-3.5 self-start ${color ?? ""}`} />
-            <span className="min-w-0 break-words">{label}</span>
-          </dt>
-          <dd
-            className={`min-w-0 ps-5 text-start font-medium leading-5 wrap-break-word @min-[22rem]/settings-card:ps-0 @min-[22rem]/settings-card:text-end ${color ?? "text-text-primary"}`}
+    <dl
+      className={cn(
+        "grid min-w-0 grid-cols-1 gap-2 @min-[22rem]/settings-card:grid-cols-2",
+        wideColumns === 3 && "@min-[44rem]/settings-card:grid-cols-3",
+      )}
+    >
+      {rows.map(({ label, value, Icon, tone, detail }) => {
+        const styles = tone ? TONE_STYLES[tone] : null;
+
+        return (
+          <div
+            key={label}
+            className="flex min-w-0 items-start gap-2.5 rounded-xl border border-border-color bg-card-bg-solid p-3"
           >
-            <bdi dir="auto" className="inline-block max-w-full wrap-break-word">
-              {value}
-            </bdi>
-          </dd>
-        </div>
-      ))}
+            <span
+              className={cn(
+                "grid size-8 shrink-0 place-items-center rounded-lg",
+                styles ? styles.icon : "bg-accent3/10 text-accent3",
+              )}
+            >
+              <PlatformIcon icon={Icon} className="size-4" />
+            </span>
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <dt className="min-w-0 text-micro leading-4 text-text-secondary">{label}</dt>
+              <dd
+                className={cn(
+                  "min-w-0 text-xs font-semibold leading-5 wrap-break-word",
+                  styles?.value ?? "text-text-primary",
+                )}
+              >
+                <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+                  {tone && (
+                    <span
+                      className="size-1.5 shrink-0 rounded-full bg-current"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <bdi dir="auto" className="min-w-0 wrap-break-word">
+                    {value}
+                  </bdi>
+                </span>
+              </dd>
+              {detail && (
+                <dd className="min-w-0 text-micro leading-4 text-text-muted wrap-break-word">
+                  {detail}
+                </dd>
+              )}
+            </div>
+          </div>
+        );
+      })}
     </dl>
   );
 }

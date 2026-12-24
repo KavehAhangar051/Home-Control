@@ -68,7 +68,7 @@ export function ScheduleFields({
           className="min-h-11 bg-card-bg"
         />
         <p className="mt-1 text-xs leading-5 text-text-secondary">
-          ۰ یعنی بدون محدودیت؛ مقدارهای دیگر حداکثر دفعات اجرای اتوماسیون را مشخص می‌کنند.
+          0 یعنی بدون محدودیت؛ مقدارهای دیگر حداکثر دفعات اجرای اتوماسیون را مشخص می‌کنند.
         </p>
       </div>
       <fieldset className="col-span-2 min-w-0">
@@ -350,7 +350,7 @@ export function WeatherConditionFields({
       <div className="col-span-2 rounded-xl border border-border-color bg-card-bg px-3 pt-3 pb-2.5">
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <span className="text-xs font-medium text-text-secondary">تنظیم دقیق آستانه دما</span>
-          <span className="text-[11px] text-text-muted">خط‌کش را بکشید یا اسکرول کن</span>
+          <span className="text-micro text-text-muted">خط‌کش را بکشید یا اسکرول کن</span>
         </div>
         <RulerPicker
           value={rulerTempValue}

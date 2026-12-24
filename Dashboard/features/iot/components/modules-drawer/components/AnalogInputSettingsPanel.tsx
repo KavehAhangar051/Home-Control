@@ -312,7 +312,7 @@ export default function AnalogInputSettingsPanel({
             ? `مقدار برحسب ${lm35Unit} وارد می‌شود و روی ESP32 حدود ${Math.max(
                 1,
                 Math.round(lm35VoltageInfo.countsPerC),
-              )} واحد ADC برای هر ۱°C است (10mV/°C، حداکثر 150°C = 1.50V).`
+              )} واحد ADC برای هر 1°C است (10mV/°C، حداکثر 150°C = 1.50V).`
             : "تنظیمات نمونه‌برداری و حداقل تغییر، فقط نحوه خواندن و ارسال مقدار خام ADC را کنترل می‌کنند."}
         </p>
       </div>

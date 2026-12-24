@@ -16,10 +16,10 @@ import { type ConditionAction, ConditionActionItem } from "./ConditionActionItem
 
 const TRIGGER_QUICK_ADD_OPTIONS: ReadonlyArray<{ hold: number; label: string }> = [
   { hold: 0, label: "تک‌کلیک" },
-  { hold: RULE_TRIGGER_DOUBLE_CLICK, label: "دابل‌کلیک" },
-  { hold: 3, label: "۳ ثانیه" },
-  { hold: 5, label: "۵ ثانیه" },
-  { hold: 10, label: "۱۰ ثانیه" },
+  { hold: RULE_TRIGGER_DOUBLE_CLICK, label: "دو کلیک" },
+  { hold: 3, label: "3 ثانیه" },
+  { hold: 5, label: "5 ثانیه" },
+  { hold: 10, label: "10 ثانیه" },
   { hold: -DEFAULT_HOLD_REPEAT_INTERVAL_MS, label: "تکرار پیوسته" },
 ];
 
@@ -211,8 +211,8 @@ export function ConditionActionsList({
         >
           <Info aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
           <p className="leading-relaxed">
-            هنگام ترکیب تک‌کلیک و دابل‌کلیک روی یک کلید، اجرای تک‌کلیک با تأخیر ۴۰۰ میلی‌ثانیه برای
-            تشخیص کلیک دوم انجام می‌شود.
+            وقتی تک‌کلیک و دو کلیک را روی یک کلید ترکیب کنی، اجرای تک‌کلیک 400 میلی‌ثانیه صبر می‌کند تا
+            کلیک دوم را تشخیص دهد.
           </p>
         </div>
       )}

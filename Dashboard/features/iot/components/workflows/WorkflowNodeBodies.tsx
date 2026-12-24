@@ -93,7 +93,7 @@ export function SegmentNodeBody({
 
   if (!linkedSegment) {
     return (
-      <div className="flex flex-1 items-center justify-center text-center text-[11px] text-text-muted">
+      <div className="flex flex-1 items-center justify-center text-center text-xs text-text-muted">
         این قطعه از فهرست پالایه حذف شده است.
       </div>
     );
@@ -134,7 +134,7 @@ export function SegmentNodeBody({
             <div className="truncate text-xs font-bold text-text-primary">
               {linkedSegment.title}
             </div>
-            <div className="truncate font-mono text-[10px] tabular-nums text-text-muted">
+            <div className="truncate font-mono text-xs tabular-nums text-text-muted">
               {resolveSegmentGroup(linkedSegment.group)} · GPIO{" "}
               <bdi dir="ltr">{linkedSegment.pin}</bdi>
             </div>
@@ -162,7 +162,7 @@ export function SegmentNodeBody({
       </div>
 
       {isAnalogIn ? (
-        <div className="min-h-0 overflow-y-auto rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
+        <div className="min-h-0 overflow-y-auto rounded-lg border border-border-color bg-bg-main px-2 py-1 text-xs text-text-secondary">
           سنسور آنالوگ ADC ·{" "}
           <span dir="ltr" className="font-mono font-bold tabular-nums text-text-primary">
             {adcPercent}% (~{adcVoltage}V)
@@ -317,8 +317,8 @@ export function SegmentNodeBody({
           )}
         </div>
       ) : isReadOnlyIn ? (
-        <div className="min-h-0 overflow-y-auto rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
-          <span>سطح سیگنال: {isPinOn ? "فعال (۱)" : "غیرفعال (۰)"}</span>
+        <div className="min-h-0 overflow-y-auto rounded-lg border border-border-color bg-bg-main px-2 py-1 text-xs text-text-secondary">
+          <span>سطح سیگنال: {isPinOn ? "فعال (1)" : "غیرفعال (0)"}</span>
           {linkedSegment.type === "input" && (
             <Select
               size="xs"
@@ -337,11 +337,11 @@ export function SegmentNodeBody({
                   digitalInputExpectedState: value === "signal" ? undefined : value === "active",
                 });
               }}
-              className="text-[10px] font-semibold"
+              className="text-xs font-semibold"
             >
               <option value="signal">سیگنال مستقیم</option>
-              <option value="active">شرط: ورودی فعال (۱)</option>
-              <option value="inactive">شرط: ورودی غیرفعال (۰)</option>
+              <option value="active">شرط: ورودی فعال (1)</option>
+              <option value="inactive">شرط: ورودی غیرفعال (0)</option>
             </Select>
           )}
           {linkedSegment.type === "input" && node.digitalInputExpectedState !== undefined && (
@@ -350,7 +350,7 @@ export function SegmentNodeBody({
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <span className="shrink-0 text-[10px] text-text-muted">فرمان ورودی:</span>
+          <span className="shrink-0 text-xs text-text-muted">فرمان ورودی:</span>
           <Select
             size="xs"
             aria-label="عملکرد قطعه هنگام دریافت سیگنال"
@@ -362,11 +362,11 @@ export function SegmentNodeBody({
               onUpdateNode(node.id, { actionMode: val });
             }}
             wrapperClassName="min-w-0 flex-1"
-            className="text-[10px] font-semibold"
+            className="text-xs font-semibold"
           >
             <option value="turn_on">روشن شدن (ON)</option>
             <option value="turn_off">خاموش شدن (OFF)</option>
-            <option value="toggle">تغییر وضعیت (Toggle)</option>
+            <option value="toggle">تغییر وضعیت</option>
             <option value="condition_only">فقط خواندن وضعیت (شرط)</option>
           </Select>
           {linkedSegment.type === "gpio_toggle" && actionMode === "condition_only" && (
@@ -527,11 +527,11 @@ export function GroupNodeBody({
             onChange={(e) => onUpdateNode(node.id, { label: e.target.value })}
             aria-label="نام زیرمدار گروه سفارشی"
             placeholder="نام زیرمدار گروه…"
-            className="h-7 min-w-0 flex-1 rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-bold text-text-primary outline-none focus:border-accent3"
+            className="h-7 min-w-0 flex-1 rounded-lg border border-border-color bg-bg-main px-2 text-xs font-bold text-text-primary outline-none focus:border-accent3"
           />
         ) : (
           <div className="flex min-w-0 flex-1 items-center justify-between gap-1 rounded-lg border border-border-color/70 bg-bg-main/70 px-2 py-1">
-            <span className="truncate text-[10px] font-semibold tabular-nums text-text-secondary">
+            <span className="truncate text-xs font-semibold tabular-nums text-text-secondary">
               زیرمدار گروه {node.groupName} ({memberSegments.length} قطعه)
             </span>
             <Tooltip>
@@ -559,7 +559,7 @@ export function GroupNodeBody({
         className="custom-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain rounded-lg border border-border-color/70 bg-bg-main/45 p-1.5"
       >
         {memberSegments.length === 0 ? (
-          <div className="flex h-full min-h-[64px] flex-col items-center justify-center gap-1 p-2 text-center text-[10px] text-text-muted">
+          <div className="flex h-full min-h-[64px] flex-col items-center justify-center gap-1 p-2 text-center text-xs text-text-muted">
             <FolderPlus className="size-4 opacity-60" aria-hidden="true" />
             <span>بدون قطعه · از فهرست پایین یا کتابخانه اضافه کن</span>
           </div>
@@ -577,7 +577,7 @@ export function GroupNodeBody({
                     className: `size-3.5 shrink-0 ${isOn ? "text-accent3" : "text-text-muted"}`,
                     "aria-hidden": true,
                   })}
-                  <span className="truncate text-[11px] font-semibold text-text-primary">
+                  <span className="truncate text-xs font-semibold text-text-primary">
                     {seg.title}
                   </span>
                 </div>
@@ -587,8 +587,8 @@ export function GroupNodeBody({
                     <button
                       type="button"
                       onClick={() => onTogglePin(seg.pin)}
-                      aria-label={`تغییر ${seg.title}`}
-                      className={`cursor-pointer rounded px-1.5 py-0.5 text-[9px] font-bold transition-colors ${
+                      aria-label={isOn ? `خاموش کردن ${seg.title}` : `روشن کردن ${seg.title}`}
+                      className={`cursor-pointer rounded px-1.5 py-0.5 text-xs font-bold transition-colors ${
                         isOn ? "bg-accent3 text-accent3-foreground" : "bg-secondary text-text-muted"
                       }`}
                     >
@@ -600,7 +600,7 @@ export function GroupNodeBody({
                     type="button"
                     onClick={() => onRemoveSegment(seg.id)}
                     aria-label={`حذف ${seg.title} از گروه`}
-                    className="inline-flex size-4 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-destructive-soft hover:text-destructive"
+                    className="relative inline-flex size-4 cursor-pointer items-center justify-center rounded text-text-muted after:absolute after:-inset-2.5 after:content-[''] hover:bg-destructive-soft hover:text-destructive"
                   >
                     <X className="size-3" />
                   </button>
@@ -622,7 +622,7 @@ export function GroupNodeBody({
             onChange={(e) => {
               if (e.target.value) onAddSegment(e.target.value);
             }}
-            className="border-dashed border-accent3/50 text-[10px] font-semibold text-accent3"
+            className="border-dashed border-accent3/50 text-xs font-semibold text-accent3"
           >
             <option value="">+ افزودن قطعه به این زیرمدار…</option>
             {availableSegments.map((seg) => (
@@ -644,7 +644,7 @@ export function GroupNodeBody({
               const val = e.target.value as WorkflowGroupEvalMode;
               onUpdateNode(node.id, { groupEvalMode: val });
             }}
-            className="h-6 rounded-md px-1.5 text-[10px] font-medium text-text-secondary"
+            className="h-6 rounded-md px-1.5 text-xs font-medium text-text-secondary"
           >
             <option value="any_on">شرط: حداقل یکی روشن (OR)</option>
             <option value="all_on">شرط: همه روشن (AND)</option>
@@ -660,7 +660,7 @@ export function GroupNodeBody({
               const val = e.target.value as WorkflowActionMode;
               onUpdateNode(node.id, { actionMode: val });
             }}
-            className="h-6 rounded-md px-1.5 text-[10px] font-medium text-text-secondary"
+            className="h-6 rounded-md px-1.5 text-xs font-medium text-text-secondary"
           >
             <option value="turn_on">فرمان: روشن کردن همه</option>
             <option value="turn_off">فرمان: خاموش کردن همه</option>
@@ -689,7 +689,7 @@ export function TimeWindowNodeBody({
   if (!window) return null;
   const days = Array.isArray(window.days) ? window.days : [];
   return (
-    <div dir="rtl" className="min-h-0 space-y-1.5 overflow-y-auto text-[10px] text-text-secondary">
+    <div dir="rtl" className="min-h-0 space-y-1.5 overflow-y-auto text-xs text-text-secondary">
       <div className="grid grid-cols-2 gap-1">
         {(["startTime", "endTime"] as const).map((field) => (
           <TimeInput
@@ -769,7 +769,7 @@ export function LogicNodeBody({
         outputSignal={outputSignal}
       />
 
-      <div className="flex items-center justify-between gap-2 text-[10px] text-text-muted">
+      <div className="flex items-center justify-between gap-2 text-xs text-text-muted">
         <span className="font-semibold text-text-secondary">تعداد ورودی</span>
 
         <div
@@ -786,7 +786,7 @@ export function LogicNodeBody({
             <Minus className="size-3" />
           </button>
 
-          <span className="min-w-[18px] text-center font-mono text-[11px] font-bold tabular-nums text-text-primary">
+          <span className="min-w-[18px] text-center font-mono text-xs font-bold tabular-nums text-text-primary">
             {inputCount}
           </span>
 
@@ -818,7 +818,7 @@ export function TimerNodeBody({ node, timerCountdown, onUpdateNode }: TimerNodeB
   return (
     <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <span className="text-[10px] text-text-muted">زمان تاخیر (ثانیه):</span>
+        <span className="text-xs text-text-muted">زمان تأخیر (ثانیه):</span>
         <input
           type="number"
           min={1}
@@ -840,7 +840,7 @@ export function TimerNodeBody({ node, timerCountdown, onUpdateNode }: TimerNodeB
             key={preset}
             type="button"
             onClick={() => onUpdateNode(node.id, { timerSeconds: preset })}
-            className={`h-6 min-w-0 cursor-pointer rounded-md border text-[10px] font-bold tabular-nums transition-colors ${
+            className={`h-6 min-w-0 cursor-pointer rounded-md border text-xs font-bold tabular-nums transition-colors ${
               seconds === preset
                 ? "border-accent3 bg-accent3-transparent text-accent3"
                 : "border-border-color bg-bg-main text-text-muted hover:text-text-primary"
@@ -863,14 +863,14 @@ export function TimerNodeBody({ node, timerCountdown, onUpdateNode }: TimerNodeB
             onUpdateNode(node.id, { timerMode: val });
           }}
           wrapperClassName="min-w-0 flex-1"
-          className="text-[10px] font-semibold"
+          className="text-xs font-semibold"
         >
-          <option value="delay">تاخیر در وصل (On-Delay)</option>
-          <option value="hold">نگه‌دارنده پالس (Hold)</option>
+          <option value="delay">تأخیر در وصل</option>
+          <option value="hold">نگه‌دارنده پالس</option>
         </Select>
 
         {timerCountdown !== null && (
-          <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-success">
+          <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-success">
             {timerCountdown}s
           </span>
         )}
@@ -905,7 +905,7 @@ export function ScheduleNodeBody({ node, onUpdateNode }: ScheduleNodeBodyProps) 
   return (
     <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <span className="text-[10px] text-text-muted">ساعت تولید پالس:</span>
+        <span className="text-xs text-text-muted">ساعت ارسال پالس:</span>
         <TimeInput
           size="xs"
           value={node.scheduleTime ?? "08:00"}
@@ -926,7 +926,7 @@ export function ScheduleNodeBody({ node, onUpdateNode }: ScheduleNodeBodyProps) 
               type="button"
               aria-pressed={isOn}
               onClick={() => toggleDay(item.day)}
-              className={`h-6 min-w-0 cursor-pointer rounded-md border px-0 text-[10px] font-bold transition-colors ${
+              className={`h-6 min-w-0 cursor-pointer rounded-md border px-0 text-xs font-bold transition-colors ${
                 isOn
                   ? "border-accent3 bg-accent3 text-accent3-foreground"
                   : "border-border-color bg-bg-main text-text-muted"

@@ -1029,7 +1029,7 @@ export async function createSharedPersonalization(
   }
 
   if (new TextEncoder().encode(serialized).byteLength > SHARED_PERSONALIZATION_MAX_BYTES) {
-    return { ok: false, error: "حجم تنظیمات برای اشتراک‌گذاری بیش از ۱۲۸ کیلوبایت است." };
+    return { ok: false, error: "حجم تنظیمات برای اشتراک‌گذاری بیش از 128 کیلوبایت است." };
   }
 
   const result = await workerOnlyRequest({
@@ -1144,7 +1144,6 @@ export async function recordLocalAuditActivity(
   );
 }
 
-
 export interface BackgroundPushConfig {
   webEnabled: boolean;
   webPublicKey: string | null;
@@ -1153,8 +1152,7 @@ export interface BackgroundPushConfig {
 
 /** A successful response always contains validated configuration; failures never expose data. */
 export type BackgroundPushConfigResult =
-  | { ok: true; data: BackgroundPushConfig }
-  | { ok: false; error: string };
+  { ok: true; data: BackgroundPushConfig } | { ok: false; error: string };
 
 export async function fetchBackgroundPushConfig(): Promise<BackgroundPushConfigResult> {
   if (getActiveAuthBackend() !== "cloudflare") {
@@ -1240,7 +1238,9 @@ export async function saveAndroidPushToken(token: string): Promise<AuthActionRes
   return result.ok ? { ok: true } : { ok: false, error: result.error };
 }
 
-export async function removeBrowserPushSubscription(endpoint: string): Promise<AuthActionResult<void>> {
+export async function removeBrowserPushSubscription(
+  endpoint: string,
+): Promise<AuthActionResult<void>> {
   if (getActiveAuthBackend() !== "cloudflare") return backgroundPushRequiresCloudflare();
   const result = await requestWorkerJson({
     method: "DELETE",

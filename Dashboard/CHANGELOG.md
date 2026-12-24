@@ -1,3 +1,61 @@
+## Dashboard 1.67.0 — Icon packs stay pure, dense type roles get names
+
+- Make the icon-pack preference absolute: the Lucide, Tabler and Phosphor registries now carry every glyph the dashboard can render, so picking Lucide no longer silently draws 74 names in the Hugeicons style (`ArrowDown`, `Heart`, `Sparkles`, `LoaderCircle`, `TrendingUp`, …). `Send` was missing from all three packs and now exists in each, backed by the animated `plane-takeoff` Hugeicons source.
+- Route the last Lucide-only call sites through the factory: the boot skeleton, connectivity banner, toast viewport, auth gate, bus codes/presets/rules/quick-action bars and the firmware OTA card now render the selected pack instead of importing `lucide-react` directly. `Upload` reuses the pack-aware cloud-upload glyph and the toast tone type is typed against the factory's icon contract.
+- Add `scripts/validate-icon-packs.mjs` — `npm run icons:check`, also wired into `check` and `verify:ci`. It fails when a dashboard icon has no glyph in one of the five packs, or when a component imports `lucide-react`, `@tabler/icons-react` or `@phosphor-icons/react` outside the registries.
+- Convert the interface to Latin digits: 440 Persian-Indic numerals across 207 lines (labels, placeholders, hints, aria labels and error copy) now read 0–9 like every other numeric readout. The digit-normalising regexes that accept Persian input keep their Persian character classes.
+- Name the two dense type roles: `text-micro` (11px) and `text-nano` (10px) replace 374 arbitrary `text-[11px]`/`text-[10px]`/`text-[9px]` values in 97 files, and inherit their caller's line-height so existing `leading-*` still wins. The 9px and 9.5px values are gone, making 10px the floor for anything a user reads.
+- Balance every heading utility (`heading-panel` and `heading-item` now wrap like the page-level ones), set editorial body copy to `text-wrap: pretty`, and drop the editorial eyebrows: kicker lines above headings are out of the craft floor, and the hero's "BUILD 1.54" tag was also a stale build claim.
+- Record the role scale, the 10px floor and the one-pack icon rule in `DESIGN.md`, and extend the type section with the Dana weight ladder and the prose measure.
+
+## Dashboard 1.66.1 — Impeccable design pass: product truth, touch floor, browser surfaces
+
+- Add `PRODUCT.md`: users (owner-operator, household member, installer), the five jobs, the four surface modes, the brand commitments and the runtime constraints, so design work starts from product truth instead of guessing from screens.
+- Raise every shared control to the 44px touch floor on coarse pointers only: `buttonVariants` sizes (`default`, `xs`, `sm`, `lg`, icon sizes) and tab strips now use `pointer-coarse:min-h-11` / `pointer-coarse:size-11`, leaving desktop density untouched.
+- Ship the palette's scrollbars instead of the platform default: the base layer now themes `scrollbar-width`/`scrollbar-color` plus the webkit track, thumb and hover state from `--accent3-medium`/`--accent3`, and containers that hide or restyle their own bar still win.
+- Document the type and target scale in `DESIGN.md` (`heading-page`/`heading-hero`/`heading-panel`, tabular numerals for measurements, the coarse-pointer rule) and cross-link `PRODUCT.md` and `docs/MOTION-SYSTEM.md`.
+- Use Latin digits for the technical 404 code on the not-found page, matching every other numeric readout in the app.
+
+## Dashboard 1.66.0 — Motion audit: one curve, no off-scale leftovers
+
+- Collapse the app onto a single curve: `--ease-out`, `EASE_OUT`/`CSS_EASE_OUT`, the view-transition easing, the dissolve toggle and the tabs icon entrance all resolve to `cubic-bezier(0.22, 1, 0.36, 1)`; the vestigial `0.23, 1, 0.32, 1` literals are gone.
+- Put every Tailwind `duration-*` on the motion scale: 75/100/110/125 become 120, 140/160 become 150, 180/190/220 become 200, 240/260/300 become 250; the two stage choreographies keep their length but are named `--stage-travel` (600ms) and `--stage-settle` (520ms), and the dissolve toggle moves from 220ms to 200ms.
+- Align the JavaScript palette with the CSS tokens: `lib/ease.ts` page/slow durations now equal `--duration-medium`/`--duration-slow` (with exits at 70%), the modal morph opens in 250ms and closes in 150ms like the overlay tokens, and the tabs icon entrance runs on `EASE_OUT`.
+- Keep press feedback above the 0.95 floor: the spatial chrome bar, canvas group node, RGB controller, analog input/output bodies, emoji and line icon pickers and the expandable tabs no longer scale to 0.92–0.94.
+- Stop animating what must snap: the focus ring and selection ring left the transition lists on the inline range slider and the workflow canvas chips, and dropdown menu rows now highlight instantly for arrow-key navigation while their press scale still eases.
+- Gate the editorial hover rules behind `@media (hover: hover) and (pointer: fine)` so they stop sticking after a tap.
+- Make the checkbox uncheck animate: the Base UI indicator is `keepMounted` (it used to unmount, so the transition never played) and the mark now trails the box fill by 40ms per the checkbox recipe.
+- Document the audit in `docs/MOTION-SYSTEM.md`, including the 52 recipe-available components left as proposals, the decorative icon animations and the three Pro recipes.
+
+## Dashboard 1.65.0 — Motion system: one scale, one curve
+
+- Add a transitions.dev motion token layer to `app/globals.css`: the primitive duration, easing, pre-scale, travel and blur scale plus semantic `--motion-*` tokens (hover in/out, press, overlay enter/exit, hint, swap, list collapse, feedback windows, ambient loops), mirrored by the existing `lib/ease.ts` palette so CSS and JS motion land on the same beats.
+- Put the shared overlays on that scale: menus and popovers open in 250 ms and close in 150 ms from a 0.97 pre-scale with a 0.99 closing scale, their motion declared once in `globals.css` and keyed on `data-slot`; tooltips enter in 150 ms from 0.98 and leave in 50 ms, with an 80 ms intent delay on the provider so a passing cursor no longer flashes a label.
+- Give the gauge tooltip and checkbox checkmark the same treatment (tokenised enter, 0.98 pre-scale, opacity+scale swap) and stop the checkbox mark from popping in with no transition.
+- Replace literal durations across the dashboard with tokens: the editorial hero/nav/card/button hovers, the wizard field borders, the IoT input and scrollbar hovers, the elastic slider digits and the scroll-reveal stagger; decorate-only loops (marquee, drift, accent cycle, pulse, ping) now use named `--motion-ambient-*` tokens so they never read as UI timing.
+- Replace `transition: all` in the brainstorming frame template and tokenise the standalone three.js starter and dimensional-drawings demos, and drop the parked 9999s autofill transition in favour of the opaque inset shadow that already covers Chrome's yellow fill.
+- Add `npm run motion:scan` and `docs/MOTION-SYSTEM.md`; the scan moves from 16/100 to 80/100 with the remaining findings documented as pointer-tracking and menu-row exceptions.
+
+## Dashboard 1.64.0 — Easy Setup second pass: layout, edges, and integrated tabs
+
+- Keep the Easy Setup tab strip on its own row and move quick actions into a drawer until the panel is wide enough, so tabs never clip and buttons no longer crowd the search field.
+- Add a search clear button, Persian-aware search matching, and a canvas empty state with the next action when a search or tab has no nodes; show endpoint names, non-deletable explanations, and a board-rules shortcut in the edge inspector.
+- Send the automation node to the automations workspace instead of the workflow studio, stop macro and voice inspectors from adding duplicate outputs, and show live input readings, ADC range, and PWM precision in the segment inspector.
+- Enlarge node titles, subtitles, badges, and edge labels on the canvas, bump inspector captions to 12px, add missing switch/button semantics, and raise mobile controls to 44px touch targets.
+- Finish the vocabulary and direct-address pass in the board-rules and workflows tabs and the add-segment wizard: قطعه and شرط برد instead of سگمنت and قانون, دو کلیک instead of دابل‌کلیک, تأخیر spelling, real empty states, and no success filler.
+- Remove the duplicate header and close button inside the add-segment modal and keep frame fallbacks and helper text consistent with the new terms.
+## Dashboard 1.63.1 — Condition studio hot paths
+
+- Stop the condition studio re-rendering on telemetry it does not show: the circuit canvas and the input rail now subscribe to the pins they actually draw (measured: a 6-pin canvas drops from 1,499 to 599 commits over 60 s of 5 Hz analog telemetry, and to 0 commits for toggles on undrawn pins) instead of the whole `pinsState` / `pinsAnalogValue` maps.
+- Coalesce node dragging and wire drawing to one React commit per animation frame through the new `useRafValue` hook, so a 240 Hz pointer stream costs 60 commits a second instead of 240 while the node and draft wire still track the pointer.
+- Add `npm run bench:conditions`, which records the telemetry-commit counts, the pointer-coalescing ratio, and per-utterance voice matching (19–80 µs, a per-utterance path — deliberately left alone).
+
+## Dashboard 1.63.0 — Voice command studio returns
+
+- Bring back the «فرمان‌های من» editor on the Android voice settings tab: write the phrase you say, attach the work it should do, and choose semantic or exact matching. The commands are the same `voiceCommands` list the TinyASR dispatcher, the Easy Setup voice nodes, and the cloud config already read.
+- Reuse the shared action builder so a command can switch an output pin on or off, run a custom button (macro), or post a notification, with the same 44px controls and validation as automations.
+- Flag duplicate phrases before they shadow each other, show a compact summary per command that expands into the full editor, and keep newly added commands focused so the phrase field is ready to type.
+
 ## Dashboard 1.62.1 — Easy Setup custom button audit
 
 - Make the «دکمه سفارشی» tab lead with its own create action instead of «قطعه جدید», give new buttons unique default names, and show each button's chosen glyph on its canvas node as well as in the inspector header.

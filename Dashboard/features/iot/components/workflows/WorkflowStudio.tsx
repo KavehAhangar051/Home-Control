@@ -168,7 +168,7 @@ export default function WorkflowStudio({
     migrationReview?.workflowId === wf.id && migrationReview.sourceRule === originalRule;
   const allowMigrationRun = () => {
     if (!needsMigrationReview || migrationReviewed) return true;
-    showToast("پیش از اجرا یا فعال‌سازی، تداخل با قانون اصلی را بررسی و تأیید کن.", "error");
+    showToast("پیش از اجرا یا فعال‌سازی، تداخل با شرط اصلی برد را بررسی و تأیید کن.", "error");
     return false;
   };
 
@@ -246,14 +246,14 @@ export default function WorkflowStudio({
             type="button"
             size="sm"
             variant="outline"
-            className="mt-1"
+            className="mt-1 min-h-11 text-xs sm:min-h-8"
             onClick={() => onOpenInputRules(linkedInput.id)}
           >
-            قوانین برد: <bdi>{linkedInput.title}</bdi>
+            شرط‌های برد: <bdi>{linkedInput.title}</bdi>
           </Button>
         )}
         {needsMigrationReview && (
-          <label className="mt-1 flex min-h-9 items-center gap-2 px-1 text-xs text-text-secondary">
+          <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-2 px-1 text-xs leading-5 text-text-secondary sm:min-h-9">
             <input
               type="checkbox"
               checked={migrationReviewed}
@@ -263,7 +263,7 @@ export default function WorkflowStudio({
                 )
               }
             />
-            تداخل این گردش کاری با قانون اصلی را بررسی کرده‌ام.
+            تداخل این گردش کار با شرط اصلی برد بررسی شد.
           </label>
         )}
       </div>
@@ -341,13 +341,13 @@ export default function WorkflowStudio({
                       : { opacity: 0, scale: 0.96, y: -4, transition: TRANSITION_EXIT_QUICK }
                   }
                   onPointerDown={(e) => e.stopPropagation()}
-                  className="absolute top-3 left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-accent3/45 bg-card-bg-solid px-3 py-1.5 text-[11px] font-bold text-accent3 shadow-lg lg:hidden"
+                  className="absolute top-3 left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-accent3/45 bg-card-bg-solid px-3 py-1.5 text-xs font-bold text-accent3 shadow-lg lg:hidden"
                 >
                   <span className="min-w-0 break-words">پورت ورودی گره مقصد را انتخاب کن</span>
                   <button
                     type="button"
                     onClick={() => studio.setConnectingFromId(null)}
-                    className="cursor-pointer rounded-md bg-accent3 px-2 py-0.5 text-[10px] text-accent3-foreground transition-transform duration-150 ease-[var(--ease-out)] pointer-fine:[-webkit-tap-highlight-color:transparent] active:scale-[0.97] motion-reduce:transition-none"
+                    className="min-h-11 cursor-pointer rounded-md bg-accent3 px-2.5 text-xs text-accent3-foreground transition-transform duration-150 ease-[var(--ease-out)] pointer-fine:[-webkit-tap-highlight-color:transparent] active:scale-[0.97] motion-reduce:transition-none sm:min-h-8"
                   >
                     لغو
                   </button>
@@ -375,10 +375,12 @@ export default function WorkflowStudio({
                   className="pointer-events-none absolute inset-0 flex items-center justify-center p-6"
                 >
                   <div className="max-w-sm rounded-2xl border border-dashed border-border-color bg-card-bg-solid/95 px-5 py-4 text-center shadow-xs">
-                    <p className="text-xs font-bold text-text-primary">بوم مدار آماده سیم‌کشی است</p>
-                    <p className="mt-1 text-[11px] leading-5 text-text-muted">
-                      از کتابخانه سمت چپ، گیت‌های منطقی (AND / OR / NOT)، محرک‌ها یا قطعات را به داخل
-                      بوم بکشید. برای جابه‌جایی صفحه، روی بوم کلیک راست کرده و بکشید.
+                    <p className="text-sm font-bold text-balance text-text-primary">
+                      بوم آماده است
+                    </p>
+                    <p className="mt-1 text-xs leading-6 text-pretty text-text-muted">
+                      گیت‌های منطقی، محرک‌ها یا قطعه‌ها را از کتابخانه به بوم بکش. برای جابه‌جایی بوم،
+                      راست‌کلیک کن و بکش.
                     </p>
                   </div>
                 </m.div>
@@ -388,11 +390,14 @@ export default function WorkflowStudio({
             <section
               aria-label="راهنمای رنگ اتصالات"
               dir="rtl"
-              className="pointer-events-none absolute top-3 right-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-border-color bg-card-bg-solid/95 px-3 py-2 text-[10px] shadow-md backdrop-blur-sm"
+              className="pointer-events-none absolute top-3 right-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-border-color bg-card-bg-solid/95 px-3 py-2 text-xs shadow-md backdrop-blur-sm"
             >
               <span className="font-bold text-text-secondary">رنگ سیم‌ها:</span>
               {WORKFLOW_SIGNAL_LEGEND.map((item) => (
-                <span key={item.family} className="inline-flex items-center gap-1.5 whitespace-nowrap text-text-muted">
+                <span
+                  key={item.family}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap text-text-muted"
+                >
                   <span
                     aria-hidden="true"
                     className="size-2.5 rounded-full"
@@ -401,7 +406,7 @@ export default function WorkflowStudio({
                   {item.label}
                 </span>
               ))}
-              <span className="basis-full text-[9px] text-text-muted/80">
+              <span className="basis-full text-xs text-text-muted">
                 رنگ اتصال از مبدأ شروع می‌شود و به رنگ مقصد می‌رسد.
               </span>
             </section>

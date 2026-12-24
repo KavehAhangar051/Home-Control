@@ -432,7 +432,7 @@ export function useWorkflowStudio({
   });
 
   const handleStartDesigningFirstWorkflow = React.useCallback(() => {
-    const first = createEmptyWorkflow("گردش کار ۱");
+    const first = createEmptyWorkflow("گردش کار 1");
     setStudioState({
       workflows: [first],
       activeWorkflowId: first.id,

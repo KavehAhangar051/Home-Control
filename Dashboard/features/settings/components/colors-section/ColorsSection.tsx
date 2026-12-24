@@ -213,7 +213,7 @@ function ThemePresetCard({
             <span className="text-xs font-semibold text-text-primary">{title}</span>
             <span className="text-xs leading-5 text-text-secondary">{description}</span>
             {selected && modified && (
-              <span className="text-[11px] font-medium text-accent3">با تغییراتت</span>
+              <span className="text-micro font-medium text-accent3">با تغییراتت</span>
             )}
           </span>
           {selected && (
@@ -467,12 +467,12 @@ export default function ColorsSection() {
         <AnimationsToggle />
       </section>
 
-      {/* ۱. سبک اسلایدرهای داشبورد */}
+      {/* 1. سبک اسلایدرهای داشبورد */}
       <div>
         <SliderStyleSection />
       </div>
 
-      {/* ۲. رنگ‌های جانبی */}
+      {/* 2. رنگ‌های جانبی */}
       <div className="space-y-fluid-xs">
         <h3 className="heading-group">رنگ‌های جانبی</h3>
 
@@ -597,7 +597,7 @@ export default function ColorsSection() {
         )}
       </div>
 
-      {/* ۳. رنگ‌های اصلی (تنظیم مقدار سیاهی و سفیدی) */}
+      {/* 3. رنگ‌های اصلی (تنظیم مقدار سیاهی و سفیدی) */}
       <div className="space-y-fluid-xs">
         <h3 className="heading-group">رنگ‌های اصلی زمینه</h3>
 

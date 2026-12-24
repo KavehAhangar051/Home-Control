@@ -26,8 +26,10 @@ import { withStableActionEntries } from "@/features/easy-setup/model/stableActio
 import {
   type Automation,
   analogDutyToPercent,
+  clampAdcResolution,
   clampPwmResolution,
   formatSegmentPinLabel,
+  getAdcMaxValue,
   getAnalogMaxDuty,
   isAnalogInputSegment,
   isAnalogOutputSegment,
@@ -85,6 +87,7 @@ export function SegmentNodeInspector({
   const storedRes = useIoTStore((s) => s.pinsPwmResolution[segment.pin]);
   const pwmRes = clampPwmResolution(storedRes ?? segment.pwmResolution);
   const pwmMaxDuty = getAnalogMaxDuty(pwmRes);
+  const adcMax = isAnalogIn ? getAdcMaxValue(clampAdcResolution(segment.adcResolution)) : 0;
   const livePercent = isAnalogOut ? analogDutyToPercent(rawAnalog, pwmRes) : isPinOn ? 100 : 0;
 
   return (
@@ -146,7 +149,7 @@ export function SegmentNodeInspector({
                     ? `خاموش کردن خروجی PWM ${segment.title}`
                     : `روشن کردن خروجی PWM ${segment.title}`
                 }
-                className="h-9 min-w-[4.5rem] shrink-0 gap-1.5 px-2 text-[11px]"
+                className="min-h-11 min-w-[4.5rem] shrink-0 gap-1.5 px-2 text-xs @min-[720px]/easy-setup:min-h-9"
               >
                 {isPinOn ? <Power className="size-3.5" /> : <PowerOff className="size-3.5" />}
                 {isPinOn ? "روشن" : "خاموش"}
@@ -169,43 +172,45 @@ export function SegmentNodeInspector({
           )}
 
           {!isAnalogOut && (
-            <div className="flex items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="text-xs text-text-secondary">حالت عملکرد</span>
               <div className="flex gap-1">
-                {(["switch", "push"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => onUpdateSegmentMode(segment.id, mode)}
-                    aria-pressed={(segment.mode ?? "switch") === mode}
-                    className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
-                      (segment.mode ?? "switch") === mode
-                        ? "border-accent3 bg-accent3/15 text-accent3"
-                        : "border-border-color bg-bg-primary text-text-muted"
-                    }`}
-                  >
-                    {mode === "switch" ? "کلید" : "لحظه‌ای"}
-                  </button>
-                ))}
+                {(["switch", "push"] as const).map((mode) => {
+                  const active = (segment.mode ?? "switch") === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onUpdateSegmentMode(segment.id, mode)}
+                      className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-xs font-semibold pointer-fine:min-h-8 ${
+                        active
+                          ? "border-accent3 bg-accent3/15 text-accent3"
+                          : "border-border-color bg-bg-primary text-text-muted"
+                      }`}
+                    >
+                      {mode === "switch" ? "کلید" : "لحظه‌ای"}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <span className="text-xs text-text-secondary">دسته‌بندی</span>
             <div className="flex gap-1">
               {(["other", "lighting"] as const).map((cat) => {
                 const resolvedCategory =
                   segment.outputCategory ??
                   (isLightingOutputSegment(segment) ? "lighting" : "other");
-
                 return (
                   <button
                     key={cat}
                     type="button"
-                    onClick={() => onUpdateOutputCategory(segment.id, cat)}
                     aria-pressed={resolvedCategory === cat}
-                    className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
+                    onClick={() => onUpdateOutputCategory(segment.id, cat)}
+                    className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-xs font-semibold pointer-fine:min-h-8 ${
                       resolvedCategory === cat
                         ? "border-accent3 bg-accent3/15 text-accent3"
                         : "border-border-color bg-bg-primary text-text-muted"
@@ -219,8 +224,8 @@ export function SegmentNodeInspector({
           </div>
 
           {isAnalogOut && (
-            <p className="text-[11px] tabular-nums text-text-muted">
-              رزولوشن PWM: {pwmRes} بیت (بیشینه {pwmMaxDuty})
+            <p className="text-xs tabular-nums text-text-muted">
+              دقت PWM: {pwmRes} بیت (بیشینه {pwmMaxDuty})
             </p>
           )}
         </div>
@@ -231,17 +236,23 @@ export function SegmentNodeInspector({
           <div className="text-xs font-bold text-text-primary">
             {isAnalogIn ? "ورودی آنالوگ" : "ورودی دیجیتال"}
           </div>
-          <p className="text-[11px] leading-relaxed tabular-nums text-text-secondary">
+          <p className="text-xs leading-relaxed tabular-nums text-text-secondary">
             {isAnalogIn
-              ? `مقدار ${rawAnalog} · ${segment.rule?.analogRanges?.length ?? 0} بازه فعال`
-              : `${(segment.rule?.highActions?.length ?? 0) + (segment.rule?.lowActions?.length ?? 0)} شرط برد`}
+              ? `مقدار ${rawAnalog} از ${adcMax} · ${(segment.rule?.analogRanges?.length ?? 0) > 0 ? `${segment.rule?.analogRanges?.length ?? 0} بازه` : "بدون بازه"}`
+              : `وضعیت: ${isPinOn ? "فعال" : "غیرفعال"} · ${
+                  (segment.rule?.highActions?.length ?? 0) +
+                    (segment.rule?.lowActions?.length ?? 0) >
+                  0
+                    ? `${(segment.rule?.highActions?.length ?? 0) + (segment.rule?.lowActions?.length ?? 0)} شرط برد`
+                    : "بدون شرط"
+                }`}
           </p>
           <Button
             type="button"
             variant="accent"
             size="sm"
             onClick={() => onOpenBoardRules(segment.id)}
-            className="w-full gap-1.5 text-xs"
+            className="min-h-11 w-full gap-1.5 text-xs @min-[720px]/easy-setup:min-h-9"
           >
             <SlidersHorizontal className="size-3.5" aria-hidden="true" />
             <span>ویرایش شرط‌های برد</span>
@@ -250,7 +261,7 @@ export function SegmentNodeInspector({
       )}
 
       <div className="flex items-center justify-between border-t border-border-color pt-3">
-        <span className="text-[11px] text-text-muted">حذف قطعه از داشبورد و سخت‌افزار</span>
+        <span className="text-xs text-text-muted">حذف قطعه از داشبورد و سخت‌افزار</span>
         <DeleteButton
           size="sm"
           resetAfter={0}
@@ -370,12 +381,7 @@ export function MacroNodeInspector({
       </Button>
 
       <div className="space-y-fluid-xs border-t border-border-color pt-fluid-sm">
-        <div className="flex min-w-0 items-center gap-2">
-          <h2 className="heading-subgroup">عملیات‌ها</h2>
-          <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md border border-border-color bg-bg-primary px-1.5 font-mono text-xs font-medium tabular-nums text-text-secondary">
-            {macro.actions.length}
-          </span>
-        </div>
+        <h2 className="heading-subgroup">عملیات‌ها</h2>
 
         {macro.actions.length === 0 && (
           <div className="flex items-start gap-2 rounded-xl border border-dashed border-border-color bg-bg-primary/40 px-3 py-2.5 text-xs leading-5 text-text-secondary">
@@ -386,8 +392,8 @@ export function MacroNodeInspector({
             />
             <p className="text-pretty">
               {controllableOutputs.length > 0
-                ? "هنوز عملیاتی اضافه نشده است. خروجی‌های زیر را انتخاب کن یا با سیم از بوم وصل کن."
-                : "هنوز عملیاتی اضافه نشده است. از «سگمنت‌ها» خروجی بساز یا با سیم از بوم وصل کن."}
+                ? "هنوز عملیاتی ندارد. یکی از خروجی‌های زیر را اضافه کن یا با سیم از بوم وصل کن."
+                : "هنوز عملیاتی ندارد. از زبانه «قطعه‌ها» خروجی بساز یا با سیم از بوم وصل کن."}
             </p>
           </div>
         )}
@@ -430,15 +436,11 @@ export function MacroNodeInspector({
                     {act.actionKind === "http" ? "درخواست HTTP" : targetName}
                   </div>
                   {act.actionKind === "http" ? (
-                    <div
-                      dir="ltr"
-                      className="truncate text-[11px] text-text-muted"
-                      title={targetName}
-                    >
+                    <div dir="ltr" className="truncate text-xs text-text-muted" title={targetName}>
                       {targetName}
                     </div>
                   ) : (
-                    <div className="truncate text-[10px] text-text-muted" title={pinLabel}>
+                    <div className="truncate text-xs text-text-muted" title={pinLabel}>
                       <bdi dir="auto">{pinLabel}</bdi>
                     </div>
                   )}
@@ -460,7 +462,7 @@ export function MacroNodeInspector({
                           ),
                         }))
                       }
-                      className="min-h-11 gap-1 px-2.5 text-xs font-semibold pointer-fine:min-h-8 pointer-fine:px-2 pointer-fine:text-[11px]"
+                      className="min-h-11 gap-1 px-2.5 text-xs font-semibold pointer-fine:min-h-8 pointer-fine:px-2"
                     >
                       {act.actionOn ? (
                         <Power className="size-3.5 shrink-0" aria-hidden="true" />
@@ -577,7 +579,9 @@ export function MacroNodeInspector({
                 })}
               </div>
               {controllableOutputs.every((seg) => attachedPins.has(seg.pin.trim())) && (
-                <p className="text-xs leading-5 text-text-muted">همه خروجی‌ها متصل شده‌اند.</p>
+                <p className="text-xs leading-5 text-text-muted">
+                  همه خروجی‌ها به این دکمه وصل شده‌اند.
+                </p>
               )}
             </>
           ) : (
@@ -587,7 +591,9 @@ export function MacroNodeInspector({
             >
               <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <p className="text-pretty">
-                خروجی دیجیتال یا PWM تعریف نشده است؛ از بخش «قطعه‌ها» خروجی بساز.
+                {controllableOutputs.length === 0
+                  ? "خروجی دیجیتال یا PWM تعریف نشده است؛ از بخش «قطعه‌ها» خروجی بساز."
+                  : "همه خروجی‌ها به این دکمه وصل شده‌اند."}
               </p>
             </div>
           )}
@@ -628,6 +634,16 @@ export function VoiceNodeInspector({
 }: VoiceInspectorProps) {
   const baseId = useId();
   const outputs = segments.filter((s) => !isReadOnlyInputSegment(s) && s.type !== "placeholder");
+  const addedPins = new Set(
+    command.actions
+      .map((act) => act.targetPin?.trim())
+      .filter((pin): pin is string => Boolean(pin)),
+  );
+  const addedMacroIds = new Set(
+    command.actions.map((act) => act.targetMacro).filter((id): id is string => Boolean(id)),
+  );
+  const availableOutputs = outputs.filter((seg) => !addedPins.has(seg.pin.trim()));
+  const availableMacros = macros.filter((m) => !addedMacroIds.has(m.id));
 
   return (
     <div className="space-y-3">
@@ -649,20 +665,27 @@ export function VoiceNodeInspector({
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-text-secondary">نوع تطابق</span>
         <div className="flex gap-1">
-          {(["semantic", "exact"] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => onUpdateCommand(command.id, (cur) => ({ ...cur, matchingMode: mode }))}
-              className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
-                (command.matchingMode ?? "semantic") === mode
-                  ? "border-accent3 bg-accent3/15 text-accent3"
-                  : "border-border-color bg-bg-primary text-text-muted"
-              }`}
-            >
-              {mode === "semantic" ? "معنایی" : "دقیق"}
-            </button>
-          ))}
+          {(["semantic", "exact"] as const).map((mode) => {
+            const active = (command.matchingMode ?? "semantic") === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={active}
+                title={mode === "semantic" ? "تطابق بر اساس معنا" : "تطابق دقیق با عبارت"}
+                onClick={() =>
+                  onUpdateCommand(command.id, (cur) => ({ ...cur, matchingMode: mode }))
+                }
+                className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-xs font-semibold @min-[720px]/easy-setup:min-h-8 ${
+                  active
+                    ? "border-accent3 bg-accent3/15 text-accent3"
+                    : "border-border-color bg-bg-primary text-text-muted"
+                }`}
+              >
+                {mode === "semantic" ? "معنایی" : "دقیق"}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -679,6 +702,9 @@ export function VoiceNodeInspector({
           const segTarget = act.targetPin
             ? segments.find((s) => s.pin.trim() === act.targetPin?.trim())
             : undefined;
+          const actionTargetName = macroTarget
+            ? `دکمه ${macroTarget.title}`
+            : (segTarget?.title ?? `خروجی ${act.targetPin ?? "?"}`);
 
           return (
             <div
@@ -694,6 +720,11 @@ export function VoiceNodeInspector({
                 {!macroTarget && (
                   <button
                     type="button"
+                    aria-label={
+                      act.actionOn === false
+                        ? `روشن کردن ${actionTargetName}`
+                        : `خاموش کردن ${actionTargetName}`
+                    }
                     onClick={() =>
                       onUpdateCommand(command.id, (cur) => ({
                         ...cur,
@@ -702,7 +733,7 @@ export function VoiceNodeInspector({
                         ),
                       }))
                     }
-                    className={`cursor-pointer rounded px-2 py-0.5 text-[11px] font-bold ${
+                    className={`min-h-11 cursor-pointer rounded px-2.5 text-xs font-bold @min-[720px]/easy-setup:min-h-8 ${
                       act.actionOn === false
                         ? "bg-warning/15 text-warning"
                         : "bg-success/15 text-success"
@@ -713,60 +744,68 @@ export function VoiceNodeInspector({
                 )}
                 <button
                   type="button"
-                  aria-label="حذف عملیات فرمان"
+                  aria-label={`حذف ${actionTargetName} از فرمان`}
                   onClick={() =>
                     onUpdateCommand(command.id, (cur) => ({
                       ...cur,
                       actions: cur.actions.filter((_, aIdx) => aIdx !== idx),
                     }))
                   }
-                  className="grid size-6 cursor-pointer place-items-center rounded text-text-muted hover:bg-destructive-soft hover:text-destructive"
+                  className="grid size-11 cursor-pointer place-items-center rounded-lg text-text-muted hover:bg-destructive-soft hover:text-destructive @min-[720px]/easy-setup:size-8"
                 >
-                  <Trash2 className="size-3" />
+                  <Trash2 className="size-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>
           );
         })}
 
-        <div className="flex flex-wrap gap-1 pt-1">
-          {outputs.map((seg) => (
-            <button
-              key={seg.id}
-              type="button"
-              onClick={() =>
-                onUpdateCommand(command.id, (cur) => ({
-                  ...cur,
-                  actions: [...cur.actions, { targetPin: seg.pin.trim(), actionOn: true }],
-                }))
-              }
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-border-color bg-bg-main px-2 py-1 text-[11px] font-semibold text-text-secondary hover:border-accent3 hover:text-accent3"
-            >
-              <Plus className="size-3" />
-              <span>{seg.title}</span>
-            </button>
-          ))}
-          {macros.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() =>
-                onUpdateCommand(command.id, (cur) => ({
-                  ...cur,
-                  actions: [...cur.actions, { targetMacro: m.id }],
-                }))
-              }
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-accent3/50 bg-accent3/5 px-2 py-1 text-[11px] font-semibold text-accent3"
-            >
-              <Plus className="size-3" aria-hidden="true" />
-              <span>دکمه: {m.title}</span>
-            </button>
-          ))}
-        </div>
+        {availableOutputs.length > 0 || availableMacros.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {availableOutputs.map((seg) => (
+              <button
+                key={seg.id}
+                type="button"
+                onClick={() =>
+                  onUpdateCommand(command.id, (cur) => ({
+                    ...cur,
+                    actions: [...cur.actions, { targetPin: seg.pin.trim(), actionOn: true }],
+                  }))
+                }
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-dashed border-border-color bg-bg-main px-2.5 text-xs font-semibold text-text-secondary hover:border-accent3 hover:text-accent3 @min-[720px]/easy-setup:min-h-8"
+              >
+                <Plus className="size-3" aria-hidden="true" />
+                <span>{seg.title}</span>
+              </button>
+            ))}
+            {availableMacros.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() =>
+                  onUpdateCommand(command.id, (cur) => ({
+                    ...cur,
+                    actions: [...cur.actions, { targetMacro: m.id }],
+                  }))
+                }
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-dashed border-accent3/50 bg-accent3/5 px-2.5 text-xs font-semibold text-accent3 @min-[720px]/easy-setup:min-h-8"
+              >
+                <Plus className="size-3" aria-hidden="true" />
+                <span>دکمه: {m.title}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p role="status" className="pt-1 text-xs leading-5 text-pretty text-text-muted">
+            {outputs.length === 0 && macros.length === 0
+              ? "هنوز خروجی یا دکمه‌ای برای وصل‌کردن نداری. از بخش «قطعه‌ها» خروجی و از «افزودن دکمه» دکمه بساز."
+              : "همه خروجی‌ها و دکمه‌ها به این فرمان وصل شده‌اند."}
+          </p>
+        )}
       </div>
 
       <div className="flex items-center justify-between border-t border-border-color pt-3">
-        <span className="text-[11px] text-text-muted">حذف فرمان صوتی</span>
+        <span className="text-xs text-text-muted">حذف فرمان صوتی</span>
         <DeleteButton
           size="sm"
           resetAfter={0}
@@ -796,7 +835,7 @@ export function LightingNodeInspector({
         size="sm"
         disabled={!isRunning && config.selectedSegmentIds.length === 0}
         onClick={() => (isRunning ? stopFlasher() : startFlasher())}
-        className="w-full gap-1.5 text-xs font-bold"
+        className="min-h-11 w-full gap-1.5 text-xs font-bold @min-[720px]/easy-setup:min-h-9"
       >
         {isRunning ? (
           <>
@@ -821,15 +860,16 @@ export function LightingNodeInspector({
               <button
                 key={effect.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => updateFlasherConfig({ effectId: effect.id })}
-                className={`cursor-pointer rounded-lg border px-2 py-1.5 text-start transition-colors ${
+                className={`min-h-11 cursor-pointer rounded-lg border px-2 py-2 text-start transition-colors @min-[720px]/easy-setup:min-h-9 ${
                   active
                     ? "border-accent3 bg-accent3/15 text-accent3"
                     : "border-border-color bg-bg-primary text-text-secondary hover:border-accent3/50"
                 }`}
               >
-                <div className="text-[11px] font-bold">{effect.title}</div>
-                <div className="text-[11px] text-text-muted">{effect.badge}</div>
+                <div className="text-xs font-bold">{effect.title}</div>
+                <div className="text-xs text-text-muted">{effect.badge}</div>
               </button>
             );
           })}
@@ -870,8 +910,9 @@ export function LightingNodeInspector({
             <button
               key={preset.label}
               type="button"
+              aria-pressed={config.intervalMs === preset.intervalMs}
               onClick={() => updateFlasherConfig({ intervalMs: preset.intervalMs })}
-              className={`cursor-pointer rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+              className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-xs font-semibold @min-[720px]/easy-setup:min-h-8 ${
                 config.intervalMs === preset.intervalMs
                   ? "border-accent3 bg-accent3/15 text-accent3"
                   : "border-border-color bg-bg-primary text-text-muted"
@@ -885,10 +926,10 @@ export function LightingNodeInspector({
 
       <div className="space-y-1.5 border-t border-border-color pt-2">
         <span className="block text-xs font-bold text-text-primary">
-          چراغ‌های متصل ({config.selectedSegmentIds.length})
+          چراغ‌های انتخاب‌شده ({config.selectedSegmentIds.length})
         </span>
         {lightingSegments.length === 0 ? (
-          <p className="text-[11px] text-text-muted">
+          <p className="text-xs leading-5 text-pretty text-text-muted">
             هنوز خروجی روشنایی نداری. یک خروجی را انتخاب کن و دسته‌بندی‌اش را «تجهیز روشنایی» بگذار.
           </p>
         ) : (
@@ -900,6 +941,7 @@ export function LightingNodeInspector({
                 <button
                   key={seg.id}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => {
                     const next = selected
                       ? config.selectedSegmentIds.filter((id) => id !== seg.id)
@@ -907,7 +949,7 @@ export function LightingNodeInspector({
 
                     updateFlasherConfig({ selectedSegmentIds: next });
                   }}
-                  className={`cursor-pointer rounded-md border px-2 py-1 text-[11px] font-semibold ${
+                  className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-xs font-semibold @min-[720px]/easy-setup:min-h-8 ${
                     selected
                       ? "border-success/60 bg-success/15 text-success"
                       : "border-border-color bg-bg-primary text-text-muted"
@@ -922,14 +964,15 @@ export function LightingNodeInspector({
       </div>
 
       <div className="space-y-1 border-t border-border-color pt-2">
-        <span className="block text-[11px] text-text-secondary">رفتار هنگام توقف</span>
+        <span className="block text-xs text-text-secondary">رفتار هنگام توقف</span>
         <div className="grid grid-cols-3 gap-1">
           {STOP_BEHAVIOR_OPTIONS.map((opt) => (
             <button
               key={opt.value}
               type="button"
+              aria-pressed={config.stopBehavior === opt.value}
               onClick={() => updateFlasherConfig({ stopBehavior: opt.value })}
-              className={`cursor-pointer rounded-md border px-1.5 py-1 text-[11px] font-semibold ${
+              className={`min-h-11 cursor-pointer rounded-md border px-1.5 py-1 text-xs font-semibold @min-[720px]/easy-setup:min-h-8 ${
                 config.stopBehavior === opt.value
                   ? "border-accent3 bg-accent3/15 text-accent3"
                   : "border-border-color bg-bg-primary text-text-muted"
@@ -994,8 +1037,9 @@ export function SystemSettingsNodeInspector({
               type="button"
               size="sm"
               variant={workspaceDisplayMode === mode.id ? "accent" : "outline"}
+              aria-pressed={workspaceDisplayMode === mode.id}
               onClick={() => setWorkspaceDisplayMode(mode.id)}
-              className="min-h-11 w-full px-2 text-[11px] font-semibold @min-[720px]/easy-setup:min-h-8"
+              className="min-h-11 w-full px-2 text-xs font-semibold @min-[720px]/easy-setup:min-h-8"
             >
               {mode.label}
             </Button>
@@ -1008,6 +1052,8 @@ export function SystemSettingsNodeInspector({
           type="button"
           variant="ghost"
           size="sm"
+          role="switch"
+          aria-checked={isDark}
           onClick={toggleTheme}
           className="min-h-11 w-full justify-between px-2 text-xs font-semibold text-text-primary hover:bg-card-bg-solid @min-[720px]/easy-setup:min-h-9"
         >
@@ -1025,6 +1071,8 @@ export function SystemSettingsNodeInspector({
           type="button"
           variant="ghost"
           size="sm"
+          role="switch"
+          aria-checked={animationsEnabled}
           onClick={() => setAnimationsEnabled(!animationsEnabled)}
           className="min-h-11 w-full justify-between px-2 text-xs font-semibold text-text-primary hover:bg-card-bg-solid @min-[720px]/easy-setup:min-h-9"
         >
@@ -1042,6 +1090,8 @@ export function SystemSettingsNodeInspector({
           type="button"
           variant="ghost"
           size="sm"
+          role="switch"
+          aria-checked={manualSaveMode}
           onClick={() => setManualSaveMode(!manualSaveMode)}
           className="min-h-11 w-full justify-between px-2 text-xs font-semibold text-text-primary hover:bg-card-bg-solid @min-[720px]/easy-setup:min-h-9"
         >
@@ -1073,7 +1123,7 @@ export function SystemSettingsNodeInspector({
           variant="outline"
           size="sm"
           onClick={() => onOpenSettingsTab("mqtt")}
-          className="min-h-11 w-full px-2 text-[11px] font-semibold @min-[720px]/easy-setup:min-h-9"
+          className="min-h-11 w-full px-2 text-xs font-semibold @min-[720px]/easy-setup:min-h-9"
         >
           تنظیمات MQTT
         </Button>
@@ -1082,7 +1132,7 @@ export function SystemSettingsNodeInspector({
           variant="outline"
           size="sm"
           onClick={() => onOpenSettingsTab("wifi")}
-          className="min-h-11 w-full px-2 text-[11px] font-semibold @min-[720px]/easy-setup:min-h-9"
+          className="min-h-11 w-full px-2 text-xs font-semibold @min-[720px]/easy-setup:min-h-9"
         >
           تنظیمات Wi-Fi
         </Button>
@@ -1094,20 +1144,32 @@ export function SystemSettingsNodeInspector({
 export function AutomationSummaryInspector({
   automation,
   onToggleEnabled,
-  onOpenWorkflows,
+  onOpenAutomations,
   onDeleteAutomation,
 }: {
   automation: Automation;
   onToggleEnabled: () => void;
-  onOpenWorkflows: () => void;
+  onOpenAutomations: () => void;
   onDeleteAutomation: () => void;
 }) {
   return (
     <div className="space-y-3">
       <div className="rounded-lg border border-border-color bg-bg-primary/60 p-2.5 text-xs">
-        <div className="font-bold text-text-primary">{automation.title}</div>
-        <div className="mt-1 text-text-muted">
-          زمان: {automation.time} · {automation.actions.length} عملیات
+        <div className="flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate font-bold text-text-primary">{automation.title}</span>
+          <span
+            className={`shrink-0 rounded-md border px-2 py-0.5 text-xs font-bold ${
+              automation.enabled
+                ? "border-success/50 bg-success/15 text-success"
+                : "border-border-color bg-card-bg-solid text-text-muted"
+            }`}
+          >
+            {automation.enabled ? "فعال" : "غیرفعال"}
+          </span>
+        </div>
+        <div className="mt-1 tabular-nums text-text-muted">
+          ساعت {automation.time} ·{" "}
+          {automation.actions.length > 0 ? `${automation.actions.length} عملیات` : "بدون عملیات"}
         </div>
       </div>
 
@@ -1125,14 +1187,14 @@ export function AutomationSummaryInspector({
         type="button"
         variant="outline"
         size="sm"
-        onClick={onOpenWorkflows}
+        onClick={onOpenAutomations}
         className="min-h-11 w-full text-xs @min-[720px]/easy-setup:min-h-9"
       >
-        باز کردن گردش‌های کاری
+        مدیریت اتوماسیون
       </Button>
 
       <div className="flex items-center justify-between border-t border-border-color pt-3">
-        <span className="text-[11px] text-text-muted">حذف اتوماسیون</span>
+        <span className="text-xs text-text-muted">حذف اتوماسیون</span>
         <DeleteButton
           size="sm"
           resetAfter={0}

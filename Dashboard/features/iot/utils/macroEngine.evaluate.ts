@@ -25,6 +25,69 @@ import type { MacroConditionEvaluationResult, MacroEvaluationContext } from "./m
 
 const PASSED_CONDITION_RESULT: MacroConditionEvaluationResult = Object.freeze({ passed: true });
 
+const WEEKDAY_BY_NAME: ReadonlyMap<string, number> = new Map([
+  ["Sun", 0],
+  ["Mon", 1],
+  ["Tue", 2],
+  ["Wed", 3],
+  ["Thu", 4],
+  ["Fri", 5],
+  ["Sat", 6],
+]);
+
+// Intl.DateTimeFormat construction costs ~100us and formatters are stateless for
+// formatToParts, so cache one per timezone (bounded, FIFO eviction). Invalid
+// timezones throw during construction and are never cached.
+const ZONED_FORMATTER_CACHE_LIMIT = 8;
+const zonedFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function zonedFormatter(timeZone: string): Intl.DateTimeFormat {
+  const cached = zonedFormatters.get(timeZone);
+
+  if (cached) return cached;
+
+  const created = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+
+  if (zonedFormatters.size >= ZONED_FORMATTER_CACHE_LIMIT) {
+    const oldest = zonedFormatters.keys().next().value;
+
+    if (oldest !== undefined) zonedFormatters.delete(oldest);
+  }
+
+  zonedFormatters.set(timeZone, created);
+
+  return created;
+}
+
+// Clock strings ("07:30") are re-parsed on every evaluation; cache by raw string.
+const CLOCK_PARSE_CACHE_LIMIT = 128;
+const clockParseCache = new Map<string, number | null>();
+
+function parseClockMinutesCached(raw: string | undefined): number | null {
+  const key = raw ?? "";
+  const cached = clockParseCache.get(key);
+
+  if (cached !== undefined) return cached;
+
+  const parsed = parseClockTimeMinutes(raw);
+
+  if (clockParseCache.size >= CLOCK_PARSE_CACHE_LIMIT) {
+    const oldest = clockParseCache.keys().next().value;
+
+    if (oldest !== undefined) clockParseCache.delete(oldest);
+  }
+
+  clockParseCache.set(key, parsed);
+
+  return parsed;
+}
+
 function evaluateMacroConditionInternal(
   condition: MacroActionCondition | undefined | null,
   context: MacroEvaluationContext,
@@ -36,8 +99,8 @@ function evaluateMacroConditionInternal(
 
   switch (condition.parameter) {
     case "time_range": {
-      const startMin = parseClockTimeMinutes(condition.startTime);
-      const endMin = parseClockTimeMinutes(condition.endTime);
+      const startMin = parseClockMinutesCached(condition.startTime);
+      const endMin = parseClockMinutesCached(condition.endTime);
 
       if (startMin === null || endMin === null) {
         return { passed: false, fallbackReason: "بازه زمانی شرط معتبر نیست." };
@@ -51,31 +114,27 @@ function evaluateMacroConditionInternal(
       let nowMin: number;
 
       try {
-        const parts = new Intl.DateTimeFormat("en-US", {
-          timeZone,
-          weekday: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-          hourCycle: "h23",
-        }).formatToParts(now);
+        const parts = zonedFormatter(timeZone).formatToParts(now);
 
-        const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+        let weekdayName = "";
+        let hourText = "";
+        let minuteText = "";
 
-        const weekdayByName = new Map<string, number>([
-          ["Sun", 0],
-          ["Mon", 1],
-          ["Tue", 2],
-          ["Wed", 3],
-          ["Thu", 4],
-          ["Fri", 5],
-          ["Sat", 6],
-        ]);
+        for (const part of parts) {
+          if (part.type === "weekday") weekdayName = part.value;
+          else if (part.type === "hour") hourText = part.value;
+          else if (part.type === "minute") minuteText = part.value;
+        }
 
-        const hour = Number(part("hour"));
-        const minute = Number(part("minute"));
-        const resolvedWeekday = weekdayByName.get(part("weekday")) ?? Number.NaN;
+        const hour = Number(hourText);
+        const minute = Number(minuteText);
+        const resolvedWeekday = WEEKDAY_BY_NAME.get(weekdayName) ?? Number.NaN;
 
-        if (!Number.isInteger(resolvedWeekday) || !Number.isInteger(hour) || !Number.isInteger(minute)) {
+        if (
+          !Number.isInteger(resolvedWeekday) ||
+          !Number.isInteger(hour) ||
+          !Number.isInteger(minute)
+        ) {
           throw new Error("Unable to resolve zoned time.");
         }
 
@@ -90,8 +149,7 @@ function evaluateMacroConditionInternal(
 
       const isOvernightWindow = startMin > endMin;
 
-      const scheduleWeekday =
-        isOvernightWindow && nowMin <= endMin ? (weekday + 6) % 7 : weekday;
+      const scheduleWeekday = isOvernightWindow && nowMin <= endMin ? (weekday + 6) % 7 : weekday;
 
       const dayMatches =
         !Array.isArray(days) || days.length === 0 || days.includes(scheduleWeekday);

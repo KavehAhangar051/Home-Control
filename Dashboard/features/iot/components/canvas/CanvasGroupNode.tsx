@@ -215,7 +215,7 @@ const CanvasGroupHeader = React.memo(function CanvasGroupHeader({
             {auxNode ? (
               <span
                 dir="ltr"
-                className="mt-0.5 inline-flex max-w-full items-center gap-1 rounded border border-accent4/40 bg-accent4-transparent px-1.5 py-0 font-mono text-[10px] font-medium tabular-nums text-text-primary"
+                className="mt-0.5 inline-flex max-w-full items-center gap-1 rounded border border-accent4/40 bg-accent4-transparent px-1.5 py-0 font-mono text-nano font-medium tabular-nums text-text-primary"
               >
                 <span
                   className={`size-1.5 shrink-0 rounded-full ${
@@ -228,7 +228,7 @@ const CanvasGroupHeader = React.memo(function CanvasGroupHeader({
                 </span>
               </span>
             ) : (
-              <span className="block text-[11px] font-normal tabular-nums text-text-muted">
+              <span className="block text-micro font-normal tabular-nums text-text-muted">
                 {segmentCount} مورد · {activeCount} فعال
               </span>
             )}
@@ -246,7 +246,7 @@ const CanvasGroupHeader = React.memo(function CanvasGroupHeader({
               type="button"
               onClick={onEditAuxNode}
               aria-label={`ویرایش برد کمکی ${auxNode.name}`}
-              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary transition-[color,border-color,transform] duration-150 hover:border-accent3 hover:text-accent3 [-webkit-tap-highlight-color:transparent] active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
+              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary transition-[color,border-color,transform] duration-150 hover:border-accent3 hover:text-accent3 [-webkit-tap-highlight-color:transparent] active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
             >
               <Pencil className="size-3.5 shrink-0" strokeWidth={1.75} />
             </button>

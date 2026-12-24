@@ -56,14 +56,25 @@ sync_module() {
       if ! git subtree merge --prefix="$prefix" "$child_sha" \
         -m "chore(sync): reconcile ${prefix} from ${repository}"; then
         conflict_paths="$(git diff --name-only --diff-filter=U || true)"
-        if [[ -n "$conflict_paths" ]]; then
-          echo "::error::Conflicts detected in ${prefix}; no side was selected automatically."
-          printf '%s\\n' "$conflict_paths"
-        else
-          echo "::error::Subtree merge failed for ${prefix}; inspect the preceding Git output."
+        if [[ -z "$conflict_paths" ]]; then
+          echo "::error::Subtree merge failed for ${prefix} without resolvable conflict entries."
+          git merge --abort >/dev/null 2>&1 || true
+          return 1
         fi
-        git merge --abort >/dev/null 2>&1 || true
-        return 1
+
+        echo "[sync] Conflicts detected in ${prefix}:"
+        printf '%s\n' "$conflict_paths"
+        if ! node scripts/resolve-subtree-conflicts.mjs "$prefix"; then
+          echo "::error::Automatic metadata reconciliation was unsafe; preserving both histories and aborting."
+          git merge --abort >/dev/null 2>&1 || true
+          return 1
+        fi
+        if ! git commit --no-edit; then
+          echo "::error::Could not complete the subtree merge after conflict reconciliation."
+          git merge --abort >/dev/null 2>&1 || true
+          return 1
+        fi
+        echo "[sync] Completed a three-way metadata reconciliation for ${prefix}."
       fi
     else
       echo "[sync] Child commit ${child_sha} is already represented in parent history."

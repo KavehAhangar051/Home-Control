@@ -109,6 +109,7 @@ bun run r -- bash ./tools/cpp.sh lint
 
 - [`include/ProjectConfig.h`](include/ProjectConfig.h) — فایل متمرکز فلگ‌ها و توکن‌های Compile-Time کل پروژه (Single Source of Truth)
 - [`docs/CLANG_TOOLING_GUIDE.md`](docs/CLANG_TOOLING_GUIDE.md) — راهنمای ابزارهای `clang-format`، `clang-tidy`، `clangd` و `compile_commands.json`
+- [`docs/MODERN-FORMATTING.md`](docs/MODERN-FORMATTING.md) — استفاده از کتابخانهٔ `{fmt}` (fmtlib/fmt 9.1.0) برای قالب‌بندی ایمن و مدرن در فریم‌ور
 - [`docs/RAM_OPTIMIZATION_REVERT_GUIDE.md`](docs/RAM_OPTIMIZATION_REVERT_GUIDE.md) — مستندات بهینه‌سازی RAM، Flash، IRAM و نقاط داغ و روش بازگردانی از طریق `ProjectConfig.h`
 - [`docs/ANALOG_INPUT_SPEC.md`](docs/ANALOG_INPUT_SPEC.md) — مشخصات ورودی آنالوگ (ADC1، هیسترزیس و کالیبراسیون)
 - [`docs/ANALOG_OUTPUT_SPEC.md`](docs/ANALOG_OUTPUT_SPEC.md) — مشخصات خروجی آنالوگ (PWM / LEDC)

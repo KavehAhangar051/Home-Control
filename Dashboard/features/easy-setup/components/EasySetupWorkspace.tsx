@@ -56,7 +56,7 @@ import {
   writeEasySetupPositions,
 } from "../model/systemActions";
 import { buildEasySetupGraph, LIGHTING_STUDIO_NODE_ID } from "../model/systemGraphBuilder";
-import { SystemGraphCanvas } from "./SystemGraphCanvas";
+import { SystemGraphCanvas, type SystemGraphCanvasEmptyState } from "./SystemGraphCanvas";
 import { SystemNodeInspector } from "./SystemNodeInspector";
 
 const AddSegmentLazyForm = createRetryableLazy(
@@ -100,6 +100,7 @@ export default function EasySetupWorkspace({
   const activeEasySetupTab = useIoTStore((s) => s.activeEasySetupTab);
   const setActiveEasySetupTab = useIoTStore((s) => s.setActiveEasySetupTab);
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
+  const setActiveAutomationsTab = useIoTStore((s) => s.setActiveAutomationsTab);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const openAuxNodeModal = useIoTStore((s) => s.openAuxNodeModal);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
@@ -248,6 +249,18 @@ export default function EasySetupWorkspace({
     [graph.edges, selectedEdgeId],
   );
 
+  const selectedEdgeSourceTitle = useMemo(
+    () =>
+      selectedEdge ? graph.nodes.find((n) => n.id === selectedEdge.sourceNodeId)?.title : undefined,
+    [graph.nodes, selectedEdge],
+  );
+
+  const selectedEdgeTargetTitle = useMemo(
+    () =>
+      selectedEdge ? graph.nodes.find((n) => n.id === selectedEdge.targetNodeId)?.title : undefined,
+    [graph.nodes, selectedEdge],
+  );
+
   const persistFrames = useCallback(
     (updater: (prev: EasySetupFrame[]) => EasySetupFrame[]) => {
       setFrames((prev) => {
@@ -314,7 +327,7 @@ export default function EasySetupWorkspace({
     });
     const nextFrame: EasySetupFrame = {
       id,
-      title: `کادر بلوک ${frames.length + 1}`,
+      title: `کادر ${frames.length + 1}`,
       color: "yellow",
       lineStyle: "dashed",
       ...bounds,
@@ -323,7 +336,7 @@ export default function EasySetupWorkspace({
     setSelectedFrameId(id);
     setSelectedNodeIds([]);
     setSelectedEdgeId(null);
-    showToast("کادر بلوک ساخته شد.", "success");
+    showToast("کادر ساخته شد. نام، رنگ و اندازه‌اش را از پنل تنظیمات عوض کن.", "success");
   }, [frames.length, graph.nodes, persistFrames, selectedNodes, showToast]);
 
   const handleUpdateFrame = useCallback(
@@ -591,7 +604,8 @@ export default function EasySetupWorkspace({
   const handleAutoLayout = useCallback(() => {
     clearEasySetupPositions(scope);
     setSavedPositions(new Map());
-    showToast("چیدمان گره‌ها مرتب شد.", "info");
+    setSelectedNodeIds([]);
+    showToast("چیدمان خودکار انجام شد؛ جای دستی گره‌ها پاک شد.", "info");
   }, [scope, showToast]);
 
   const handleAddQuickMacro = useCallback(() => {
@@ -622,12 +636,15 @@ export default function EasySetupWorkspace({
 
   const handleOpenBoardRules = useCallback(
     (segmentId: string) => {
-      if (!canEditHardware) return;
+      if (!canEditHardware) {
+        showToast("فقط مدیر می‌تواند شرط‌های برد را ویرایش کند.", "warning");
+        return;
+      }
 
       setBoardInputRequest({ segmentId });
       setActiveEasySetupTab("board_rules");
     },
-    [canEditHardware, setActiveEasySetupTab],
+    [canEditHardware, setActiveEasySetupTab, showToast],
   );
 
   const handleConnect = useCallback(
@@ -663,12 +680,14 @@ export default function EasySetupWorkspace({
           {
             id: "add-segment",
             label: "افزودن قطعه",
+            hint: undefined as string | undefined,
             icon: Plus,
             onClick: () => setShowAddSegmentModal(true),
           },
           {
             id: "add-aux",
-            label: "افزودن برد",
+            label: "افزودن برد کمکی",
+            hint: "یک برد کمکی جدید تعریف کن",
             icon: Cpu,
             onClick: () => openAuxNodeModal(),
           },
@@ -677,24 +696,28 @@ export default function EasySetupWorkspace({
     {
       id: "add-macro",
       label: "افزودن دکمه",
+      hint: "یک دکمه سفارشی با چند خروجی بساز",
       icon: Plus,
       onClick: handleAddQuickMacro,
     },
     {
       id: "frame",
       label: "ساخت کادر",
+      hint: "دور گره‌های انتخاب‌شده یک کادر بکش",
       icon: Frame,
       onClick: handleCreateFrameFromSelection,
     },
     {
       id: "group",
-      label: "ساخت گروه",
+      label: "ساخت گره گروهی",
+      hint: "خروجی‌های انتخاب‌شده را یک‌جا روشن و خاموش کن",
       icon: Boxes,
       onClick: handleCreateCustomGroupFromSelection,
     },
     {
       id: "layout",
       label: "مرتب‌سازی",
+      hint: "گره‌ها را خودکار بچین؛ جای دستی پاک می‌شود",
       icon: RefreshCw,
       onClick: handleAutoLayout,
     },
@@ -717,6 +740,7 @@ export default function EasySetupWorkspace({
         type="button"
         variant="outline"
         size="sm"
+        title={action.hint}
         onClick={() => {
           setShowQuickTools(false);
           action.onClick();
@@ -739,6 +763,40 @@ export default function EasySetupWorkspace({
     );
   };
 
+  const emptyState: SystemGraphCanvasEmptyState | undefined = useMemo(() => {
+    if (graph.nodes.length > 0) return undefined;
+
+    const query = searchQuery.trim();
+    if (query) {
+      return {
+        title: "گره‌ای پیدا نشد",
+        description: `برای «${query}» نتیجه‌ای نیست. عبارت دیگری را امتحان کن یا جستجو را پاک کن.`,
+        actionLabel: "پاک کردن جستجو",
+        onAction: () => setSearchQuery(""),
+      };
+    }
+
+    if (activeTab === "segments" && canEditHardware) {
+      return {
+        title: "هنوز قطعه‌ای نداری",
+        description: "از «افزودن قطعه» یک قطعه بساز تا این‌جا ببینی.",
+        actionLabel: "افزودن قطعه",
+        onAction: () => setShowAddSegmentModal(true),
+      };
+    }
+
+    if (activeTab === "macros") {
+      return {
+        title: "هنوز دکمه سفارشی نداری",
+        description: "یک دکمه بساز و خروجی‌هایش را از پنل تنظیمات به آن وصل کن.",
+        actionLabel: "افزودن دکمه",
+        onAction: handleAddQuickMacro,
+      };
+    }
+
+    return undefined;
+  }, [activeTab, canEditHardware, graph.nodes.length, handleAddQuickMacro, searchQuery]);
+
   return (
     <div
       dir="rtl"
@@ -746,7 +804,7 @@ export default function EasySetupWorkspace({
     >
       {/* Header: Master Sub-Canvas Tabs + Responsive Quick Creators */}
       <div className="shrink-0 border-b border-border-color bg-card-bg/95 px-2 py-1.5 backdrop-blur-xl @min-[360px]/easy-setup:px-3 @min-[480px]/easy-setup:px-3.5 @min-[640px]/easy-setup:px-4 @min-[640px]/easy-setup:py-2">
-        <div className="flex min-w-0 flex-col gap-2 @min-[640px]/easy-setup:flex-row @min-[640px]/easy-setup:items-center @min-[640px]/easy-setup:justify-between @min-[960px]/easy-setup:gap-3">
+        <div className="flex min-w-0 flex-col gap-2">
           <Tabs
             value={activeTab}
             onValueChange={(nextId) => {
@@ -757,7 +815,7 @@ export default function EasySetupWorkspace({
             variant="pill"
             icons="selected"
             sound
-            className="min-w-0 max-w-full @min-[640px]/easy-setup:flex-1"
+            className="min-w-0 max-w-full"
           >
             <TabsList
               aria-label="بوم‌های راه‌اندازی سیستم"
@@ -787,16 +845,28 @@ export default function EasySetupWorkspace({
           </Tabs>
 
           {showUnifiedCanvas && (
-            <div className="flex min-w-0 flex-col gap-2 @min-[640px]/easy-setup:flex-row @min-[640px]/easy-setup:items-center">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="جستجوی گره…"
-                  aria-label="جستجوی گره"
-                  wrapperClassName="min-w-0 flex-1 @min-[640px]/easy-setup:w-40 @min-[640px]/easy-setup:flex-none @min-[960px]/easy-setup:w-52"
-                  className="h-11 min-w-0 bg-bg-primary text-base @min-[640px]/easy-setup:h-9 @min-[640px]/easy-setup:text-sm"
-                />
+            <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5 @min-[640px]/easy-setup:justify-end">
+                <div className="relative min-w-0 flex-1 @min-[640px]/easy-setup:w-44 @min-[640px]/easy-setup:flex-none @min-[1024px]/easy-setup:w-52">
+                  <Input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="جستجوی گره یا قطعه…"
+                    aria-label="جستجوی گره"
+                    className="h-11 min-w-0 bg-bg-primary pe-11 text-base @min-[640px]/easy-setup:h-9 @min-[640px]/easy-setup:text-sm"
+                  />
+                  {searchQuery.length > 0 && (
+                    <button
+                      type="button"
+                      aria-label="پاک کردن جستجو"
+                      title="پاک کردن جستجو"
+                      onClick={() => setSearchQuery("")}
+                      className="absolute end-0.5 top-1/2 inline-flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-text-muted hover:bg-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @min-[640px]/easy-setup:size-8"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
                 {primaryQuickAction && PrimaryQuickIcon && (
                   <Button
                     type="button"
@@ -806,6 +876,7 @@ export default function EasySetupWorkspace({
                       setShowQuickTools(false);
                       primaryQuickAction.onClick();
                     }}
+                    title={primaryQuickAction.hint}
                     className="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs font-bold @min-[360px]/easy-setup:px-3 @min-[640px]/easy-setup:min-h-9"
                   >
                     <PrimaryQuickIcon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -822,19 +893,19 @@ export default function EasySetupWorkspace({
                     aria-label="نمایش ابزارهای بوم"
                     title="نمایش ابزارهای بوم"
                     onClick={() => setShowQuickTools((open) => !open)}
-                    className="size-11 min-h-11 min-w-11 shrink-0 rounded-xl p-0 @min-[640px]/easy-setup:hidden"
+                    className="size-11 min-h-11 min-w-11 shrink-0 rounded-xl p-0 @min-[1024px]/easy-setup:hidden"
                   >
                     <SlidersHorizontal className="size-4" aria-hidden="true" />
                   </Button>
                 )}
-                <div className="hidden min-w-0 items-center gap-1.5 @min-[640px]/easy-setup:flex">
+                <div className="hidden min-w-0 flex-wrap items-center gap-1.5 @min-[1024px]/easy-setup:flex">
                   {secondaryQuickActions.map((action) => renderSecondaryAction(action))}
                 </div>
               </div>
               {showQuickTools && secondaryQuickActions.length > 0 && (
                 <div
                   id="easy-setup-mobile-tools"
-                  className="flex min-w-0 flex-wrap gap-1.5 @min-[640px]/easy-setup:hidden"
+                  className="flex min-w-0 flex-wrap gap-1.5 @min-[1024px]/easy-setup:hidden"
                 >
                   {secondaryQuickActions.map((action) => renderSecondaryAction(action, true))}
                 </div>
@@ -887,6 +958,7 @@ export default function EasySetupWorkspace({
               onCreateCustomGroupFromSelection={handleCreateCustomGroupFromSelection}
               onDuplicateSelectedBlock={handleDuplicateSelectedBlock}
               onDeleteSelectedBlock={handleDeleteSelectedBlock}
+              emptyState={emptyState}
             />
 
             {lens === "segments" && graph.nodes.length === 0 && !searchQuery.trim() && (
@@ -922,6 +994,8 @@ export default function EasySetupWorkspace({
                 selectedFrame={selectedFrame}
                 selectedFrameEnclosedCount={selectedFrameEnclosedCount}
                 selectedEdge={selectedEdge}
+                selectedEdgeSourceTitle={selectedEdgeSourceTitle}
+                selectedEdgeTargetTitle={selectedEdgeTargetTitle}
                 segments={segments}
                 pinsState={pinsStateMap}
                 customGroups={customGroups}
@@ -988,7 +1062,10 @@ export default function EasySetupWorkspace({
                 onDuplicateSelectedBlock={handleDuplicateSelectedBlock}
                 onDeleteSelectedBlock={handleDeleteSelectedBlock}
                 onOpenBoardRules={handleOpenBoardRules}
-                onOpenWorkflows={() => setActiveEasySetupTab("workflows")}
+                onOpenAutomations={() => {
+                  setActiveAutomationsTab("manage");
+                  setActiveWorkspaceView("automations");
+                }}
                 onSyncCloud={() => {
                   void persistStoreConfigToCloudflare({
                     successToast: "تنظیمات سیستم ذخیره و همگام شد.",
@@ -1056,6 +1133,7 @@ export default function EasySetupWorkspace({
                 (s) => !isReadOnlyInputSegment(s) || s.type !== "placeholder",
               )}
               animationsEnabled={animationsEnabled}
+              embeddedInModal
             />
           </div>
         </div>

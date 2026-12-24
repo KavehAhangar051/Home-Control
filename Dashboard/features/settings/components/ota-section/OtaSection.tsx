@@ -59,7 +59,7 @@ async function fetchLatestReleaseWithTimeout() {
       signal.aborted
     ) {
       throw new Error(
-        "اتصال به GitHub در ۱۵ ثانیه برقرار نشد. اینترنت را بررسی کن و دوباره تلاش کن.",
+        "اتصال به GitHub در 15 ثانیه برقرار نشد. اینترنت را بررسی کن و دوباره تلاش کن.",
         { cause: reason },
       );
     }
@@ -329,10 +329,10 @@ export default function OtaSection() {
         bundle = await withTimeout(
           download,
           5 * 60 * 1000,
-          "دریافت به‌روزرسانی بیشتر از ۵ دقیقه طول کشید. اینترنت را بررسی کن و دوباره تلاش کن.",
+          "دریافت به‌روزرسانی بیشتر از 5 دقیقه طول کشید. اینترنت را بررسی کن و دوباره تلاش کن.",
         );
       } catch (cause) {
-        const timedOut = cause instanceof Error && cause.message.includes("بیش از ۵ دقیقه");
+        const timedOut = cause instanceof Error && cause.message.includes("بیش از 5 دقیقه");
 
         if (!release.manifest || timedOut) throw cause;
 
@@ -347,7 +347,7 @@ export default function OtaSection() {
             checksum: release.sha256,
           }),
           5 * 60 * 1000,
-          "دریافت فایل کامل به‌روزرسانی بیشتر از ۵ دقیقه طول کشید. اینترنت را بررسی کن و دوباره تلاش کن.",
+          "دریافت فایل کامل به‌روزرسانی بیشتر از 5 دقیقه طول کشید. اینترنت را بررسی کن و دوباره تلاش کن.",
         );
       }
 

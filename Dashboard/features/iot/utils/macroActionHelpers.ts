@@ -252,7 +252,9 @@ function attachNormalizedTiming(target: MacroAction, source: MacroAction): Macro
     const rawDelay = Number(source.delay);
     target.delay = Number.isFinite(rawDelay)
       ? Math.min(3600, Math.max(1, Math.round(rawDelay)))
-      : actionType === 3 ? 10 : 1;
+      : actionType === 3
+        ? 10
+        : 1;
   }
 
   if (actionType === 3) {
@@ -310,7 +312,9 @@ export function normalizeExtendedMacroAction(
       actionKind: "notify",
       targetPin: "",
       actionOn: true,
-      notifyMessage: String(action.notifyMessage ?? "").trim().slice(0, 200),
+      notifyMessage: String(action.notifyMessage ?? "")
+        .trim()
+        .slice(0, 200),
       notifyTone: tone,
     };
 

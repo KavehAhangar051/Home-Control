@@ -89,7 +89,7 @@ export default function WorkspaceViewModeSelector() {
               </span>
               <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <span className="heading-item min-w-0 break-words">نمای شبکه‌ای</span>
-                <span className="shrink-0 rounded-md bg-accent3/10 px-1.5 py-0.5 text-[10px] font-semibold text-accent3">
+                <span className="shrink-0 rounded-md bg-accent3/10 px-1.5 py-0.5 text-nano font-semibold text-accent3">
                   پیش‌فرض
                 </span>
               </span>

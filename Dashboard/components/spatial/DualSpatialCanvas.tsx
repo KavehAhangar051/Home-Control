@@ -99,7 +99,7 @@ export default function DualSpatialCanvas({
       {showMetricsBadge && metrics && (
         <span
           dir="ltr"
-          className="absolute bottom-1 end-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white"
+          className="absolute bottom-1 end-1 rounded bg-black/70 px-1.5 py-0.5 text-nano text-white"
         >
           {metrics.backend === "webgpu" ? "WebGPU" : "Canvas 2D"} · {metrics.fps} FPS ·{" "}
           {metrics.drawCalls} Draw

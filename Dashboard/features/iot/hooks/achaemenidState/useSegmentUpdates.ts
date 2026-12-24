@@ -4,6 +4,7 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isSegmentRuleActive } from "@/features/iot/services/cloudflare/mappers";
 import { defaultDeviceSyncGateway } from "@/features/iot/services/deviceGatewayAdapter";
 import { withSegmentPublishers } from "@/features/iot/services/mqtt/lazyPublishers";
+import { saveSegmentRuleEdits } from "@/features/iot/services/segmentRuleJournal";
 import {
   type AnalogInputSegmentOptions,
   clampAdcResolution,
@@ -23,7 +24,6 @@ import {
   reportAuthAuditEvent,
 } from "@/lib/authSessionBridge";
 import { persistLocalEspConfigSnapshot } from "./core/buildEspConfig";
-import { saveSegmentRuleEdits } from "@/features/iot/services/segmentRuleJournal";
 import { validateAnalogRangeRuleList, validateRuleActionList } from "./core/segmentOperations";
 
 function canEditSegmentConfig(target: string): boolean {
@@ -85,7 +85,7 @@ export function useSegmentUpdates() {
       const targetSegment = store.segments.find((segment) => segment.id === id);
 
       if (!targetSegment || !isReadOnlyInputSegment(targetSegment)) {
-        store.showToast("سگمنت ورودی موردنظر در داشبورد پیدا نشد.", "error");
+        store.showToast("قطعه ورودی مورد نظر در داشبورد پیدا نشد.", "error");
 
         return;
       }
@@ -93,7 +93,7 @@ export function useSegmentUpdates() {
       const inputPin = Number(targetSegment.pin);
 
       if (!isValidManagedPin(inputPin)) {
-        store.showToast("شماره پایه سگمنت ورودی معتبر نیست.", "error");
+        store.showToast("شماره پایه قطعه ورودی معتبر نیست.", "error");
 
         return;
       }
@@ -169,7 +169,7 @@ export function useSegmentUpdates() {
       const targetSegment = store.segments.find((segment) => segment.id === id);
 
       if (!targetSegment || !isAnalogInputSegment(targetSegment)) {
-        store.showToast("سگمنت ورودی آنالوگ موردنظر پیدا نشد.", "error");
+        store.showToast("قطعه ورودی آنالوگ مورد نظر پیدا نشد.", "error");
 
         return false;
       }

@@ -51,14 +51,14 @@ export function validateMacroDraft(
     }
 
     if (actionType > 0 && (!Number.isInteger(delay) || delay < 1 || delay > 3600)) {
-      return `عملیات ${indexLabel}: مدت زمان باید بین ۱ تا ۳۶۰۰ ثانیه باشد.`;
+      return `عملیات ${indexLabel}: مدت زمان باید بین 1 تا 3600 ثانیه باشد.`;
     }
 
     if (actionType === 3) {
       const interval = action.periodicIntervalSec ?? 1;
 
       if (!Number.isInteger(interval) || interval < 1 || interval > delay) {
-        return `عملیات ${indexLabel}: فاصله تکرار باید بین ۱ ثانیه و مدت کل اجرا باشد.`;
+        return `عملیات ${indexLabel}: فاصله تکرار باید بین 1 ثانیه و مدت کل اجرا باشد.`;
       }
     }
 
@@ -71,7 +71,7 @@ export function validateMacroDraft(
     }
 
     if (getMacroActionConditions(action).length > 16) {
-      return `عملیات ${indexLabel}: حداکثر ۱۶ شرط برای هر عملیات مجاز است.`;
+      return `عملیات ${indexLabel}: حداکثر 16 شرط برای هر عملیات مجاز است.`;
     }
 
     if (action.actionKind === "notify") {
@@ -146,14 +146,14 @@ export function validateMacroDraft(
         action.targetValue < 0 ||
         action.targetValue > maxDuty
       ) {
-        return `عملیات ${indexLabel}: مقدار خروجی آنالوگ باید بین ۰ تا ${maxDuty} باشد.`;
+        return `عملیات ${indexLabel}: مقدار خروجی آنالوگ باید بین 0 تا ${maxDuty} باشد.`;
       }
     }
 
     const actionConditions = getMacroActionConditions(action);
 
     if (actionConditions.length > 16) {
-      return `عملیات ${indexLabel}: حداکثر ۱۶ شرط برای هر عملیات مجاز است.`;
+      return `عملیات ${indexLabel}: حداکثر 16 شرط برای هر عملیات مجاز است.`;
     }
 
     for (let cIdx = 0; cIdx < actionConditions.length; cIdx++) {

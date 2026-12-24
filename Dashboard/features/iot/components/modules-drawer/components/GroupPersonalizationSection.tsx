@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Layers3, Palette, RefreshCw } from "@/components/ui/dashboard-direct-icons";
 import {
   ColorPicker,
   ColorPickerArea,
@@ -15,15 +14,16 @@ import {
 } from "@/components/motion/color-picker";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Layers3, Palette, RefreshCw } from "@/components/ui/dashboard-direct-icons";
 import { Select } from "@/components/ui/select";
+import { buildSegmentPersonalizationStyle } from "@/features/iot/components/sortable-segment-card/hooks/segmentPersonalizationStyle";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { getSegmentGroups, isSegmentInGroup } from "@/features/iot/utils/hwModuleUtils";
 import {
-  usePreferencesStore,
   type GroupBackgroundPattern,
   type GroupPersonalization,
+  usePreferencesStore,
 } from "@/features/iot/hooks/usePreferencesStore";
-import { buildSegmentPersonalizationStyle } from "@/features/iot/components/sortable-segment-card/hooks/segmentPersonalizationStyle";
+import { getSegmentGroups, isSegmentInGroup } from "@/features/iot/utils/hwModuleUtils";
 
 const QUICK_SWATCHES = [
   "#E5E7EB",
@@ -190,9 +190,7 @@ export default function GroupPersonalizationSection() {
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-3">
           <h3 className="heading-group">پیش‌نمایش گروه</h3>
-          <span className="text-[11px] text-text-muted">
-            {groupSegments.length} قطعه در این گروه
-          </span>
+          <span className="text-xs text-text-muted">{groupSegments.length} قطعه در این گروه</span>
         </div>
         <Card
           className="!gap-3 !rounded-xl !border !p-4 !shadow-none transition-[background-color,border-color] duration-150"
@@ -237,7 +235,7 @@ export default function GroupPersonalizationSection() {
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <h3 className="heading-group">رنگ پس‌زمینه گروه</h3>
-              <p className="mt-1 text-[11px] text-text-secondary">
+              <p className="mt-1 text-xs text-text-secondary">
                 به‌صورت ملایم با سطح کارت ترکیب می‌شود.
               </p>
             </div>
@@ -273,7 +271,7 @@ export default function GroupPersonalizationSection() {
               type="button"
               variant="ghost"
               size="sm"
-              className="h-8 px-2 text-[11px]"
+              className="h-8 px-2 text-xs"
               onClick={() =>
                 setDraftPersonalization((current) => ({
                   ...current,
@@ -292,9 +290,7 @@ export default function GroupPersonalizationSection() {
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <h3 className="heading-group">رنگ حاشیه گروه</h3>
-              <p className="mt-1 text-[11px] text-text-secondary">
-                برای تشخیص سریع‌تر قطعات هم‌گروه.
-              </p>
+              <p className="mt-1 text-xs text-text-secondary">برای تشخیص سریع‌تر قطعات هم‌گروه.</p>
             </div>
             <ColorPicker
               value={draftPersonalization.accentColor || "#3B82F6"}
@@ -328,7 +324,7 @@ export default function GroupPersonalizationSection() {
               type="button"
               variant="ghost"
               size="sm"
-              className="h-8 px-2 text-[11px]"
+              className="h-8 px-2 text-xs"
               onClick={() =>
                 setDraftPersonalization((current) => ({
                   ...current,
@@ -378,9 +374,7 @@ export default function GroupPersonalizationSection() {
                   <span className="block text-xs font-semibold text-text-primary">
                     {option.title}
                   </span>
-                  <span className="mt-0.5 block text-[10px] text-text-muted">
-                    {option.description}
-                  </span>
+                  <span className="mt-0.5 block text-xs text-text-muted">{option.description}</span>
                 </span>
               </button>
             );

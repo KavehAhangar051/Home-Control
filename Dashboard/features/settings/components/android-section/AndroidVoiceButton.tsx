@@ -178,16 +178,16 @@ export default function AndroidVoiceButton({
 
         if (permission !== "granted") {
           setMicDenied(true);
-          triggerVoiceFeedback("rejected", prefs.feedbackEnabled);
+          void triggerVoiceFeedback("rejected", prefs.feedbackEnabled).catch(() => undefined);
 
           return;
         }
 
         setMicDenied(false);
-        triggerVoiceFeedback("wake", prefs.feedbackEnabled);
+        void triggerVoiceFeedback("wake", prefs.feedbackEnabled).catch(() => undefined);
         await startTinyAsrPtt();
       } catch {
-        triggerVoiceFeedback("rejected", prefs.feedbackEnabled);
+        void triggerVoiceFeedback("rejected", prefs.feedbackEnabled).catch(() => undefined);
       } finally {
         startRequestRef.current = false;
         setStarting(false);
@@ -268,7 +268,7 @@ export default function AndroidVoiceButton({
           )}
         </span>
         {!collapsed && (
-          <span className="hidden rounded-md border border-sidebar-border bg-sidebar-control-bg px-1.5 py-0.5 text-[11px] font-normal text-sidebar-muted md:inline-block">
+          <span className="hidden rounded-md border border-sidebar-border bg-sidebar-control-bg px-1.5 py-0.5 text-micro font-normal text-sidebar-muted md:inline-block">
             نگه‌داری
           </span>
         )}
@@ -298,7 +298,7 @@ export default function AndroidVoiceButton({
         >
           <div
             role="status"
-            className="max-w-[calc(100vw-2rem)] truncate rounded-lg border border-border-color bg-card-bg-solid px-3 py-1 text-[11px] text-text-secondary shadow-md"
+            className="max-w-[calc(100vw-2rem)] truncate rounded-lg border border-border-color bg-card-bg-solid px-3 py-1 text-micro text-text-secondary shadow-md"
           >
             {statusText}
           </div>
@@ -310,7 +310,7 @@ export default function AndroidVoiceButton({
         aria-label={ariaLabel}
         aria-pressed={recording}
         className={cn(
-          "relative isolate flex h-10 w-9 min-[360px]:size-11 shrink-0 touch-manipulation select-none items-center justify-center rounded-[16px] min-[360px]:rounded-[18px] border text-xs font-medium outline-none transition-[color,background-color,border-color,transform] duration-100 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] motion-safe:active:not-disabled:scale-[0.92] focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid disabled:pointer-events-none disabled:opacity-50",
+          "relative isolate flex h-10 w-9 min-[360px]:size-11 shrink-0 touch-manipulation select-none items-center justify-center rounded-[16px] min-[360px]:rounded-[18px] border text-xs font-medium outline-none transition-[color,background-color,border-color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] motion-safe:active:not-disabled:scale-[0.92] focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid disabled:pointer-events-none disabled:opacity-50",
           isActive
             ? "border-sidebar-border/80 bg-sidebar-hover text-accent3 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
             : "border-transparent bg-transparent text-text-muted hover:text-text-primary",

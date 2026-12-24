@@ -105,10 +105,10 @@ export default function WelcomeStageshow({
             <StageRollText
               text={meta.title}
               reducedMotion={reducedMotion}
-              className="text-[11px] font-bold text-text-primary"
+              className="text-micro font-bold text-text-primary"
             />
             <span
-              className="font-mono text-[10px] font-medium text-text-secondary tabular-nums"
+              className="font-mono text-nano font-medium text-text-secondary tabular-nums"
               dir="ltr"
             >
               ESP32
@@ -174,7 +174,7 @@ function LightingScene({
           "flex items-center justify-between gap-3 rounded-xl border p-3",
           reducedMotion
             ? ""
-            : "transition-colors duration-260 [transition-timing-function:var(--ease-out)]",
+            : "transition-colors duration-250 [transition-timing-function:var(--ease-out)]",
           lightOn ? "border-accent3/45 bg-bg-main/70" : "border-border-color bg-bg-main/40",
         )}
       >
@@ -182,7 +182,7 @@ function LightingScene({
           <span
             className={cn(
               "flex size-8 shrink-0 items-center justify-center rounded-lg border",
-              reducedMotion ? "" : "transition-colors duration-260",
+              reducedMotion ? "" : "transition-colors duration-250",
               lightOn
                 ? "border-accent3/35 bg-accent3/15 text-accent3"
                 : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -200,7 +200,7 @@ function LightingScene({
                 reducedMotion={reducedMotion}
               />
             </div>
-            <div className="mt-0.5 text-[11px] text-text-secondary">
+            <div className="mt-0.5 text-micro text-text-secondary">
               <StageRollText text={statusText} reducedMotion={reducedMotion} />
             </div>
           </div>
@@ -211,7 +211,7 @@ function LightingScene({
       <div
         className={cn(
           "rounded-xl border p-3",
-          reducedMotion ? "" : "transition-colors duration-260",
+          reducedMotion ? "" : "transition-colors duration-250",
           dimmerActive ? "border-accent3/35 bg-bg-main/65" : "border-border-color bg-bg-main/40",
         )}
       >
@@ -266,7 +266,7 @@ function ModulesScene({
               <div className="font-mono text-xs font-bold text-text-primary" dir="ltr">
                 ESP32
               </div>
-              <div className="font-mono text-[10px] text-text-secondary tabular-nums" dir="ltr">
+              <div className="font-mono text-nano text-text-secondary tabular-nums" dir="ltr">
                 GPIO 16 · 18
               </div>
             </div>
@@ -285,7 +285,7 @@ function ModulesScene({
         <div
           className={cn(
             "rounded-xl border p-2.5",
-            reducedMotion ? "" : "transition-colors duration-260",
+            reducedMotion ? "" : "transition-colors duration-250",
             synced ? "border-accent3/45 bg-bg-main/80" : "border-border-color bg-bg-main/45",
           )}
         >
@@ -294,7 +294,7 @@ function ModulesScene({
               <span
                 className={cn(
                   "flex size-7 shrink-0 items-center justify-center rounded-lg border",
-                  reducedMotion ? "" : "transition-colors duration-260",
+                  reducedMotion ? "" : "transition-colors duration-250",
                   synced
                     ? "border-success/35 bg-success/15 text-success"
                     : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -304,14 +304,14 @@ function ModulesScene({
               </span>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-text-primary">داشبورد</div>
-                <div className="flex items-center gap-1 text-[10px] text-text-secondary">
+                <div className="flex items-center gap-1 text-nano text-text-secondary">
                   {synced ? (
                     <StageCount
                       value={latencyMs}
                       unit="ms"
                       durationMs={520}
                       reducedMotion={reducedMotion}
-                      className="text-[10px] font-semibold text-success"
+                      className="text-nano font-semibold text-success"
                     />
                   ) : (
                     <StageRollText
@@ -338,9 +338,9 @@ function ModulesScene({
               opacity: rowsSettled ? 1 : 0.62,
             }}
           >
-            <span className="text-[11px] font-semibold text-text-primary">{row.title}</span>
+            <span className="text-micro font-semibold text-text-primary">{row.title}</span>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[10px] text-text-secondary tabular-nums" dir="ltr">
+              <span className="font-mono text-nano text-text-secondary tabular-nums" dir="ltr">
                 {row.pin}
               </span>
               <StageCheck
@@ -382,7 +382,7 @@ function AutomationScene({
       <div
         className={cn(
           "flex items-center justify-between gap-3 rounded-xl border p-3",
-          reducedMotion ? "" : "transition-colors duration-260",
+          reducedMotion ? "" : "transition-colors duration-250",
           timeMatched ? "border-accent3/40 bg-bg-main/70" : "border-border-color bg-bg-main/45",
         )}
       >
@@ -390,7 +390,7 @@ function AutomationScene({
           <span
             className={cn(
               "flex size-7 shrink-0 items-center justify-center rounded-lg border",
-              reducedMotion ? "" : "transition-colors duration-260",
+              reducedMotion ? "" : "transition-colors duration-250",
               timeMatched
                 ? "border-accent3/35 bg-accent3/15 text-accent3"
                 : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -400,7 +400,7 @@ function AutomationScene({
           </span>
           <div>
             <div className="text-xs font-bold text-text-primary">زمان‌بندی غروب</div>
-            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-text-secondary">
+            <div className="mt-0.5 flex items-center gap-1.5 text-micro text-text-secondary">
               <span dir="ltr" className="inline-flex items-baseline font-mono tabular-nums">
                 <span>19:</span>
                 <StageCount
@@ -436,7 +436,7 @@ function AutomationScene({
       <div
         className={cn(
           "flex items-center justify-between gap-3 rounded-xl border p-3",
-          reducedMotion ? "" : "transition-colors duration-260",
+          reducedMotion ? "" : "transition-colors duration-250",
           triggered ? "border-accent3/45 bg-bg-main/80" : "border-border-color bg-bg-main/40",
         )}
       >
@@ -444,7 +444,7 @@ function AutomationScene({
           <span
             className={cn(
               "flex size-7 shrink-0 items-center justify-center rounded-lg border",
-              reducedMotion ? "" : "transition-colors duration-260",
+              reducedMotion ? "" : "transition-colors duration-250",
               triggered
                 ? "border-accent3/30 bg-accent3/15 text-accent3"
                 : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -462,7 +462,7 @@ function AutomationScene({
                 reducedMotion={reducedMotion}
               />
             </div>
-            <div className="mt-0.5 text-[11px] text-text-secondary">
+            <div className="mt-0.5 text-micro text-text-secondary">
               <StageRollText text={statusText} reducedMotion={reducedMotion} />
             </div>
           </div>

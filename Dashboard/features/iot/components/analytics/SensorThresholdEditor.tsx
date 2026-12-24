@@ -64,7 +64,7 @@ export function SensorThresholdEditor({
             inputMode="decimal"
             value={minValue}
             onChange={(event) => setMinValue(event.target.value)}
-            placeholder="مثلاً ۱۸"
+            placeholder="مثلاً 18"
             dir="ltr"
             aria-invalid={minInvalid || undefined}
             aria-describedby={`${editorId}-help ${editorId}-min-error`}
@@ -84,7 +84,7 @@ export function SensorThresholdEditor({
             inputMode="decimal"
             value={maxValue}
             onChange={(event) => setMaxValue(event.target.value)}
-            placeholder="مثلاً ۳۰"
+            placeholder="مثلاً 30"
             dir="ltr"
             aria-invalid={maxInvalid || undefined}
             aria-describedby={`${editorId}-help ${editorId}-max-error`}
