@@ -196,9 +196,9 @@ export function StageCheck({
   readonly className?: string;
 }) {
   const isPending = pending && !on;
-  const fillClass = tone === "accent" ? "fill-accent3" : "fill-emerald-500";
+  const fillClass = tone === "accent" ? "fill-accent3" : "fill-success";
   const tickClass = tone === "accent" ? "stroke-accent3-foreground" : "stroke-white";
-  const arcClass = tone === "accent" ? "stroke-accent3" : "stroke-emerald-500";
+  const arcClass = tone === "accent" ? "stroke-accent3" : "stroke-success";
 
   return (
     <span

@@ -381,7 +381,7 @@ export default function AndroidVoiceButton({
         className={cn(
           "relative isolate flex h-10 w-9 min-[360px]:size-11 shrink-0 touch-none select-none items-center justify-center rounded-[16px] min-[360px]:rounded-[18px] border text-xs font-medium outline-none transition-[color,background-color,border-color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] motion-safe:active:not-disabled:scale-[0.92] focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid disabled:pointer-events-none disabled:opacity-50",
           isActive
-            ? "border-sidebar-border/80 bg-sidebar-hover text-accent3 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+            ? "border-sidebar-border/80 bg-sidebar-hover text-accent3 dark:shadow-[inset_0_1px_0_var(--edge-highlight)]"
             : "border-transparent bg-transparent text-text-muted hover:text-text-primary",
         )}
       >

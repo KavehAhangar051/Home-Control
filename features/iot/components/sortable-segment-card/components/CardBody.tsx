@@ -64,11 +64,11 @@ function InputSegmentBody({
   const inputStatusText = customInputStatusText || (isPinOn ? "فعال" : "غیرفعال");
 
   const surfaceTone = isPinOn
-    ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
+    ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_var(--edge-highlight)]"
     : "bg-transparent text-text-primary";
 
   const badgeTone = isPinOn
-    ? "bg-accent3 text-accent3-foreground dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]"
+    ? "bg-accent3 text-accent3-foreground dark:shadow-[inset_0_1px_0_var(--edge-highlight-strong)]"
     : "bg-secondary text-text-secondary border border-border-color";
 
   const inputBadgeSize = isSmallTrack ? "h-5 px-2 text-micro" : "h-6 px-2.5 text-xs";
