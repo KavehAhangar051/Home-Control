@@ -1,3 +1,9 @@
+## Dashboard 1.63.1 — Condition studio hot paths
+
+- Stop the condition studio re-rendering on telemetry it does not show: the circuit canvas and the input rail now subscribe to the pins they actually draw (measured: a 6-pin canvas drops from 1,499 to 599 commits over 60 s of 5 Hz analog telemetry, and to 0 commits for toggles on undrawn pins) instead of the whole `pinsState` / `pinsAnalogValue` maps.
+- Coalesce node dragging and wire drawing to one React commit per animation frame through the new `useRafValue` hook, so a 240 Hz pointer stream costs 60 commits a second instead of 240 while the node and draft wire still track the pointer.
+- Add `npm run bench:conditions`, which records the telemetry-commit counts, the pointer-coalescing ratio, and per-utterance voice matching (19–80 µs, a per-utterance path — deliberately left alone).
+
 ## Dashboard 1.63.0 — Voice command studio returns
 
 - Bring back the «فرمان‌های من» editor on the Android voice settings tab: write the phrase you say, attach the work it should do, and choose semantic or exact matching. The commands are the same `voiceCommands` list the TinyASR dispatcher, the Easy Setup voice nodes, and the cloud config already read.
