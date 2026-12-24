@@ -18,8 +18,14 @@ import {
   probeAllDashboardPermissions,
   readDashboardConsent,
 } from "@/lib/permissions";
-import { PlatformIcon, primaryAction, secondaryAction } from "../PlatformSettingsUI";
-import StatusList from "./StatusList";
+import { cn } from "@/lib/utils";
+import {
+  PlatformHeading,
+  PlatformIcon,
+  primaryAction,
+  secondaryAction,
+} from "../PlatformSettingsUI";
+import StatusList, { type StatusTone } from "./StatusList";
 
 const STATUS_ROWS: ReadonlyArray<{
   id: DashboardPermissionId;
@@ -35,15 +41,15 @@ const STATUS_ROWS: ReadonlyArray<{
 function getStatusReading(status?: PermissionStateStatus, detail?: string) {
   switch (status) {
     case "granted":
-      return { value: detail ?? "فعال", color: "text-success" };
+      return { value: "فعال", tone: "success" as StatusTone, detail };
     case "denied":
-      return { value: detail ?? "بسته", color: "text-destructive" };
+      return { value: "بسته", tone: "destructive" as StatusTone, detail };
     case "unsupported":
-      return { value: detail ?? "پشتیبانی نمی‌شود", color: "text-text-muted" };
+      return { value: "پشتیبانی نمی‌شود", tone: "muted" as StatusTone, detail };
     case "prompt":
-      return { value: detail ?? "هنوز فعال نشده", color: "text-text-secondary" };
+      return { value: "هنوز فعال نشده", tone: "warning" as StatusTone, detail };
     default:
-      return { value: "در حال بررسی…", color: "text-text-muted" };
+      return { value: "در حال بررسی…", tone: "muted" as StatusTone, detail };
   }
 }
 
@@ -59,11 +65,18 @@ export default function PermissionsStatusCard() {
   >({});
 
   const [hasCookie, setHasCookie] = useState<boolean | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const refresh = useCallback(async () => {
-    const nextStatuses = await probeAllDashboardPermissions();
-    setStatuses(nextStatuses);
-    setHasCookie(readDashboardConsent() !== null);
+    setRefreshing(true);
+
+    try {
+      const nextStatuses = await probeAllDashboardPermissions();
+      setStatuses(nextStatuses);
+      setHasCookie(readDashboardConsent() !== null);
+    } finally {
+      setRefreshing(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -107,31 +120,39 @@ export default function PermissionsStatusCard() {
 
   return (
     <section className="min-w-0 space-y-3" aria-labelledby="android-permissions-heading">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-1">
-          <h3 id="android-permissions-heading" className="heading-item">
-            دسترسی‌های موردنیاز
-          </h3>
-          {hasCookie !== null && (
-            <p className="text-xs leading-5 text-text-secondary">
-              {hasCookie
-                ? "راه‌اندازی اولیه انجام شده است."
-                : "راه‌اندازی اولیه هنوز انجام نشده است."}
-            </p>
-          )}
-        </div>
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <PlatformHeading as="h3" id="android-permissions-heading" icon={ShieldCheck}>
+          دسترسی‌های موردنیاز
+        </PlatformHeading>
         <Button
           type="button"
           size="icon"
           variant="outline"
           onClick={() => void refresh()}
+          disabled={refreshing}
           aria-label="بررسی دوبارهٔ دسترسی‌ها"
           className="size-11 shrink-0"
         >
-          <PlatformIcon icon={RefreshCw} />
+          <PlatformIcon icon={RefreshCw} className={cn(refreshing && "motion-safe:animate-spin")} />
         </Button>
       </div>
+
+      {hasCookie !== null && (
+        <p
+          className={cn(
+            "inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium leading-4",
+            hasCookie
+              ? "border-success/40 bg-success-soft text-success"
+              : "border-warning/40 bg-warning-soft text-warning",
+          )}
+        >
+          <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
+          {hasCookie ? "راه‌اندازی اولیه انجام شده است." : "راه‌اندازی اولیه هنوز انجام نشده است."}
+        </p>
+      )}
+
       <StatusList rows={rows} />
+
       <div className="grid min-w-0 gap-2 @xl/settings-card:grid-flow-col @xl/settings-card:auto-cols-fr">
         <button type="button" onClick={handleOpenWizard} className={primaryAction}>
           <PlatformIcon icon={ShieldCheck} />
