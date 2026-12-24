@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { capturePointer, releasePointer } from "@/lib/touch";
+import { capturePointer, releasePointer, resolveSliderGestureDirection } from "@/lib/touch";
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const round6 = (v: number) => Math.round(v * 1_000_000) / 1_000_000;
@@ -53,9 +53,13 @@ export interface SliderOptions {
  *
  * Pointer discipline:
  * - `pointerdown` only records a gesture — it never touches the value.
- * - A dominant vertical pull abandons the gesture so the page can scroll.
- * - A horizontal movement engages the drag (capture + live commits).
- * - A genuine tap commits once, on release, at the tapped position.
+ * - A touch stays undecided until one axis clearly wins (see
+ *   `resolveSliderGestureDirection` in `@/lib/touch`): a vertical pull —
+ *   ties included — abandons the gesture so the page can scroll, and a
+ *   horizontal pull engages the drag (capture + live commits). Mouse and
+ *   pen drags engage on sideways intent alone; they cannot scroll the page.
+ * - A genuine tap commits once, on release, at the tapped position. A
+ *   scroll-abandoned gesture is cleared, so its release never tap-commits.
  * - `pointercancel` / lost-capture abort silently — no commit, no value change.
  */
 export function useSlider({
@@ -78,6 +82,7 @@ export function useSlider({
 
   const gestureRef = useRef<{
     id: number;
+    pointerType: string;
     startX: number;
     startY: number;
     engaged: boolean;
@@ -198,6 +203,7 @@ export function useSlider({
 
       gestureRef.current = {
         id: event.pointerId,
+        pointerType: event.pointerType,
         startX: event.clientX,
         startY: event.clientY,
         engaged: false,
@@ -221,14 +227,18 @@ export function useSlider({
       const dy = event.clientY - gesture.startY;
 
       if (!gesture.engaged) {
-        // Vertical pull: leave the gesture to the browser so it can scroll.
-        if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+        // Direction lock: until the gesture proves itself horizontal, the
+        // value is untouched and no pointer is captured, so a scroll that
+        // starts on the track (touch-action: pan-y) belongs to the page.
+        const direction = resolveSliderGestureDirection(gesture.pointerType, dx, dy);
+
+        if (direction === "scroll") {
           resetGesture(event, event.pointerId);
 
           return;
         }
 
-        if (Math.abs(dx) < 4) return;
+        if (direction === "undecided") return;
 
         gesture.engaged = true;
         draggingRef.current = true;

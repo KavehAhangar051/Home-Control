@@ -23,7 +23,7 @@ import {
   value,
   vibrate,
 } from "./kit";
-import { capturePointer } from "@/lib/touch";
+import { capturePointer, resolveSliderGestureDirection } from "@/lib/touch";
 
 export const ELASTIC_SLIDER_SIZES = {
   sm: { height: 32, font: 13, pad: 12 },
@@ -457,13 +457,27 @@ export function createElasticSlider(
   };
 
   // Pointer: drag moves by pointer distance, past ends track stretches; tap jumps.
-  let ptr: { id: number; x: number; y: number; q0: number; drag: boolean } | null = null;
+  let ptr: {
+    id: number;
+    pointerType: string;
+    x: number;
+    y: number;
+    q0: number;
+    drag: boolean;
+  } | null = null;
 
   const onDown = (e: PointerEvent) => {
     if (e.button > 0 || p().disabled) return;
     W = host.clientWidth;
     setActiveLayer(true);
-    ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, q0: fillP.v, drag: false };
+    ptr = {
+      id: e.pointerId,
+      pointerType: e.pointerType,
+      x: e.clientX,
+      y: e.clientY,
+      q0: fillP.v,
+      drag: false,
+    };
 
     if (isReduced()) press.set(1);
     else press.spring(1, SETTLE);
@@ -475,9 +489,14 @@ export function createElasticSlider(
     const dy = e.clientY - ptr.y;
 
     if (!ptr.drag) {
-      if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) return end(e, false);
+      // Direction lock: a touch holds back until it is clearly horizontal,
+      // so a scroll starting on the track (touch-action: pan-y) never moves
+      // the value on sideways drift before the browser takes over the pan.
+      const direction = resolveSliderGestureDirection(ptr.pointerType, dx, dy);
 
-      if (Math.abs(dx) < 4) return;
+      if (direction === "scroll") return end(e, false);
+
+      if (direction === "undecided") return;
       ptr.drag = true;
 
       capturePointer(host, e.pointerId);
