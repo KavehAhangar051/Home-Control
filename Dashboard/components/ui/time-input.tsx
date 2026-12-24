@@ -178,7 +178,7 @@ export function TimeInput({
       dir="ltr"
       onPointerDown={onPointerDown}
       className={cn(
-        "flex w-full items-center overflow-hidden border border-border-color bg-bg-main text-text-primary transition-[border-color,background-color] duration-150 hover:border-accent3-medium focus-within:border-accent3 focus-within:ring-2 focus-within:ring-accent3/25",
+        "flex w-full items-center overflow-hidden border border-input bg-bg-main text-text-primary transition-[border-color,background-color] duration-150 hover:border-accent3-medium focus-within:border-accent3 focus-within:ring-2 focus-within:ring-accent3/25",
         CONTAINER_SIZE_CLASSES[size],
         disabled && disabledClass,
         wrapperClassName,

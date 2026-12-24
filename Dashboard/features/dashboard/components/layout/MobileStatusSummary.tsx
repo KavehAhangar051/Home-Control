@@ -3,8 +3,9 @@
 import { useMemo } from "react";
 import { isOutputSegmentType, useIoTStore } from "@/features/iot";
 import { cn } from "@/lib/utils";
+import { createPersianNumberFormat } from "@/lib/localeFormat";
 
-const numberFormat = new Intl.NumberFormat("fa-IR");
+const numberFormat = createPersianNumberFormat();
 
 interface MobileStatusSummaryProps {
   className?: string;
