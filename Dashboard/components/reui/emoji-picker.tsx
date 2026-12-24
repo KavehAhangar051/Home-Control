@@ -2465,7 +2465,7 @@ const SECTION_HEADER_CLASS =
 /* The shadcn Button radius per style: a cell is a ghost icon button, and a
    highlight paints its background only; the glyph never changes size. */
 const CELL_CLASS =
-  "mx-auto flex size-(--emoji-picker-cell) cursor-default items-center justify-center text-(length:--emoji-picker-emoji) transition-colors duration-100 data-active:bg-muted aria-disabled:opacity-40 data-selected:bg-primary/10 data-selected:inset-ring-1 data-selected:inset-ring-primary/30 dark:data-selected:bg-primary/20 forced-colors:data-active:outline-2 forced-colors:data-active:outline-solid rounded-lg";
+  "mx-auto flex size-(--emoji-picker-cell) cursor-default items-center justify-center text-(length:--emoji-picker-emoji) transition-colors duration-120 data-active:bg-muted aria-disabled:opacity-40 data-selected:bg-primary/10 data-selected:inset-ring-1 data-selected:inset-ring-primary/30 dark:data-selected:bg-primary/20 forced-colors:data-active:outline-2 forced-colors:data-active:outline-solid rounded-lg";
 
 /* The keyboard's cell takes the shadcn Button's focus in each style, border
    and ring, the ring no wider than the gutter so the grid's edge never cuts
@@ -2476,7 +2476,7 @@ const CELL_FOCUS_CLASS =
 const CELL_COMBINED_CLASS = cn(
   CELL_CLASS,
   CELL_FOCUS_CLASS,
-  "active:scale-92 transition-[background-color,transform] duration-100",
+  "active:scale-[0.95] transition-[background-color,transform] duration-120",
 );
 
 /* No scrollbar; a fade at each end that has rows scrolled out of view says

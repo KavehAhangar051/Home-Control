@@ -80,6 +80,50 @@ rule. The score went from **16/100** (grade `static`) to **83/100** (grade
 - `app/reui-nova.css` — the tooltip intent delay lives on the provider
   (`TooltipProvider delay={80}` in `components/ui/tooltip.tsx`), not in CSS.
 
+## Audit pass
+
+The `transitions ds audit` categories, applied to the whole dashboard:
+
+- **Off-token durations.** Every Tailwind `duration-*` in `app`, `components` and
+  `features` now sits on the scale: `75/100/110/125 → 120`, `140/160 → 150`,
+  `180/190/220 → 200`, `240/260/300 → 250`. Two stage choreographies keep their
+  own length but are named (`--stage-travel: 600ms`, `--stage-settle: 520ms`)
+  next to the existing `--ease-stage-*` curves, so they read as intentional
+  rather than as stragglers. `components/dissolve/toggle.core.ts` moved from
+  220ms to 200ms for the same reason.
+- **One curve.** `--ease-out`, `EASE_OUT` / `CSS_EASE_OUT` and the vestigial
+  `cubic-bezier(0.23, 1, 0.32, 1)` literals (view transitions, the dissolve
+  toggle, the tabs icon entrance) all resolve to the same
+  `cubic-bezier(0.22, 1, 0.36, 1)`. `lib/ease.ts` page/slow durations now match
+  `--duration-medium` / `--duration-slow`, and the modal morph uses
+  `--motion-overlay-enter` / `-exit` (250 / 150ms) instead of 320 / 220ms.
+- **Forbidden motion.** Press scales below the 0.95 floor (19 sites at 0.92–0.94
+  in the spatial chrome bar, canvas group node, analog bodies, icon pickers and
+  expandable tabs) are now 0.95. Focus and selection rings are no longer in any
+  transition list (`range-slider-inline`, the workflow canvas chips), and menu
+  rows dropped their background transition so arrow-key highlighting is instant
+  while the press scale still eases.
+- **Hover on touch.** The editorial `.ed-*` hover rules moved into
+  `@media (hover: hover) and (pointer: fine)`; the rest of the app already uses
+  the `hover:` / `can-hover:` variants, which are gated.
+- **Missing states.** The checkbox indicator is `keepMounted`, so unchecking
+  animates too — Base UI unmounted it before, which made the old transition
+  inert. The mark waits 40ms behind the box fill, per the checkbox recipe.
+- **Reduced motion.** Already central: `MotionProvider` feeds
+  `MotionConfig reducedMotion` from the dashboard preference and the CSS token
+  layer collapses spatial values, so no component needs its own guard.
+
+Still open, and why:
+
+- 52 `recipe-available` findings are components that already have motion but not
+  the exact recipe (a `Tabs` pill that does not slide, a bespoke grain toggle
+  instead of the switch recipe, the dissolve sliders). Applying them changes how
+  the component looks and moves, so they stay proposals rather than fixes.
+- Decorative icon animations (`components/**/icons`, hugeicon hover loops) use
+  0.6–1.8s; they are ambient, not UI state, and are disabled by `animateOnHover`
+  when the dashboard preference is off.
+- Three Pro recipes (date picker, sidebar collapse, stepper) need the Pro skill.
+
 ## Deliberate exceptions
 
 - `input:-webkit-autofill` keeps an opaque inset `box-shadow` to paint over

@@ -337,7 +337,7 @@ function RgbControllerCardBody({ device, segmentsById }: RgbControllerCardBodyPr
               onClick={() => handleApplyHex(preset.hex)}
               aria-label={`انتخاب رنگ ${preset.label}`}
               aria-pressed={isSelected}
-              className={`h-7 w-full cursor-pointer touch-manipulation rounded-lg border transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none can-hover:hover:scale-[1.06] [-webkit-tap-highlight-color:transparent] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+              className={`h-7 w-full cursor-pointer touch-manipulation rounded-lg border transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none can-hover:hover:scale-[1.06] [-webkit-tap-highlight-color:transparent] active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                 isSelected ? "border-text-primary ring-2 ring-accent3/70" : "border-border-color/80"
               }`}
               style={{ backgroundColor: preset.hex }}

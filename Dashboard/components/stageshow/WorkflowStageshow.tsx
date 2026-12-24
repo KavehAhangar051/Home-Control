@@ -82,7 +82,7 @@ export default function WorkflowStageshow() {
               <div
                 className={cn(
                   "rounded-xl border p-2.5",
-                  reducedMotion ? "" : "transition-colors duration-260",
+                  reducedMotion ? "" : "transition-colors duration-250",
                   tempHigh
                     ? "border-accent3/45 bg-bg-main/75"
                     : "border-border-color bg-bg-main/45",
@@ -92,7 +92,7 @@ export default function WorkflowStageshow() {
                   <span
                     className={cn(
                       "flex size-6.5 shrink-0 items-center justify-center rounded-lg border",
-                      reducedMotion ? "" : "transition-colors duration-260",
+                      reducedMotion ? "" : "transition-colors duration-250",
                       tempHigh
                         ? "border-accent3/35 bg-accent3/15 text-accent3"
                         : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -124,7 +124,7 @@ export default function WorkflowStageshow() {
               <div
                 className={cn(
                   "rounded-xl border p-2.5",
-                  reducedMotion ? "" : "transition-colors duration-260",
+                  reducedMotion ? "" : "transition-colors duration-250",
                   inputsReady
                     ? "border-accent3/40 bg-bg-main/75"
                     : "border-border-color bg-bg-main/45",
@@ -134,7 +134,7 @@ export default function WorkflowStageshow() {
                   <span
                     className={cn(
                       "flex size-6.5 shrink-0 items-center justify-center rounded-lg border",
-                      reducedMotion ? "" : "transition-colors duration-260",
+                      reducedMotion ? "" : "transition-colors duration-250",
                       inputsReady
                         ? "border-accent3/35 bg-accent3/15 text-accent3"
                         : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -250,7 +250,7 @@ export default function WorkflowStageshow() {
                 dir="ltr"
                 className={cn(
                   "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold shadow-xs",
-                  reducedMotion ? "" : "transition-colors duration-240",
+                  reducedMotion ? "" : "transition-colors duration-250",
                   inputsReady
                     ? "border-accent3/50 bg-card-bg-solid text-text-primary"
                     : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -264,7 +264,7 @@ export default function WorkflowStageshow() {
             <div
               className={cn(
                 "flex items-center justify-between gap-3 rounded-xl border p-3",
-                reducedMotion ? "" : "transition-colors duration-260",
+                reducedMotion ? "" : "transition-colors duration-250",
                 fanActive ? "border-accent3/45 bg-bg-main/80" : "border-border-color bg-bg-main/40",
               )}
             >
@@ -272,7 +272,7 @@ export default function WorkflowStageshow() {
                 <span
                   className={cn(
                     "flex size-7.5 shrink-0 items-center justify-center rounded-lg border",
-                    reducedMotion ? "" : "transition-colors duration-260",
+                    reducedMotion ? "" : "transition-colors duration-250",
                     fanActive
                       ? "border-accent3/35 bg-accent3/15 text-accent3"
                       : "border-border-color bg-card-bg-solid text-text-secondary",

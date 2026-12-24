@@ -7,8 +7,9 @@ import { cn } from "@/lib/utils";
 
 const CENTER_FOLDED_CLIP = "inset(48% 48% 48% 48% round 16px)";
 const CENTER_OPEN_CLIP = "inset(0% 0% 0% 0% round 16px)";
-const CENTER_UNFOLD_TRANSITION = { duration: 0.32, ease: EASE_OUT } as const;
-const CENTER_FOLD_TRANSITION = { duration: 0.22, ease: EASE_OUT } as const;
+/** Matches --motion-overlay-enter / --motion-overlay-exit: exits run shorter. */
+const CENTER_UNFOLD_TRANSITION = { duration: 0.25, ease: EASE_OUT } as const;
+const CENTER_FOLD_TRANSITION = { duration: 0.15, ease: EASE_OUT } as const;
 
 type CenterMorphModalProps = Omit<
   ComponentProps<typeof m.div>,
