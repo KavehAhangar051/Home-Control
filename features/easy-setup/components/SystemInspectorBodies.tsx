@@ -122,9 +122,10 @@ export function SegmentNodeInspector({
                 size="sm"
                 variant={isPinOn ? "accent" : "outline"}
                 onClick={() => onTogglePin(segment.pin)}
+                aria-label={isPinOn ? `خاموش کردن ${segment.title}` : `روشن کردن ${segment.title}`}
                 className="h-8 text-xs"
               >
-                {isPinOn ? "روشن (کلیک برای خاموش)" : "خاموش (کلیک برای روشن)"}
+                {isPinOn ? "روشن" : "خاموش"}
               </Button>
             )}
           </div>
@@ -136,8 +137,11 @@ export function SegmentNodeInspector({
                 size="sm"
                 variant={isPinOn ? "accent" : "outline"}
                 onClick={() => onTogglePin(segment.pin)}
-                aria-label={isPinOn ? "خاموش کردن خروجی PWM" : "روشن کردن خروجی PWM"}
-                title={isPinOn ? "کلیک برای خاموش کردن" : "کلیک برای روشن کردن"}
+                aria-label={
+                  isPinOn
+                    ? `خاموش کردن خروجی PWM ${segment.title}`
+                    : `روشن کردن خروجی PWM ${segment.title}`
+                }
                 className="h-9 min-w-[4.5rem] shrink-0 gap-1.5 px-2 text-[11px]"
               >
                 {isPinOn ? <Power className="size-3.5" /> : <PowerOff className="size-3.5" />}
@@ -175,7 +179,7 @@ export function SegmentNodeInspector({
                         : "border-border-color bg-bg-primary text-text-muted"
                     }`}
                   >
-                    {mode === "switch" ? "کلید (Switch)" : "لحظه‌ای (Push)"}
+                    {mode === "switch" ? "کلید" : "لحظه‌ای"}
                   </button>
                 ))}
               </div>
@@ -206,8 +210,8 @@ export function SegmentNodeInspector({
           </div>
 
           {isAnalogOut && (
-            <p className="text-[10px] text-text-muted">
-              رزولوشن: {pwmRes}-بیتی (بیشینه خام: {pwmMaxDuty})
+            <p className="text-[10px] tabular-nums text-text-muted">
+              رزولوشن {pwmRes}-بیتی · بیشینه خام: {pwmMaxDuty}
             </p>
           )}
         </div>
@@ -218,10 +222,10 @@ export function SegmentNodeInspector({
           <div className="text-xs font-bold text-text-primary">
             {isAnalogIn ? "سنسور / ورودی آنالوگ" : "ورودی دیجیتال برد"}
           </div>
-          <p className="text-[11px] leading-relaxed text-text-secondary">
+          <p className="text-[11px] leading-relaxed tabular-nums text-text-secondary">
             {isAnalogIn
-              ? `مقدار زنده: ${rawAnalog} · تعداد بازه‌های فعال: ${segment.rule?.analogRanges?.length ?? 0}`
-              : `تعداد اکشن‌ها: ${(segment.rule?.highActions?.length ?? 0) + (segment.rule?.lowActions?.length ?? 0)}`}
+              ? `مقدار ${rawAnalog} · ${segment.rule?.analogRanges?.length ?? 0} بازه فعال`
+              : `${(segment.rule?.highActions?.length ?? 0) + (segment.rule?.lowActions?.length ?? 0)} شرط برد`}
           </p>
           <Button
             type="button"
@@ -231,7 +235,7 @@ export function SegmentNodeInspector({
             className="w-full gap-1.5 text-xs"
           >
             <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-            <span>ویرایش گرافیکی شرط‌های برد این قطعه</span>
+            <span>ویرایش شرط‌های برد</span>
           </Button>
         </div>
       )}
