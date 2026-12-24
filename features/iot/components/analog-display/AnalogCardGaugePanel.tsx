@@ -77,7 +77,7 @@ export const AnalogCardGaugePanel = memo(function AnalogCardGaugePanel({
                 </button>
               }
             />
-            <TooltipContent dir="rtl" className="z-[150]">
+            <TooltipContent dir="rtl" className="z-150">
               خواندن آنی مقدار سنسور
             </TooltipContent>
           </Tooltip>

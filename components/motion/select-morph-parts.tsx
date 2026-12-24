@@ -273,7 +273,7 @@ export function MorphSelectContent({
             style={{ borderRadius: PANEL_RADIUS }}
             onPointerDown={(event) => event.stopPropagation()}
             className={cn(
-              "pointer-events-none absolute inset-x-0 top-0 z-[150] overflow-hidden border border-border-color bg-card-bg-solid text-text-primary shadow-xl ring-1 ring-foreground/5",
+              "pointer-events-none absolute inset-x-0 top-0 z-150 overflow-hidden border border-border-color bg-card-bg-solid text-text-primary shadow-xl ring-1 ring-foreground/5",
               className,
             )}
           >

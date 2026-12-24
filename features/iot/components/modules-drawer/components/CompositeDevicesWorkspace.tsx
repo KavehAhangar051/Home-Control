@@ -787,7 +787,7 @@ export default function CompositeDevicesWorkspace() {
               {validationError && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-danger/45 bg-danger/10 px-3.5 py-2.5 text-xs font-medium text-danger"
+                  className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
                 >
                   {validationError}
                 </div>

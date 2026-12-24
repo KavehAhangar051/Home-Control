@@ -1,3 +1,23 @@
+## Dashboard 1.69.3 — Radii back on the scale, direction written down
+
+- Move the eleven `rounded-[Npx]` literals that were already exact scale steps onto the steps: `rounded-[6px]` → `rounded-md`, `rounded-[16px]` → `rounded-2xl`, `rounded-[24px]` → `rounded-3xl` (verified against the compiled theme: `--radius-md` is `calc(var(--radius) - 2px)` = 6px, `--radius-2xl` is 1rem, `--radius-3xl` is 1.5rem, so nothing moves by a pixel). The bespoke values stay because the scale cannot express them: the 18px card radius, the 10px canvas ticks, the 3px store thumb, the 1–2px hairlines on chips and dots.
+- Make the last physical-direction utility logical: the bus quick-action label's `ml-1` becomes `me-1`, which is the same 4px in the current RTL layout and the same 4px in an LTR one.
+- Write the two rules down in `DESIGN.md`: radii come from the scale unless a control needs a concentric value, and direction is logical except for LTR numeric fields (`dir="ltr"` + `text-left`) and canvas corner ticks, which stay physical by definition.
+
+## Dashboard 1.69.2 — Stop shipping weights nothing asks for, one z-index syntax
+
+- Unregister Dana 800 and 900. Nothing in the interface — not a `font-extrabold`, not a `font-black`, not a `font-weight` rule — ever asked for them, but `next/font/local` emits a preload for every registered face, so every page load carried 53 KB of woff2 that could not be used. The ladder is now 400–700, which is the range the type roles actually address. The same two dead weights left the Pinar Latin companion set, where they were 86 KB the picker never needed.
+- Write z-index as a bare number everywhere: 22 `z-[150]`-style arbitrary values in 17 files became `z-150` and friends. Same cascade, one spelling, and the ladder is now recorded in `DESIGN.md` — `z-0`–`z-50` inside a surface, `z-100` floating chrome, `z-120` popovers, `z-130` sheets, `z-150` tooltips, `z-179`/`z-180` modal backdrop and panel, `z-185` modal over modal, `z-250` skip link, `z-9999` custom cursor.
+
+## Dashboard 1.69.1 — Polish pass: hidden states, one edge highlight, semantic colours
+
+- Fix the icon-style preview in settings: the tile was `bg-white` while its glyph is `text-accent3` (`#ededed` in the dark theme), so every pack preview was a near-white icon on white. The tile now takes `bg-card-bg-solid`, which is white in the light theme and `#19191b` in the dark one.
+- Give `Input` the disabled state its sibling already had: disabled fields now dim to 50% with `cursor-not-allowed`, and the hover border stops firing while disabled. `Textarea` always had this, so a disabled text field and a disabled text area looked like different kinds of control.
+- Collapse the hand-rolled edge highlights: 26 inset white shadows drifting between 5% and 15% alpha in ten different spellings became three tokens (`--edge-highlight-soft`, `--edge-highlight`, `--edge-highlight-strong`). The largest alpha change at any site is 0.01.
+- Remove the last of the Tailwind palette from components: six `amber-400`/`emerald-500` usages in Easy Setup and the stage mocks now read `--warning` and `--success`, so the warning chips follow the theme instead of assuming one.
+- Put four off-scale spacing values back on the scale (`p-[2px]` → `p-0.5`, `p-[3px]` → `p-0.75`, `bottom-[8px]`/`left-[8px]` → `bottom-2`/`left-2` with `sm:bottom-1.5`), and document the edge-highlight rule in `DESIGN.md`.
+- Repoint the utilities that were resolving to nothing. Five `danger` classes — the validation-error banner in `CompositeDevicesWorkspace` and the reset button in the segment shape toolbar — named a colour family the theme never defined, so the error painted no border, no tint and no colour; they now read `destructive`. `hover:bg-card-hover` on a board-workflow rule row becomes `hover:bg-card-hover-bg`, and two `cursor-inherit` slider overlays become `cursor-[inherit]`. A Tailwind pass over every class string in `app/`, `components/` and `features/` now resolves everything except the intended custom classes (`ed-*`, `dd-*`, `hc-toast-*`, `style-nova`, `custom-scrollbar`).
+
 ## Dashboard 1.69.0 — Readable controls, one numeral system, no kicker grid
 
 - Give every field a boundary you can see: the shared `Input`, `Select`, `Textarea`, `TimeInput`, `Checkbox` and the morphing select clone now take their resting edge from `--input` (5.3:1 on the dark background, 4.14:1 on the light one) instead of the `--border-color` hairline that measured 1.24:1. `DESIGN.md` records the split: hairlines between surfaces, `--input` for control boundaries.

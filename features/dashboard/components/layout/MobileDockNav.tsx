@@ -156,7 +156,7 @@ const DockSubRow = React.memo(function DockSubRow({
       className={cn(
         "flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-medium transition-[background-color,color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
         isActive
-          ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+          ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)]"
           : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
       )}
     >
@@ -684,7 +684,7 @@ function MobileDockNav() {
               className={cn(
                 "flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-start text-xs font-medium transition-[background-color,color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                 isActive
-                  ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                  ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)]"
                   : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
               )}
             >
@@ -757,7 +757,7 @@ function MobileDockNav() {
               className={cn(
                 "flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-start text-xs font-medium transition-[background-color,color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                 isActive
-                  ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                  ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)]"
                   : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
               )}
             >
