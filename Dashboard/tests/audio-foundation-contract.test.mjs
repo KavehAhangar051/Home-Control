@@ -237,6 +237,28 @@ describe("Milestone 1.5: Android native audio foundation contract", () => {
       assert.doesNotMatch(receiver, /startService|startForegroundService/);
     }));
 
+  it("voice-aec-ns: owner attaches AEC/NS only for processed sources and releases them", () =>
+    withGenerated(async (files) => {
+      const owner = must(files, "AudioRecordOwner.java");
+      assert.match(owner, /import android\.media\.audiofx\.AcousticEchoCanceler;/);
+      assert.match(owner, /import android\.media\.audiofx\.NoiseSuppressor;/);
+      assert.match(owner, /AcousticEchoCanceler\.isAvailable\(\)/);
+      assert.match(owner, /AcousticEchoCanceler\.create\(record\.getAudioSessionId\(\)\)/);
+      assert.match(owner, /NoiseSuppressor\.isAvailable\(\)/);
+      assert.match(owner, /NoiseSuppressor\.create\(record\.getAudioSessionId\(\)\)/);
+      assert.match(
+        owner,
+        /source != MediaRecorder\.AudioSource\.UNPROCESSED/,
+        "effects stay off for the UNPROCESSED source",
+      );
+      assert.doesNotMatch(owner, /AutomaticGainControl/, "AGC must never be attached");
+      const releaseBody = methodBody(owner, "private void releaseEffects()");
+      assert.match(releaseBody, /echoCanceler\.release\(\)/);
+      assert.match(releaseBody, /noiseSuppressor\.release\(\)/);
+      assert.match(releaseBody, /echoCanceler = null/);
+      assert.match(releaseBody, /noiseSuppressor = null/);
+    }));
+
   it("generates JUnit tests for pure-Java foundation logic, including sine, WAV and ring contracts", async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), "audio-foundation-junit-"));
 

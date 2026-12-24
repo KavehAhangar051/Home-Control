@@ -54,6 +54,7 @@ export interface SimulatedProposal {
   commandText: string;
   finalTranscript: string;
   wakeMode: string;
+  origin?: "voice_always_on" | "voice_ptt" | string;
   language: string;
   confidence: number;
   timestampNs: number;

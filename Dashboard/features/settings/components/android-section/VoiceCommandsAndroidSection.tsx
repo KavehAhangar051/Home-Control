@@ -138,6 +138,8 @@ const FRIENDLY_ERRORS = {
     "نسخهٔ کتابخانهٔ بومی (libtinyasr_bridge.so) قدیمی یا ناسازگار است؛ APK را دوباره بیلد بگیرید.",
   simulation_start_failed: "راه‌اندازی موتور صوتی ناموفق بود.",
   simulation_loop_error: "حلقهٔ پردازش صوت با خطا متوقف شد.",
+  ptt_start_failed: "شروع ضبط دستی (PTT) ناموفق بود.",
+  ptt_finish_failed: "پایان ضبط دستی ناموفق بود.",
   asr_model_format_invalid: "فایل انتخاب‌شده یک مدل معتبر TZF3 نیست.",
   model_sha256_mismatch: "بررسی امنیتی فایل (SHA-256) ناموفق بود؛ فایل سالم را دوباره انتخاب کنید.",
   model_size_mismatch: "حجم فایل انتخاب‌شده با نسخهٔ تأییدشده مطابقت ندارد.",
@@ -457,6 +459,12 @@ export function VoiceCommandsAndroidSection() {
             {status.lastErrorMessage && (
               <span className="text-[11px] opacity-80">{status.lastErrorMessage}</span>
             )}
+          </div>
+        )}
+        {!pttRecording && status?.ptt?.lastErrorCode && !(!running && status?.lastErrorCode) && (
+          <div className="mt-3 flex items-center gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>خطای ضبط دستی: {friendlyMessage(status.ptt.lastErrorCode)}</span>
           </div>
         )}
         {notice && (

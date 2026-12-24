@@ -185,7 +185,8 @@ public final class PttSessionController {
                 WakeWordMode.DISABLED,
                 finalSnap.activeLanguage(),
                 1.0f,
-                timestampNs
+                timestampNs,
+                "voice_ptt"
         );
         commandSink.dispatch(proposal);
         dispatchedCount++;
@@ -404,6 +405,7 @@ public class PttSessionControllerTest {
 
         assertNotNull(proposal);
         assertEquals("چراغ اتاق روشن", proposal.commandText());
+        assertEquals("voice_ptt", proposal.origin());
         assertEquals(1, sink.count());
         assertEquals(PttState.IDLE, ptt.state());
         assertEquals(1, backend.loadCalls);
