@@ -100,7 +100,7 @@ function showForegroundToast(body: string, tone: unknown): void {
   if (!message) return;
   const safeTone = tone === "success" || tone === "warning" || tone === "error" ? tone : "info";
   // The toast store is already mounted by the Dashboard runtime.
-  import("@/features/iot/hooks/useIoTStore").then(({ useIoTStore }) => {
+  import("@/features/iot/public/useIoTStore").then(({ useIoTStore }) => {
     useIoTStore.getState().showToast(message, safeTone);
   });
 }
