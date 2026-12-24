@@ -15,18 +15,18 @@ description: Maintain the Home-Control Dashboard's Capacitor Android integration
 ## Verified platform baseline (4 December 2026)
 
 - Package manager: Bun 1.4.4.
-- `@capacitor/core`: 8.6.3.
+- `@capacitor/core`: 8.7.1.
 - `@capacitor/app`: 8.1.2.
-- `@capgo/capacitor-updater`: 8.54.2.
+- `@capgo/capacitor-updater`: 8.54.6.
 - Next.js 16.4.6 exports the web app to `out/`; Capacitor uses `webDir: "out"`.
 - Android platform files are generated during native preparation and are not tracked in this repository.
-- `scripts/install-capacitor-platform.mjs` installs the Capacitor CLI and Android platform at the exact core version and checks that App and Capgo Updater major versions match.
+- `scripts/install-capacitor-platform.mjs` installs the Capacitor CLI and Android platform at the exact core version, verifies the pinned `@capacitor/android` and `@capacitor/cli` devDependencies exactly match `@capacitor/core`, and checks that App and Capgo Updater major versions match.
 
 The versions above are a snapshot, not permission to upgrade. Verify `package.json`, `bun.lock`, and `ARCHITECTURE.md` before every native change.
 
 ## Project-specific invariants
 
-- Keep `package.json` and `bun.lock` authoritative. Do not add a second Capacitor version source or hard-code a different version in CI.
+- Keep `package.json` and `bun.lock` authoritative. `@capacitor/android` and `@capacitor/cli` stay pinned in devDependencies at the exact `@capacitor/core` version so a plain `cap sync` after `bun ci` can never pick up a stale platform package; the prepare script enforces this equality. Do not hard-code a different version in CI.
 - Keep Capacitor core, App plugin, and Capgo Updater on compatible major versions. The preparation script enforces this; do not weaken or bypass it.
 - Capacitor 9 is not approved for this project. The current architecture documentation records unresolved Capgo Updater compatibility and Android minimum-SDK implications. Do not upgrade until those constraints are explicitly resolved.
 - Preserve the `capacitor.config.json` plugin allowlist and OTA settings unless the requested change specifically requires a reviewed configuration change.
