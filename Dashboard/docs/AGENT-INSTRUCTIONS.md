@@ -13,6 +13,7 @@ For release decisions, also read [`VERSIONING.md`](../VERSIONING.md). For struct
 | Path | Purpose | Canonical? |
 | --- | --- | --- |
 | `AGENTS.md` | Repository-wide engineering, safety, verification, Git, and release policy | Yes |
+| `agents/README.md` | Start-here guide for SI/AI coding agents; redirects to canonical policy | No |
 | `CLAUDE.md` | Small adapter that redirects compatible assistants to `AGENTS.md` | No |
 | `.github/copilot-instructions.md` | GitHub Copilot adapter/instructions | No |
 | `.agents/plugins/` | Installed agent plugin configuration | No |
