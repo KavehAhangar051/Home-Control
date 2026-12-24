@@ -52,30 +52,59 @@ inline const char* levelName(int level) {
   }
 }
 
-// Single linkonce cold helper: shrinks every log call site from 5 Serial calls to 1
-// and acquires the HardwareSerial mutex only once per line (faster + atomic + huge Flash savings).
+// Single linkonce cold helper: one Serial.write() per line (one mutex
+// acquisition), stack-only formatting, zero heap allocations.
+inline __attribute__((noinline, cold)) void writeLogLine(const char* data, std::size_t len) {
+#ifdef ARDUINO
+  Serial.write(reinterpret_cast<const uint8_t*>(data), len);
+#else
+  ::fwrite(data, 1, len, stdout);
+#endif
+}
+
 inline __attribute__((noinline, cold)) void emitMsg(int level, const char* file, int line, const char* msg) {
+  char buf[ACHAEMENID_LOG_LINE_BUF_SIZE + 96];
+  constexpr std::size_t cap = sizeof(buf) - 2; // reserve '\n' + '\0'
 #if ACHAEMENID_LOG_INCLUDE_FILE_LINE
-  const std::string text = ::fmt::format(FMT_COMPILE("[{}]::[{}:{}]:{}\n"), levelName(level), file, line, msg);
+  const auto r =
+      ::fmt::format_to_n(buf, cap, FMT_COMPILE("[{}]::[{}:{}]:{}\n"), levelName(level), file ? file : "", line, msg);
 #else
   (void)file;
   (void)line;
-  const std::string text = ::fmt::format(FMT_COMPILE("[{}]: {}\n"), levelName(level), msg);
+  const auto r = ::fmt::format_to_n(buf, cap, FMT_COMPILE("[{}]: {}\n"), levelName(level), msg);
 #endif
-#ifdef ARDUINO
-  Serial.print(text.c_str());
-#else
-  ::fputs(text.c_str(), stdout);
-#endif
+  const std::size_t len = r.size < cap ? r.size : cap;
+  buf[len] = '\n';
+  buf[len + 1] = '\0';
+  writeLogLine(buf, len + 1);
 }
 
 // Compile-time-checked, compile-time-compiled {fmt} formatting for all *F log
 // macros. FMT_COMPILE parses the format string at compile time on C++17 targets
 // (zero runtime format parsing); enum arguments are promoted automatically.
+// Writes prefix + formatted body directly into one stack buffer: no std::string,
+// no heap allocation, no double formatting, one atomic Serial.write().
 template <typename Format, typename... Args>
 inline __attribute__((noinline, cold)) void emitFmt(int level, const char* file, int line, const Format& fmt,
                                                     const Args&... args) {
-  emitMsg(level, file, line, ::fmt::format(fmt, ::uniuno::fmt_util::normalize_printf_arg(args)...).c_str());
+  char buf[ACHAEMENID_LOG_LINE_BUF_SIZE + 96];
+  constexpr std::size_t cap = sizeof(buf) - 2; // reserve '\n' + '\0'
+  std::size_t pos = 0;
+#if ACHAEMENID_LOG_INCLUDE_FILE_LINE
+  const auto r1 = ::fmt::format_to_n(buf, cap, FMT_COMPILE("[{}]::[{}:{}]:"), levelName(level), file ? file : "", line);
+  pos = r1.size < cap ? r1.size : cap;
+#else
+  (void)file;
+  (void)line;
+#endif
+  if (pos < cap) {
+    const auto r2 = ::fmt::format_to_n(buf + pos, cap - pos, fmt, ::uniuno::fmt_util::normalize_printf_arg(args)...);
+    pos += r2.size;
+  }
+  const std::size_t len = pos < cap ? pos : cap;
+  buf[len] = '\n';
+  buf[len + 1] = '\0';
+  writeLogLine(buf, len + 1);
 }
 
 } // namespace log_detail
