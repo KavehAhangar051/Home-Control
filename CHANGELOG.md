@@ -1,3 +1,12 @@
+## Dashboard 1.61.0 — Board rules precision pass
+
+- Align the studio's container breakpoints with the layout engine: every board-rules control now switches at the same 760px panel width that decides the inspector mode, so no panel renders a "desktop" toolbar above a mobile sheet.
+- Let the input picker list every input; the search, kind, component, and status filters stay inside the palette and the matrix instead of silently hiding inputs from the picker.
+- Keep the narrow canvas usable: the canvas no longer forces a 320px minimum inside short panels, the zoom floor stops shrinking node text, and a newly added node that cannot fit is centred instead of left off-screen.
+- Give the matrix the real filtered set with an explicit empty state, show which outputs each input feeds on phones, and rename the tab from "۲۰×N" to the plain-language "نقشهٔ اتصالها".
+- Float the node inspector as a dock-clearance-aware sheet with dialog semantics and managed focus, add keyboard navigation to the view tabs, and keep the tiny toolbar strip scrollable instead of wrapping.
+- Reserve space for the floating mobile dock under the matrix and shared-canvas scroll areas, simplify the starter hint, and unify numerals and vocabulary across the section.
+
 ## Dashboard 1.60.0 — Board rules responsive studio
 
 - Rebuild the board-rules toolbar around the panel's own width: one compact column of controls on phones, a single Workflows-style row once the studio is wide enough, and an input picker that reuses the shared Select instead of tiny stepper buttons.
