@@ -1,3 +1,9 @@
+## Dashboard 1.69.3 — Radii back on the scale, direction written down
+
+- Move the eleven `rounded-[Npx]` literals that were already exact scale steps onto the steps: `rounded-[6px]` → `rounded-md`, `rounded-[16px]` → `rounded-2xl`, `rounded-[24px]` → `rounded-3xl` (verified against the compiled theme: `--radius-md` is `calc(var(--radius) - 2px)` = 6px, `--radius-2xl` is 1rem, `--radius-3xl` is 1.5rem, so nothing moves by a pixel). The bespoke values stay because the scale cannot express them: the 18px card radius, the 10px canvas ticks, the 3px store thumb, the 1–2px hairlines on chips and dots.
+- Make the last physical-direction utility logical: the bus quick-action label's `ml-1` becomes `me-1`, which is the same 4px in the current RTL layout and the same 4px in an LTR one.
+- Write the two rules down in `DESIGN.md`: radii come from the scale unless a control needs a concentric value, and direction is logical except for LTR numeric fields (`dir="ltr"` + `text-left`) and canvas corner ticks, which stay physical by definition.
+
 ## Dashboard 1.69.2 — Stop shipping weights nothing asks for, one z-index syntax
 
 - Unregister Dana 800 and 900. Nothing in the interface — not a `font-extrabold`, not a `font-black`, not a `font-weight` rule — ever asked for them, but `next/font/local` emits a preload for every registered face, so every page load carried 53 KB of woff2 that could not be used. The ladder is now 400–700, which is the range the type roles actually address. The same two dead weights left the Pinar Latin companion set, where they were 86 KB the picker never needed.

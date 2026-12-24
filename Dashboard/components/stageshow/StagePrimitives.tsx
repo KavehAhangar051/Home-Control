@@ -66,7 +66,7 @@ export function StageBar({
 
 /**
  * Miniature rounded-square dashboard switch matching the real concentric
- * `Toggle` geometry (`rounded-[6px]` track, `rounded-[3px]` thumb, `--accent3` active fill).
+ * `Toggle` geometry (`rounded-md` track, `rounded-[3px]` thumb, `--accent3` active fill).
  */
 export function StageSwitch({
   checked,
@@ -82,7 +82,7 @@ export function StageSwitch({
       aria-hidden="true"
       dir="ltr"
       className={cn(
-        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-[6px] border p-0.5",
+        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-md border p-0.5",
         reducedMotion
           ? ""
           : "transition-[background-color,border-color,transform] duration-200 [transition-timing-function:var(--ease-out)]",

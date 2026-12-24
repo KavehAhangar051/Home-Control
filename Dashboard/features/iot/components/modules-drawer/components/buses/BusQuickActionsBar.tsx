@@ -24,7 +24,7 @@ export default function BusQuickActionsBar() {
       dir="rtl"
       className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-border/60 bg-card/70 px-3 py-2"
     >
-      <span className="ml-1 text-micro font-semibold text-text-secondary">فرمان‌های سریع باس:</span>
+      <span className="me-1 text-micro font-semibold text-text-secondary">فرمان‌های سریع باس:</span>
       {txCodes.map((code) => {
         const busLabel = buses.find((b) => b.busId === code.busId)?.label ?? `#${code.busId}`;
 

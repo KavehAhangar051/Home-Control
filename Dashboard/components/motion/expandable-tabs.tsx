@@ -266,7 +266,7 @@ export function ExpandableTabs({
       <div
         ref={barRef}
         className={cn(
-          "relative z-20 isolate flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 rounded-[24px] min-[360px]:rounded-[26px] border border-border-color bg-card-bg-solid px-1 min-[360px]:px-1.5 py-1.5 shadow-lg md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
+          "relative z-20 isolate flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 rounded-3xl min-[360px]:rounded-[26px] border border-border-color bg-card-bg-solid px-1 min-[360px]:px-1.5 py-1.5 shadow-lg md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
           isPanelAttached && "w-full rounded-none border-0 bg-transparent shadow-none",
           classNames?.bar,
         )}
@@ -302,7 +302,7 @@ export function ExpandableTabs({
                 onPointerDown={() => onTabPointerDown?.(item.id)}
                 onFocus={() => onTabFocus?.(item.id)}
                 className={cn(
-                  "relative isolate flex h-10 w-9 min-[360px]:size-11 shrink-0 touch-manipulation items-center justify-center rounded-[16px] min-[360px]:rounded-[18px] text-xs font-medium outline-none transition-[transform,color] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.95]",
+                  "relative isolate flex h-10 w-9 min-[360px]:size-11 shrink-0 touch-manipulation items-center justify-center rounded-2xl min-[360px]:rounded-[18px] text-xs font-medium outline-none transition-[transform,color] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.95]",
                   "focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid",
                   item.disabled
                     ? "cursor-not-allowed opacity-35 text-text-muted active:scale-100"
@@ -319,7 +319,7 @@ export function ExpandableTabs({
                     transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
                     style={{ backfaceVisibility: "hidden", willChange: "transform" }}
                     className={cn(
-                      "absolute inset-0 -z-10 rounded-[16px] min-[360px]:rounded-[18px] border border-sidebar-border/80 bg-sidebar-hover dark:shadow-[inset_0_1px_0_var(--edge-highlight)]",
+                      "absolute inset-0 -z-10 rounded-2xl min-[360px]:rounded-[18px] border border-sidebar-border/80 bg-sidebar-hover dark:shadow-[inset_0_1px_0_var(--edge-highlight)]",
                       classNames?.pill,
                     )}
                   />
