@@ -6,6 +6,11 @@
 - Enlarge node titles, subtitles, badges, and edge labels on the canvas, bump inspector captions to 12px, add missing switch/button semantics, and raise mobile controls to 44px touch targets.
 - Finish the vocabulary and direct-address pass in the board-rules and workflows tabs and the add-segment wizard: قطعه and شرط برد instead of سگمنت and قانون, دو کلیک instead of دابل‌کلیک, تأخیر spelling, real empty states, and no success filler.
 - Remove the duplicate header and close button inside the add-segment modal and keep frame fallbacks and helper text consistent with the new terms.
+## Dashboard 1.63.1 — Condition studio hot paths
+
+- Stop the condition studio re-rendering on telemetry it does not show: the circuit canvas and the input rail now subscribe to the pins they actually draw (measured: a 6-pin canvas drops from 1,499 to 599 commits over 60 s of 5 Hz analog telemetry, and to 0 commits for toggles on undrawn pins) instead of the whole `pinsState` / `pinsAnalogValue` maps.
+- Coalesce node dragging and wire drawing to one React commit per animation frame through the new `useRafValue` hook, so a 240 Hz pointer stream costs 60 commits a second instead of 240 while the node and draft wire still track the pointer.
+- Add `npm run bench:conditions`, which records the telemetry-commit counts, the pointer-coalescing ratio, and per-utterance voice matching (19–80 µs, a per-utterance path — deliberately left alone).
 
 ## Dashboard 1.63.0 — Voice command studio returns
 
