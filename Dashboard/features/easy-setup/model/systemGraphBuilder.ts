@@ -284,7 +284,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       title: seg.title,
       subtitle: isAnalog
         ? `${formatSegmentPinLabel(seg)} · مقدار ${liveAnalog}/${maxAdc} · ${rangeCount} بازه`
-        : `${formatSegmentPinLabel(seg)} · ${ruleCount} قانون برد`,
+        : `${formatSegmentPinLabel(seg)} · ${ruleCount} شرط برد`,
       code: isAnalog ? "AI" : "DI",
       tone: livePinOn ? "success" : "accent",
       active: livePinOn,
@@ -613,7 +613,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
         sourceNodeId,
         targetNodeId,
         bindingKind: "board_rule",
-        label: "قانون برد",
+        label: "شرط برد",
         active: true,
         deletable: false,
         sourceEntityId: seg.id,
