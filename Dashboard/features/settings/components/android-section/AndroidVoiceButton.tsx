@@ -13,6 +13,7 @@ import { requestAndroidPermission } from "@/lib/capacitor/android-permissions";
 import {
   getTinyAsrSimulationStatus,
   isAndroidTinyAsrAvailable,
+  preloadTinyAsrModels,
   startTinyAsrPtt,
   stopTinyAsrPtt,
   subscribeTinyAsrSimulationStatus,
@@ -57,7 +58,10 @@ function outcomePillText(outcome: ReturnType<typeof useVoiceLiveOutcome>): strin
  * Quick voice button for native Android only. The host files mount it lazily behind
  * platform and permission gates, so Web and iOS never download or render it.
  *
- * One tap toggles push-to-talk. The button uses the same surface, radius and accent
+ * Telegram-style push-to-talk: press and hold to record, release to stop and send.
+ * The native ASR/VAD models preload in the background on mount (and stay warm after
+ * each session), so the press starts capture immediately and never waits on a load.
+ * The button uses the same surface, radius and accent
  * tokens as its sibling header, sidebar and dock controls. The active state shows
  * an accent ring, and the dock variant adds a floating status pill with the partial
  * transcript, final transcript, or last matched device.
@@ -70,6 +74,7 @@ export default function AndroidVoiceButton({
   const [starting, setStarting] = useState(false);
   const [micDenied, setMicDenied] = useState(false);
   const startRequestRef = useRef(false);
+  const pressActiveRef = useRef(false);
   const [, setPillTick] = useState(0);
   const prefs = useVoiceLivePrefs();
   const lastOutcome = useVoiceLiveOutcome();
@@ -82,6 +87,9 @@ export default function AndroidVoiceButton({
 
     let disposed = false;
     let unsubscribe: (() => Promise<void>) | null = null;
+
+    // Warm the native models in the background now, long before the first press.
+    void preloadTinyAsrModels().catch(() => undefined);
 
     void getTinyAsrSimulationStatus()
       .then((initial) => {
@@ -151,17 +159,27 @@ export default function AndroidVoiceButton({
     }
   }, [micDenied, recording]);
 
-  const handleTogglePtt = useCallback(() => {
-    if (starting) {
+  // Hold-to-talk: pointerdown starts capture immediately, releasing the finger
+  // (or the Space/Enter key) stops it. The native side buffers frames while the
+  // model finishes warming, so nothing here waits on a load.
+  const handlePressEnd = useCallback(() => {
+    if (!pressActiveRef.current) {
       return;
     }
 
+    pressActiveRef.current = false;
+    void stopTinyAsrPtt().catch(() => undefined);
+  }, []);
+
+  const handlePressStart = useCallback(() => {
+    if (starting || pressActiveRef.current) {
+      return;
+    }
+
+    pressActiveRef.current = true;
     triggerHaptic("tap");
 
     if (recording) {
-      // Stop: fire the native call and let the status stream confirm the idle state.
-      void stopTinyAsrPtt().catch(() => undefined);
-
       return;
     }
 
@@ -183,6 +201,11 @@ export default function AndroidVoiceButton({
           return;
         }
 
+        if (!pressActiveRef.current) {
+          // Released while permission was pending: never start a session.
+          return;
+        }
+
         setMicDenied(false);
         void triggerVoiceFeedback("wake", prefs.feedbackEnabled).catch(() => undefined);
         await startTinyAsrPtt();
@@ -195,15 +218,46 @@ export default function AndroidVoiceButton({
     })();
   }, [recording, starting, prefs.feedbackEnabled]);
 
+  const handlePointerDown = useCallback(
+    (event: React.PointerEvent<HTMLButtonElement>) => {
+      // Capture the pointer so releasing the finger always stops the recording,
+      // even if it slides off the button.
+      event.currentTarget.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      handlePressStart();
+    },
+    [handlePressStart],
+  );
+
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLButtonElement>) => {
+      if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+        event.preventDefault();
+        handlePressStart();
+      }
+    },
+    [handlePressStart],
+  );
+
+  const handleKeyUp = useCallback(
+    (event: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === " " || event.key === "Enter") {
+        event.preventDefault();
+        handlePressEnd();
+      }
+    },
+    [handlePressEnd],
+  );
+
   if (!isAndroidTinyAsrAvailable()) {
     return null;
   }
 
   const ariaLabel = recording
-    ? "توقف ضبط فرمان صوتی"
+    ? "در حال ضبط فرمان صوتی؛ برای توقف رها کنید"
     : running
-      ? "شروع ضبط فرمان صوتی (شنود همیشگی فعال است)"
-      : "شروع ضبط فرمان صوتی";
+      ? "نگه دارید تا ضبط کنید (شنود همیشگی فعال است)"
+      : "نگه دارید تا ضبط کنید";
 
   const icon = (
     <Mic
@@ -222,11 +276,16 @@ export default function AndroidVoiceButton({
     return (
       <button
         type="button"
-        onClick={() => void handleTogglePtt()}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePressEnd}
+        onPointerCancel={handlePressEnd}
+        onKeyDown={handleKeyDown}
+        onKeyUp={handleKeyUp}
+        onContextMenu={(event) => event.preventDefault()}
         aria-label={ariaLabel}
         aria-pressed={recording}
         className={cn(
-          "flex size-9 min-w-9 shrink-0 select-none items-center justify-center rounded-lg border transition-[color,background-color,border-color,scale] duration-150 ease-[var(--ease-out)] motion-safe:active:not-disabled:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-opacity",
+          "flex size-9 min-w-9 shrink-0 touch-none select-none items-center justify-center rounded-lg border transition-[color,background-color,border-color,scale] duration-150 ease-[var(--ease-out)] motion-safe:active:not-disabled:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-opacity",
           FOCUS_RING,
           isActive
             ? "border-accent3 bg-accent3-transparent text-accent3"
@@ -242,11 +301,16 @@ export default function AndroidVoiceButton({
     return (
       <button
         type="button"
-        onClick={() => void handleTogglePtt()}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePressEnd}
+        onPointerCancel={handlePressEnd}
+        onKeyDown={handleKeyDown}
+        onKeyUp={handleKeyUp}
+        onContextMenu={(event) => event.preventDefault()}
         aria-label={ariaLabel}
         aria-pressed={recording}
         className={cn(
-          "relative flex h-9 select-none items-center rounded-lg border text-sm transition-colors duration-150 ease-[var(--ease-out)] motion-safe:active:not-disabled:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar-bg disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-opacity",
+          "relative flex h-9 touch-none select-none items-center rounded-lg border text-sm transition-colors duration-150 ease-[var(--ease-out)] motion-safe:active:not-disabled:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar-bg disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-opacity",
           collapsed ? "w-9 justify-center px-0" : "w-full justify-between gap-2.5 px-2.5",
           isActive
             ? "border-accent3/45 bg-accent3-transparent font-medium text-accent3"
@@ -306,11 +370,16 @@ export default function AndroidVoiceButton({
       )}
       <button
         type="button"
-        onClick={() => void handleTogglePtt()}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePressEnd}
+        onPointerCancel={handlePressEnd}
+        onKeyDown={handleKeyDown}
+        onKeyUp={handleKeyUp}
+        onContextMenu={(event) => event.preventDefault()}
         aria-label={ariaLabel}
         aria-pressed={recording}
         className={cn(
-          "relative isolate flex h-10 w-9 min-[360px]:size-11 shrink-0 touch-manipulation select-none items-center justify-center rounded-[16px] min-[360px]:rounded-[18px] border text-xs font-medium outline-none transition-[color,background-color,border-color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] motion-safe:active:not-disabled:scale-[0.92] focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid disabled:pointer-events-none disabled:opacity-50",
+          "relative isolate flex h-10 w-9 min-[360px]:size-11 shrink-0 touch-none select-none items-center justify-center rounded-[16px] min-[360px]:rounded-[18px] border text-xs font-medium outline-none transition-[color,background-color,border-color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] motion-safe:active:not-disabled:scale-[0.92] focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid disabled:pointer-events-none disabled:opacity-50",
           isActive
             ? "border-sidebar-border/80 bg-sidebar-hover text-accent3 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
             : "border-transparent bg-transparent text-text-muted hover:text-text-primary",
