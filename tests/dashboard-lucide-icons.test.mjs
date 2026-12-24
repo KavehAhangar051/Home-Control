@@ -9,6 +9,7 @@ import { HUGEICONS_SEGMENT_ICONS } from "../features/iot/utils/hugeiconsSegmentI
 import { TABLER_SEGMENT_ICONS } from "../features/iot/utils/tablerSegmentIcons.ts";
 import {
   DASHBOARD_ICON_STYLE_OPTIONS,
+  DEFAULT_DASHBOARD_ICON_STYLE,
   resolveDashboardIconStyle,
 } from "../lib/dashboardIconStyles.ts";
 
@@ -241,5 +242,24 @@ test("dashboard icon styles persist safely including Blockprint", () => {
   assert.equal(resolveDashboardIconStyle("phosphor"), "phosphor");
   assert.equal(resolveDashboardIconStyle("inkbrush"), "inkbrush");
   assert.equal(resolveDashboardIconStyle("blockprint"), "blockprint");
-  assert.equal(resolveDashboardIconStyle("unknown"), "hugeicons");
+  assert.equal(resolveDashboardIconStyle("hugeicons"), "hugeicons");
+  assert.equal(resolveDashboardIconStyle("unknown"), DEFAULT_DASHBOARD_ICON_STYLE);
+  assert.equal(resolveDashboardIconStyle(undefined), DEFAULT_DASHBOARD_ICON_STYLE);
+  assert.equal(resolveDashboardIconStyle(null), DEFAULT_DASHBOARD_ICON_STYLE);
+});
+
+test("Phosphor is the dashboard icon default", () => {
+  assert.equal(DEFAULT_DASHBOARD_ICON_STYLE, "phosphor");
+
+  const defaults = DASHBOARD_ICON_STYLE_OPTIONS.filter((option) => option.isDefault);
+
+  assert.deepEqual(
+    defaults.map((option) => option.id),
+    ["phosphor"],
+    "exactly one icon style is marked as the default",
+  );
+
+  const distinctPhosphorGlyphs = new Set(Object.values(PHOSPHOR_ICONS_BY_HUGEICON_NAME)).size;
+
+  assert.ok(distinctPhosphorGlyphs > 0, "the Phosphor registry is populated");
 });
