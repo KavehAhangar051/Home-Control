@@ -1,9 +1,16 @@
-## Dashboard 1.61.0 — Easy Setup custom button polish
+## Dashboard 1.61.1 — Easy Setup custom button audit
 
 - Make the «دکمه سفارشی» tab lead with its own create action instead of «قطعه جدید», give new buttons unique default names, and show each button's chosen glyph on its canvas node as well as in the inspector header.
 - Align the custom-button panel with the 320px-first, 44px touch-target standard of the rest of the dashboard; switch its inspector to a side sheet on short landscape screens and let Android Back close the panel before leaving Easy Setup.
 - Prevent duplicate actions when adding an output chip (matching wire connections), mark attached outputs as connected, remove the duplicated action count, and fix the empty-state guidance when no controllable outputs exist.
 - Match the icon-picker label to the shared form label scale, raise the canvas fit-to-view zoom floor on narrow screens, and tighten Persian copy across the section.
+
+## Dashboard 1.61.0 — Clearer Easy Setup copy and typography
+
+- Rename the workspace to «راه‌اندازی سیستم» and unify tab, inspector, and edge labels around one vocabulary: قطعه، شرط برد، گردش کاری، دکمه، فرمان صوتی، رقص نور، گره گروهی.
+- Rewrite toasts, empty states, placeholders, and accessible names to say what happened and what to do next, without «با موفقیت», redundant prose, or Latin badges beside Persian labels.
+- Show a Persian connection type in the edge inspector instead of the raw binding identifier.
+- Raise input text to 16px on mobile, use smart ellipsis and tabular numerals for live counts, and bump the smallest inspector captions for readability.
 
 ## Dashboard 1.60.0 — Board rules responsive studio
 
