@@ -740,8 +740,8 @@ export default function EasySetupWorkspace({
       className="@container/easy-setup relative flex size-full min-h-0 flex-1 flex-col overflow-hidden bg-bg-main"
     >
       {/* Header: Master Sub-Canvas Tabs + Responsive Quick Creators */}
-      <div className="shrink-0 border-b border-border-color bg-card-bg/95 px-2 py-1.5 backdrop-blur-xl @min-[360px]/easy-setup:px-3 @min-[640px]/easy-setup:px-4 @min-[640px]/easy-setup:py-2">
-        <div className="flex min-w-0 flex-col gap-2 @min-[640px]/easy-setup:flex-row @min-[640px]/easy-setup:items-center @min-[640px]/easy-setup:justify-between">
+      <div className="shrink-0 border-b border-border-color bg-card-bg/95 px-2 py-1.5 backdrop-blur-xl @min-[360px]/easy-setup:px-3 @min-[480px]/easy-setup:px-3.5 @min-[640px]/easy-setup:px-4 @min-[640px]/easy-setup:py-2">
+        <div className="flex min-w-0 flex-col gap-2 @min-[640px]/easy-setup:flex-row @min-[640px]/easy-setup:items-center @min-[640px]/easy-setup:justify-between @min-[960px]/easy-setup:gap-3">
           <Tabs
             value={activeTab}
             onValueChange={(nextId) => {
@@ -772,7 +772,7 @@ export default function EasySetupWorkspace({
                         aria-hidden="true"
                       />
                     }
-                    className="min-h-11 shrink-0 px-2.5 text-[11px] font-semibold @min-[360px]/easy-setup:px-3 @min-[480px]/easy-setup:text-xs @min-[640px]/easy-setup:min-h-9"
+                    className="min-h-11 shrink-0 px-2.5 text-xs font-semibold @min-[360px]/easy-setup:px-3 @min-[640px]/easy-setup:min-h-9"
                   >
                     {tab.compactTitle}
                   </TabsTrigger>
@@ -789,7 +789,7 @@ export default function EasySetupWorkspace({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="جستجوی گره…"
                   aria-label="جستجوی گره"
-                  wrapperClassName="min-w-0 flex-1 @min-[640px]/easy-setup:w-40 @min-[640px]/easy-setup:flex-none"
+                  wrapperClassName="min-w-0 flex-1 @min-[640px]/easy-setup:w-40 @min-[640px]/easy-setup:flex-none @min-[960px]/easy-setup:w-52"
                   className="h-11 min-w-0 bg-bg-primary text-base @min-[640px]/easy-setup:h-9 @min-[640px]/easy-setup:text-sm"
                 />
                 {primaryQuickAction && PrimaryQuickIcon && (

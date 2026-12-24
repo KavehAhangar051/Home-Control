@@ -69,8 +69,8 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
     const pins = resolveManagedPins();
 
     if (pins.length === 0) {
-      setAnnouncement("حداقل یک خروجی روشنایی معتبر را انتخاب کن.");
-      showToast("حداقل یک خروجی روشنایی معتبر را انتخاب کن.", "error");
+      setAnnouncement("یک خروجی روشنایی معتبر انتخاب کنید.");
+      showToast("یک خروجی روشنایی معتبر انتخاب کنید.", "error");
 
       return;
     }
@@ -80,11 +80,11 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
     const ok = publishStartLightingEffect({ pins, effect: normalized, durationSec });
 
     if (ok) {
-      const message = `فرمان اجرای افکت برای ${pins.length} خروجی به ESP32 ارسال شد.`;
+      const message = `افکت روی ${pins.length} خروجی به ESP32 ارسال شد.`;
       setAnnouncement(message);
       showToast(message, "success");
     } else {
-      const message = "اتصال برقرار نیست؛ ارسال فرمان افکت به میکرو انجام نشد.";
+      const message = "اتصال برقرار نیست؛ افکت ارسال نشد.";
       setAnnouncement(message);
       showToast(message, "error");
     }
@@ -96,14 +96,12 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
 
     if (ok) {
       const message =
-        pins.length > 0
-          ? "فرمان توقف افکت روی خروجی‌های انتخاب‌شده ارسال شد."
-          : "تمام افکت‌های میکرو متوقف شدند.";
+        pins.length > 0 ? `توقف افکت روی ${pins.length} خروجی ارسال شد.` : "همه افکت‌ها متوقف شدند.";
 
       setAnnouncement(message);
       showToast(message, "info");
     } else {
-      const message = "اتصال برقرار نیست؛ فرمان توقف افکت ارسال نشد.";
+      const message = "اتصال برقرار نیست؛ توقف افکت ارسال نشد.";
       setAnnouncement(message);
       showToast(message, "error");
     }
@@ -113,11 +111,11 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
     const ok = publishStopLightingEffect([], effectConfig.endBehavior);
 
     if (ok) {
-      const message = "فرمان توقف همه افکت‌های فعال به میکروکنترلر ارسال شد.";
+      const message = "همه افکت‌ها متوقف شدند.";
       setAnnouncement(message);
       showToast(message, "info");
     } else {
-      const message = "اتصال برقرار نیست؛ فرمان توقف افکت‌ها ارسال نشد.";
+      const message = "اتصال برقرار نیست؛ توقف افکت‌ها ارسال نشد.";
       setAnnouncement(message);
       showToast(message, "error");
     }
@@ -135,8 +133,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
             <h3 className="heading-item">اجرای مستقل افکت روی میکروکنترلر (دائمی)</h3>
           </div>
           <p className="text-xs leading-5 text-text-muted">
-            افکت‌های چشمک‌زن دیجیتال و فید نرم دیمر مستقیماً روی ESP32 اجرا می‌شوند و با بستن داشبورد یا
-            قطع اینترنت متوقف نمی‌شوند.
+            افکت‌ها روی ESP32 اجرا می‌شوند؛ با بستن داشبورد یا قطع اینترنت متوقف نمی‌شوند.
           </p>
         </div>
 
@@ -241,7 +238,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
         <div className="grid min-w-0 grid-cols-1 gap-fluid-sm @md/hardware-effect:grid-cols-2">
           <div>
             <Label htmlFor="hw-effect-duration" className="block text-xs font-semibold mb-1.5">
-              حداکثر مدت اجرای زمان‌دار (ثانیه — ۰ یعنی بدون تایمر)
+              مدت اجرا (ثانیه) — ۰ یعنی بدون تایمر
             </Label>
             <Input
               id="hw-effect-duration"
@@ -258,8 +255,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
             />
           </div>
           <p className="self-end text-[11px] leading-5 text-text-muted">
-            برای اتصال افکت به کلیدهای فیزیکی (تک‌کلیک، دابل‌کلیک یا ورودی آنالوگ)، از بخش تنظیمات
-            کلید ← شرط‌ها اقدام کن.
+            افکت را می‌توان به کلیدها و ورودی‌های آنالوگ متصل کرد؛ به بخش «تنظیمات کلید ← شرط‌ها» برو.
           </p>
         </div>
       </div>
