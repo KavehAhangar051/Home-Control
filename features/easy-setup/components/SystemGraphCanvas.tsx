@@ -5,6 +5,7 @@ import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompositedBezierParticle } from "@/components/motion/composited-bezier-particle";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { Button } from "@/components/ui/button";
 import { CanvasViewportControls } from "@/components/ui/canvas-viewport-controls";
 import {
   Activity,
@@ -324,13 +325,10 @@ export function SystemGraphCanvas({
       if (f.y + f.height + 48 > maxBottom) maxBottom = f.y + f.height + 48;
     }
 
-    const zoom = Number(
-      Math.max(
-        0.35,
-        Math.min(1, Math.min((rect.width - 32) / maxRight, (rect.height - 32) / maxBottom)),
-      ).toFixed(2),
-    );
-    const x = Math.max(16, Math.round((rect.width - maxRight * zoom) / 2));
+    const isNarrowCanvas = rect.width < 480;
+    const fittedZoom = Math.min((rect.width - 32) / maxRight, (rect.height - 32) / maxBottom);
+    const zoom = Number(Math.max(isNarrowCanvas ? 0.5 : 0.35, Math.min(1, fittedZoom)).toFixed(2));
+    const x = isNarrowCanvas ? 12 : Math.max(16, Math.round((rect.width - maxRight * zoom) / 2));
     animateToViewport({ x, y: 20, zoom });
   }, [animateToViewport, frames, nodes]);
 
@@ -358,7 +356,9 @@ export function SystemGraphCanvas({
       const target = e.target as HTMLElement | null;
       const isInteractive = Boolean(target?.closest("[data-block-interactive='true']"));
       const wantsMarquee =
-        e.button === 0 && !isInteractive && ((interactionMode === "select" && !e.altKey) || e.shiftKey);
+        e.button === 0 &&
+        !isInteractive &&
+        ((interactionMode === "select" && !e.altKey) || e.shiftKey);
 
       if (wantsMarquee && !isLocked) {
         e.preventDefault();
@@ -786,7 +786,7 @@ export function SystemGraphCanvas({
       onPointerDown={handleRootPointerDown}
       onKeyDown={handleKeyDown}
       onContextMenu={handleCanvasContextMenu}
-      className={`h-full min-h-0 flex-1 bg-bg-primary/50 focus-visible:outline-none ${
+      className={`@container/canvas h-full min-h-0 flex-1 bg-bg-primary/50 focus-visible:outline-none ${
         isPanning
           ? "cursor-grabbing"
           : interactionMode === "select"
@@ -800,89 +800,92 @@ export function SystemGraphCanvas({
       <div
         dir="rtl"
         data-block-interactive="true"
-        className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2"
+        className="pointer-events-none absolute top-2 right-2 left-2 z-20 flex flex-col gap-1.5 @min-[360px]/canvas:top-2.5 @min-[360px]/canvas:right-2.5 @min-[360px]/canvas:left-2.5 @min-[480px]/canvas:top-3 @min-[480px]/canvas:flex-row @min-[480px]/canvas:flex-wrap @min-[480px]/canvas:items-start @min-[480px]/canvas:justify-between @min-[480px]/canvas:gap-2 @min-[640px]/canvas:right-3 @min-[640px]/canvas:left-3"
       >
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-xl border border-border-color bg-card-bg/95 px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary shadow-md backdrop-blur-md">
-          <span>{nodes.length} گره</span>
-          <span className="text-border-color">•</span>
-          <span>{graph.edges.length} اتصال</span>
+        <div className="pointer-events-auto flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-xl border border-border-color bg-card-bg/95 px-2 py-1 text-[10px] font-semibold text-text-secondary shadow-md backdrop-blur-md @min-[360px]/canvas:px-2.5 @min-[360px]/canvas:py-1.5 @min-[360px]/canvas:text-[11px]">
+          <span className="inline-flex items-center gap-1.5">
+            <span>{nodes.length} گره</span>
+            <span aria-hidden="true" className="text-border-color">
+              •
+            </span>
+            <span>{graph.edges.length} اتصال</span>
+          </span>
           {frames.length > 0 && (
-            <>
-              <span className="text-border-color">•</span>
+            <span className="hidden items-center gap-1.5 @min-[420px]/canvas:inline-flex">
+              <span aria-hidden="true" className="text-border-color">
+                •
+              </span>
               <span>{frames.length} کادر</span>
-            </>
+            </span>
           )}
           {selectedNodesList.length > 0 && (
-            <>
-              <span className="text-border-color">•</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="text-border-color">
+                •
+              </span>
               <span className="font-bold text-accent3">{selectedNodesList.length} انتخاب‌شده</span>
-            </>
+            </span>
           )}
           {activeSourceNode && (
-            <>
-              <span className="text-border-color">•</span>
-              <span className="text-accent3">
-                اتصال از «{activeSourceNode.title}» را روی پورت ورودی هدف رها یا کلیک کن
-              </span>
-            </>
+            <span className="w-full text-[10px] leading-4 text-accent3 @min-[480px]/canvas:w-auto">
+              اتصال از «{activeSourceNode.title}» را روی پورت ورودی هدف رها یا کلیک کن
+            </span>
           )}
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5">
+        <div className="pointer-events-auto flex w-full items-center justify-between gap-1.5 @min-[480px]/canvas:w-auto @min-[480px]/canvas:justify-end">
           {/* Select / Pan mode toggle */}
           <fieldset
             aria-label="حالت تعامل بوم"
-            className="m-0 inline-flex items-center gap-0.5 rounded-xl border border-border-color bg-card-bg/95 p-1 shadow-md backdrop-blur-md"
+            className="m-0 inline-flex min-w-0 items-center gap-0.5 rounded-xl border border-border-color bg-card-bg/95 p-0.5 shadow-md backdrop-blur-md @min-[640px]/canvas:p-1"
           >
-            <button
+            <Button
               type="button"
+              size="sm"
+              variant={interactionMode === "select" ? "accent" : "ghost"}
               onPointerDown={STOP_POINTER_DOWN}
               onClick={() => setInteractionMode("select")}
               aria-pressed={interactionMode === "select"}
               title="حالت انتخاب بلوکی (مثل دسکتاپ)"
-              className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[11px] font-bold transition-colors ${
-                interactionMode === "select"
-                  ? "bg-accent3 text-accent3-foreground"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
+              className="min-h-11 gap-1 rounded-lg px-2.5 text-[11px] font-bold @min-[480px]/canvas:min-h-8 @min-[480px]/canvas:px-2"
             >
-              <MousePointerClick className="size-3.5" aria-hidden="true" />
+              <MousePointerClick className="size-3.5 shrink-0" aria-hidden="true" />
               <span>انتخاب</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              size="sm"
+              variant={interactionMode === "pan" ? "accent" : "ghost"}
               onPointerDown={STOP_POINTER_DOWN}
               onClick={() => setInteractionMode("pan")}
               aria-pressed={interactionMode === "pan"}
               title="حالت جابه‌جایی بوم"
-              className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[11px] font-bold transition-colors ${
-                interactionMode === "pan"
-                  ? "bg-accent3 text-accent3-foreground"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
+              className="min-h-11 gap-1 rounded-lg px-2.5 text-[11px] font-bold @min-[480px]/canvas:min-h-8 @min-[480px]/canvas:px-2"
             >
-              <Hand className="size-3.5" aria-hidden="true" />
+              <Hand className="size-3.5 shrink-0" aria-hidden="true" />
               <span>جابه‌جایی</span>
-            </button>
+            </Button>
           </fieldset>
 
-          <button
+          <Button
             type="button"
+            size="sm"
+            variant="outline"
             onPointerDown={STOP_POINTER_DOWN}
             onClick={() => setIsLocked((prev) => !prev)}
-            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold shadow-md backdrop-blur-md ${
+            className={`min-h-11 shrink-0 gap-1.5 rounded-xl px-2.5 text-xs font-bold shadow-md backdrop-blur-md @min-[480px]/canvas:min-h-8 ${
               isLocked
-                ? "border-warning bg-warning-soft text-warning"
-                : "border-border-color bg-card-bg/95 text-text-secondary hover:border-accent3 hover:text-text-primary"
+                ? "border-warning bg-warning-soft text-warning hover:bg-warning-soft hover:text-warning"
+                : "border-border-color bg-card-bg/95 text-text-secondary hover:border-accent3 hover:bg-card-bg/95 hover:text-text-primary"
             }`}
           >
             {isLocked ? (
-              <Lock className="size-3.5" aria-hidden="true" />
+              <Lock className="size-3.5 shrink-0" aria-hidden="true" />
             ) : (
-              <Unlock className="size-3.5" aria-hidden="true" />
+              <Unlock className="size-3.5 shrink-0" aria-hidden="true" />
             )}
             <span>{isLocked ? "قفل" : "آزاد"}</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -893,7 +896,7 @@ export function SystemGraphCanvas({
           data-block-interactive="true"
           data-testid="easy-setup-block-toolbar"
           onPointerDown={STOP_POINTER_DOWN}
-          className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 flex-wrap items-center gap-1.5 rounded-2xl border border-accent3/60 bg-card-bg-solid/95 px-2.5 py-1.5 shadow-xl backdrop-blur-md"
+          className="absolute bottom-3 left-1/2 z-30 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center gap-1.5 rounded-2xl border border-accent3/60 bg-card-bg-solid/95 px-2.5 py-1.5 shadow-xl backdrop-blur-md @min-[640px]/canvas:flex"
         >
           <span className="px-1 text-[11px] font-bold text-accent3">
             {selectedNodesList.length} گره
@@ -952,7 +955,7 @@ export function SystemGraphCanvas({
           data-canvas-chrome="true"
           data-block-interactive="true"
           onPointerDown={STOP_POINTER_DOWN}
-          className="absolute right-3 bottom-3 z-20 flex items-center gap-0.5 rounded-xl border border-border-color bg-card-bg/95 p-1 shadow-md backdrop-blur-md"
+          className="absolute right-2 bottom-[calc(var(--workspace-dock-clearance)-0.5rem)] z-20 flex items-center gap-0.5 rounded-xl border border-border-color bg-card-bg/95 p-1 shadow-md backdrop-blur-md @min-[360px]/canvas:right-2.5 @min-[480px]/canvas:right-3 md:bottom-3"
         >
           <CanvasViewportControls
             zoom={viewport.zoom}
