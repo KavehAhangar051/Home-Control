@@ -404,6 +404,14 @@ public final class TinyAsrSimulationController {
     private volatile boolean pttOnlyMode = false;
     private boolean resumeAlwaysOnAfterPtt = false;
     private DeviceComputeProfile activeComputeProfile = null;
+    // Cached wake-word state: the status stream fires for every partial (up to ~8x per second)
+    // and each event reads shared prefs, builds the bias array and re-selects the wake mode.
+    // Caching these per config change keeps the hot path O(1); they are invalidated whenever the
+    // wake-word configuration or custom bias phrases change.
+    private volatile WakeWordConfig cachedWakeWordConfig = null;
+    private volatile String[] cachedMergedBiasPhrases = null;
+    private volatile WakeWordModeSelection cachedWakeWordModeSelection = null;
+    private volatile TinyAsrModelDescriptor cachedActiveModelDescriptor = null;
     private volatile boolean pendingPinBigCores = false;
     private volatile int pinnedBigCoresCount = 0;
 
@@ -480,6 +488,33 @@ public final class TinyAsrSimulationController {
         return orchestrator == null ? 0L : orchestrator.fastNoiseCancelCount();
     }
 
+    private WakeWordConfig wakeWordConfigSnapshot() {
+        if (cachedWakeWordConfig == null) {
+            cachedWakeWordConfig = WakeWordConfigStore.load(appContext);
+        }
+        return cachedWakeWordConfig;
+    }
+
+    private String[] mergedBiasPhrases() {
+        if (cachedMergedBiasPhrases == null) {
+            cachedMergedBiasPhrases = buildContextBiasPhrases(wakeWordConfigSnapshot());
+        }
+        return cachedMergedBiasPhrases;
+    }
+
+    private WakeWordModeSelection wakeWordModeSelectionSnapshot() {
+        if (cachedWakeWordModeSelection == null) {
+            cachedWakeWordModeSelection = WakeWordModeSelector.select(wakeWordConfigSnapshot(), Collections.<DedicatedKwsBackend>emptyList());
+        }
+        return cachedWakeWordModeSelection;
+    }
+
+    private void invalidateWakeWordCaches() {
+        cachedWakeWordConfig = null;
+        cachedMergedBiasPhrases = null;
+        cachedWakeWordModeSelection = null;
+    }
+
     private String[] buildContextBiasPhrases(WakeWordConfig cfg) {
         java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
         if (cfg != null && cfg.enabled()) {
@@ -513,8 +548,8 @@ public final class TinyAsrSimulationController {
         if (!Float.isNaN(weight) && !Float.isInfinite(weight) && weight > 0.0f) {
             this.customBiasWeight = Math.min(10.0f, weight);
         }
-        WakeWordConfig cfg = WakeWordConfigStore.load(appContext);
-        String[] merged = buildContextBiasPhrases(cfg);
+        cachedMergedBiasPhrases = null;
+        String[] merged = mergedBiasPhrases();
         if (orchestrator != null) {
             orchestrator.setContextBias(merged, this.customBiasWeight);
         }
@@ -524,18 +559,25 @@ public final class TinyAsrSimulationController {
     }
 
     public synchronized int activeBiasPhraseCount() {
-        return buildContextBiasPhrases(WakeWordConfigStore.load(appContext)).length;
+        return mergedBiasPhrases().length;
     }
 
     public synchronized TinyAsrModelDescriptor activeModelDescriptor() {
-        return TinyAsrModelRegistry.getOrDefault(TinyAsrActiveModelStore.loadActiveModelId(appContext));
+        if (cachedActiveModelDescriptor == null) {
+            cachedActiveModelDescriptor = TinyAsrModelRegistry.getOrDefault(
+                    TinyAsrActiveModelStore.loadActiveModelId(appContext)
+            );
+        }
+        return cachedActiveModelDescriptor;
     }
 
     public synchronized TinyAsrModelDescriptor setActiveModel(String modelId) {
         if (running.get() || (pttController != null && pttController.isRecording())) {
             throw new IllegalStateException("Stop active session before switching model");
         }
-        return TinyAsrActiveModelStore.saveActiveModelId(appContext, modelId);
+        TinyAsrModelDescriptor saved = TinyAsrActiveModelStore.saveActiveModelId(appContext, modelId);
+        cachedActiveModelDescriptor = saved;
+        return saved;
     }
 
     public synchronized void deleteModel(String modelId) {
@@ -589,7 +631,7 @@ public final class TinyAsrSimulationController {
     }
 
     public synchronized WakeWordConfig currentWakeWordConfig() {
-        return WakeWordConfigStore.load(appContext);
+        return wakeWordConfigSnapshot();
     }
 
     public synchronized WakeWordConfig.PhraseValidationResult updateWakeWordConfig(
@@ -611,6 +653,7 @@ public final class TinyAsrSimulationController {
                 WakeWordConfig.DEFAULT_PRE_ROLL_FRAMES
         );
         WakeWordConfigStore.save(appContext, updated);
+        invalidateWakeWordCaches();
         if (orchestrator != null) {
             orchestrator.configureWakeWord(updated);
             // configureWakeWord resets the command window from config; re-apply the device profile timing.
@@ -818,7 +861,7 @@ public final class TinyAsrSimulationController {
         AlwaysOnOrchestrator newOrchestrator = null;
         try {
             if (alwaysOn) {
-                WakeWordConfig wakeConfig = WakeWordConfigStore.load(appContext);
+                WakeWordConfig wakeConfig = wakeWordConfigSnapshot();
                 newDetector = new HybridWakeWordDetector(Collections.<DedicatedKwsBackend>emptyList());
                 newDetector.configure(wakeConfig);
                 newOrchestrator = new AlwaysOnOrchestrator(
@@ -846,7 +889,7 @@ public final class TinyAsrSimulationController {
             PttSessionController newPtt = new PttSessionController(newAsr, guard, fakeSink);
             newPtt.setDecodeParams(profile.pttBeam(), profile.lowCpu());
             newPtt.setActiveLanguage(activeModel.defaultLanguage());
-            newPtt.setContextBias(buildContextBiasPhrases(WakeWordConfigStore.load(appContext)), customBiasWeight);
+            newPtt.setContextBias(mergedBiasPhrases(), customBiasWeight);
             this.pttController = newPtt;
         } catch (LinkageError error) {
             lastErrorCode = "native_library_incompatible";
@@ -1089,8 +1132,7 @@ public final class TinyAsrSimulationController {
     }
 
     public synchronized WakeWordModeSelection wakeModeSelection() {
-        WakeWordConfig cfg = WakeWordConfigStore.load(appContext);
-        return WakeWordModeSelector.select(cfg, Collections.<DedicatedKwsBackend>emptyList());
+        return wakeWordModeSelectionSnapshot();
     }
 }
 `;
