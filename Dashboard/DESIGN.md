@@ -1,6 +1,6 @@
 # DESIGN.md — UI, Motion & Visual System Guide
 
-Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` without repeating global repo/git rules).
+Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` without repeating global repo/git rules). Product truth lives in `PRODUCT.md`; motion tokens in `docs/MOTION-SYSTEM.md`.
 
 ## 1. Production UI system
 
@@ -13,6 +13,18 @@ Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` wit
 - Keep dashboard copy minimal and Persian-first: no filler helper paragraphs, library names, or explanatory banners. Default secondary tables and config panels to collapsed.
 - When the user specifies an external UI registry (e.g. EvilCharts, Gauge UI), install and compose its real components directly and verify primitive contracts (angle origins, relative ratios) in source before use.
 - Drive analytics visualizations strictly from live theme tokens (`--accent3`, `--accent4`, semantic status tokens) rather than hardcoded external hex palettes.
+
+### Type and target scale
+
+- Heading sizes are utilities, not ad-hoc classes: `heading-page` (20→32px),
+  `heading-hero` (18→24px), `heading-panel` (15.2→20px), each with balanced
+  wrapping; body copy stays at `text-sm`/`text-xs` with `leading-relaxed`.
+- Numeric UI (live values, ADC ranges, timings, IDs) uses `tabular-nums`;
+  `font-mono` is for identifiers, code and measurement only.
+- Touch targets are 44px minimum on coarse pointers. Font sizes stay compact on
+  desktop, so the lift is done with the `pointer-coarse:` variant (`min-h-11`
+  and `size-11` in `components/ui/button-variants.ts`, `min-h-11` on tab
+  strips); never raise desktop density to fix a mobile target.
 
 ## 2. Motion and accessibility
 

@@ -1,3 +1,11 @@
+## Dashboard 1.66.1 — Impeccable design pass: product truth, touch floor, browser surfaces
+
+- Add `PRODUCT.md`: users (owner-operator, household member, installer), the five jobs, the four surface modes, the brand commitments and the runtime constraints, so design work starts from product truth instead of guessing from screens.
+- Raise every shared control to the 44px touch floor on coarse pointers only: `buttonVariants` sizes (`default`, `xs`, `sm`, `lg`, icon sizes) and tab strips now use `pointer-coarse:min-h-11` / `pointer-coarse:size-11`, leaving desktop density untouched.
+- Ship the palette's scrollbars instead of the platform default: the base layer now themes `scrollbar-width`/`scrollbar-color` plus the webkit track, thumb and hover state from `--accent3-medium`/`--accent3`, and containers that hide or restyle their own bar still win.
+- Document the type and target scale in `DESIGN.md` (`heading-page`/`heading-hero`/`heading-panel`, tabular numerals for measurements, the coarse-pointer rule) and cross-link `PRODUCT.md` and `docs/MOTION-SYSTEM.md`.
+- Use Latin digits for the technical 404 code on the not-found page, matching every other numeric readout in the app.
+
 ## Dashboard 1.66.0 — Motion audit: one curve, no off-scale leftovers
 
 - Collapse the app onto a single curve: `--ease-out`, `EASE_OUT`/`CSS_EASE_OUT`, the view-transition easing, the dissolve toggle and the tabs icon entrance all resolve to `cubic-bezier(0.22, 1, 0.36, 1)`; the vestigial `0.23, 1, 0.32, 1` literals are gone.
