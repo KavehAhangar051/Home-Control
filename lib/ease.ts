@@ -12,8 +12,8 @@ export const DURATION = {
   instant: 0.08, // Micro-interactions, tooltips, instant taps (<100ms)
   quick: 0.15, // Icon transitions, button presses, badge reveals
   standard: 0.25, // Cards, view toggles, primary component entrances
-  page: 0.34, // Workspace and view-level route transitions
-  slow: 0.38, // Modals, overlays, focus mode transitions
+  page: 0.35, // --duration-medium: workspace and view-level route transitions
+  slow: 0.4, // --duration-slow: modals, overlays, focus mode transitions
   ambient: 2.5, // Continuous breathing and pulse loops
   exitRatio: 0.7, // Exits run at 70% duration of entrance
 } as const;
@@ -25,8 +25,8 @@ export const DURATION = {
 export const EXIT_DURATION = {
   quick: 0.11, // ~70% of 0.15s (popovers, menus, inline reveals)
   standard: 0.18, // ~70% of 0.25s (cards, toasts, floating buttons)
-  page: 0.24, // ~70% of 0.34s (view exits)
-  slow: 0.26, // ~70% of 0.38s (drawers, modals, full overlays)
+  page: 0.25, // ~70% of 0.35s (view exits)
+  slow: 0.28, // ~70% of 0.4s (drawers, modals, full overlays)
 } as const;
 
 /**
@@ -57,13 +57,13 @@ export function getStaggerDelay(
 export const ERROR_SHAKE_KEYFRAMES = [0, -10, 10, -6, 6, 0] as const;
 
 /** Easing curves (cubic-bezier tuples) */
-export const EASE_OUT = [0.23, 1, 0.32, 1] as const; // Strong ease-out for UI entrances & exits
+export const EASE_OUT = [0.22, 1, 0.36, 1] as const; // The app curve: matches --ease-smooth-out
 export const EASE_IN_OUT = [0.77, 0, 0.175, 1] as const; // Strong ease-in-out for on-screen movement
 export const EASE_AMBIENT = [0.37, 0, 0.63, 1] as const; // Continuous ambient loops
 export const EASE_DRAWER = [0.32, 0.72, 0, 1] as const; // Bottom drawer/panel reveal
 
 /** CSS string representations for inline styles, WAAPI keyframes, and dynamic stylesheets */
-export const CSS_EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+export const CSS_EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 export const CSS_EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)";
 export const CSS_EASE_DRAWER = "cubic-bezier(0.32, 0.72, 0, 1)";
 

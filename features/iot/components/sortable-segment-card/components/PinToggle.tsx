@@ -89,7 +89,7 @@ function PinToggle({
         {...buttonProps}
         data-toggle-orientation="vertical"
         aria-label={ariaLabel}
-        className={`switch-toggle group/tile relative flex size-full flex-col items-center justify-between gap-2 px-2 py-3 text-center whitespace-normal font-sans transition-[background-color,border-color,color,scale] duration-100 active:duration-0 ease-[var(--ease-out)] motion-reduce:transition-none motion-safe:active:not-disabled:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${radiusClass} ${surfaceTone}`}
+        className={`switch-toggle group/tile relative flex size-full flex-col items-center justify-between gap-2 px-2 py-3 text-center whitespace-normal font-sans transition-[background-color,border-color,color,scale] duration-120 active:duration-0 ease-[var(--ease-out)] motion-reduce:transition-none motion-safe:active:not-disabled:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${radiusClass} ${surfaceTone}`}
       >
         <div
           aria-hidden="true"
@@ -115,16 +115,12 @@ function PinToggle({
           <span
             aria-hidden="true"
             className={`relative inline-flex h-11 w-6 items-center justify-center rounded-full border transition-colors duration-150 ${
-              isPinOn
-                ? "border-accent3 bg-accent3/25"
-                : "border-border-color bg-secondary"
+              isPinOn ? "border-accent3 bg-accent3/25" : "border-border-color bg-secondary"
             }`}
           >
             <span
               className={`size-4 rounded-full shadow-xs transition-transform duration-150 motion-reduce:transition-none ${
-                isPinOn
-                  ? "translate-y-[-9px] bg-accent3"
-                  : "translate-y-[9px] bg-text-muted/65"
+                isPinOn ? "translate-y-[-9px] bg-accent3" : "translate-y-[9px] bg-text-muted/65"
               }`}
             />
           </span>
@@ -154,7 +150,7 @@ function PinToggle({
         pressed={isPinOn}
         {...buttonProps}
         aria-label={ariaLabel}
-        className={`switch-toggle flex size-full items-center justify-center rounded-xl px-3 py-5 text-center font-sans text-sm font-semibold text-text-primary transition-[background-color,color,scale] duration-100 active:duration-0 ease-[var(--ease-out)] motion-reduce:transition-none motion-safe:active:not-disabled:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${surfaceTone}`}
+        className={`switch-toggle flex size-full items-center justify-center rounded-xl px-3 py-5 text-center font-sans text-sm font-semibold text-text-primary transition-[background-color,color,scale] duration-120 active:duration-0 ease-[var(--ease-out)] motion-reduce:transition-none motion-safe:active:not-disabled:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${surfaceTone}`}
       >
         <span className="min-w-0 truncate" title={segment.title}>
           {segment.title}
@@ -168,7 +164,7 @@ function PinToggle({
       pressed={isPinOn}
       {...buttonProps}
       aria-label={ariaLabel}
-      className={`switch-toggle group/tile relative flex flex-col items-stretch justify-between size-full text-start whitespace-normal font-sans transition-[background-color,border-color,color,scale] duration-100 active:duration-0 ease-[var(--ease-out)] motion-reduce:transition-none motion-safe:active:not-disabled:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${radiusClass} ${density.container} ${surfaceTone}`}
+      className={`switch-toggle group/tile relative flex flex-col items-stretch justify-between size-full text-start whitespace-normal font-sans transition-[background-color,border-color,color,scale] duration-120 active:duration-0 ease-[var(--ease-out)] motion-reduce:transition-none motion-safe:active:not-disabled:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${radiusClass} ${density.container} ${surfaceTone}`}
     >
       {/* Top Row: Device Icon Badge & Title */}
       <div

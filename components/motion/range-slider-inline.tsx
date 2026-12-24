@@ -505,7 +505,7 @@ export function InlineSlider({
       onPointerCancel={endGesture}
       onLostPointerCapture={endGesture}
       className={cn(
-        "relative h-10 w-full touch-none select-none overflow-hidden rounded-lg bg-secondary border border-border-color/60 transition-[border-color,box-shadow] duration-150",
+        "relative h-10 w-full touch-none select-none overflow-hidden rounded-lg bg-secondary border border-border-color/60 transition-[border-color] duration-150",
         dragging && "border-accent3/60 ring-1 ring-accent3/25",
         TOUCH_GESTURE_CLASS,
         options.disabled ? "pointer-events-none opacity-50" : "cursor-grab active:cursor-grabbing",

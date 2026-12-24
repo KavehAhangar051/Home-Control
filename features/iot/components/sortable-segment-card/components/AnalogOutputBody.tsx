@@ -357,7 +357,7 @@ function AnalogOutputBody({
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 origin-bottom transition-[transform,opacity] duration-75 ease-[var(--ease-out)] motion-reduce:transition-none"
+            className="pointer-events-none absolute inset-0 origin-bottom transition-[transform,opacity] duration-80 ease-[var(--ease-out)] motion-reduce:transition-none"
             style={{
               transform: `scaleY(${Math.max(0, Math.min(1, percent / 100))})`,
               background: effectiveOn
@@ -390,7 +390,7 @@ function AnalogOutputBody({
           onClick={handlePowerClick}
           aria-pressed={effectiveOn}
           aria-label={effectiveOn ? `خاموش کردن ${segment.title}` : `روشن کردن ${segment.title}`}
-          className={`flex size-9 min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.94] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+          className={`flex size-9 min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.95] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
             effectiveOn
               ? "border-accent3 bg-accent3 text-accent3-foreground shadow-2xs"
               : "border-border-color bg-secondary text-text-secondary hover:border-accent3/60 hover:text-text-primary"
@@ -531,11 +531,7 @@ function AnalogOutputBody({
           hasExternalHeader || isCompact || isUltraCompact ? "pt-1" : "pt-2"
         }`}
       >
-        <div
-          className="min-w-0 flex-1"
-          data-canvas-slider="true"
-          onPointerDown={STOP_POINTER_DOWN}
-        >
+        <div className="min-w-0 flex-1" data-canvas-slider="true" onPointerDown={STOP_POINTER_DOWN}>
           <DashboardSlider
             defaultVariant="fluid"
             variantOverride={sliderVariantOverride}
@@ -564,7 +560,7 @@ function AnalogOutputBody({
           onClick={handlePowerClick}
           aria-pressed={effectiveOn}
           aria-label={effectiveOn ? `خاموش کردن ${segment.title}` : `روشن کردن ${segment.title}`}
-          className={`flex size-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.94] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+          className={`flex size-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.95] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
             effectiveOn
               ? "border-accent3 bg-accent3 text-accent3-foreground shadow-2xs"
               : "border-border-color bg-secondary text-text-secondary hover:border-accent3/60 hover:text-text-primary"

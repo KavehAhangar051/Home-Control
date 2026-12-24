@@ -114,7 +114,7 @@ export default function AndroidAppStageshow() {
             <div
               className={cn(
                 "rounded-xl border p-3",
-                reducedMotion ? "" : "transition-[border-color,background-color] duration-260",
+                reducedMotion ? "" : "transition-[border-color,background-color] duration-250",
                 lightOn
                   ? "border-accent3/45 bg-card-bg-solid dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.06)]"
                   : "border-border-color bg-card-bg-solid/90",
@@ -125,7 +125,7 @@ export default function AndroidAppStageshow() {
                   <span
                     className={cn(
                       "flex size-8 shrink-0 items-center justify-center rounded-lg border",
-                      reducedMotion ? "" : "transition-colors duration-260",
+                      reducedMotion ? "" : "transition-colors duration-250",
                       lightOn
                         ? "border-accent3/30 bg-accent3/15 text-accent3"
                         : "border-border-color bg-bg-main text-text-secondary",
@@ -160,7 +160,7 @@ export default function AndroidAppStageshow() {
             <div
               className={cn(
                 "rounded-xl border bg-card-bg-solid p-3 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)]",
-                reducedMotion ? "" : "transition-colors duration-260",
+                reducedMotion ? "" : "transition-colors duration-250",
                 dimmerActive ? "border-accent3/40" : "border-border-color",
               )}
             >
@@ -193,8 +193,8 @@ export default function AndroidAppStageshow() {
             reducedMotion
               ? ""
               : ackVisible
-                ? "transition-[transform,opacity] duration-260 [transition-timing-function:var(--ease-out)]"
-                : "transition-[transform,opacity] duration-180 [transition-timing-function:var(--ease-out)]",
+                ? "transition-[transform,opacity] duration-250 [transition-timing-function:var(--ease-out)]"
+                : "transition-[transform,opacity] duration-200 [transition-timing-function:var(--ease-out)]",
             ackVisible ? "translate-y-0 opacity-100" : "translate-y-2.5 opacity-0",
           )}
         >

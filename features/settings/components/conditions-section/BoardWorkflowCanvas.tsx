@@ -1031,7 +1031,7 @@ export function BoardWorkflowCanvas({
                   type="button"
                   onClick={() => onSelect({ kind: "node", nodeId: rangeNode.id }, true)}
                   style={{ left: `${minPct}%`, width: `${widthPct}%` }}
-                  className={`absolute inset-y-0.5 flex cursor-pointer items-center justify-center overflow-hidden rounded text-[10px] font-bold transition-[background-color,color,opacity,box-shadow] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${
+                  className={`absolute inset-y-0.5 flex cursor-pointer items-center justify-center overflow-hidden rounded text-[10px] font-bold transition-[background-color,color,opacity] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${
                     isSimHit
                       ? "bg-success/85 text-white ring-1 ring-success"
                       : isSelected

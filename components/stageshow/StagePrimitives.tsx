@@ -85,7 +85,7 @@ export function StageSwitch({
         "relative inline-flex h-5 w-9 shrink-0 items-center rounded-[6px] border p-[2px]",
         reducedMotion
           ? ""
-          : "transition-[background-color,border-color,transform] duration-180 [transition-timing-function:var(--ease-out)]",
+          : "transition-[background-color,border-color,transform] duration-200 [transition-timing-function:var(--ease-out)]",
         checked
           ? "border-accent3 bg-accent3"
           : "border-border-color bg-bg-main/80 dark:bg-white/[0.06]",
@@ -97,7 +97,7 @@ export function StageSwitch({
           "block size-[14px] rounded-[3px] shadow-xs",
           reducedMotion
             ? ""
-            : "transition-[transform,background-color] duration-220 [transition-timing-function:var(--ease-out)]",
+            : "transition-[transform,background-color] duration-200 [transition-timing-function:var(--ease-out)]",
           checked
             ? "translate-x-[16px] bg-accent3-foreground"
             : "translate-x-0 bg-text-secondary/80",
@@ -151,7 +151,7 @@ export function StageDimmerBar({
             "h-full w-full origin-left rounded-full bg-accent3",
             reducedMotion
               ? ""
-              : "transition-transform duration-600 [transition-timing-function:var(--ease-stage-travel)]",
+              : "transition-transform duration-[var(--stage-travel)] [transition-timing-function:var(--ease-stage-travel)]",
           )}
           style={{ transform: `scaleX(${(clamped / 100).toFixed(4)})` }}
         />
@@ -182,19 +182,19 @@ export function StageTouchIndicator({
   return (
     <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-20">
       <span
-        className="block size-full transition-transform duration-520 [transition-timing-function:var(--ease-stage-travel)]"
+        className="block size-full transition-transform duration-[var(--stage-settle)] [transition-timing-function:var(--ease-stage-travel)]"
         style={{ transform: `translate3d(${xPercent}%, ${yPercent}%, 0)` }}
       >
         <span
           className={cn(
-            "absolute top-0 left-0 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/55 bg-white/25 shadow-sm backdrop-blur-[2px] transition-[opacity,transform,visibility] duration-180 [transition-timing-function:var(--ease-out)] dark:border-white/35 dark:bg-white/15",
+            "absolute top-0 left-0 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/55 bg-white/25 shadow-sm backdrop-blur-[2px] transition-[opacity,transform,visibility] duration-200 [transition-timing-function:var(--ease-out)] dark:border-white/35 dark:bg-white/15",
             visible ? "visible opacity-100" : "invisible opacity-0",
             pressed ? "scale-[0.84] border-accent3/80 bg-accent3/25" : "scale-100",
           )}
         >
           <span
             className={cn(
-              "size-2 rounded-full transition-colors duration-160",
+              "size-2 rounded-full transition-colors duration-150",
               pressed ? "bg-accent3" : "bg-white/85",
             )}
           />

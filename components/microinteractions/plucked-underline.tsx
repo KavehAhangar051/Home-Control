@@ -22,7 +22,7 @@ function PluckedStringSvg() {
       viewBox="0 0 100 12"
       preserveAspectRatio="none"
       aria-hidden="true"
-      className="pointer-events-none absolute bottom-0.5 left-2 h-3 w-[calc(100%-16px)] overflow-visible [clip-path:inset(-4px_calc(100%-var(--pluck-x))_-4px_var(--pluck-x))] transition-[clip-path] duration-110 ease-[var(--ease-out)] group-focus-visible/pluck:[clip-path:inset(-4px_-1px)] group-focus-visible/pluck:transition-none group-data-plucked/pluck:[clip-path:inset(-4px_-1px)] group-data-plucked/pluck:duration-140 motion-reduce:transition-none"
+      className="pointer-events-none absolute bottom-0.5 left-2 h-3 w-[calc(100%-16px)] overflow-visible [clip-path:inset(-4px_calc(100%-var(--pluck-x))_-4px_var(--pluck-x))] transition-[clip-path] duration-120 ease-[var(--ease-out)] group-focus-visible/pluck:[clip-path:inset(-4px_-1px)] group-focus-visible/pluck:transition-none group-data-plucked/pluck:[clip-path:inset(-4px_-1px)] group-data-plucked/pluck:duration-150 motion-reduce:transition-none"
     >
       <path
         d="M0 6 Q50 16 100 6"

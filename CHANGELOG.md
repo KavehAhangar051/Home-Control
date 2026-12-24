@@ -1,3 +1,14 @@
+## Dashboard 1.66.0 — Motion audit: one curve, no off-scale leftovers
+
+- Collapse the app onto a single curve: `--ease-out`, `EASE_OUT`/`CSS_EASE_OUT`, the view-transition easing, the dissolve toggle and the tabs icon entrance all resolve to `cubic-bezier(0.22, 1, 0.36, 1)`; the vestigial `0.23, 1, 0.32, 1` literals are gone.
+- Put every Tailwind `duration-*` on the motion scale: 75/100/110/125 become 120, 140/160 become 150, 180/190/220 become 200, 240/260/300 become 250; the two stage choreographies keep their length but are named `--stage-travel` (600ms) and `--stage-settle` (520ms), and the dissolve toggle moves from 220ms to 200ms.
+- Align the JavaScript palette with the CSS tokens: `lib/ease.ts` page/slow durations now equal `--duration-medium`/`--duration-slow` (with exits at 70%), the modal morph opens in 250ms and closes in 150ms like the overlay tokens, and the tabs icon entrance runs on `EASE_OUT`.
+- Keep press feedback above the 0.95 floor: the spatial chrome bar, canvas group node, RGB controller, analog input/output bodies, emoji and line icon pickers and the expandable tabs no longer scale to 0.92–0.94.
+- Stop animating what must snap: the focus ring and selection ring left the transition lists on the inline range slider and the workflow canvas chips, and dropdown menu rows now highlight instantly for arrow-key navigation while their press scale still eases.
+- Gate the editorial hover rules behind `@media (hover: hover) and (pointer: fine)` so they stop sticking after a tap.
+- Make the checkbox uncheck animate: the Base UI indicator is `keepMounted` (it used to unmount, so the transition never played) and the mark now trails the box fill by 40ms per the checkbox recipe.
+- Document the audit in `docs/MOTION-SYSTEM.md`, including the 52 recipe-available components left as proposals, the decorative icon animations and the three Pro recipes.
+
 ## Dashboard 1.65.0 — Motion system: one scale, one curve
 
 - Add a transitions.dev motion token layer to `app/globals.css`: the primitive duration, easing, pre-scale, travel and blur scale plus semantic `--motion-*` tokens (hover in/out, press, overlay enter/exit, hint, swap, list collapse, feedback windows, ambient loops), mirrored by the existing `lib/ease.ts` palette so CSS and JS motion land on the same beats.

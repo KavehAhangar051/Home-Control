@@ -166,7 +166,7 @@ export function StageRollText({
         key={`in-${slot.tick}`}
         className={cn(
           "col-start-1 row-start-1 whitespace-nowrap",
-          isRolling && "[animation:stage-roll-in_280ms_var(--ease-out)_forwards]",
+          isRolling && "[animation:stage-roll-in_250ms_var(--ease-out)_forwards]",
         )}
       >
         {slot.current}
@@ -253,7 +253,7 @@ export function StageCheck({
             "origin-center",
             reducedMotion
               ? ""
-              : "transition-[transform,opacity] duration-260 [transition-timing-function:var(--ease-out)]",
+              : "transition-[transform,opacity] duration-250 [transition-timing-function:var(--ease-out)]",
             on ? "scale-100 opacity-100" : "scale-[0.35] opacity-0",
           )}
         />
@@ -405,7 +405,7 @@ export function StageConnector({
             reducedMotion
               ? ""
               : active
-                ? "transition-[transform,opacity] duration-220 delay-260 [transition-timing-function:var(--ease-out)]"
+                ? "transition-[transform,opacity] duration-200 delay-260 [transition-timing-function:var(--ease-out)]"
                 : "transition-[transform,opacity] duration-150 [transition-timing-function:var(--ease-out)]",
             active ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0",
           )}

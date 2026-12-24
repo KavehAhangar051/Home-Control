@@ -246,7 +246,7 @@ const CanvasGroupHeader = React.memo(function CanvasGroupHeader({
               type="button"
               onClick={onEditAuxNode}
               aria-label={`ویرایش برد کمکی ${auxNode.name}`}
-              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary transition-[color,border-color,transform] duration-150 hover:border-accent3 hover:text-accent3 [-webkit-tap-highlight-color:transparent] active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
+              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary transition-[color,border-color,transform] duration-150 hover:border-accent3 hover:text-accent3 [-webkit-tap-highlight-color:transparent] active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
             >
               <Pencil className="size-3.5 shrink-0" strokeWidth={1.75} />
             </button>

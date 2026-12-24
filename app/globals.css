@@ -264,22 +264,28 @@
   --container-md: 28rem;
   --container-lg: 32rem;
 
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* One curve for the whole app; --ease-smooth-out is the semantic alias. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-ambient: cubic-bezier(0.37, 0, 0.63, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-stage-travel: cubic-bezier(0.45, 0, 0.1, 1);
   --ease-stage-arrive: cubic-bezier(0.25, 0.8, 0.25, 1);
 
-  --animate-fade-in: fade-in 0.2s cubic-bezier(0.23, 1, 0.32, 1);
-  --animate-fade-out: fade-out 0.14s cubic-bezier(0.23, 1, 0.32, 1);
-  --animate-slide-in: slide-in 0.25s cubic-bezier(0.23, 1, 0.32, 1);
-  --animate-slide-out: slide-out 0.175s cubic-bezier(0.23, 1, 0.32, 1);
-  --animate-dialog-in: dialog-fade-in 0.2s cubic-bezier(0.23, 1, 0.32, 1);
-  --animate-dialog-out: dialog-fade-out 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+  /* Stage choreography runs longer than UI timing on purpose; named so it is
+     never mistaken for an off-scale state transition. */
+  --stage-travel: 600ms;
+  --stage-settle: 520ms;
+
+  --animate-fade-in: fade-in var(--duration-quick) var(--ease-out);
+  --animate-fade-out: fade-out var(--duration-quick) var(--ease-out);
+  --animate-slide-in: slide-in var(--duration-fast) var(--ease-out);
+  --animate-slide-out: slide-out var(--duration-quick) var(--ease-out);
+  --animate-dialog-in: dialog-fade-in var(--motion-overlay-enter) var(--ease-out);
+  --animate-dialog-out: dialog-fade-out var(--motion-overlay-exit) var(--ease-out);
   --animate-node-spark: node-perimeter-orbit 2.4s linear infinite;
   --animate-node-spark-fast: node-perimeter-orbit 1.15s linear infinite;
-  --animate-port-wakeup: port-wakeup-ring 1.1s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+  --animate-port-wakeup: port-wakeup-ring 1.1s var(--ease-out) infinite;
   --animate-stage-check-spin: stage-check-spin 0.85s linear infinite;
 
   @keyframes stage-check-spin {
@@ -1427,9 +1433,6 @@ html {
   text-decoration: none;
   transition: color var(--motion-hover-out) var(--motion-ease);
 }
-.ed-nav__link:hover {
-  color: var(--ed-ink);
-}
 
 /* ---------- Hero ---------- */
 .ed-hero {
@@ -1492,10 +1495,6 @@ html {
     border-color var(--motion-hover-out) var(--motion-ease),
     transform var(--motion-press) var(--motion-ease);
 }
-.ed-btn:hover {
-  background: #333;
-  border-color: #333;
-}
 .ed-btn:active {
   transform: scale(0.98);
 }
@@ -1506,10 +1505,6 @@ html {
   transition:
     background var(--motion-hover-out) var(--motion-ease),
     border-color var(--motion-hover-out) var(--motion-ease);
-}
-.ed-btn--ghost:hover {
-  background: var(--ed-surface-alt);
-  border-color: var(--ed-border);
 }
 
 /* ---------- Badges ---------- */
@@ -1556,10 +1551,6 @@ html {
   transition:
     box-shadow var(--motion-hover-out) var(--motion-ease),
     border-color var(--motion-hover-out) var(--motion-ease);
-}
-.ed-card:hover {
-  box-shadow: var(--ed-shadow);
-  border-color: #e4e4e2;
 }
 .ed-bento {
   display: grid;
@@ -1913,8 +1904,31 @@ html {
   font-size: 0.85rem;
   transition: color var(--motion-hover-out) var(--motion-ease);
 }
-.ed-footer__back:hover {
-  color: var(--ed-ink);
+
+/* Hover feedback is pointer-only: on touch the state would stick after a tap. */
+@media (hover: hover) and (pointer: fine) {
+  .ed-nav__link:hover {
+    color: var(--ed-ink);
+  }
+
+  .ed-btn:hover {
+    background: #333;
+    border-color: #333;
+  }
+
+  .ed-btn--ghost:hover {
+    background: var(--ed-surface-alt);
+    border-color: var(--ed-border);
+  }
+
+  .ed-card:hover {
+    box-shadow: var(--ed-shadow);
+    border-color: #e4e4e2;
+  }
+
+  .ed-footer__back:hover {
+    color: var(--ed-ink);
+  }
 }
 
 /* ---------- Scroll-entry motion ---------- */
