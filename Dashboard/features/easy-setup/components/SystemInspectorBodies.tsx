@@ -7,6 +7,7 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { DashboardIconPicker } from "@/components/reui/dashboard-icon-picker";
 import { Button } from "@/components/ui/button";
 import {
+  Check,
   Info,
   Play,
   Plus,
@@ -54,6 +55,7 @@ import {
   updateFlasherConfig,
 } from "@/features/lighting";
 import { AnalogRangeBarSlider } from "@/features/settings/public/AnalogRangeBarSlider";
+import { cn } from "@/lib/utils";
 
 interface SegmentInspectorProps {
   segment: Segment;
@@ -125,6 +127,7 @@ export function SegmentNodeInspector({
                 size="sm"
                 variant={isPinOn ? "accent" : "outline"}
                 onClick={() => onTogglePin(segment.pin)}
+                aria-pressed={isPinOn}
                 aria-label={isPinOn ? `خاموش کردن ${segment.title}` : `روشن کردن ${segment.title}`}
                 className="min-h-11 text-xs @min-[720px]/easy-setup:min-h-8"
               >
@@ -140,6 +143,7 @@ export function SegmentNodeInspector({
                 size="sm"
                 variant={isPinOn ? "accent" : "outline"}
                 onClick={() => onTogglePin(segment.pin)}
+                aria-pressed={isPinOn}
                 aria-label={
                   isPinOn
                     ? `خاموش کردن خروجی PWM ${segment.title}`
@@ -179,7 +183,7 @@ export function SegmentNodeInspector({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onUpdateSegmentMode(segment.id, mode)}
-                      className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-xs font-semibold @min-[720px]/easy-setup:min-h-8 ${
+                      className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-xs font-semibold pointer-fine:min-h-8 ${
                         active
                           ? "border-accent3 bg-accent3/15 text-accent3"
                           : "border-border-color bg-bg-primary text-text-muted"
@@ -197,17 +201,17 @@ export function SegmentNodeInspector({
             <span className="text-xs text-text-secondary">دسته‌بندی</span>
             <div className="flex gap-1">
               {(["other", "lighting"] as const).map((cat) => {
-                const active =
-                  (segment.outputCategory ??
-                    (isLightingOutputSegment(segment) ? "lighting" : "other")) === cat;
+                const resolvedCategory =
+                  segment.outputCategory ??
+                  (isLightingOutputSegment(segment) ? "lighting" : "other");
                 return (
                   <button
                     key={cat}
                     type="button"
-                    aria-pressed={active}
+                    aria-pressed={resolvedCategory === cat}
                     onClick={() => onUpdateOutputCategory(segment.id, cat)}
-                    className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-xs font-semibold @min-[720px]/easy-setup:min-h-8 ${
-                      active
+                    className={`min-h-11 cursor-pointer rounded-md border px-2.5 text-xs font-semibold pointer-fine:min-h-8 ${
+                      resolvedCategory === cat
                         ? "border-accent3 bg-accent3/15 text-accent3"
                         : "border-border-color bg-bg-primary text-text-muted"
                     }`}
@@ -296,38 +300,52 @@ export function MacroNodeInspector({
   }).length;
 
   const httpCount = macro.actions.filter((act) => act.actionKind === "http").length;
-  const addedPins = new Set(
-    macro.actions.filter((act) => act.actionKind !== "http").map((act) => act.targetPin.trim()),
+
+  const digitalCount = macro.actions.length - analogCount - httpCount;
+
+  const attachedPins = new Set(
+    macro.actions
+      .filter((act) => act.actionKind !== "http" && act.targetPin.trim())
+      .map((act) => act.targetPin.trim()),
   );
-  const availableOutputs = controllableOutputs.filter((seg) => !addedPins.has(seg.pin.trim()));
 
   return (
     <div className="space-y-fluid-sm">
-      <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-border-color bg-bg-primary/60 p-2.5 @min-[400px]/inspector:gap-3 @min-[400px]/inspector:p-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-card-hover-bg text-accent3 @min-[400px]/inspector:size-11">
-          <MacroGlyph icon={macro.icon} className="size-4 @min-[400px]/inspector:size-5" />
+      <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-border-color bg-bg-primary/60 p-2.5 @min-[360px]/inspector:gap-3 @min-[360px]/inspector:p-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-card-hover-bg text-accent3 @min-[360px]/inspector:size-11">
+          <MacroGlyph icon={macro.icon} className="size-4 @min-[360px]/inspector:size-5" />
         </span>
         <ul
-          aria-label="خلاصه عملیات دکمه"
+          aria-label="انواع عملیات دکمه"
           className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-text-secondary"
         >
-          <li className="inline-flex h-5 items-center rounded-md border border-border-color bg-bg-primary px-1.5 tabular-nums">
-            {macro.actions.length} عملیات
-          </li>
-          {analogCount > 0 && (
-            <li className="inline-flex h-5 items-center rounded-md border border-border-color bg-bg-primary px-1.5 tabular-nums">
-              {analogCount} آنالوگ
+          {macro.actions.length === 0 ? (
+            <li className="inline-flex h-5 items-center rounded-md border border-border-color bg-bg-primary px-1.5">
+              بدون عملیات
             </li>
-          )}
-          {httpCount > 0 && (
-            <li className="inline-flex h-5 items-center rounded-md border border-border-color bg-bg-primary px-1.5 tabular-nums">
-              {httpCount} HTTP
-            </li>
+          ) : (
+            <>
+              {digitalCount > 0 && (
+                <li className="inline-flex h-5 items-center rounded-md border border-border-color bg-bg-primary px-1.5 tabular-nums">
+                  {digitalCount} دیجیتال
+                </li>
+              )}
+              {analogCount > 0 && (
+                <li className="inline-flex h-5 items-center rounded-md border border-border-color bg-bg-primary px-1.5 tabular-nums">
+                  {analogCount} آنالوگ
+                </li>
+              )}
+              {httpCount > 0 && (
+                <li className="inline-flex h-5 items-center rounded-md border border-border-color bg-bg-primary px-1.5 tabular-nums">
+                  {httpCount} HTTP
+                </li>
+              )}
+            </>
           )}
         </ul>
       </div>
 
-      <div className="grid items-start gap-fluid-sm @min-[440px]/inspector:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+      <div className="grid items-start gap-fluid-sm @min-[360px]/inspector:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className="space-y-1.5">
           <Label htmlFor={`${baseId}-mtitle`}>نام دکمه</Label>
           <Input
@@ -336,10 +354,10 @@ export function MacroNodeInspector({
             maxLength={40}
             placeholder="حالت سینما"
             onChange={(e) => onUpdateMacro(macro.id, (cur) => ({ ...cur, title: e.target.value }))}
-            className="min-h-11 bg-bg-primary text-base @min-[720px]/easy-setup:min-h-10 @min-[720px]/easy-setup:text-sm"
+            className="min-h-11 bg-bg-primary text-base pointer-fine:min-h-10 pointer-fine:text-sm"
           />
         </div>
-        <div className="min-w-0 space-y-1.5">
+        <div className="min-w-0 space-y-1.5 [&>div>span:first-child]:text-xs [&>div>span:first-child]:font-semibold">
           <DashboardIconPicker
             label="آیکون دکمه"
             isOptional
@@ -356,14 +374,14 @@ export function MacroNodeInspector({
         variant="accent"
         size="sm"
         onClick={() => onExecuteMacro(macro)}
-        className="min-h-11 w-full gap-1.5 text-xs font-semibold @min-[720px]/easy-setup:min-h-9 @min-[720px]/easy-setup:text-sm"
+        className="min-h-11 w-full gap-1.5 text-xs font-semibold pointer-fine:min-h-9 pointer-fine:text-sm"
       >
         <Play className="size-4 shrink-0" aria-hidden="true" />
         <span>اجرای آزمایشی</span>
       </Button>
 
       <div className="space-y-fluid-xs border-t border-border-color pt-fluid-sm">
-        <h3 className="heading-subgroup">عملیات‌ها</h3>
+        <h2 className="heading-subgroup">عملیات‌ها</h2>
 
         {macro.actions.length === 0 && (
           <div className="flex items-start gap-2 rounded-xl border border-dashed border-border-color bg-bg-primary/40 px-3 py-2.5 text-xs leading-5 text-text-secondary">
@@ -373,7 +391,9 @@ export function MacroNodeInspector({
               aria-hidden="true"
             />
             <p className="text-pretty">
-              هنوز عملیاتی ندارد. یکی از خروجی‌های زیر را اضافه کن یا با سیم از بوم وصل کن.
+              {controllableOutputs.length > 0
+                ? "هنوز عملیاتی ندارد. یکی از خروجی‌های زیر را اضافه کن یا با سیم از بوم وصل کن."
+                : "هنوز عملیاتی ندارد. از زبانه «قطعه‌ها» خروجی بساز یا با سیم از بوم وصل کن."}
             </p>
           </div>
         )}
@@ -386,6 +406,8 @@ export function MacroNodeInspector({
             act.actionKind === "http"
               ? (act.httpRequest?.url ?? "درخواست HTTP")
               : (targetSeg?.title ?? `GPIO ${act.targetPin}`);
+
+          const pinLabel = targetSeg ? formatSegmentPinLabel(targetSeg) : act.targetPin;
 
           const res = clampPwmResolution(
             pinsPwmResolution[act.targetPin] ?? targetSeg?.pwmResolution,
@@ -418,10 +440,8 @@ export function MacroNodeInspector({
                       {targetName}
                     </div>
                   ) : (
-                    <div className="truncate text-xs text-text-muted">
-                      <bdi dir="auto">
-                        {targetSeg ? formatSegmentPinLabel(targetSeg) : act.targetPin}
-                      </bdi>
+                    <div className="truncate text-xs text-text-muted" title={pinLabel}>
+                      <bdi dir="auto">{pinLabel}</bdi>
                     </div>
                   )}
                 </div>
@@ -442,7 +462,7 @@ export function MacroNodeInspector({
                           ),
                         }))
                       }
-                      className="min-h-11 gap-1 px-2 text-xs font-semibold @min-[720px]/easy-setup:min-h-8"
+                      className="min-h-11 gap-1 px-2.5 text-xs font-semibold pointer-fine:min-h-8 pointer-fine:px-2"
                     >
                       {act.actionOn ? (
                         <Power className="size-3.5 shrink-0" aria-hidden="true" />
@@ -456,14 +476,16 @@ export function MacroNodeInspector({
                     type="button"
                     size="icon"
                     variant="ghost"
-                    aria-label={`حذف عملیات ${targetName}`}
+                    aria-label={
+                      act.actionKind === "http" ? "حذف عملیات HTTP" : `حذف عملیات ${targetName}`
+                    }
                     onClick={() =>
                       onUpdateMacro(macro.id, (cur) => ({
                         ...cur,
                         actions: cur.actions.filter((_, aIdx) => aIdx !== idx),
                       }))
                     }
-                    className="size-11 shrink-0 rounded-lg text-text-muted hover:bg-destructive-soft hover:text-destructive @min-[720px]/easy-setup:size-8"
+                    className="size-11 shrink-0 rounded-lg text-text-muted hover:bg-destructive-soft hover:text-destructive pointer-fine:size-8"
                   >
                     <Trash2 className="size-4" aria-hidden="true" />
                   </Button>
@@ -503,43 +525,65 @@ export function MacroNodeInspector({
 
         <div className="space-y-2 pt-1">
           <span className="block heading-subgroup">افزودن خروجی</span>
-          {availableOutputs.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {availableOutputs.map((seg) => (
-                <Button
-                  key={seg.id}
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    const cleanPin = seg.pin.trim();
-                    const isAnalog = isAnalogOutputSegment(seg);
+          {controllableOutputs.length > 0 ? (
+            <>
+              <div className="flex flex-wrap gap-1.5">
+                {controllableOutputs.map((seg) => {
+                  const isAttached = attachedPins.has(seg.pin.trim());
 
-                    const res = clampPwmResolution(
-                      pinsPwmResolution[cleanPin] ?? seg.pwmResolution,
-                    );
+                  return (
+                    <Button
+                      key={seg.id}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isAttached}
+                      aria-label={isAttached ? `${seg.title} متصل است` : `افزودن ${seg.title}`}
+                      onClick={() => {
+                        const cleanPin = seg.pin.trim();
+                        const isAnalog = isAnalogOutputSegment(seg);
 
-                    onUpdateMacro(macro.id, (cur) => ({
-                      ...cur,
-                      actions: [
-                        ...cur.actions,
-                        {
-                          actionKind: "segment",
-                          targetPin: cleanPin,
-                          actionOn: true,
-                          analogMode: isAnalog ? "set" : undefined,
-                          targetValue: isAnalog ? percentToAnalogDuty(80, res) : null,
-                        },
-                      ],
-                    }));
-                  }}
-                  className="min-h-11 max-w-full gap-1.5 rounded-lg border-dashed px-2.5 text-xs font-semibold text-text-secondary hover:border-accent3 hover:text-accent3 @min-[720px]/easy-setup:min-h-8"
-                >
-                  <Plus className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{seg.title}</span>
-                </Button>
-              ))}
-            </div>
+                        const res = clampPwmResolution(
+                          pinsPwmResolution[cleanPin] ?? seg.pwmResolution,
+                        );
+
+                        onUpdateMacro(macro.id, (cur) => ({
+                          ...cur,
+                          actions: [
+                            ...cur.actions,
+                            {
+                              actionKind: "segment",
+                              targetPin: cleanPin,
+                              actionOn: true,
+                              analogMode: isAnalog ? "set" : undefined,
+                              targetValue: isAnalog ? percentToAnalogDuty(80, res) : null,
+                            },
+                          ],
+                        }));
+                      }}
+                      className={cn(
+                        "min-h-11 max-w-full gap-1.5 rounded-lg px-2.5 text-xs font-semibold pointer-fine:min-h-8",
+                        isAttached
+                          ? "border-accent3/40 bg-accent3/10 text-accent3"
+                          : "border-dashed text-text-secondary hover:border-accent3 hover:text-accent3",
+                      )}
+                    >
+                      {isAttached ? (
+                        <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="truncate">{seg.title}</span>
+                    </Button>
+                  );
+                })}
+              </div>
+              {controllableOutputs.every((seg) => attachedPins.has(seg.pin.trim())) && (
+                <p className="text-xs leading-5 text-text-muted">
+                  همه خروجی‌ها به این دکمه وصل شده‌اند.
+                </p>
+              )}
+            </>
           ) : (
             <div
               role="status"
@@ -563,7 +607,7 @@ export function MacroNodeInspector({
           resetAfter={0}
           classNames={{
             root: "shrink-0",
-            tile: "min-h-11 min-w-11 @min-[720px]/easy-setup:min-h-8 @min-[720px]/easy-setup:min-w-8",
+            tile: "min-h-11 min-w-11 pointer-fine:min-h-8 pointer-fine:min-w-8",
           }}
           onConfirm={() => onDeleteMacro(macro.id)}
           label={`حذف ${macro.title || "دکمه سفارشی"}`}

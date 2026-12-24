@@ -455,7 +455,7 @@ export function ConditionInputRail({
         className={`custom-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2.5 ${
           embedded
             ? "pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
-            : "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-3"
+            : "pb-[var(--workspace-dock-clearance)] md:pb-3"
         }`}
       >
         {paletteTab === "inputs" ? (
@@ -995,6 +995,8 @@ export function ConditionInputRail({
         <m.aside
           key="conditions-palette-drawer"
           dir="rtl"
+          role="dialog"
+          aria-modal="true"
           aria-label="کتابخانه گره‌ها و ورودی‌های شرط"
           initial={shouldAnimateMotion ? { opacity: 0, x: "-100%" } : false}
           animate={{

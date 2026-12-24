@@ -39,6 +39,9 @@
     "cap",
     "rustup"
   ],
+  "ignoreDependencies": [
+    "@capacitor/android"
+  ],
   "includeEntryExports": true,
   "ignoreIssues": {
     "tools/oxlint/anti-slop/index.ts": [

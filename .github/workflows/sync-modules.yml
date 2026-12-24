@@ -41,6 +41,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
+      - name: Test safe subtree conflict reconciliation
+        run: node --test scripts/tests/resolve-subtree-conflicts.test.mjs
+
       - name: Synchronize parent folders and child repositories
         id: sync
         env:

@@ -30,9 +30,6 @@ interface Props {
   onClearFilters: () => void;
 }
 
-const countFormatter = new Intl.NumberFormat("fa-IR");
-const formatCount = (value: number) => countFormatter.format(value);
-
 export function ConditionSegmentFilters({
   segments,
   searchQuery,
@@ -129,10 +126,10 @@ export function ConditionSegmentFilters({
             }
             className="h-11 w-full text-base @md/condition-filters:h-9.5 @md/condition-filters:text-xs"
           >
-            <option value="all">همه قطعات ({formatCount(segments.length)})</option>
+            <option value="all">همه قطعات ({segments.length})</option>
             {visibleComponentFilters.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label} ({formatCount(componentCounts.get(option.value) ?? 0)})
+                {option.label} ({componentCounts.get(option.value) ?? 0})
               </option>
             ))}
           </Select>
@@ -161,9 +158,7 @@ export function ConditionSegmentFilters({
                   }
                 >
                   {option.label}
-                  <span className="font-mono text-xs tabular-nums opacity-80">
-                    {formatCount(option.count)}
-                  </span>
+                  <span className="font-mono text-xs tabular-nums opacity-80">{option.count}</span>
                 </Button>
               );
             })}
@@ -177,7 +172,7 @@ export function ConditionSegmentFilters({
             aria-atomic="true"
             className="whitespace-nowrap text-xs font-medium tabular-nums text-text-muted"
           >
-            {formatCount(filteredCount)} از {formatCount(segments.length)}
+            {filteredCount} از {segments.length}
           </span>
           {hasActiveFilters && (
             <Button

@@ -9,7 +9,8 @@ import { Cpu } from "@/components/ui/hugeicons-groups/navigation";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { type AndroidDeviceInfo, getAndroidDeviceInfo } from "@/lib/capacitor/android-device-info";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
-import { PlatformIcon } from "../PlatformSettingsUI";
+import { cn } from "@/lib/utils";
+import { PlatformHeading, PlatformIcon, UpdateNotice } from "../PlatformSettingsUI";
 import StatusList from "./StatusList";
 
 function formatMemory(bytes: number): string {
@@ -59,6 +60,19 @@ export default function AndroidDeviceInfoCard() {
           Icon: Smartphone,
         },
         {
+          label: "جلوه‌های بصری",
+          value: isLitePerformanceTier ? "ساده" : "کامل",
+          Icon: Activity,
+        },
+        {
+          label: "تعداد هسته‌های پردازنده",
+          value:
+            logicalCpuCores > 0
+              ? `${new Intl.NumberFormat("fa-IR").format(logicalCpuCores)} هسته`
+              : "نامشخص",
+          Icon: Cpu,
+        },
+        {
           label: "معماری پردازنده",
           value: device.supportedAbis.join("، ") || "نامشخص",
           Icon: Cpu,
@@ -93,30 +107,19 @@ export default function AndroidDeviceInfoCard() {
             ]
           : []),
         {
-          label: "تعداد هسته‌های پردازنده",
-          value:
-            logicalCpuCores > 0
-              ? `${new Intl.NumberFormat("fa-IR").format(logicalCpuCores)} هسته`
-              : "نامشخص",
-          Icon: Cpu,
-        },
-        {
           label: "حافظه",
           value: `${formatMemory(device.availableMemoryBytes)} در دسترس از ${formatMemory(device.totalMemoryBytes)}`,
           Icon: HardDrive,
-        },
-        {
-          label: "جلوه‌های بصری",
-          value: isLitePerformanceTier ? "ساده" : "کامل",
-          Icon: Activity,
         },
       ]
     : [];
 
   return (
-    <div className="min-w-0 space-y-3 border-t border-border-color pt-fluid-sm">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <h3 className="heading-item min-w-0 flex-1">مشخصات گوشی</h3>
+    <div className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <PlatformHeading as="h3" icon={Smartphone}>
+          مشخصات گوشی
+        </PlatformHeading>
         <Button
           size="icon"
           variant="outline"
@@ -126,25 +129,27 @@ export default function AndroidDeviceInfoCard() {
           aria-label="خواندن دوبارهٔ مشخصات گوشی"
           className="size-11 shrink-0"
         >
-          <PlatformIcon icon={RefreshCw} />
+          <PlatformIcon icon={RefreshCw} className={cn(isLoading && "motion-safe:animate-spin")} />
         </Button>
       </div>
+
       {isLoading ? (
-        <p className="text-xs text-text-muted">
+        <p className="rounded-xl border border-border-color bg-card-bg-solid p-3 text-xs text-text-muted">
           <TextShimmer duration={1.8}>در حال خواندن مشخصات گوشی…</TextShimmer>
         </p>
       ) : device ? (
         <>
-          <StatusList rows={rows} />
-          {device?.lowMemory || device?.lowRamDevice ? (
-            <p className="text-xs leading-relaxed text-warning">
-              {device?.lowMemory
+          <StatusList rows={rows} wideColumns={3} />
+          {device.lowMemory || device.lowRamDevice ? (
+            <UpdateNotice tone="warning">
+              {device.lowMemory
                 ? "حافظهٔ گوشی کم است و اندروید همین حالا این را گزارش کرده است."
                 : "این گوشی جزو دستگاه‌های کم‌حافظه است."}
-            </p>
+            </UpdateNotice>
           ) : null}
         </>
       ) : null}
+
       <p className="text-xs leading-relaxed text-text-muted">
         این اطلاعات فقط روی گوشی تو خوانده می‌شود و برای بررسی سازگاری و رفع مشکل است.
       </p>

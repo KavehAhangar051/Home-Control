@@ -163,6 +163,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       title: macro.title,
       subtitle: macro.actions.length > 0 ? `${macro.actions.length} عملیات` : "بدون عملیات",
       code: "دکمه",
+      icon: macro.icon || undefined,
       tone: "accent",
       active: false,
       hasInPort: true,

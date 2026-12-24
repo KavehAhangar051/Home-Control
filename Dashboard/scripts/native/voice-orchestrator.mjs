@@ -349,10 +349,21 @@ public final class AlwaysOnOrchestrator {
     private boolean earlyWakeTriggered = false;
     private long earlyWakeCount = 0L;
     private long fastNoiseCancelCount = 0L;
+    private long wakeEventCount = 0L;
+    private boolean wakeNotifiedForCapture = false;
     private StatusListener statusListener = null;
+    private WakeDetectedListener wakeDetectedListener = null;
 
     public interface StatusListener {
         void onStatusChanged(String reason);
+    }
+
+    public interface WakeDetectedListener {
+        void onWakeDetected(long wakeEventId, long timestampNs);
+    }
+
+    public synchronized void setWakeDetectedListener(WakeDetectedListener listener) {
+        this.wakeDetectedListener = listener;
     }
 
     public static final long DEFAULT_MAX_WAKE_WINDOW_MS = 1900L;
@@ -420,6 +431,23 @@ public final class AlwaysOnOrchestrator {
         StatusListener listener = this.statusListener;
         if (listener != null) {
             listener.onStatusChanged(reason);
+        }
+    }
+
+    /** Emits a lightweight, async wake signal without waiting for status serialization. */
+    private void emitWakeDetectedIfNeeded(long timestampNs) {
+        if (wakeNotifiedForCapture) {
+            return;
+        }
+        wakeNotifiedForCapture = true;
+        emitWakeDetected(timestampNs);
+    }
+
+    private void emitWakeDetected(long timestampNs) {
+        wakeEventCount++;
+        WakeDetectedListener listener = this.wakeDetectedListener;
+        if (listener != null) {
+            listener.onWakeDetected(wakeEventCount, timestampNs);
         }
     }
 
@@ -542,6 +570,9 @@ public final class AlwaysOnOrchestrator {
             if (wake != null) {
                 followUpDeadlineNs = -1L;
                 beginCapture(CapturePurpose.COMMAND_AFTER_WAKE, frame.timestampNs);
+                // Dedicated KWS fired before the ASR session started; notify once for this capture.
+                wakeNotifiedForCapture = true;
+                emitWakeDetected(frame.timestampNs);
             }
             return;
         }
@@ -557,6 +588,7 @@ public final class AlwaysOnOrchestrator {
                 lastDeliveredToSessionSeq
         );
         earlyWakeTriggered = false;
+        wakeNotifiedForCapture = false;
         asrEngine.startSessionWithBias(
                 activeLanguage,
                 activeLanguage,
@@ -609,6 +641,7 @@ public final class AlwaysOnOrchestrator {
                 earlyWakeCount++;
                 capturePurpose = CapturePurpose.COMMAND_AFTER_WAKE;
                 captureStartedAtNs = frame.timestampNs;
+                emitWakeDetectedIfNeeded(frame.timestampNs);
                 notifyStatus("wake_detected_early");
             }
         }
@@ -670,6 +703,7 @@ public final class AlwaysOnOrchestrator {
                 returnToStandbyOrContinuous(timestampNs);
                 return;
             }
+            emitWakeDetectedIfNeeded(timestampNs);
             if (wake.wakeOnly()) {
                 wakeOnlyCount++;
                 followUpDeadlineNs = timestampNs + (wakeConfig.commandWindowMs() * 1_000_000L);
@@ -711,6 +745,7 @@ public final class AlwaysOnOrchestrator {
             }
             String candidateCommand = finalText;
             if (stripWake.matched()) {
+                emitWakeDetectedIfNeeded(timestampNs);
                 if (stripWake.wakeOnly()) {
                     wakeOnlyCount++;
                     followUpDeadlineNs = timestampNs + (wakeConfig.commandWindowMs() * 1_000_000L);
@@ -805,6 +840,10 @@ public final class AlwaysOnOrchestrator {
 
     public synchronized long earlyWakeCount() {
         return earlyWakeCount;
+    }
+
+    public synchronized long wakeEventCount() {
+        return wakeEventCount;
     }
 
     public synchronized long fastNoiseCancelCount() {

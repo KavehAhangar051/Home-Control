@@ -3,6 +3,8 @@ import { spawnSync } from "node:child_process";
 
 const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 const capacitorVersion = packageJson.dependencies?.["@capacitor/core"];
+const androidPlatformVersion = packageJson.devDependencies?.["@capacitor/android"];
+const capacitorCliVersion = packageJson.devDependencies?.["@capacitor/cli"];
 const updaterVersion = packageJson.dependencies?.["@capgo/capacitor-updater"];
 const appPluginVersion = packageJson.dependencies?.["@capacitor/app"];
 const pushPluginVersion = packageJson.dependencies?.["@capacitor/push-notifications"];
@@ -22,6 +24,17 @@ function runBun(args) {
   if (result.status !== 0) {
     throw new Error("bun " + args.join(" ") + " failed with exit code " + result.status + ".");
   }
+}
+
+requireExactVersion("@capacitor/android", androidPlatformVersion);
+requireExactVersion("@capacitor/cli", capacitorCliVersion);
+
+if (androidPlatformVersion !== capacitorVersion || capacitorCliVersion !== capacitorVersion) {
+  throw new Error(
+    "@capacitor/android (" + androidPlatformVersion + ") and @capacitor/cli (" +
+    capacitorCliVersion + ") must exactly match @capacitor/core (" + capacitorVersion +
+    ") in package.json. Bump all three together, then refresh the lockfiles.",
+  );
 }
 
 const capacitorMajor = requireExactVersion("@capacitor/core", capacitorVersion);

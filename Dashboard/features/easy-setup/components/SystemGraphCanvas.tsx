@@ -34,6 +34,7 @@ import { GraphNodeDragHandle, GraphNodeHeader, GraphNodePort } from "@/component
 import { Settings2 } from "@/components/ui/hugeicons-groups/navigation";
 import { Mic, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { MacroGlyph } from "@/features/dashboard";
 import { NodePerimeterSpark, useIoTStore, useSheetViewportGestures } from "@/features/iot";
 import { SPRING_BOUNCE } from "@/lib/ease";
 import { buildCanvasBezierPath } from "@/lib/graph-canvas-geometry";
@@ -336,7 +337,7 @@ export function SystemGraphCanvas({
 
     const isNarrowCanvas = rect.width < 480;
     const fittedZoom = Math.min((rect.width - 32) / maxRight, (rect.height - 32) / maxBottom);
-    const zoom = Number(Math.max(isNarrowCanvas ? 0.5 : 0.35, Math.min(1, fittedZoom)).toFixed(2));
+    const zoom = Number(Math.max(isNarrowCanvas ? 0.55 : 0.35, Math.min(1, fittedZoom)).toFixed(2));
     const x = isNarrowCanvas ? 12 : Math.max(16, Math.round((rect.width - maxRight * zoom) / 2));
     animateToViewport({ x, y: 20, zoom });
   }, [animateToViewport, frames, nodes]);
@@ -662,9 +663,9 @@ export function SystemGraphCanvas({
           }}
           aria-label={`اجرای دکمه ${node.title}`}
           title={`اجرای دکمه ${node.title}`}
-          className="pointer-events-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-accent3/50 bg-accent3/10 px-2 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground"
+          className="pointer-events-auto inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-accent3/50 bg-accent3/10 px-2 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground pointer-coarse:min-h-9"
         >
-          <Play className="size-3" aria-hidden="true" />
+          <Play className="size-3.5" aria-hidden="true" />
           <span>اجرا</span>
         </button>
       );
@@ -712,6 +713,7 @@ export function SystemGraphCanvas({
             e.stopPropagation();
             onTogglePin(pin);
           }}
+          aria-pressed={node.active}
           aria-label={node.active ? `خاموش کردن ${node.title}` : `روشن کردن ${node.title}`}
           title={node.active ? `خاموش کردن ${node.title}` : `روشن کردن ${node.title}`}
           className={`pointer-events-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-bold transition-colors ${
@@ -737,13 +739,14 @@ export function SystemGraphCanvas({
             e.stopPropagation();
             onSetCustomGroupAllState(node.entityId, !allOn);
           }}
+          aria-pressed={allOn}
           aria-label={
             allOn ? `خاموش کردن همه خروجی‌های ${node.title}` : `روشن کردن همه خروجی‌های ${node.title}`
           }
           title={
             allOn ? `خاموش کردن همه خروجی‌های ${node.title}` : `روشن کردن همه خروجی‌های ${node.title}`
           }
-          className={`pointer-events-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-bold transition-colors disabled:opacity-40 ${
+          className={`pointer-events-auto inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-bold transition-colors disabled:opacity-40 pointer-coarse:min-h-9 ${
             allOn
               ? "border-success/50 bg-success/15 text-success hover:bg-success hover:text-white"
               : "border-border-color bg-bg-main text-text-secondary hover:border-accent3 hover:text-accent3"
@@ -1452,10 +1455,16 @@ export function SystemGraphCanvas({
                       setTransientNodePos(initMap);
                     }}
                   />
-                  <IconComp
-                    className={`size-3.5 shrink-0 ${node.active ? "text-success" : "text-accent3"}`}
-                    aria-hidden="true"
-                  />
+                  {node.kind === "macro" ? (
+                    <span className="grid shrink-0 place-items-center text-accent3">
+                      <MacroGlyph icon={node.icon} className="size-3.5 shrink-0" />
+                    </span>
+                  ) : (
+                    <IconComp
+                      className={`size-3.5 shrink-0 ${node.active ? "text-success" : "text-accent3"}`}
+                      aria-hidden="true"
+                    />
+                  )}
                   <span className="truncate text-xs font-bold text-text-secondary">
                     {node.code}
                   </span>

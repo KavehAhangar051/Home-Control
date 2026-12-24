@@ -53,6 +53,7 @@ import {
 } from "@/lib/capacitor/tinyasr-simulation";
 import { cn } from "@/lib/utils";
 import { PlatformHeading, PlatformIcon, UpdateNotice } from "../PlatformSettingsUI";
+import { VoiceCommandList } from "./VoiceCommandList";
 import SettingsSwitchRow from "../SettingsSwitchRow";
 
 type PresetId = "AUTO" | "FASTEST" | "BALANCED" | "LOW_POWER";
@@ -299,6 +300,19 @@ export function VoiceCommandsAndroidSection() {
   const pttRecording = status?.ptt?.recording === true;
   const lockedBusy = busy || running || pttRecording;
   const modelsReady = Boolean(status?.asrModel.installed && status?.vadModel.installed);
+  // A model error recorded before the user picked a model is stale once that model
+  // is installed; never keep showing it (the native side clears it too).
+  const lastErrorStale =
+    (status?.lastErrorCode === "asr_model_not_installed" && status?.asrModel.installed === true) ||
+    (status?.lastErrorCode === "vad_model_not_installed" && status?.vadModel.installed === true);
+  const showLastError = !running && Boolean(status?.lastErrorCode) && !lastErrorStale;
+  const pttErrorStale =
+    (status?.ptt?.lastErrorCode === "asr_model_not_installed" &&
+      status?.asrModel.installed === true) ||
+    (status?.ptt?.lastErrorCode === "vad_model_not_installed" &&
+      status?.vadModel.installed === true);
+  const showPttError =
+    !pttRecording && Boolean(status?.ptt?.lastErrorCode) && !pttErrorStale && !showLastError;
   const currentState = stateMetaFor(status?.state ?? "STOPPED");
   const modelList: RegisteredAsrModelInfo[] = status?.models ?? [];
   const activePreset: PresetId = status?.computeProfile?.preset ?? "AUTO";
@@ -512,13 +526,10 @@ export function VoiceCommandsAndroidSection() {
         </div>
       )}
 
-      {(errorText ||
-        notice ||
-        (!running && status?.lastErrorCode) ||
-        (!pttRecording && status?.ptt?.lastErrorCode && !(!running && status?.lastErrorCode))) && (
+      {(errorText || notice || showLastError || showPttError) && (
         <div className="space-y-2">
           {errorText && <UpdateNotice tone="error">{errorText}</UpdateNotice>}
-          {!running && status?.lastErrorCode && (
+          {showLastError && status?.lastErrorCode && (
             <UpdateNotice tone="error">
               {friendlyMessage(status.lastErrorCode)}
               {status.lastErrorMessage && (
@@ -528,7 +539,7 @@ export function VoiceCommandsAndroidSection() {
               )}
             </UpdateNotice>
           )}
-          {!pttRecording && status?.ptt?.lastErrorCode && !(!running && status?.lastErrorCode) && (
+          {showPttError && status?.ptt?.lastErrorCode && (
             <UpdateNotice tone="error">
               خطای ضبط دستی: {friendlyMessage(status.ptt.lastErrorCode)}
             </UpdateNotice>
@@ -625,6 +636,23 @@ export function VoiceCommandsAndroidSection() {
         >
           ذخیرهٔ تنظیمات بیدارباش
         </Button>
+      </section>
+
+      <section
+        aria-labelledby="voice-commands-heading"
+        className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md"
+      >
+        <div className="flex min-w-0 flex-col gap-1">
+          <PlatformHeading as="h3" id="voice-commands-heading" icon={Mic}>
+            فرمان‌های من
+          </PlatformHeading>
+          <p className="text-xs leading-5 text-text-secondary">
+            جمله‌ای که می‌گویی و کاری که باید انجام شود را اینجا تعریف کن. این فرمان‌ها وقتی شنیده
+            می‌شوند که شنود روشن باشد.
+          </p>
+        </div>
+
+        <VoiceCommandList />
       </section>
 
       <section

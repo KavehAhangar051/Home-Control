@@ -9,13 +9,7 @@ import type {
 } from "@/features/iot";
 import type { LightingEngineSnapshot } from "@/features/lighting";
 
-export type EasySetupCanvasLens =
-  | "all"
-  | "segments"
-  | "macros"
-  | "voice"
-  | "lighting"
-  | "system";
+export type EasySetupCanvasLens = "all" | "segments" | "macros" | "voice" | "lighting" | "system";
 
 export type EasySetupNodeKind =
   | "voice"
@@ -82,6 +76,8 @@ export interface EasySetupNode {
   width: number;
   height: number;
   pin?: string;
+  /** Optional entity glyph shown on canvas nodes (e.g. a custom button's chosen icon). */
+  icon?: string;
   isAnalog?: boolean;
   isLighting?: boolean;
   actionCount?: number;
@@ -143,4 +139,3 @@ export interface ConnectPortsDecision {
   ok: boolean;
   reason?: string;
 }
-
