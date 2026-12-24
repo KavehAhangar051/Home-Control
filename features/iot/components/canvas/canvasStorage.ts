@@ -49,7 +49,7 @@ export function readStoredCanvasSettings(
     return {
       subMode: defaultSubMode,
       snapToGrid: true,
-      isLocked: false,
+      isLocked: true,
       cascadeGroupDrag: true,
       compactView: false,
     };
@@ -72,7 +72,7 @@ export function readStoredCanvasSettings(
       return {
         subMode,
         snapToGrid: parsed.snapToGrid ?? true,
-        isLocked: parsed.isLocked ?? false,
+        isLocked: parsed.isLocked ?? true,
         cascadeGroupDrag: parsed.cascadeGroupDrag ?? true,
         compactView: parsed.compactView === true,
       };
@@ -84,7 +84,7 @@ export function readStoredCanvasSettings(
   return {
     subMode: defaultSubMode,
     snapToGrid: true,
-    isLocked: false,
+    isLocked: true,
     cascadeGroupDrag: true,
     compactView: false,
   };
