@@ -323,7 +323,7 @@ export default function EasySetupWorkspace({
     setSelectedFrameId(id);
     setSelectedNodeIds([]);
     setSelectedEdgeId(null);
-    showToast("کادر خط‌چین جدید ساخته شد.", "success");
+    showToast("کادر بلوک ساخته شد.", "success");
   }, [frames.length, graph.nodes, persistFrames, selectedNodes, showToast]);
 
   const handleUpdateFrame = useCallback(
@@ -352,7 +352,7 @@ export default function EasySetupWorkspace({
       const enclosedIds = new Set(getNodeIdsInsideFrame(graph.nodes, target));
       const enclosedNodes = graph.nodes.filter((n) => enclosedIds.has(n.id));
       if (enclosedNodes.length === 0) {
-        showToast("هیچ گره‌ای داخل این کادر نیست.", "info");
+        showToast("این کادر گره‌ای ندارد. اول گره‌ها را داخلش بگذار.", "info");
         return;
       }
       const bounds = computeFrameBoundsForNodes(enclosedNodes);
@@ -386,7 +386,7 @@ export default function EasySetupWorkspace({
     (frameId: string) => {
       persistFrames((prev) => prev.filter((f) => f.id !== frameId));
       setSelectedFrameId((cur) => (cur === frameId ? null : cur));
-      showToast("کادر حذف شد؛ گره‌های داخل حفظ شدند.", "info");
+      showToast("کادر حذف شد. گره‌های داخلش باقی ماندند.", "info");
     },
     [persistFrames, showToast],
   );
@@ -410,7 +410,7 @@ export default function EasySetupWorkspace({
     showToast(
       uniqueOutputIds.length > 0
         ? `گره گروهی با ${uniqueOutputIds.length} خروجی ساخته شد.`
-        : "گره گروهی ساخته شد؛ اعضایش را از پنل تنظیمات انتخاب کن.",
+        : "گره گروهی ساخته شد. اعضایش را از پنل تنظیمات انتخاب کن.",
       "success",
     );
   }, [customGroups.length, persistCustomGroups, selectedNodes, showToast]);
@@ -437,7 +437,7 @@ export default function EasySetupWorkspace({
       ]);
       setSelectedNodeIds([`cgroup:${id}`]);
       setSelectedFrameId(null);
-      showToast("گره گروهی تکثیر شد.", "success");
+      showToast("گره گروهی کپی شد.", "success");
     },
     [customGroups, persistCustomGroups, showToast],
   );
@@ -446,7 +446,7 @@ export default function EasySetupWorkspace({
     (groupId: string) => {
       persistCustomGroups((prev) => prev.filter((g) => g.id !== groupId));
       setSelectedNodeIds((prev) => prev.filter((id) => id !== `cgroup:${groupId}`));
-      showToast("گره گروهی حذف شد؛ خروجی‌های اصلی حفظ شدند.", "info");
+      showToast("گره گروهی حذف شد. خروجی‌های اصلی باقی ماندند.", "info");
     },
     [persistCustomGroups, showToast],
   );
@@ -460,7 +460,7 @@ export default function EasySetupWorkspace({
         onSetPinState(seg.pin, state, "ui");
       }
       showToast(
-        `${summary.memberCount} عضو گروه «${group.title}» ${state ? "روشن" : "خاموش"} شدند.`,
+        `${summary.memberCount} خروجی گروه «${group.title}» ${state ? "روشن" : "خاموش"} شد.`,
         "success",
       );
     },
@@ -529,7 +529,10 @@ export default function EasySetupWorkspace({
     });
 
     if (newNodeIds.length === 0) {
-      showToast("در این انتخاب گره قابل‌تکثیری وجود ندارد.", "warning");
+      showToast(
+        "این گره‌ها کپی نمی‌شوند. دکمه، فرمان صوتی، اتوماسیون یا گره گروهی انتخاب کن.",
+        "warning",
+      );
       return;
     }
 
@@ -539,7 +542,7 @@ export default function EasySetupWorkspace({
     if (newGroups.length > 0) persistCustomGroups((prev) => [...prev, ...newGroups]);
     handleMoveNodesBatch(posUpdates);
     setSelectedNodeIds(newNodeIds);
-    showToast(`${newNodeIds.length} گره بلوک کپی شد.`, "success");
+    showToast(`${newNodeIds.length} گره کپی شد.`, "success");
   }, [
     automations,
     customGroups,
@@ -570,7 +573,10 @@ export default function EasySetupWorkspace({
 
     const total = macroIds.size + voiceIds.size + autoIds.size + groupIds.size;
     if (total === 0) {
-      showToast("قطعات سخت‌افزاری با حذف بلوک پاک نمی‌شوند.", "warning");
+      showToast(
+        "قطعه‌های سخت‌افزاری حذف نمی‌شوند؛ فقط دکمه، فرمان صوتی، اتوماسیون و گره گروهی حذف می‌شوند.",
+        "warning",
+      );
       return;
     }
 
@@ -579,7 +585,7 @@ export default function EasySetupWorkspace({
     if (autoIds.size > 0) setAutomations((prev) => prev.filter((a) => !autoIds.has(a.id)));
     if (groupIds.size > 0) persistCustomGroups((prev) => prev.filter((g) => !groupIds.has(g.id)));
     setSelectedNodeIds([]);
-    showToast(`${total} گره قابل‌حذف پاک شد؛ سخت‌افزارها حفظ شدند.`, "info");
+    showToast(`${total} گره حذف شد. قطعه‌های سخت‌افزاری دست‌نخورده ماندند.`, "info");
   }, [persistCustomGroups, selectedNodes, setAutomations, setMacros, setVoiceCommands, showToast]);
 
   const handleAutoLayout = useCallback(() => {
@@ -656,13 +662,13 @@ export default function EasySetupWorkspace({
       ? [
           {
             id: "add-segment",
-            label: "قطعه جدید",
+            label: "افزودن قطعه",
             icon: Plus,
             onClick: () => setShowAddSegmentModal(true),
           },
           {
             id: "add-aux",
-            label: "برد کمکی",
+            label: "افزودن برد",
             icon: Cpu,
             onClick: () => openAuxNodeModal(),
           },
@@ -670,25 +676,25 @@ export default function EasySetupWorkspace({
       : []),
     {
       id: "add-macro",
-      label: "دکمه سفارشی",
+      label: "افزودن دکمه",
       icon: Plus,
       onClick: handleAddQuickMacro,
     },
     {
       id: "frame",
-      label: "کادر بلوک",
+      label: "ساخت کادر",
       icon: Frame,
       onClick: handleCreateFrameFromSelection,
     },
     {
       id: "group",
-      label: "گره گروهی",
+      label: "ساخت گروه",
       icon: Boxes,
       onClick: handleCreateCustomGroupFromSelection,
     },
     {
       id: "layout",
-      label: "چیدمان",
+      label: "مرتب‌سازی",
       icon: RefreshCw,
       onClick: handleAutoLayout,
     },
@@ -754,7 +760,7 @@ export default function EasySetupWorkspace({
             className="min-w-0 max-w-full @min-[640px]/easy-setup:flex-1"
           >
             <TabsList
-              aria-label="بوم‌های تخصصی راه‌اندازی آسوده سیستم"
+              aria-label="بوم‌های راه‌اندازی سیستم"
               className="max-w-full overflow-x-auto shadow-xs"
             >
               {visibleTabs.map((tab) => {
@@ -813,8 +819,8 @@ export default function EasySetupWorkspace({
                     variant="outline"
                     aria-expanded={showQuickTools}
                     aria-controls="easy-setup-mobile-tools"
-                    aria-label="ابزارهای بیشتر بوم"
-                    title="ابزارهای بیشتر بوم"
+                    aria-label="نمایش ابزارهای بوم"
+                    title="نمایش ابزارهای بوم"
                     onClick={() => setShowQuickTools((open) => !open)}
                     className="size-11 min-h-11 min-w-11 shrink-0 rounded-xl p-0 @min-[640px]/easy-setup:hidden"
                   >
@@ -882,6 +888,32 @@ export default function EasySetupWorkspace({
               onDuplicateSelectedBlock={handleDuplicateSelectedBlock}
               onDeleteSelectedBlock={handleDeleteSelectedBlock}
             />
+
+            {lens === "segments" && graph.nodes.length === 0 && !searchQuery.trim() && (
+              <div
+                className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center p-6"
+                role="status"
+              >
+                <div className="flex max-w-xs flex-col items-center gap-3 rounded-2xl border border-dashed border-border-color/70 bg-card-bg-solid/70 px-6 py-5 text-center backdrop-blur-sm">
+                  <h2 className="text-sm font-bold text-text-primary">هنوز قطعه‌ای ندارید</h2>
+                  <p className="text-xs leading-relaxed text-text-muted">
+                    با «قطعه جدید» اولین سگمنت را بسازید تا در این بوم دیده شود.
+                  </p>
+                  {canEditHardware && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="accent"
+                      className="pointer-events-auto gap-1.5 text-xs font-bold"
+                      onClick={() => setShowAddSegmentModal(true)}
+                    >
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      <span>قطعه جدید</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
 
             {(selectedNode || selectedEdge || selectedFrame || selectedNodes.length > 1) && (
               <SystemNodeInspector
@@ -959,8 +991,9 @@ export default function EasySetupWorkspace({
                 onOpenWorkflows={() => setActiveEasySetupTab("workflows")}
                 onSyncCloud={() => {
                   void persistStoreConfigToCloudflare({
-                    successToast: "تنظیمات سیستم با موفقیت ذخیره و همگام شد.",
-                    errorToast: "ذخیره ابری با خطا روبه‌رو شد؛ نسخهٔ محلی حفظ شد.",
+                    successToast: "تنظیمات سیستم ذخیره و همگام شد.",
+                    errorToast:
+                      "ذخیره ابری انجام نشد. اتصال را بررسی کن و دوباره تلاش کن؛ نسخهٔ محلی حفظ شد.",
                   });
                 }}
                 onOpenSettingsTab={(tab) => {
@@ -975,7 +1008,7 @@ export default function EasySetupWorkspace({
         {canEditHardware && (
           <Activity mode={activeTab === "board_rules" ? "visible" : "hidden"}>
             <section
-              aria-label="شرط‌های روی برد"
+              aria-label="شرط‌های برد"
               className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
             >
               <BoardWorkflowEditor inputRequest={boardInputRequest} />
@@ -999,17 +1032,17 @@ export default function EasySetupWorkspace({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="افزودن قطعه جدید روی بوم"
+          aria-label="افزودن قطعه جدید"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2 backdrop-blur-xs @min-[360px]/easy-setup:p-3"
         >
           <div className="custom-scrollbar relative max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border-color bg-bg-primary p-3 shadow-2xl @min-[360px]/easy-setup:p-4">
             <div className="mb-3 flex items-center justify-between gap-2 border-b border-border-color pb-2">
-              <h2 className="heading-group min-w-0 text-text-primary">افزودن قطعه / سگمنت جدید</h2>
+              <h2 className="heading-group min-w-0 text-text-primary">افزودن قطعه جدید</h2>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-lg"
-                aria-label="بستن"
+                aria-label="بستن پنجره"
                 onClick={() => setShowAddSegmentModal(false)}
                 className="size-11 min-h-11 min-w-11 shrink-0 rounded-lg p-0 text-text-muted hover:bg-card-bg hover:text-text-primary"
               >

@@ -86,15 +86,15 @@ export function canConnectEasySetupPorts(
   target: EasySetupNode | undefined,
 ): ConnectPortsDecision {
   if (!source || !target) {
-    return { ok: false, reason: "گره مبدأ یا مقصد نامعتبر است." };
+    return { ok: false, reason: "گره مبدأ یا مقصد پیدا نشد." };
   }
 
   if (source.id === target.id) {
-    return { ok: false, reason: "اتصال گره به خودش مجاز نیست." };
+    return { ok: false, reason: "نمی‌توانی گره را به خودش وصل کنی." };
   }
 
   if (!source.hasOutPort || !target.hasInPort) {
-    return { ok: false, reason: "این دو پورت قابلیت اتصال مستقیم ندارند." };
+    return { ok: false, reason: "این دو پورت را نمی‌توان مستقیم وصل کرد." };
   }
 
   if (
@@ -116,7 +116,7 @@ export function canConnectEasySetupPorts(
       return { ok: true };
     }
 
-    return { ok: false, reason: "رقص نور فقط به خروجی‌ها یا گروه‌های روشنایی متصل می‌شود." };
+    return { ok: false, reason: "رقص نور فقط به خروجی‌ها و گروه‌های روشنایی وصل می‌شود." };
   }
 
   if (
@@ -126,7 +126,7 @@ export function canConnectEasySetupPorts(
     return { ok: true };
   }
 
-  return { ok: false, reason: "این اتصال پشتیبانی نمی‌شود." };
+  return { ok: false, reason: "این نوع اتصال ممکن نیست." };
 }
 
 export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupGraph {
@@ -158,7 +158,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       kind: "macro",
       entityId: macro.id,
       title: macro.title,
-      subtitle: `${macro.actions.length} عملیات متصل`,
+      subtitle: `${macro.actions.length} عملیات`,
       code: "دکمه",
       icon: macro.icon || undefined,
       tone: "accent",
@@ -210,7 +210,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       kind: "automation",
       entityId: automation.id,
       title: automation.title,
-      subtitle: `ساعت ${automation.time} · ${automation.actions.length} خروجی`,
+      subtitle: `ساعت ${automation.time} · ${automation.actions.length} عملیات`,
       code: "زمان",
       tone: automation.enabled ? "success" : "neutral",
       active: automation.enabled,
@@ -231,8 +231,8 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
     id: SYSTEM_SETTINGS_NODE_ID,
     kind: "system_settings",
     entityId: "system",
-    title: "تنظیمات و ظاهر سیستم",
-    subtitle: "تم، چیدمان، ذخیره دستی و همگام‌سازی",
+    title: "تنظیمات سیستم",
+    subtitle: "تم، چیدمان و ذخیره‌سازی",
     code: "سیستم",
     tone: "neutral",
     active: false,
@@ -258,7 +258,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
     id: LIGHTING_STUDIO_NODE_ID,
     kind: "lighting",
     entityId: "lighting",
-    title: "استودیو رقص نور",
+    title: "استودیوی رقص نور",
     subtitle: `${lightingMeta?.title ?? input.flasher.config.effectId} · ${input.flasher.config.minPercent}–${input.flasher.config.maxPercent}%`,
     code: input.flasher.isRunning ? "در حال پخش" : "افکت",
     tone: input.flasher.isRunning ? "success" : "warning",
@@ -298,7 +298,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       title: seg.title,
       subtitle: isAnalog
         ? `${formatSegmentPinLabel(seg)} · مقدار ${liveAnalog}/${maxAdc} · ${rangeCount} بازه`
-        : `${formatSegmentPinLabel(seg)} · ${ruleCount} قانون برد`,
+        : `${formatSegmentPinLabel(seg)} · ${ruleCount} شرط برد`,
       code: isAnalog ? "AI" : "DI",
       tone: livePinOn ? "success" : "accent",
       active: livePinOn,
@@ -353,9 +353,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       kind: "custom_group",
       entityId: group.id,
       title: group.title,
-      subtitle: `${summary.memberCount} عضو · ${summary.activeCount} روشن${
-        summary.memberCount > 0 ? ` · ${summary.allDigital ? "دیجیتال" : "ترکیبی"}` : ""
-      }`,
+      subtitle: `${summary.memberCount} عضو · ${summary.activeCount} روشن`,
       code: kindLabel,
       tone: summary.activeCount > 0 ? "success" : "warning",
       active: summary.activeCount > 0,
@@ -623,7 +621,7 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
         sourceNodeId,
         targetNodeId,
         bindingKind: "board_rule",
-        label: "قانون برد",
+        label: "شرط برد",
         active: true,
         deletable: false,
         sourceEntityId: seg.id,
