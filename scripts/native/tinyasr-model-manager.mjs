@@ -446,6 +446,9 @@ public final class TinyAsrSimulationController {
         activeComputeProfile = refreshed;
         if (orchestrator != null) {
             orchestrator.setDecodeParams(refreshed.alwaysOnBeam(), refreshed.lowCpu());
+            // Re-apply the timing windows too: switching presets in the UI must not
+            // leave a slow tier window running against the fast decode params.
+            orchestrator.setTiming(refreshed.maxWakeWindowMs(), refreshed.commandWindowMs());
         }
         if (pttController != null) {
             pttController.setDecodeParams(refreshed.pttBeam(), refreshed.lowCpu());
