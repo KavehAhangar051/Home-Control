@@ -92,6 +92,27 @@ export function registerConfigSyncBenchmarks(bench) {
     now: new Date(2026, 0, 5, 7, 30),
   };
 
+  const timeRangeMacro = normalizeMacroRecord({
+    id: "macro-time",
+    title: "Timed Scene",
+    actions: [
+      {
+        targetPin: config.segments[0].pin,
+        actionOn: true,
+        conditions: [
+          {
+            enabled: true,
+            parameter: "time_range",
+            startTime: "07:00",
+            endTime: "09:00",
+            timeZone: "Asia/Tehran",
+            failureMessage: "",
+          },
+        ],
+      },
+    ],
+  });
+
   bench
     .add("config: serialize dashboard config for Cloudflare", () => serializeToCloudflare(config))
     .add("config: deserialize Cloudflare config", () =>
@@ -100,5 +121,8 @@ export function registerConfigSyncBenchmarks(bench) {
     .add("config: build ESP_CFG_V2 firmware snapshot", () => buildEspCfgV2Text(config))
     .add("macro: evaluate conditional scene execution", () =>
       evaluateMacroExecution(macro, macroContext),
+    )
+    .add("macro: evaluate time-range gated scene execution", () =>
+      evaluateMacroExecution(timeRangeMacro, macroContext),
     );
 }
