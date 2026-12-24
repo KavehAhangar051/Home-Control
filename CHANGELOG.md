@@ -1,3 +1,9 @@
+## Dashboard 1.63.0 — Voice command studio returns
+
+- Bring back the «فرمان‌های من» editor on the Android voice settings tab: write the phrase you say, attach the work it should do, and choose semantic or exact matching. The commands are the same `voiceCommands` list the TinyASR dispatcher, the Easy Setup voice nodes, and the cloud config already read.
+- Reuse the shared action builder so a command can switch an output pin on or off, run a custom button (macro), or post a notification, with the same 44px controls and validation as automations.
+- Flag duplicate phrases before they shadow each other, show a compact summary per command that expands into the full editor, and keep newly added commands focused so the phrase field is ready to type.
+
 ## Dashboard 1.62.1 — Easy Setup custom button audit
 
 - Make the «دکمه سفارشی» tab lead with its own create action instead of «قطعه جدید», give new buttons unique default names, and show each button's chosen glyph on its canvas node as well as in the inspector header.
