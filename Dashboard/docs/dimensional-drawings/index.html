@@ -19,7 +19,7 @@ body{background:var(--paper);color:var(--ink);font-family:var(--f);margin:0}
 .v{font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink);margin-top:3px;font-variant-numeric:tabular-nums}
 .big .v{font-size:11px;color:var(--ink2);line-height:1.6}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
-.card{display:flex;flex-direction:column;justify-content:space-between;gap:14px;background:var(--sheet);border:1.2px solid var(--ink);border-radius:14px;padding:18px;text-decoration:none;color:var(--ink);transition:background-color .15s ease}
+.card{display:flex;flex-direction:column;justify-content:space-between;gap:14px;background:var(--sheet);border:1.2px solid var(--ink);border-radius:14px;padding:18px;text-decoration:none;color:var(--ink);transition:background-color var(--duration-quick, 150ms) var(--ease-out, ease)}
 .card:hover{background:var(--fill)}
 .card h2{margin:4px 0 0;font-size:20px;font-weight:400;letter-spacing:.08em;text-transform:uppercase}
 .meta{display:flex;justify-content:space-between;gap:12px;border-top:.8px solid var(--ink);padding-top:10px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
