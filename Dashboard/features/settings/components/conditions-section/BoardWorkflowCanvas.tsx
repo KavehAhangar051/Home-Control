@@ -72,6 +72,8 @@ import {
   getFlowNodePorts,
 } from "./conditionFlowGraph";
 import { computeRangeTrackGeometry } from "./rangeSliderMath";
+import { useLivePinValues, useTrackedPins } from "./useLivePinValues";
+import { useRafValue } from "./useRafValue";
 
 interface BoardWorkflowCanvasProps {
   segment: Segment;
@@ -139,8 +141,23 @@ export function BoardWorkflowCanvas({
   onSimulationChange,
 }: BoardWorkflowCanvasProps) {
   const pinsPwmResolution = useIoTStore((s) => s.pinsPwmResolution);
-  const pinsAnalogValue = useIoTStore((s) => s.pinsAnalogValue);
-  const pinsState = useIoTStore((s) => s.pinsState);
+  // Only the pins drawn by this canvas drive live readouts; unrelated telemetry frames
+  // must not re-render the node graph.
+  const trackedPins = useTrackedPins(
+    useMemo(
+      () => [
+        segment.pin,
+        ...Object.values(nodeSegments ?? {}).map((owner) => owner.pin),
+        ...flowGraph.nodes.map((node) => {
+          const pin = (node.data as { targetPin?: string }).targetPin;
+
+          return typeof pin === "string" ? pin : undefined;
+        }),
+      ],
+      [flowGraph.nodes, nodeSegments, segment.pin],
+    ),
+  );
+  const { pinsState, pinsAnalogValue } = useLivePinValues(trackedPins);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const dashboardReduced = useDashboardReducedMotion();
   const isLiteTier = useIsLitePerformanceTier();
@@ -156,7 +173,11 @@ export function BoardWorkflowCanvas({
     y: 28,
     zoom: 0.85,
   });
-  const [transientNodePos, setTransientNodePos] = useState<{
+  const {
+    value: transientNodePos,
+    queue: queueTransientNodePos,
+    flush: flushTransientNodePos,
+  } = useRafValue<{
     nodeId: string;
     x: number;
     y: number;
@@ -172,7 +193,11 @@ export function BoardWorkflowCanvas({
   } | null>(null);
   const wireCleanupRef = useRef<(() => void) | null>(null);
   useEffect(() => () => wireCleanupRef.current?.(), []);
-  const [wireDraft, setWireDraft] = useState<{
+  const {
+    value: wireDraft,
+    queue: queueWireDraft,
+    flush: flushWireDraft,
+  } = useRafValue<{
     sourceNodeId: string;
     sourcePortId: string;
     pointerWorldX: number;
@@ -383,7 +408,7 @@ export function BoardWorkflowCanvas({
     lastFittedSegmentIdRef.current = fitIdentity;
     prevNodeCountRef.current = flowGraph.nodes.length;
     setConnectingSource(null);
-    setWireDraft(null);
+    flushWireDraft(null);
     const el = viewportRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -395,6 +420,7 @@ export function BoardWorkflowCanvas({
   }, [
     computeFittedViewport,
     flowGraph.nodes.length,
+    flushWireDraft,
     multiSegmentMode,
     segment.id,
     syncViewportToDom,
@@ -503,14 +529,14 @@ export function BoardWorkflowCanvas({
     const zoom = Math.max(0.25, viewportRefState.current.zoom);
     drag.curX = Math.round(drag.origX + dx / zoom);
     drag.curY = Math.round(drag.origY + dy / zoom);
-    setTransientNodePos({ nodeId: drag.nodeId, x: drag.curX, y: drag.curY });
+    queueTransientNodePos({ nodeId: drag.nodeId, x: drag.curX, y: drag.curY });
   };
 
   const finishNodeDrag = (e: React.PointerEvent<HTMLElement>, commit: boolean) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     dragRef.current = null;
-    setTransientNodePos(null);
+    flushTransientNodePos(null);
     if (commit && drag.moved && (drag.curX !== drag.origX || drag.curY !== drag.origY)) {
       onMoveNode(drag.nodeId, drag.curX, drag.curY);
     }
@@ -610,7 +636,7 @@ export function BoardWorkflowCanvas({
       const snap = findNearestCompatibleInput(worldX, worldY);
       latestMagnetic = snap ? { nodeId: snap.nodeId, portId: snap.portId } : null;
 
-      setWireDraft({
+      queueWireDraft({
         sourceNodeId: sourceNode.id,
         sourcePortId,
         pointerWorldX: snap ? snap.anchorX : worldX,
@@ -624,7 +650,7 @@ export function BoardWorkflowCanvas({
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
-      setWireDraft(null);
+      flushWireDraft(null);
     };
 
     const onCancel = (cancelEvent: PointerEvent) => {
