@@ -77,7 +77,7 @@ export default function WorkflowFooterControls({
                   disabled={!canUndo || isLocked}
                   onClick={onUndo}
                   aria-label="واگرد (Ctrl+Z)"
-                  className="inline-flex size-9 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="inline-flex size-11 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   <Undo2 className="size-3.5" aria-hidden="true" />
                 </button>
@@ -94,7 +94,7 @@ export default function WorkflowFooterControls({
                   disabled={!canRedo || isLocked}
                   onClick={onRedo}
                   aria-label="ازنو (Ctrl+Y)"
-                  className="inline-flex size-9 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="inline-flex size-11 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   <Redo2 className="size-3.5" aria-hidden="true" />
                 </button>
@@ -114,7 +114,7 @@ export default function WorkflowFooterControls({
                   disabled={!hasSelection}
                   onClick={onCopy}
                   aria-label="کپی گره (Ctrl+C)"
-                  className="inline-flex size-9 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="inline-flex size-11 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   <Copy className="size-3.5" aria-hidden="true" />
                 </button>
@@ -131,7 +131,7 @@ export default function WorkflowFooterControls({
                   disabled={!hasClipboard || isLocked}
                   onClick={onPaste}
                   aria-label="چسباندن گره (Ctrl+V)"
-                  className="inline-flex size-9 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="inline-flex size-11 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   <ClipboardPaste className="size-3.5" aria-hidden="true" />
                 </button>
@@ -147,14 +147,14 @@ export default function WorkflowFooterControls({
                   type="button"
                   disabled={!hasSelection || isLocked}
                   onClick={onDuplicate}
-                  aria-label="تکثیر گره (Ctrl+D)"
-                  className="inline-flex size-9 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-35"
+                  aria-label="کپی گره (Ctrl+D)"
+                  className="inline-flex size-11 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   <Files className="size-3.5" aria-hidden="true" />
                 </button>
               }
             />
-            <TooltipContent>تکثیر گره (Ctrl+D)</TooltipContent>
+            <TooltipContent>کپی گره (Ctrl+D)</TooltipContent>
           </Tooltip>
 
           <Tooltip>
@@ -165,7 +165,7 @@ export default function WorkflowFooterControls({
                   disabled={!hasSelection || isLocked}
                   onClick={onToggleSubflowGroup}
                   aria-label="گروه‌بندی در باکس زیرمدار (Ctrl+G)"
-                  className="inline-flex size-9 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="inline-flex size-11 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   <Boxes className="size-3.5" aria-hidden="true" />
                 </button>
@@ -183,7 +183,7 @@ export default function WorkflowFooterControls({
             aria-pressed={snapToGrid}
             onClick={onToggleSnap}
             aria-label="چسبندگی به شبکه"
-            className={`inline-flex size-9 md:size-7 cursor-pointer items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+            className={`inline-flex size-11 md:size-7 cursor-pointer items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
               snapToGrid
                 ? "bg-accent3-transparent text-accent3"
                 : "text-text-muted hover:bg-secondary hover:text-text-primary"
@@ -197,7 +197,7 @@ export default function WorkflowFooterControls({
             aria-pressed={isLocked}
             onClick={onToggleLock}
             aria-label={isLocked ? "باز کردن قفل بوم" : "قفل کردن بوم"}
-            className={`inline-flex h-9 md:h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs md:text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+            className={`inline-flex h-11 md:h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs md:text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
               isLocked
                 ? "bg-warning-soft text-warning"
                 : "text-text-muted hover:bg-secondary hover:text-text-primary"

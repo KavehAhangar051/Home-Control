@@ -42,12 +42,7 @@ import {
 export const CONDITION_PALETTE_MIME = "application/x-hc-condition-node";
 
 export type FlowNodeKind =
-  | "input"
-  | "digital_state"
-  | "analog_range"
-  | "timer"
-  | "guard"
-  | "output";
+  "input" | "digital_state" | "analog_range" | "timer" | "guard" | "output";
 
 export type FlowTone = "accent" | "success" | "warning" | "danger" | "neutral";
 
@@ -185,9 +180,7 @@ export function composeConditionFlowGraphs(
 }
 
 export type FlowSelection =
-  | { kind: "none" }
-  | { kind: "node"; nodeId: string }
-  | { kind: "edge"; edgeId: string };
+  { kind: "none" } | { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string };
 
 export type ConditionPaletteDragPayload =
   | { kind: "input"; segmentId: string }
@@ -888,7 +881,7 @@ export function canConnectFlowPorts(
   allSegments: readonly Segment[] = [],
 ): { ok: boolean; reason?: string } {
   if (sourceNodeId === targetNodeId) {
-    return { ok: false, reason: "نمی‌توان یک بلوک را به خودش وصل کرد." };
+    return { ok: false, reason: "یک گره را نمی‌توان به خودش وصل کرد." };
   }
 
   const nodeMap = new Map(graph.nodes.map((n) => [n.id, n]));
@@ -962,7 +955,7 @@ export function canConnectFlowPorts(
       targetNode.kind !== "guard" &&
       targetNode.kind !== "output"
     ) {
-      return { ok: false, reason: "بعد از گره حالت محرک، تایمر، شرط کمکی یا خروجی متصل کنید." };
+      return { ok: false, reason: "بعد از گره حالت محرک، تایمر، شرط کمکی یا خروجی وصل کن." };
     }
     return { ok: true };
   }
@@ -981,7 +974,7 @@ export function canConnectFlowPorts(
             s.pin.trim() === outData.targetPin.trim(),
         );
         if (outData.actionKind === "http" || (targetSeg && !isAnalogOutputSegment(targetSeg))) {
-          return { ok: false, reason: "پورت تناسب فقط به سگمنت خروجی آنالوگ (PWM) متصل می‌شود." };
+          return { ok: false, reason: "پورت تناسب فقط به قطعه خروجی آنالوگ (PWM) وصل می‌شود." };
         }
       }
       return { ok: true };
@@ -1003,7 +996,7 @@ export function canConnectFlowPorts(
       targetNode.kind !== "guard" &&
       targetNode.kind !== "output"
     ) {
-      return { ok: false, reason: "این پورت باید به تایمر، شرط کمکی یا سگمنت خروجی متصل شود." };
+      return { ok: false, reason: "این پورت باید به تایمر، شرط کمکی یا قطعه خروجی وصل شود." };
     }
     return { ok: true };
   }
@@ -1767,7 +1760,7 @@ export function describeFlowNodeCard(
             ? "پیام اعلان (داشبورد)"
             : out.actionKind === "http"
               ? "درخواست وب (HTTP)"
-              : targetSeg?.title || (out.targetPin ? `GPIO ${out.targetPin}` : "سگمنت انتخاب‌نشده"),
+              : targetSeg?.title || (out.targetPin ? `GPIO ${out.targetPin}` : "قطعه انتخاب‌نشده"),
         subtitle: formatOutputActionSummary({ ...out }, targetSeg, pinsPwmResolution),
         tone: out.actionKind === "notify" ? "accent" : out.actionOn ? "success" : "warning",
       };

@@ -111,7 +111,7 @@ export const EASY_SETUP_TABS: readonly EasySetupTabMeta[] = [
   {
     id: "board_rules",
     title: "شرط‌های برد",
-    compactTitle: "شرط‌های برد",
+    compactTitle: "شرط برد",
     icon: Sliders,
   },
   {
@@ -135,7 +135,7 @@ export const EASY_SETUP_TABS: readonly EasySetupTabMeta[] = [
   {
     id: "system",
     title: "تنظیمات سیستم",
-    compactTitle: "سیستم",
+    compactTitle: "تنظیمات",
     icon: Settings2,
   },
 ] as const;

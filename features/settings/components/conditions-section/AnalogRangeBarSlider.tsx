@@ -103,13 +103,25 @@ export function AnalogRangeBarSlider({
   const reduceMotion = useDashboardReducedMotion();
   const trackRef = useRef<HTMLDivElement>(null);
   const hystTrackRef = useRef<HTMLDivElement>(null);
-  const panAnchorRef = useRef<{ startValue: number; initMin: number; initMax: number } | null>(null);
+  const panAnchorRef = useRef<{ startValue: number; initMin: number; initMax: number } | null>(
+    null,
+  );
   const [dragging, setDragging] = useState<DragTarget>(null);
   const [showExactInputs, setShowExactInputs] = useState(false);
 
   const domain = normalizeSliderDomain(domainMin, domainMax, precision);
-  const orderedMin = clampSliderValue(Math.min(minValue, maxValue), domain.min, domain.max, precision);
-  const orderedMax = clampSliderValue(Math.max(minValue, maxValue), domain.min, domain.max, precision);
+  const orderedMin = clampSliderValue(
+    Math.min(minValue, maxValue),
+    domain.min,
+    domain.max,
+    precision,
+  );
+  const orderedMax = clampSliderValue(
+    Math.max(minValue, maxValue),
+    domain.min,
+    domain.max,
+    precision,
+  );
   const safeMaxHyst = Math.max(0, maxHysteresis);
   const safeHyst = clampSliderValue(hysteresis, 0, safeMaxHyst > 0 ? safeMaxHyst : 1, precision);
 
@@ -162,7 +174,10 @@ export function AnalogRangeBarSlider({
     applyThumbValue(target, pointerVal);
   };
 
-  const handleThumbPointerDown = (which: "min" | "max", e: React.PointerEvent<HTMLButtonElement>) => {
+  const handleThumbPointerDown = (
+    which: "min" | "max",
+    e: React.PointerEvent<HTMLButtonElement>,
+  ) => {
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragging(which);
@@ -268,17 +283,21 @@ export function AnalogRangeBarSlider({
             <span>{formatVal(orderedMin)}</span>
             <span className="opacity-60">–</span>
             <span>{formatVal(orderedMax)}</span>
-            <span className="text-[11px] font-normal opacity-80">{unit}</span>
+            <span className="text-xs font-normal opacity-80">{unit}</span>
           </span>
-          <span className="text-[11px] text-text-muted">
-            (عرض: <b dir="ltr" className="font-mono tabular-nums">{formatVal(spanValue)}</b> {unit})
+          <span className="text-xs text-text-muted">
+            (عرض:{" "}
+            <b dir="ltr" className="font-mono tabular-nums">
+              {formatVal(spanValue)}
+            </b>{" "}
+            {unit})
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           {liveValue !== undefined && Number.isFinite(liveValue) && (
             <span
-              className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+              className={`inline-flex items-center gap-1 text-xs font-semibold ${
                 geom.isLiveInside ? "text-success" : "text-text-muted"
               }`}
             >
@@ -296,7 +315,7 @@ export function AnalogRangeBarSlider({
           <button
             type="button"
             onClick={() => setShowExactInputs((prev) => !prev)}
-            className="cursor-pointer rounded-md border border-border-color/80 bg-card-bg-solid px-1.5 py-0.5 text-[10px] font-semibold text-text-secondary transition-colors hover:border-accent3 hover:text-accent3"
+            className="cursor-pointer rounded-md border border-border-color/80 bg-card-bg-solid px-1.5 py-0.5 text-xs font-semibold text-text-secondary transition-colors hover:border-accent3 hover:text-accent3"
           >
             {showExactInputs ? "بستن عدد" : "ورود دقیق"}
           </button>
@@ -346,7 +365,7 @@ export function AnalogRangeBarSlider({
           {/* Draggable Active Window Band */}
           <div
             aria-hidden="true"
-            title="برای جابه‌جایی کل بازه بکشید"
+            title="برای جابه‌جایی کل بازه بکش"
             onPointerDown={handleWindowPointerDown}
             onPointerMove={handleTrackPointerMove}
             onPointerUp={stopDragging}
@@ -389,13 +408,15 @@ export function AnalogRangeBarSlider({
             className={`group absolute top-1/2 z-20 flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border-2 bg-bg-primary shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 ${
               toneStyle.thumbRingClass
             } ${dragging === "min" ? "scale-115 z-30 shadow-lg" : "can-hover:hover:scale-110"} ${
-              reduceMotion ? "" : "transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none"
+              reduceMotion
+                ? ""
+                : "transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none"
             }`}
             style={{ left: `${geom.minPct}%` }}
           >
             <span className="size-1.5 rounded-full bg-current" />
             <span
-              className={`pointer-events-none absolute -top-6 rounded bg-bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-text-primary shadow-sm ring-1 ring-border-color transition-opacity duration-125 ease-[var(--ease-out)] motion-reduce:transition-none ${
+              className={`pointer-events-none absolute -top-6 rounded bg-bg-primary px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-text-primary shadow-sm ring-1 ring-border-color transition-opacity duration-125 ease-[var(--ease-out)] motion-reduce:transition-none ${
                 dragging === "min" || dragging === "window"
                   ? "opacity-100"
                   : "opacity-0 can-hover:group-hover:opacity-100 group-focus-visible:opacity-100"
@@ -421,13 +442,15 @@ export function AnalogRangeBarSlider({
             className={`group absolute top-1/2 z-20 flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border-2 bg-bg-primary shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 ${
               toneStyle.thumbRingClass
             } ${dragging === "max" ? "scale-115 z-30 shadow-lg" : "can-hover:hover:scale-110"} ${
-              reduceMotion ? "" : "transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none"
+              reduceMotion
+                ? ""
+                : "transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none"
             }`}
             style={{ left: `${geom.maxPct}%` }}
           >
             <span className="size-1.5 rounded-full bg-current" />
             <span
-              className={`pointer-events-none absolute -top-6 rounded bg-bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-text-primary shadow-sm ring-1 ring-border-color transition-opacity duration-125 ease-[var(--ease-out)] motion-reduce:transition-none ${
+              className={`pointer-events-none absolute -top-6 rounded bg-bg-primary px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-text-primary shadow-sm ring-1 ring-border-color transition-opacity duration-125 ease-[var(--ease-out)] motion-reduce:transition-none ${
                 dragging === "max" || dragging === "window"
                   ? "opacity-100"
                   : "opacity-0 can-hover:group-hover:opacity-100 group-focus-visible:opacity-100"
@@ -441,7 +464,7 @@ export function AnalogRangeBarSlider({
         {/* Scale Bounds Footer */}
         <div
           dir="ltr"
-          className="flex items-center justify-between font-mono text-[10px] tabular-nums text-text-muted"
+          className="flex items-center justify-between font-mono text-xs tabular-nums text-text-muted"
         >
           <span>
             {formatVal(domain.min)} {unit}
@@ -458,7 +481,7 @@ export function AnalogRangeBarSlider({
       {/* Graphical Hysteresis Track (when handler provided) */}
       {onHysteresisChange && safeMaxHyst > 0 && (
         <div className="space-y-1 border-t border-border-color/50 pt-2">
-          <div className="flex items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center justify-between gap-2 text-xs">
             <span className="font-medium text-text-secondary">
               باند هیسترزیس (جلوگیری از لرزش لبه‌ها)
             </span>
@@ -499,10 +522,7 @@ export function AnalogRangeBarSlider({
             className="relative flex h-7 cursor-pointer touch-none select-none items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning"
           >
             <div className="relative h-2 w-full overflow-hidden rounded-full border border-border-color bg-card-bg-solid">
-              <div
-                className="h-full rounded-full bg-warning/75"
-                style={{ width: `${hystPct}%` }}
-              />
+              <div className="h-full rounded-full bg-warning/75" style={{ width: `${hystPct}%` }} />
             </div>
             <span
               className={`pointer-events-none absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-warning bg-bg-primary shadow-sm ${
@@ -522,7 +542,7 @@ export function AnalogRangeBarSlider({
           }`}
         >
           <div className="min-w-0 space-y-1">
-            <Label htmlFor={`${baseId}-exact-min`} className="text-[11px] text-text-secondary">
+            <Label htmlFor={`${baseId}-exact-min`} className="text-xs text-text-secondary">
               حداقل ({unit})
             </Label>
             <Input
@@ -544,7 +564,7 @@ export function AnalogRangeBarSlider({
             />
           </div>
           <div className="min-w-0 space-y-1">
-            <Label htmlFor={`${baseId}-exact-max`} className="text-[11px] text-text-secondary">
+            <Label htmlFor={`${baseId}-exact-max`} className="text-xs text-text-secondary">
               حداکثر ({unit})
             </Label>
             <Input
@@ -567,7 +587,7 @@ export function AnalogRangeBarSlider({
           </div>
           {onHysteresisChange && safeMaxHyst > 0 && (
             <div className="min-w-0 space-y-1">
-              <Label htmlFor={`${baseId}-exact-hyst`} className="text-[11px] text-text-secondary">
+              <Label htmlFor={`${baseId}-exact-hyst`} className="text-xs text-text-secondary">
                 هیسترزیس
               </Label>
               <Input

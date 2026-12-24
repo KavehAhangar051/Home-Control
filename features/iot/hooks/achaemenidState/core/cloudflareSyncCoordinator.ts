@@ -72,7 +72,7 @@ export function executeBypassFallback(
   deps.onSyncStatus(
     false,
     0,
-    "تنظیمات از سرور دریافت نشد؛ داشبورد با گروه‌ها و سگمنت‌های خالی آماده است.",
+    "تنظیمات از سرور دریافت نشد؛ داشبورد با گروه‌ها و قطعه‌های خالی آماده است.",
   );
   deps.onReady();
   deps.onEmptyFallback?.();

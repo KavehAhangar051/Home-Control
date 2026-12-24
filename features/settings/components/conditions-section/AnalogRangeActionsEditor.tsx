@@ -233,7 +233,7 @@ function AnalogRangeActionCard({
               id={`${baseId}-notify-message`}
               type="text"
               maxLength={200}
-              placeholder="مثال: دما از حد مجاز گذشت!"
+              placeholder="دما از حد مجاز گذشت!"
               value={action.notifyMessage ?? ""}
               onChange={(event) => onUpdate({ notifyMessage: event.target.value })}
               className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm"
@@ -265,8 +265,8 @@ function AnalogRangeActionCard({
             </Select>
           </div>
           <p className="text-xs leading-relaxed text-text-muted">
-            این عملیات هیچ دستور سخت‌افزاری ارسال نمی‌کند و فعلاً فقط هنگام باز بودن داشبورد نمایش
-            داده می‌شود.
+            این عملیات هیچ دستور سخت‌افزاری ارسال نمی‌کند و فعلاً فقط هنگام باز بودن داشبورد نمایش داده
+            می‌شود.
           </p>
         </div>
       )}
@@ -285,7 +285,7 @@ function AnalogRangeActionCard({
           className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
         >
           <option value="">
-            {outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف…"}
+            {outputSegments.length === 0 ? "اول یک قطعه خروجی بساز" : "انتخاب خروجی هدف…"}
           </option>
           {hasOrphanTarget && (
             <option value={targetPin}>GPIO {targetPin} (قطعه ثبت‌شده قبلی)</option>
@@ -442,14 +442,8 @@ function AnalogRangeActionCard({
               const parsedType = Number.parseInt(event.target.value, 10);
 
               if (parsedType === 3) {
-                const nextInterval = Math.min(
-                  3600,
-                  Math.max(1, action.periodicIntervalSec || 1),
-                );
-                const nextDuration = Math.min(
-                  3600,
-                  Math.max(nextInterval, action.delay || 10),
-                );
+                const nextInterval = Math.min(3600, Math.max(1, action.periodicIntervalSec || 1));
+                const nextDuration = Math.min(3600, Math.max(nextInterval, action.delay || 10));
                 onUpdate({
                   actionType: 3,
                   periodicIntervalSec: nextInterval,

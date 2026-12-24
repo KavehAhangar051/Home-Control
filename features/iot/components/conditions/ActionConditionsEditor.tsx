@@ -28,12 +28,12 @@ import {
   normalizeAnalogInputInterpretation,
   RULE_TRIGGER_DOUBLE_CLICK,
 } from "../../utils/analogInput";
-import { isDigitalSensorInput } from "../../utils/digitalInput";
 import {
   clampPwmResolution,
   getAnalogMaxDuty,
   isAnalogOutputSegment,
 } from "../../utils/analogOutput";
+import { isDigitalSensorInput } from "../../utils/digitalInput";
 import {
   createDefaultMacroCondition,
   isDigitalMacroOutput,
@@ -613,9 +613,7 @@ export function ActionConditionsEditor({
                             ) : (
                               <>
                                 <option value={0}>تک‌کلیک (لحظه‌ای)</option>
-                                <option value={RULE_TRIGGER_DOUBLE_CLICK}>
-                                  دابل‌کلیک (۲ بار سریع)
-                                </option>
+                                <option value={RULE_TRIGGER_DOUBLE_CLICK}>دو کلیک سریع</option>
                                 <option value={3}>نگه‌داشتن ۳ ثانیه</option>
                                 <option value={5}>نگه‌داشتن ۵ ثانیه</option>
                                 <option value={10}>نگه‌داشتن ۱۰ ثانیه</option>

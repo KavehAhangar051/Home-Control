@@ -1,3 +1,11 @@
+## Dashboard 1.64.0 — Easy Setup second pass: layout, edges, and integrated tabs
+
+- Keep the Easy Setup tab strip on its own row and move quick actions into a drawer until the panel is wide enough, so tabs never clip and buttons no longer crowd the search field.
+- Add a search clear button, Persian-aware search matching, and a canvas empty state with the next action when a search or tab has no nodes; show endpoint names, non-deletable explanations, and a board-rules shortcut in the edge inspector.
+- Send the automation node to the automations workspace instead of the workflow studio, stop macro and voice inspectors from adding duplicate outputs, and show live input readings, ADC range, and PWM precision in the segment inspector.
+- Enlarge node titles, subtitles, badges, and edge labels on the canvas, bump inspector captions to 12px, add missing switch/button semantics, and raise mobile controls to 44px touch targets.
+- Finish the vocabulary and direct-address pass in the board-rules and workflows tabs and the add-segment wizard: قطعه and شرط برد instead of سگمنت and قانون, دو کلیک instead of دابل‌کلیک, تأخیر spelling, real empty states, and no success filler.
+- Remove the duplicate header and close button inside the add-segment modal and keep frame fallbacks and helper text consistent with the new terms.
 ## Dashboard 1.63.1 — Condition studio hot paths
 
 - Stop the condition studio re-rendering on telemetry it does not show: the circuit canvas and the input rail now subscribe to the pins they actually draw (measured: a 6-pin canvas drops from 1,499 to 599 commits over 60 s of 5 Hz analog telemetry, and to 0 commits for toggles on undrawn pins) instead of the whole `pinsState` / `pinsAnalogValue` maps.

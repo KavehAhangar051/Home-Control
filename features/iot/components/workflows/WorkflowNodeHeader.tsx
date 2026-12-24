@@ -86,14 +86,14 @@ export default function WorkflowNodeHeader({
           )}
           <span
             dir={isLogicGate ? "ltr" : undefined}
-            className={`truncate text-[11px] font-bold text-text-primary ${
+            className={`truncate text-xs font-bold text-text-primary ${
               isLogicGate ? "font-mono" : ""
             }`}
           >
             {node.label}
           </span>
           {isSubflowContainer && (
-            <span className="shrink-0 font-mono text-[10px] tabular-nums text-accent3">
+            <span className="shrink-0 font-mono text-xs tabular-nums text-accent3">
               · {subflowChildCount} گره
             </span>
           )}
@@ -146,7 +146,7 @@ export default function WorkflowNodeHeader({
               render={
                 <div
                   dir="ltr"
-                  className="flex items-center gap-0.5 rounded-md border border-border-color bg-bg-main px-1 py-0.5 text-[10px]"
+                  className="flex items-center gap-0.5 rounded-md border border-border-color bg-bg-main px-1 py-0.5 text-xs"
                 >
                   <button
                     type="button"
@@ -157,7 +157,7 @@ export default function WorkflowNodeHeader({
                   >
                     <Minus className="size-2.5" />
                   </button>
-                  <span className="min-w-[14px] text-center font-mono text-[10px] font-bold tabular-nums text-text-primary">
+                  <span className="min-w-[14px] text-center font-mono text-xs font-bold tabular-nums text-text-primary">
                     {inputCount}
                   </span>
                   <button

@@ -232,7 +232,7 @@ export default function VirtualPinSelector({
           inputMode="numeric"
           autoComplete="off"
           spellCheck={false}
-          placeholder="مثال: 2…"
+          placeholder="2…"
           aria-invalid={Boolean(fieldError) || undefined}
           aria-describedby={fieldError ? "virtual-remote-pin-error" : undefined}
           dir="ltr"
