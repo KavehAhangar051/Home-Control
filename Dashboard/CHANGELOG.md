@@ -1,3 +1,10 @@
+## Dashboard 1.59.0 — Responsive Easy Setup & System workspace
+
+- Add container-query breakpoints from 320px up to the Easy Setup workspace: compact tab labels with active-only icons, a mobile tool drawer for secondary canvas actions, and full-bleed canvas height so small screens keep the full drawing area above the dock.
+- Turn the node inspector into a bottom sheet on narrow widths and dock it as a side panel when the workspace is wide enough; keep its close and action controls at 44px touch targets.
+- Raise the zoom controls above the floating mobile dock, enlarge their touch targets, simplify canvas status chrome on narrow widths, and show the active Easy Setup sub-section in the shared app-bar subtitle.
+- Reuse the shared Button, Tabs, and platform heading styles across the Easy Setup toolbar, inspector, and meta panels for visual parity with the rest of the dashboard.
+
 ## Dashboard 1.58.0 — Unified mobile header
 
 - Rebuild the dashboard header as one consistent app bar: view icon tile, page title, and a live sub-section or on-status line on mobile, with the same breadcrumb trail on larger screens.
@@ -62,4 +69,3 @@
 - Add the new unified **«راه‌اندازی آسوده سیستم»** (`easy_setup`) workspace view combining a live system-wide node canvas (segments, custom macro buttons, voice commands, lighting flasher studio, automations, and quick system controls) alongside dedicated specialized canvas tabs.
 - Move the node-based Workflows and Board Rules editors out of Automations into «راه‌اندازی آسوده سیستم», removing the legacy `workflows` tab from Automations.
 - Upgrade analog input range configuration with an interactive graphical dual-thumb range bar (`AnalogRangeBarSlider`, with live sensor needle, visual hysteresis halos, and window dragging) and add a per-range **«شرط درون بازه در شروع / ریست»** (`triggerOnBoot`, `0x04` protocol flag) option across Dashboard, Worker, and firmware.
-

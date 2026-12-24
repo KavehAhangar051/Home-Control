@@ -1,7 +1,6 @@
 "use client";
 
 import { useId } from "react";
-import { withStableActionEntries } from "@/features/easy-setup/model/stableActionEntries";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -20,6 +19,7 @@ import {
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { withStableActionEntries } from "@/features/easy-setup/model/stableActionEntries";
 import {
   type Automation,
   analogDutyToPercent,
@@ -815,7 +815,7 @@ export function SystemSettingsNodeInspector({
           id={titleId}
           value={headerTitle}
           onChange={(e) => setHeaderTitle(e.target.value)}
-          className="h-9 bg-bg-primary text-xs"
+          className="h-11 bg-bg-primary text-xs @min-[720px]/easy-setup:h-9"
         />
       </div>
 
@@ -830,27 +830,27 @@ export function SystemSettingsNodeInspector({
               { id: "spatial", label: "سه‌بعدی" },
             ] as const
           ).map((mode) => (
-            <button
+            <Button
               key={mode.id}
               type="button"
+              size="sm"
+              variant={workspaceDisplayMode === mode.id ? "accent" : "outline"}
               onClick={() => setWorkspaceDisplayMode(mode.id)}
-              className={`cursor-pointer rounded-md border px-2 py-1.5 text-[11px] font-semibold ${
-                workspaceDisplayMode === mode.id
-                  ? "border-accent3 bg-accent3/15 text-accent3"
-                  : "border-border-color bg-bg-primary text-text-muted"
-              }`}
+              className="min-h-11 w-full px-2 text-[11px] font-semibold @min-[720px]/easy-setup:min-h-8"
             >
               {mode.label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
 
-      <div className="space-y-2 rounded-xl border border-border-color bg-bg-primary/60 p-2.5">
-        <button
+      <div className="space-y-1 rounded-xl border border-border-color bg-bg-primary/60 p-2">
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={toggleTheme}
-          className="flex w-full cursor-pointer items-center justify-between text-xs font-semibold text-text-primary"
+          className="min-h-11 w-full justify-between px-2 text-xs font-semibold text-text-primary hover:bg-card-bg-solid @min-[720px]/easy-setup:min-h-9"
         >
           <span>تم تیره</span>
           <GrainToggleEffect
@@ -860,12 +860,14 @@ export function SystemSettingsNodeInspector({
             offColor="var(--bg-main)"
             reducedMotion={reduceMotion}
           />
-        </button>
+        </Button>
 
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => setAnimationsEnabled(!animationsEnabled)}
-          className="flex w-full cursor-pointer items-center justify-between text-xs font-semibold text-text-primary"
+          className="min-h-11 w-full justify-between px-2 text-xs font-semibold text-text-primary hover:bg-card-bg-solid @min-[720px]/easy-setup:min-h-9"
         >
           <span>انیمیشن‌های رابط کاربری</span>
           <GrainToggleEffect
@@ -875,12 +877,14 @@ export function SystemSettingsNodeInspector({
             offColor="var(--bg-main)"
             reducedMotion={reduceMotion}
           />
-        </button>
+        </Button>
 
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => setManualSaveMode(!manualSaveMode)}
-          className="flex w-full cursor-pointer items-center justify-between text-xs font-semibold text-text-primary"
+          className="min-h-11 w-full justify-between px-2 text-xs font-semibold text-text-primary hover:bg-card-bg-solid @min-[720px]/easy-setup:min-h-9"
         >
           <span>حالت ذخیره دستی</span>
           <GrainToggleEffect
@@ -890,7 +894,7 @@ export function SystemSettingsNodeInspector({
             offColor="var(--bg-main)"
             reducedMotion={reduceMotion}
           />
-        </button>
+        </Button>
       </div>
 
       <Button
@@ -898,27 +902,31 @@ export function SystemSettingsNodeInspector({
         variant="accent"
         size="sm"
         onClick={onSyncCloud}
-        className="w-full gap-1.5 text-xs font-bold"
+        className="min-h-11 w-full gap-1.5 text-xs font-bold @min-[720px]/easy-setup:min-h-9"
       >
         <RefreshCw className="size-3.5" aria-hidden="true" />
         <span>ذخیره و همگام‌سازی فوری تنظیمات</span>
       </Button>
 
       <div className="grid grid-cols-2 gap-1.5 border-t border-border-color pt-2">
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={() => onOpenSettingsTab("mqtt")}
-          className="cursor-pointer rounded-md border border-border-color bg-bg-primary px-2 py-1.5 text-[11px] font-semibold text-text-secondary hover:border-accent3 hover:text-accent3"
+          className="min-h-11 w-full px-2 text-[11px] font-semibold @min-[720px]/easy-setup:min-h-9"
         >
           تنظیمات MQTT
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={() => onOpenSettingsTab("wifi")}
-          className="cursor-pointer rounded-md border border-border-color bg-bg-primary px-2 py-1.5 text-[11px] font-semibold text-text-secondary hover:border-accent3 hover:text-accent3"
+          className="min-h-11 w-full px-2 text-[11px] font-semibold @min-[720px]/easy-setup:min-h-9"
         >
           تنظیمات Wi-Fi
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -949,7 +957,7 @@ export function AutomationSummaryInspector({
         variant={automation.enabled ? "outline" : "accent"}
         size="sm"
         onClick={onToggleEnabled}
-        className="w-full text-xs"
+        className="min-h-11 w-full text-xs @min-[720px]/easy-setup:min-h-9"
       >
         {automation.enabled ? "غیرفعال کردن اتوماسیون" : "فعال کردن اتوماسیون"}
       </Button>
@@ -959,7 +967,7 @@ export function AutomationSummaryInspector({
         variant="outline"
         size="sm"
         onClick={onOpenWorkflows}
-        className="w-full text-xs"
+        className="min-h-11 w-full text-xs @min-[720px]/easy-setup:min-h-9"
       >
         باز کردن بوم گردش‌های کاری
       </Button>

@@ -89,8 +89,8 @@ function resolveScrollContainerClass(params: {
   const isWorkflowCanvas =
     activeWorkspaceView === "automations" && activeAutomationsTab === "workflows";
 
-  if (isHomeCanvas || isWorkflowCanvas) {
-    return "overflow-clip overscroll-none gap-0 p-0";
+  if (isHomeCanvas || isWorkflowCanvas || activeWorkspaceView === "easy_setup") {
+    return "overflow-hidden overscroll-none gap-0 p-0";
   }
 
   const isTrellisActive =

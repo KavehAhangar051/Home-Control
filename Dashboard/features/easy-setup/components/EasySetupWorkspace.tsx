@@ -4,7 +4,15 @@ import type React from "react";
 import { Activity, useCallback, useEffect, useMemo, useState } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
-import { Boxes, Cpu, Frame, Plus, RefreshCw, X } from "@/components/ui/dashboard-direct-icons";
+import {
+  Boxes,
+  Cpu,
+  Frame,
+  Plus,
+  RefreshCw,
+  SlidersHorizontal,
+  X,
+} from "@/components/ui/dashboard-direct-icons";
 import { Input } from "@/components/ui/input";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { EASY_SETUP_TABS, type EasySetupTabId } from "@/features/dashboard";
@@ -22,6 +30,7 @@ import { startFlasher, stopFlasher, useLightingEngineSnapshot } from "@/features
 import BoardWorkflowEditor from "@/features/settings/public/BoardWorkflowEditor";
 import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+import { cn } from "@/lib/utils";
 import type {
   EasySetupCanvasLens,
   EasySetupCustomGroup,
@@ -113,6 +122,7 @@ export default function EasySetupWorkspace({
   const flasher = useLightingEngineSnapshot();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [showQuickTools, setShowQuickTools] = useState(false);
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [selectedFrameId, setSelectedFrameId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
@@ -627,11 +637,105 @@ export default function EasySetupWorkspace({
 
   const showUnifiedCanvas = isGraphLens(activeTab);
 
+  const primaryQuickActionId =
+    lens === "system"
+      ? canEditHardware
+        ? "add-aux"
+        : "add-macro"
+      : canEditHardware
+        ? "add-segment"
+        : "add-macro";
+
+  const quickActions = [
+    ...(canEditHardware
+      ? [
+          {
+            id: "add-segment",
+            label: "قطعه جدید",
+            icon: Plus,
+            onClick: () => setShowAddSegmentModal(true),
+          },
+          {
+            id: "add-aux",
+            label: "برد کمکی",
+            icon: Cpu,
+            onClick: () => openAuxNodeModal(),
+          },
+        ]
+      : []),
+    {
+      id: "add-macro",
+      label: "دکمه سفارشی",
+      icon: Plus,
+      onClick: handleAddQuickMacro,
+    },
+    {
+      id: "frame",
+      label: "کادر بلوک",
+      icon: Frame,
+      onClick: handleCreateFrameFromSelection,
+    },
+    {
+      id: "group",
+      label: "گره گروهی",
+      icon: Boxes,
+      onClick: handleCreateCustomGroupFromSelection,
+    },
+    {
+      id: "layout",
+      label: "چیدمان",
+      icon: RefreshCw,
+      onClick: handleAutoLayout,
+    },
+  ];
+
+  const primaryQuickAction =
+    quickActions.find((action) => action.id === primaryQuickActionId) ?? quickActions[0];
+
+  const PrimaryQuickIcon = primaryQuickAction?.icon;
+  const secondaryQuickActions = quickActions.filter((action) => action !== primaryQuickAction);
+
+  const renderSecondaryAction = (action: (typeof quickActions)[number], compact = false) => {
+    const ActionIcon = action.icon;
+    const isFrameAction = action.id === "frame";
+    const isAccentIcon = action.id === "add-aux" || action.id === "group";
+
+    return (
+      <Button
+        key={action.id}
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          setShowQuickTools(false);
+          action.onClick();
+        }}
+        className={cn(
+          "gap-1.5 text-xs font-semibold",
+          compact
+            ? "min-h-11 flex-1 basis-[calc(50%-0.375rem)] px-2.5"
+            : "min-h-11 px-2.5 @min-[640px]/easy-setup:min-h-9",
+          isFrameAction &&
+            "border-amber-400/70 bg-amber-400/10 text-amber-800 hover:bg-amber-400/20 dark:text-amber-200",
+        )}
+      >
+        <ActionIcon
+          className={cn("size-3.5 shrink-0", isAccentIcon && "text-accent3")}
+          aria-hidden="true"
+        />
+        <span>{action.label}</span>
+      </Button>
+    );
+  };
+
   return (
-    <div dir="rtl" className="relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
-      {/* Header: Master Sub-Canvas Tabs + Quick Creators */}
-      <div className="shrink-0 space-y-2 border-b border-border-color bg-card-bg px-3 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+    <div
+      dir="rtl"
+      className="@container/easy-setup relative flex size-full min-h-0 flex-1 flex-col overflow-hidden bg-bg-main"
+    >
+      {/* Header: Master Sub-Canvas Tabs + Responsive Quick Creators */}
+      <div className="shrink-0 border-b border-border-color bg-card-bg/95 px-2 py-1.5 backdrop-blur-xl @min-[360px]/easy-setup:px-3 @min-[640px]/easy-setup:px-4 @min-[640px]/easy-setup:py-2">
+        <div className="flex min-w-0 flex-col gap-2 @min-[640px]/easy-setup:flex-row @min-[640px]/easy-setup:items-center @min-[640px]/easy-setup:justify-between">
           <Tabs
             value={activeTab}
             onValueChange={(nextId) => {
@@ -642,7 +746,7 @@ export default function EasySetupWorkspace({
             variant="pill"
             icons="selected"
             sound
-            className="min-w-0 max-w-full"
+            className="min-w-0 max-w-full @min-[640px]/easy-setup:flex-1"
           >
             <TabsList
               aria-label="بوم‌های تخصصی راه‌اندازی آسوده سیستم"
@@ -652,9 +756,19 @@ export default function EasySetupWorkspace({
                 const TabIcon = tab.icon;
 
                 return (
-                  <TabsTrigger key={tab.id} value={tab.id} className="shrink-0 text-xs">
-                    <TabIcon className="size-3.5" aria-hidden="true" />
-                    <span>{tab.compactTitle}</span>
+                  <TabsTrigger
+                    key={tab.id}
+                    value={tab.id}
+                    icon={
+                      <TabIcon
+                        className="size-3.5 shrink-0"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    }
+                    className="min-h-11 shrink-0 px-2.5 text-[11px] font-semibold @min-[360px]/easy-setup:px-3 @min-[480px]/easy-setup:text-xs @min-[640px]/easy-setup:min-h-9"
+                  >
+                    {tab.compactTitle}
                   </TabsTrigger>
                 );
               })}
@@ -662,78 +776,58 @@ export default function EasySetupWorkspace({
           </Tabs>
 
           {showUnifiedCanvas && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {canEditHardware && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="accent"
-                  onClick={() => setShowAddSegmentModal(true)}
-                  className="h-8 gap-1 text-xs font-bold"
+            <div className="flex min-w-0 flex-col gap-2 @min-[640px]/easy-setup:flex-row @min-[640px]/easy-setup:items-center">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="جستجوی گره..."
+                  aria-label="جستجوی گره"
+                  wrapperClassName="min-w-0 flex-1 @min-[640px]/easy-setup:w-40 @min-[640px]/easy-setup:flex-none"
+                  className="h-11 min-w-0 bg-bg-primary text-xs @min-[640px]/easy-setup:h-9"
+                />
+                {primaryQuickAction && PrimaryQuickIcon && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="accent"
+                    onClick={() => {
+                      setShowQuickTools(false);
+                      primaryQuickAction.onClick();
+                    }}
+                    className="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs font-bold @min-[360px]/easy-setup:px-3 @min-[640px]/easy-setup:min-h-9"
+                  >
+                    <PrimaryQuickIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>{primaryQuickAction.label}</span>
+                  </Button>
+                )}
+                {secondaryQuickActions.length > 0 && (
+                  <Button
+                    type="button"
+                    size="icon-lg"
+                    variant="outline"
+                    aria-expanded={showQuickTools}
+                    aria-controls="easy-setup-mobile-tools"
+                    aria-label="ابزارهای بیشتر بوم"
+                    title="ابزارهای بیشتر بوم"
+                    onClick={() => setShowQuickTools((open) => !open)}
+                    className="size-11 min-h-11 min-w-11 shrink-0 rounded-xl p-0 @min-[640px]/easy-setup:hidden"
+                  >
+                    <SlidersHorizontal className="size-4" aria-hidden="true" />
+                  </Button>
+                )}
+                <div className="hidden min-w-0 items-center gap-1.5 @min-[640px]/easy-setup:flex">
+                  {secondaryQuickActions.map((action) => renderSecondaryAction(action))}
+                </div>
+              </div>
+              {showQuickTools && secondaryQuickActions.length > 0 && (
+                <div
+                  id="easy-setup-mobile-tools"
+                  className="flex min-w-0 flex-wrap gap-1.5 @min-[640px]/easy-setup:hidden"
                 >
-                  <Plus className="size-3.5" aria-hidden="true" />
-                  <span>قطعه جدید</span>
-                </Button>
+                  {secondaryQuickActions.map((action) => renderSecondaryAction(action, true))}
+                </div>
               )}
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleAddQuickMacro}
-                className="h-8 gap-1 text-xs font-semibold"
-              >
-                <Plus className="size-3.5" aria-hidden="true" />
-                <span>دکمه سفارشی</span>
-              </Button>
-              {canEditHardware && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => openAuxNodeModal()}
-                  className="h-8 gap-1 text-xs font-semibold"
-                >
-                  <Cpu className="size-3.5 text-accent3" aria-hidden="true" />
-                  <span>برد کمکی</span>
-                </Button>
-              )}
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleCreateFrameFromSelection}
-                className="h-8 gap-1 border-amber-400/70 bg-amber-400/10 text-xs font-semibold text-amber-800 hover:bg-amber-400/20 dark:text-amber-200"
-              >
-                <Frame className="size-3.5" aria-hidden="true" />
-                <span>کادر بلوک</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleCreateCustomGroupFromSelection}
-                className="h-8 gap-1 text-xs font-semibold"
-              >
-                <Boxes className="size-3.5 text-accent3" aria-hidden="true" />
-                <span>گره گروهی</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={handleAutoLayout}
-                title="مرتب‌سازی چیدمان گره‌ها"
-                className="h-8 gap-1 text-xs"
-              >
-                <RefreshCw className="size-3.5" aria-hidden="true" />
-                <span>چیدمان</span>
-              </Button>
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="جستجوی گره..."
-                className="h-8 w-36 bg-bg-primary text-xs sm:w-44"
-              />
             </div>
           )}
         </div>
@@ -901,19 +995,21 @@ export default function EasySetupWorkspace({
           role="dialog"
           aria-modal="true"
           aria-label="افزودن قطعه جدید روی بوم"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2 backdrop-blur-xs @min-[360px]/easy-setup:p-3"
         >
-          <div className="custom-scrollbar relative max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border-color bg-bg-primary p-4 shadow-2xl">
-            <div className="mb-3 flex items-center justify-between border-b border-border-color pb-2">
-              <h2 className="heading-group text-text-primary">افزودن قطعه / سگمنت جدید</h2>
-              <button
+          <div className="custom-scrollbar relative max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border-color bg-bg-primary p-3 shadow-2xl @min-[360px]/easy-setup:p-4">
+            <div className="mb-3 flex items-center justify-between gap-2 border-b border-border-color pb-2">
+              <h2 className="heading-group min-w-0 text-text-primary">افزودن قطعه / سگمنت جدید</h2>
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-lg"
                 aria-label="بستن"
                 onClick={() => setShowAddSegmentModal(false)}
-                className="grid size-8 cursor-pointer place-items-center rounded-lg text-text-muted hover:bg-card-bg hover:text-text-primary"
+                className="size-11 min-h-11 min-w-11 shrink-0 rounded-lg p-0 text-text-muted hover:bg-card-bg hover:text-text-primary"
               >
                 <X className="size-4" aria-hidden="true" />
-              </button>
+              </Button>
             </div>
             <AddSegmentLazyForm
               onAddSegment={onAddSegment}
