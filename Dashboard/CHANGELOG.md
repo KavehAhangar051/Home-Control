@@ -1,3 +1,9 @@
+## Dashboard 1.58.0 — Unified mobile header
+
+- Rebuild the dashboard header as one consistent app bar: view icon tile, page title, and a live sub-section or on-status line on mobile, with the same breadcrumb trail on larger screens.
+- Add a home back button on sub-screens, move the on-output status under the title, and keep update, Bluetooth, and theme controls as one uniform icon-button group with 44px touch targets.
+- Style the Bluetooth control as a success-tinted pill when connected, with a status dot and a spinning state while connecting.
+
 ## Dashboard 1.56.19 — Analog display parity
 
 - Drive every analog reading from one shared display model built from the segment's own interpretation settings, so the dashboard card, the analytics overview tile, and the sensor detail view always agree on unit, range, decimals, angles, and colours.

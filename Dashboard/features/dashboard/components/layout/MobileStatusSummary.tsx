@@ -6,11 +6,20 @@ import { cn } from "@/lib/utils";
 
 const numberFormat = new Intl.NumberFormat("fa-IR");
 
+interface MobileStatusSummaryProps {
+  className?: string;
+  /** `divider` keeps the leading border for the desktop breadcrumb; `bare` is for the mobile title block. */
+  variant?: "divider" | "bare";
+}
+
 /**
  * Compact, sticky status strip for small screens: how many controllable outputs
  * are currently on. Read-only; it never issues device actions.
  */
-export default function MobileStatusSummary({ className }: { className?: string }) {
+export default function MobileStatusSummary({
+  className,
+  variant = "divider",
+}: MobileStatusSummaryProps) {
   const segments = useIoTStore((s) => s.segments);
 
   const { total, active } = useMemo(() => {
@@ -37,7 +46,10 @@ export default function MobileStatusSummary({ className }: { className?: string 
       aria-label={`وضعیت خانه: ${numberFormat.format(active)} از ${numberFormat.format(total)} روشن`}
       dir="rtl"
       className={cn(
-        "inline-flex min-w-0 shrink-0 items-center gap-1.5 border-s border-sidebar-border/70 ps-2 text-[11px] font-medium text-text-secondary tabular-nums",
+        "inline-flex min-w-0 shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums",
+        variant === "divider"
+          ? "border-s border-sidebar-border/70 ps-2 text-text-secondary"
+          : "text-sidebar-muted",
         className,
       )}
       role="status"
