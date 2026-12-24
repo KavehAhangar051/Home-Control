@@ -24,6 +24,7 @@ Based on [fmtlib/fmt](https://github.com/fmtlib/fmt) ("A modern formatting libra
 
 - `uint8_t` / `int8_t` values format as characters with `{}`; use `{:d}` for numeric IDs, channels, and IP octets (safe for all integer widths).
 - Literal `{` / `}` in `{}` format strings (e.g. JSON) must be escaped as `{{` / `}}`.
+- Never include `<fmt/*.h>` directly in Arduino code; include `Utilities/modern_format.h` (or `logging.h`) so Arduino's `F()` PROGMEM macro is temporarily hidden while parsing fmt 9.1.0 headers.
 - `FMT_COMPILE` is compile-time compilation on C++17 targets and `FMT_STRING` (validation only) on C++14 targets.
 - With `-fno-exceptions`, `FMT_EXCEPTIONS` is disabled and invalid format strings assert rather than throw.
 - Guard nullable `const char*` values, and use `fmt::string_view(data, len)` for non-NUL-terminated buffers.
