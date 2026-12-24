@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
-import { ConnectivityBanner } from "@/components/connectivity/ConnectivityBanner";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { filterFooterMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import {
@@ -182,12 +181,6 @@ export default function DashboardMain() {
             unsavedChangesCount={unsavedChangesCount}
             triggerCloudflarePush={triggerCloudflarePush}
           />
-        )}
-
-        {activeWorkspaceView !== "analytics" && (
-          <div className="px-4 pt-3 sm:px-6">
-            <ConnectivityBanner />
-          </div>
         )}
 
         <DashboardWorkspace />

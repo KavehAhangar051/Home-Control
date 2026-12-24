@@ -1,5 +1,6 @@
 "use client";
 
+import { ConnectivityBanner } from "@/components/connectivity/ConnectivityBanner";
 import BackupRestoreSection from "./BackupRestoreSection";
 import CloudflareIntegration from "./CloudflareIntegration";
 import LowDataToggle from "./LowDataToggle";
@@ -36,6 +37,7 @@ export default function StabilitySection() {
             کاربری.
           </p>
         </div>
+        <ConnectivityBanner />
         <BackupRestoreSection />
         <CloudflareIntegration />
         <SharedPersonalizationsPanel />
