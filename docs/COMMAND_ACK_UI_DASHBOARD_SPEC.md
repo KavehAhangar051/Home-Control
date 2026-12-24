@@ -4,17 +4,17 @@
 
 ---
 
-## ۱. علت دقیق باگ در کدهای فعلی داشبورد
+## 1. علت دقیق باگ در کدهای فعلی داشبورد
 
 در حال حاضر وقتی کاربر روی یک خروجی (مثلاً GPIO 5) سریعاً دو بار کلیک می‌کند (مثلاً اول **روشن** و قبل از رسیدن ACK اول، دوباره **خاموش**):
 
 1. کلیک اول `pinsState["5"] = true` را به‌صورت Optimistic ست کرده و فرمان `0x01 (ON)` را می‌فرستد.
 2. ESP32 فرمان اول را اجرا می‌کند و پیام `{"type":"command_ack","pin":5,"state":true}` را روی تاپیک `/State` برمی‌گرداند.
 3. پیش از رسیدن آن ACK به مرورگر، کاربر دوباره کلیک کرده و `pinsState["5"] = false` (خاموش) را ست کرده و فرمان `0x01 (OFF)` را می‌فرستد.
-4. حالا پیام `command_ack` مربوط به فرمان اول (`state: true`) به داشبورد می‌رسد و در ۳ نقطه باعث بازنویسی UI به حالت قبلی می‌شود:
-   - در `features/iot/services/mqtt/messageParser.ts` (خطوط ۱۲۴ تا ۱۶۳)، پیام `command_ack` با `kind: "pin_update"` و `isAck: true` برگردانده می‌شود.
-   - در `features/iot/services/mqtt/init.ts` (خطوط ۳۸۸ تا ۴۰۳)، `command_ack` مستقیماً به `deps.queueStateUpdate(...)` فرستاده می‌شود که هم `applyPinsState` (و `pinsAnalogValue`) را بازنویسی می‌کند و هم `stateCallbacks` را صدا می‌زند (که در `usePinOperations.ts:402` دوباره `setPinsState` را اجرا می‌کند!).
-   - در `features/iot/hooks/achaemenidState/useConnectionStrategy.ts` (خطوط ۱۷۰ تا ۲۱۴) نیز در مسیر Local WebSocket، اگر `data.type === "command_ack"` برسد، `deps.setPinsState` و `deps.setPinsAnalogValue` را بازنویسی می‌کند.
+4. حالا پیام `command_ack` مربوط به فرمان اول (`state: true`) به داشبورد می‌رسد و در 3 نقطه باعث بازنویسی UI به حالت قبلی می‌شود:
+   - در `features/iot/services/mqtt/messageParser.ts` (خطوط 124 تا 163)، پیام `command_ack` با `kind: "pin_update"` و `isAck: true` برگردانده می‌شود.
+   - در `features/iot/services/mqtt/init.ts` (خطوط 388 تا 403)، `command_ack` مستقیماً به `deps.queueStateUpdate(...)` فرستاده می‌شود که هم `applyPinsState` (و `pinsAnalogValue`) را بازنویسی می‌کند و هم `stateCallbacks` را صدا می‌زند (که در `usePinOperations.ts:402` دوباره `setPinsState` را اجرا می‌کند!).
+   - در `features/iot/hooks/achaemenidState/useConnectionStrategy.ts` (خطوط 170 تا 214) نیز در مسیر Local WebSocket، اگر `data.type === "command_ack"` برسد، `deps.setPinsState` و `deps.setPinsAnalogValue` را بازنویسی می‌کند.
 
 > نکته: در فریم‌ور ESP32 (`firmware/src/events/EventHandlers.cpp:211`) به‌طور شفاف دو نوع پیام مجزا ارسال می‌شود:
 > - `type: "command_ack"`: صرفاً تأییدیه دریافت دستور از سمت داشبورد (**نباید وضعیت UI را تغییر دهد**).
@@ -22,13 +22,13 @@
 
 ---
 
-## ۲. تغییرات مورد نیاز در داشبورد (گام‌به‌گام)
+## 2. تغییرات مورد نیاز در داشبورد (گام‌به‌گام)
 
-### گام ۱: جداسازی نوع `command_ack` در پارسر پیام‌های MQTT
+### گام 1: جداسازی نوع `command_ack` در پارسر پیام‌های MQTT
 
-در فایل **`features/iot/services/mqtt/messageParser.ts`** (خطوط ۲۵ تا ۴۳ و ۱۲۳ تا ۱۶۴):
+در فایل **`features/iot/services/mqtt/messageParser.ts`** (خطوط 25 تا 43 و 123 تا 164):
 
-۱. نوع `ParsedMqttStateMessage` را با یک variant مستقل به نام `"command_ack"` به‌روزرسانی کنید (و `isAck` را از `pin_update` حذف کنید تا از نظر TypeScript هیچ‌گاه امکان عبور اشتباه ACK به `queueStateUpdate` وجود نداشته باشد):
+1. نوع `ParsedMqttStateMessage` را با یک variant مستقل به نام `"command_ack"` به‌روزرسانی کنید (و `isAck` را از `pin_update` حذف کنید تا از نظر TypeScript هیچ‌گاه امکان عبور اشتباه ACK به `queueStateUpdate` وجود نداشته باشد):
 
 ```ts
   | {
@@ -48,7 +48,7 @@
     }
 ```
 
-۲. در خطوط ۱۲۳ تا ۱۶۴، شاخه `data.type === "command_ack"` را قبل از `pin_update` به‌صورت مجزا برگردانید:
+2. در خطوط 123 تا 164، شاخه `data.type === "command_ack"` را قبل از `pin_update` به‌صورت مجزا برگردانید:
 
 ```ts
       if (data.type === "command_ack" && data.pin !== undefined) {
@@ -91,7 +91,7 @@
 
 ---
 
-### گام ۲: ایجاد کانال سبک و اختصاصی برای اعلان ACK به کارت سگمنت (بدون Re-render کل صفحه)
+### گام 2: ایجاد کانال سبک و اختصاصی برای اعلان ACK به کارت سگمنت (بدون Re-render کل صفحه)
 
 برای اینکه دریافت ACK فقط نشانگر کارت همان پایه را فعال کند و هرگز کل داشبورد یا `pinsState` را تغییر ندهد، یک pub/sub سبک بر پایه `pinId` ایجاد کنید (مثلاً در **`features/iot/services/pinAckBus.ts`**):
 
@@ -137,13 +137,13 @@ export function notifyPinCommandAck(pinId: string): void {
 
 ---
 
-### گام ۳: جلوگیری کامل از تغییر UI در مسیر MQTT (`init.ts`)
+### گام 3: جلوگیری کامل از تغییر UI در مسیر MQTT (`init.ts`)
 
 در فایل **`features/iot/services/mqtt/init.ts`**:
 
-۱. در `MqttMessageHandlerDeps` (حدود خط ۳۱۲)، یک callback اختیاری `onCommandAck?: (pinId: string) => void;` اضافه کنید (پیش‌فرض: `notifyPinCommandAck`).
+1. در `MqttMessageHandlerDeps` (حدود خط 312)، یک callback اختیاری `onCommandAck?: (pinId: string) => void;` اضافه کنید (پیش‌فرض: `notifyPinCommandAck`).
 
-۲. در `createMqttMessageHandler` (خطوط ۳۸۸ تا ۴۰۴)، `command_ack` را به‌صورت کامل از `queueStateUpdate` جدا کنید:
+2. در `createMqttMessageHandler` (خطوط 388 تا 404)، `command_ack` را به‌صورت کامل از `queueStateUpdate` جدا کنید:
 
 ```ts
       if (parsedState.kind === "command_ack") {
@@ -171,9 +171,9 @@ export function notifyPinCommandAck(pinId: string): void {
 
 ---
 
-### گام ۴: جلوگیری کامل از تغییر UI در مسیر Local WebSocket (`useConnectionStrategy.ts`)
+### گام 4: جلوگیری کامل از تغییر UI در مسیر Local WebSocket (`useConnectionStrategy.ts`)
 
-در فایل **`features/iot/hooks/achaemenidState/useConnectionStrategy.ts`** (خطوط ۱۷۰ تا ۲۱۴):
+در فایل **`features/iot/hooks/achaemenidState/useConnectionStrategy.ts`** (خطوط 170 تا 214):
 
 در `ws.onmessage`، پیش از بلوک `else if (data.pin !== undefined ...)` یک شاخه صریح برای `data.type === "command_ack"` قرار دهید تا هیچ‌گاه `deps.setPinsState`، `deps.setPinsAnalogValue`، `deps.setPinsPwmResolution`، `deps.setAutoOffRemaining` یا `dispatchLocalStateFn` را صدا نزند:
 
@@ -191,9 +191,9 @@ export function notifyPinCommandAck(pinId: string): void {
 
 ---
 
-### گام ۵: اتصال نشانگر ACK روی کارت سگمنت (بدون اثر روی حالت کلید)
+### گام 5: اتصال نشانگر ACK روی کارت سگمنت (بدون اثر روی حالت کلید)
 
-۱. یک هوک کوچک در **`features/iot/components/sortable-segment-card/hooks/usePinCommandAck.ts`** بسازید:
+1. یک هوک کوچک در **`features/iot/components/sortable-segment-card/hooks/usePinCommandAck.ts`** بسازید:
 
 ```ts
 "use client";
@@ -238,9 +238,9 @@ export function usePinCommandAck(pin: string | undefined): boolean {
 }
 ```
 
-۲. در **`features/iot/components/sortable-segment-card/components/CardFooter.tsx`** (خطوط ۴ تا ۳۸ و ۱۲۸ تا ۱۳۰):
+2. در **`features/iot/components/sortable-segment-card/components/CardFooter.tsx`** (خطوط 4 تا 38 و 128 تا 130):
    - پراپ اختیاری `isAckFlashing?: boolean;` را به `CardFooterProps` اضافه کنید و از `ActiveCard.tsx` (و در صورت استفاده از فوتر مشابه در `TrellisSegmentTile.tsx`، `TrellisSegmentView.tsx` و `CanvasSegmentNode.tsx`) مقدار `usePinCommandAck(segment.pin)` را به آن پاس دهید.
-   - در `getStatusDotClass` (خطوط ۳۲ تا ۳۸)، فقط روی همان نقطه وضعیت (نشانگر سگمنت) افکت تایید دریافت ACK را نمایش دهید:
+   - در `getStatusDotClass` (خطوط 32 تا 38)، فقط روی همان نقطه وضعیت (نشانگر سگمنت) افکت تایید دریافت ACK را نمایش دهید:
 
 ```ts
 function getStatusDotClass(
@@ -263,7 +263,7 @@ function getStatusDotClass(
 
 ---
 
-## ۳. تست‌های واحد پیشنهادی برای افزودن در داشبورد
+## 3. تست‌های واحد پیشنهادی برای افزودن در داشبورد
 
 در `tests/mqtt-state-sync.test.mjs` و `tests/mqtt-resilience.test.mjs` موارد زیر را اضافه کنید:
 
