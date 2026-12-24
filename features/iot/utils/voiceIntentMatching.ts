@@ -1025,7 +1025,21 @@ export function extractVoiceStateIntent(value: string): ExtractedVoiceStateInten
 }
 
 export function isVoiceStatusQuestion(value: string): boolean {
-  return Boolean(extractVoiceStateIntent(value).isStatusQuestion);
+  if (extractVoiceStateIntent(value).isStatusQuestion) {
+    return true;
+  }
+
+  // Formal yes/no Persian questions the stem-based check misses because the state word
+  // is actionable rather than stative-only: any question mark in the raw text, or a
+  // leading interrogative token (this also covers endings like "روشن است؟").
+  if (/[?؟]/.test(value)) {
+    return true;
+  }
+
+  const strict = normalizeStrictVoicePhrase(value);
+  const firstToken = strict.split(" ")[0];
+
+  return firstToken === "ایا" || firstToken === "آیا";
 }
 
 /**

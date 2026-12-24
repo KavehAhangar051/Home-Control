@@ -8,7 +8,10 @@ import {
   createVoiceSafetyState,
   evaluateVoiceCommandSafety,
 } from "../features/iot/services/voiceSafetyGate.ts";
-import { buildVoiceGrammarHints } from "../features/iot/utils/voiceIntentMatching.ts";
+import {
+  buildVoiceGrammarHints,
+  isVoiceStatusQuestion,
+} from "../features/iot/utils/voiceIntentMatching.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const GATE_SOURCE = path.join(ROOT, "features/iot/services/voiceSafetyGate.ts");
@@ -448,5 +451,19 @@ describe("voice safety gate: rename of legacy Vosk helpers", () => {
 
     for (const dir of activeDirs) walk(path.join(ROOT, dir));
     assert.deepEqual(hits, []);
+  });
+});
+
+describe("formal Persian yes/no status questions", () => {
+  it("detects formal yes/no questions with stative endings", () => {
+    assert.equal(isVoiceStatusQuestion("آیا چراغ آشپزخانه روشن است؟"), true);
+    assert.equal(isVoiceStatusQuestion("آیا پنکه خاموش هست؟"), true);
+    assert.equal(isVoiceStatusQuestion("چراغ آشپزخانه روشن است؟"), true);
+  });
+
+  it("does not flag imperatives or plain stative statements as questions", () => {
+    assert.equal(isVoiceStatusQuestion("چراغ آشپزخانه را روشن کن"), false);
+    assert.equal(isVoiceStatusQuestion("روشن است"), false);
+    assert.equal(isVoiceStatusQuestion("پنکه را خاموش کن"), false);
   });
 });

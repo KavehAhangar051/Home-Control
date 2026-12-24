@@ -8,6 +8,7 @@ import {
   voiceSafetyReasonLabel,
 } from "@/features/iot/public/useTinyAsrLiveBridge";
 import { triggerVoiceFeedback } from "@/features/iot/public/voiceFeedback";
+import { requestAndroidPermission } from "@/lib/capacitor/android-permissions";
 import {
   getTinyAsrSimulationStatus,
   isAndroidTinyAsrAvailable,
@@ -64,6 +65,7 @@ export default function AndroidVoiceButton({
 }: AndroidVoiceButtonProps) {
   const [status, setStatus] = useState<TinyAsrSimulationStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  const [micDenied, setMicDenied] = useState(false);
   const [, setPillTick] = useState(0);
   const prefs = useVoiceLivePrefs();
   const outcomes = useVoiceLiveOutcomes();
@@ -130,6 +132,12 @@ export default function AndroidVoiceButton({
   const running = status?.running === true;
   const isActive = recording || running;
 
+  useEffect(() => {
+    if (recording && micDenied) {
+      setMicDenied(false);
+    }
+  }, [micDenied, recording]);
+
   const handleTogglePtt = useCallback(async () => {
     if (busy) {
       return;
@@ -142,6 +150,16 @@ export default function AndroidVoiceButton({
       if (recording) {
         await stopTinyAsrPtt();
       } else {
+        const permission = await requestAndroidPermission("microphone");
+
+        if (permission !== "granted") {
+          setMicDenied(true);
+          triggerVoiceFeedback("rejected", prefs.feedbackEnabled);
+
+          return;
+        }
+
+        setMicDenied(false);
         triggerVoiceFeedback("wake", prefs.feedbackEnabled);
         await startTinyAsrPtt();
       }
@@ -228,15 +246,17 @@ export default function AndroidVoiceButton({
   const outcomeFresh =
     lastOutcome !== undefined && Date.now() - lastOutcome.atMs < OUTCOME_PILL_VISIBLE_MS;
 
-  const pillText = recording
-    ? status?.lastPartialTranscript || "در حال شنیدن…"
-    : outcomeFresh
-      ? outcomePillText(lastOutcome)
-      : status?.lastFinalTranscript
-        ? `متن نهایی: ${status.lastFinalTranscript}`
-        : running
-          ? "شنود آفلاین فعال است"
-          : null;
+  const pillText = micDenied
+    ? "دسترسی میکروفون داده نشده است"
+    : recording
+      ? status?.ptt?.lastPartialTranscript || "در حال شنیدن…"
+      : outcomeFresh
+        ? outcomePillText(lastOutcome)
+        : status?.lastFinalTranscript
+          ? `متن نهایی: ${status.lastFinalTranscript}`
+          : running
+            ? "شنود آفلاین فعال است"
+            : null;
 
   return (
     <div

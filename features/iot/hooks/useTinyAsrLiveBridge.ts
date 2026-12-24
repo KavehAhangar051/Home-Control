@@ -326,12 +326,17 @@ export function useTinyAsrLiveBridge(): void {
     const rememberKey = (key: string) => {
       const keys = processedKeysRef.current;
 
-      keys.add(key);
+      while (keys.size >= MAX_PROCESSED_KEYS) {
+        const oldest = keys.values().next().value;
 
-      if (keys.size > MAX_PROCESSED_KEYS) {
-        keys.clear();
-        keys.add(key);
+        if (oldest === undefined) {
+          break;
+        }
+
+        keys.delete(oldest);
       }
+
+      keys.add(key);
     };
 
     const seedFromStatus = (status: TinyAsrSimulationStatus) => {
@@ -348,10 +353,7 @@ export function useTinyAsrLiveBridge(): void {
       setWakePhrase((prev) => (prev === phrase ? prev : phrase));
     };
 
-    const processProposal = async (
-      proposal: SimulatedProposal,
-      status: TinyAsrSimulationStatus,
-    ) => {
+    const processProposal = async (proposal: SimulatedProposal) => {
       const ctx = latestRef.current;
 
       if (!ctx) {
@@ -365,7 +367,7 @@ export function useTinyAsrLiveBridge(): void {
         return;
       }
 
-      const origin = status.ptt?.recording ? "voice_ptt" : "voice_always_on";
+      const origin = proposal.origin === "voice_ptt" ? "voice_ptt" : "voice_always_on";
 
       if (!ctx.canUseVoice) {
         recordOutcome({
@@ -651,7 +653,7 @@ export function useTinyAsrLiveBridge(): void {
         }
 
         rememberKey(key);
-        void processProposal(proposal, status);
+        void processProposal(proposal);
       }
     })
       .then((remove) => {

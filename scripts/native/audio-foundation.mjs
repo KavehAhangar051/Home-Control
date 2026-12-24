@@ -595,6 +595,8 @@ import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
+import android.media.audiofx.AcousticEchoCanceler;
+import android.media.audiofx.NoiseSuppressor;
 import android.os.Build;
 import android.os.SystemClock;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -620,12 +622,63 @@ final class AudioRecordOwner implements AudioFrameSource {
     private final AtomicBoolean reading = new AtomicBoolean(false);
     private final AtomicBoolean released = new AtomicBoolean(false);
     private volatile boolean closed;
+    private AcousticEchoCanceler echoCanceler;
+    private NoiseSuppressor noiseSuppressor;
 
-    private AudioRecordOwner(AudioRecord record, int inputRate) {
+    private AudioRecordOwner(
+            AudioRecord record,
+            int inputRate,
+            AcousticEchoCanceler echoCanceler,
+            NoiseSuppressor noiseSuppressor
+    ) {
         this.record = record;
         this.captureRateHz = inputRate;
         this.readBuffer = new short[READ_SAMPLES];
         this.pipeline = new AudioFramePipeline(inputRate, 1, AudioFrame.SourceKind.LIVE_MIC);
+        this.echoCanceler = echoCanceler;
+        this.noiseSuppressor = noiseSuppressor;
+    }
+
+    /**
+     * Attaches echo cancellation and noise suppression for processed sources only.
+     * UNPROCESSED already delivers raw samples, so effects stay off there; AGC is never
+     * attached because it audibly distorts VOICE_RECOGNITION captures. Best-effort only:
+     * any failure leaves the plain recording untouched.
+     */
+    private static AudioRecordOwner createOwner(AudioRecord record, int inputRate, int source) {
+        AcousticEchoCanceler aec = null;
+        NoiseSuppressor ns = null;
+
+        if (source != MediaRecorder.AudioSource.UNPROCESSED) {
+            try {
+                if (AcousticEchoCanceler.isAvailable()) {
+                    aec = AcousticEchoCanceler.create(record.getAudioSessionId());
+                    if (aec != null) aec.setEnabled(true);
+                }
+            } catch (RuntimeException ignored) {
+                if (aec != null) {
+                    try {
+                        aec.release();
+                    } catch (RuntimeException ignoredAgain) {}
+                }
+                aec = null;
+            }
+            try {
+                if (NoiseSuppressor.isAvailable()) {
+                    ns = NoiseSuppressor.create(record.getAudioSessionId());
+                    if (ns != null) ns.setEnabled(true);
+                }
+            } catch (RuntimeException ignored) {
+                if (ns != null) {
+                    try {
+                        ns.release();
+                    } catch (RuntimeException ignoredAgain) {}
+                }
+                ns = null;
+            }
+        }
+
+        return new AudioRecordOwner(record, inputRate, aec, ns);
     }
 
     static boolean hasRecordAudioPermission(Context context) {
@@ -657,7 +710,7 @@ final class AudioRecordOwner implements AudioFrameSource {
                 AudioRecord record = buildAndStart(source, rate, Math.max(bufferBytes, minBytes * 2));
                 if (record != null) {
                     lastAudioSource = source;
-                    return new AudioRecordOwner(record, rate);
+                    return createOwner(record, rate, source);
                 }
             }
         }
@@ -777,9 +830,25 @@ final class AudioRecordOwner implements AudioFrameSource {
 
     private void releaseRecord() {
         if (!released.compareAndSet(false, true)) return;
+        releaseEffects();
         try {
             record.release();
         } catch (RuntimeException ignored) {}
+    }
+
+    private void releaseEffects() {
+        if (echoCanceler != null) {
+            try {
+                echoCanceler.release();
+            } catch (RuntimeException ignored) {}
+            echoCanceler = null;
+        }
+        if (noiseSuppressor != null) {
+            try {
+                noiseSuppressor.release();
+            } catch (RuntimeException ignored) {}
+            noiseSuppressor = null;
+        }
     }
 }
 `;
