@@ -13,6 +13,8 @@
 #include <Core/Async/Executor.h>
 #include <cstddef>
 #include <cstdint>
+#include <Utilities/modern_format.h>
+#include <string>
 
 #ifndef ACHAEMENID_FW_VERSION
 #define ACHAEMENID_FW_VERSION "1.0.0"
@@ -45,7 +47,12 @@ private:
   void handleFinish();
   void handleAbort();
   void resetSession() noexcept;
-  void sendReply(const char* fmt, ...);
+  // Type-safe, overflow-safe OTA JSON reply formatting via {fmt}'s printf API.
+  template <typename... Args> void sendReply(const char* fmt, const Args&... args) {
+    if (replyFn_ == nullptr) return;
+    const std::string text = uniuno::fmt_util::sprintf(fmt, args...);
+    replyFn_(replyCtx_, text.data(), text.size());
+  }
   void scheduleReboot();
   static AsyncState rebootTaskThunk(void* ctx);
 

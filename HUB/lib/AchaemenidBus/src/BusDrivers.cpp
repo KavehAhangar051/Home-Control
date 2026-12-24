@@ -77,8 +77,9 @@ bool BusHardwareDrivers::initBus(BusDriverSlot& slot, const BusConfig& cfg, uint
     slot.rxAccumLen = 0U;
     slot.inStartEndFrame = false;
     slot.initialized = true;
-    INFOF("[Bus] UART%u started (rx=%d tx=%d baud=%lu mode=%u)", static_cast<unsigned>(uartIdx + 1U), rxPin, txPin,
-          static_cast<unsigned long>(cfg.param), static_cast<unsigned>(cfg.uartFrameMode()));
+    INFOF(FMT_COMPILE("[Bus] UART{:d} started (rx={:d} tx={:d} baud={:d} mode={:d})"),
+          static_cast<unsigned>(uartIdx + 1U), rxPin, txPin, static_cast<unsigned long>(cfg.param),
+          static_cast<unsigned>(cfg.uartFrameMode()));
     return true;
   }
 
@@ -97,8 +98,8 @@ bool BusHardwareDrivers::initBus(BusDriverSlot& slot, const BusConfig& cfg, uint
     slot.hwHandle = wire;
     slot.i2cUnit = i2cIdx;
     slot.initialized = true;
-    INFOF("[Bus] I2C%u started (sda=%d scl=%d hz=%lu)", static_cast<unsigned>(i2cIdx), sdaPin, sclPin,
-          static_cast<unsigned long>(clockHz));
+    INFOF(FMT_COMPILE("[Bus] I2C{:d} started (sda={:d} scl={:d} hz={:d})"), static_cast<unsigned>(i2cIdx), sdaPin,
+          sclPin, static_cast<unsigned long>(clockHz));
     return true;
   }
 
@@ -119,8 +120,9 @@ bool BusHardwareDrivers::initBus(BusDriverSlot& slot, const BusConfig& cfg, uint
     slot.hwHandle = spi;
     slot.spiUnit = spiIdx;
     slot.initialized = true;
-    INFOF("[Bus] SPI%u started (sclk=%d miso=%d mosi=%d cs=%d hz=%lu)", static_cast<unsigned>(spiIdx), sclk, miso, mosi,
-          cs, static_cast<unsigned long>(cfg.param > 0U ? cfg.param : 1000000U));
+    INFOF(FMT_COMPILE("[Bus] SPI{:d} started (sclk={:d} miso={:d} mosi={:d} cs={:d} hz={:d})"),
+          static_cast<unsigned>(spiIdx), sclk, miso, mosi, cs,
+          static_cast<unsigned long>(cfg.param > 0U ? cfg.param : 1000000U));
     return true;
   }
 #else

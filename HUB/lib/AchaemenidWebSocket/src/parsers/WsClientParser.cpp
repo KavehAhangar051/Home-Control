@@ -1,4 +1,5 @@
 #include "WsClientParser.h"
+#include <Utilities/modern_format.h>
 #include <AchaemenidBinaryProtocol.generated.h>
 #include <AppEvents.h>
 #include <PinManager.h>
@@ -32,7 +33,7 @@ HOT_PATH void WsClientParser::parseRaw(const char* data, size_t len, bool isBina
       const uint8_t pin = static_cast<uint8_t>(data[1]);
       const uint8_t state = static_cast<uint8_t>(data[2]);
 
-      Serial.printf("[WebSocket] Automation Triggered! Pin: %u, State: %u\n", pin, state);
+      uniuno::fmt_util::serialPrintf("[WebSocket] Automation Triggered! Pin: %u, State: %u\n", pin, state);
       PinStateChangeRequestEvent event{pin, state != 0, 0, PinStateChangeOrigin::Cloudflare};
       _dispatcher->dispatch(event);
     }
@@ -41,7 +42,7 @@ HOT_PATH void WsClientParser::parseRaw(const char* data, size_t len, bool isBina
       const uint8_t count = static_cast<uint8_t>(data[1]);
       if (len >= binary_protocol::BATCH_HEADER_SIZE +
                      (static_cast<size_t>(count) * binary_protocol::BATCH_COMPACT_WS_ACTION_SIZE)) {
-        Serial.printf("[WebSocket] Batch Automation Triggered! Actions: %u\n", count);
+        uniuno::fmt_util::serialPrintf("[WebSocket] Batch Automation Triggered! Actions: %u\n", count);
         for (uint8_t i = 0; i < count; ++i) {
           const size_t actOffset = binary_protocol::BATCH_HEADER_SIZE +
                                    (static_cast<size_t>(i) * binary_protocol::BATCH_COMPACT_WS_ACTION_SIZE);
@@ -58,7 +59,7 @@ HOT_PATH void WsClientParser::parseRaw(const char* data, size_t len, bool isBina
       const uint8_t pin = static_cast<uint8_t>(data[1]);
       const uint16_t val = static_cast<uint16_t>(static_cast<uint8_t>(data[2])) |
                            (static_cast<uint16_t>(static_cast<uint8_t>(data[3])) << 8);
-      Serial.printf("[WebSocket] Analog Automation Triggered! Pin: %u, Value: %u\n", pin, val);
+      uniuno::fmt_util::serialPrintf("[WebSocket] Analog Automation Triggered! Pin: %u, Value: %u\n", pin, val);
       PinStateChangeRequestEvent event =
           PinStateChangeRequestEvent::analog(pin, val, 0, PinStateChangeOrigin::Cloudflare);
       _dispatcher->dispatch(event);
@@ -184,7 +185,8 @@ HOT_PATH void WsClientParser::parseRaw(const char* data, size_t len, bool isBina
         Serial.println("[WebSocket] Initial states applied successfully.");
       }
     } else {
-      Serial.printf("[WebSocket] Text: %s\n", text);
+      // text is a zero-copy view over the WebSocket ring buffer and may not be NUL-terminated.
+      Serial.print(fmt::format(FMT_COMPILE("[WebSocket] Text: {}\n"), fmt::string_view(text, textLen)).c_str());
     }
   }
 }

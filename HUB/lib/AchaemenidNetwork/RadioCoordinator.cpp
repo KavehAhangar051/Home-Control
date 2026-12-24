@@ -122,7 +122,7 @@ void RadioCoordinator::updateCoexPreference() {
   const esp_err_t err = esp_coex_preference_set(desired);
   if (err == ESP_OK) {
     lastCoexPref_.store(desiredVal, std::memory_order_release);
-    INFOF("[RadioCoex] Preference -> %s", desired == ESP_COEX_PREFER_BALANCE ? "BALANCE" : "WIFI");
+    INFOF(FMT_COMPILE("[RadioCoex] Preference -> {}"), desired == ESP_COEX_PREFER_BALANCE ? "BALANCE" : "WIFI");
   }
 #endif
 }

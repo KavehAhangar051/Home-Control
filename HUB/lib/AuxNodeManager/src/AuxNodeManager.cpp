@@ -1,6 +1,7 @@
 #include "AuxNodeManager.h"
 #include <Optimization/PsramAlloc.h>
 #include <Utilities/FixedJsonWriter.h>
+#include <Utilities/modern_format.h>
 #include <Utilities/logging.h>
 #include <cstdio>
 #include <cstring>
@@ -40,7 +41,7 @@ AuxNodeManager::~AuxNodeManager() {
 bool AuxNodeManager::addNode(uint8_t nodeId, const uint8_t mac[6], uint8_t pinCapacity, AuxChipType chipType,
                              const char* name) {
   if (!isValidAuxNodeId(nodeId)) {
-    WARNINGF("[AuxNodeManager] Invalid nodeId %u (expected 1..%d).", nodeId, MAX_AUX_NODES);
+    WARNINGF(FMT_COMPILE("[AuxNodeManager] Invalid nodeId {:d} (expected 1..{:d})."), nodeId, MAX_AUX_NODES);
     return false;
   }
   if (_nodes == nullptr) return false;
@@ -49,12 +50,12 @@ bool AuxNodeManager::addNode(uint8_t nodeId, const uint8_t mac[6], uint8_t pinCa
     return false;
   }
   if (pinCapacity < 1 || pinCapacity > MAX_AUX_NODE_PIN_CAPACITY) {
-    WARNINGF("[AuxNodeManager] Invalid pinCapacity %u (expected 1..%u).", pinCapacity,
+    WARNINGF(FMT_COMPILE("[AuxNodeManager] Invalid pinCapacity {:d} (expected 1..{:d})."), pinCapacity,
              static_cast<unsigned int>(MAX_AUX_NODE_PIN_CAPACITY));
     return false;
   }
   if (hasNodeId(nodeId) || hasMac(mac)) {
-    WARNINGF("[AuxNodeManager] Node %u or MAC already registered.", nodeId);
+    WARNINGF(FMT_COMPILE("[AuxNodeManager] Node {:d} or MAC already registered."), nodeId);
     return false;
   }
 
@@ -67,15 +68,15 @@ bool AuxNodeManager::addNode(uint8_t nodeId, const uint8_t mac[6], uint8_t pinCa
   if (name != nullptr && name[0] != '\0') {
     strlcpy(slot.name, name, sizeof(slot.name));
   } else {
-    snprintf(slot.name, sizeof(slot.name), "Node-%u", nodeId);
+    uniuno::fmt_util::format_bounded(slot.name, sizeof(slot.name), FMT_COMPILE("Node-{:d}"), nodeId);
   }
   slot.online = false;
   slot.valid = true;
 
   char macStr[18];
   formatMacAddress(slot.mac, macStr, sizeof(macStr));
-  INFOF("[AuxNodeManager] Added node #%u '%s' mac=%s cap=%u chip=%s", slot.nodeId, slot.name, macStr, slot.pinCapacity,
-        chipTypeLabel(slot.chipType));
+  INFOF(FMT_COMPILE("[AuxNodeManager] Added node #{:d} '{}' mac={} cap={:d} chip={}"), slot.nodeId, slot.name, macStr,
+        slot.pinCapacity, chipTypeLabel(slot.chipType));
   return true;
 }
 
@@ -83,7 +84,7 @@ bool AuxNodeManager::upsertNode(uint8_t nodeId, const uint8_t mac[6], uint8_t pi
                                 const char* name) {
   if (!isValidAuxNodeId(nodeId) || !isValidUnicastMac(mac) || pinCapacity < 1 ||
       pinCapacity > MAX_AUX_NODE_PIN_CAPACITY) {
-    WARNINGF("[AuxNodeManager] Rejected upsert for node %u (invalid parameters).", nodeId);
+    WARNINGF(FMT_COMPILE("[AuxNodeManager] Rejected upsert for node {:d} (invalid parameters)."), nodeId);
     return false;
   }
 
@@ -97,7 +98,8 @@ bool AuxNodeManager::upsertNode(uint8_t nodeId, const uint8_t mac[6], uint8_t pi
   // Deduplicate any other slot holding the same MAC address.
   const uint8_t existingMacNodeId = findNodeIdByMac(mac);
   if (existingMacNodeId != AUX_NODE_ID_LOCAL && existingMacNodeId != nodeId) {
-    WARNINGF("[AuxNodeManager] MAC moved from node #%u to node #%u; clearing old slot.", existingMacNodeId, nodeId);
+    WARNINGF(FMT_COMPILE("[AuxNodeManager] MAC moved from node #{:d} to node #{:d}; clearing old slot."),
+             existingMacNodeId, nodeId);
     _nodes[existingMacNodeId - 1].reset();
   }
 
@@ -116,7 +118,7 @@ bool AuxNodeManager::removeNodeById(uint8_t nodeId) {
 
   char macStr[18];
   formatMacAddress(slot.mac, macStr, sizeof(macStr));
-  INFOF("[AuxNodeManager] Removed node #%u '%s' (%s)", slot.nodeId, slot.name, macStr);
+  INFOF(FMT_COMPILE("[AuxNodeManager] Removed node #{:d} '{}' ({})"), slot.nodeId, slot.name, macStr);
   slot.reset();
   return true;
 }
@@ -259,13 +261,14 @@ void AuxNodeManager::appendNodesJson(String& out) const {
 
 void AuxNodeManager::printStatus() const {
   Serial.println("========= Aux Node Manager =========");
-  Serial.printf("  Registered nodes: %d / %d\n", getActiveCount(), MAX_AUX_NODES);
+  uniuno::fmt_util::serialPrintf("  Registered nodes: %d / %d\n", getActiveCount(), MAX_AUX_NODES);
   char macStr[18];
   for (int i = 0; i < MAX_AUX_NODES; ++i) {
     if (_nodes == nullptr || !_nodes[i].valid) continue;
     formatMacAddress(_nodes[i].mac, macStr, sizeof(macStr));
-    Serial.printf("  [node #%u] name='%s' mac=%s cap=%u chip=%s status=%s\n", _nodes[i].nodeId, _nodes[i].name, macStr,
-                  _nodes[i].pinCapacity, chipTypeLabel(_nodes[i].chipType), _nodes[i].online ? "ONLINE" : "OFFLINE");
+    uniuno::fmt_util::serialPrintf("  [node #%u] name='%s' mac=%s cap=%u chip=%s status=%s\n", _nodes[i].nodeId,
+                                   _nodes[i].name, macStr, _nodes[i].pinCapacity, chipTypeLabel(_nodes[i].chipType),
+                                   _nodes[i].online ? "ONLINE" : "OFFLINE");
   }
   Serial.println("====================================");
 }
