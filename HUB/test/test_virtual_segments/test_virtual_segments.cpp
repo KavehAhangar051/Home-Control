@@ -1,6 +1,5 @@
 #include <Arduino.h>
 #include <unity.h>
-#include <Utilities/modern_format.h>
 
 #include <AchaemenidConfigProtocol.h>
 #include <AppEvents.h>
@@ -189,7 +188,7 @@ void test_pin_manager_virtual_segments_and_scale() {
   const int localPins[8] = {2, 4, 5, 12, 13, 14, 15, 16};
   for (int i = 0; i < 8; ++i) {
     char id[16];
-    uniuno::fmt_util::format_bounded(id, sizeof(id), FMT_COMPILE("gpio_{}"), localPins[i]);
+    snprintf(id, sizeof(id), "gpio_%d", localPins[i]);
     TEST_ASSERT_TRUE(pm.addSegment(id, SegmentType::Output, localPins[i]));
   }
 
@@ -202,7 +201,7 @@ void test_pin_manager_virtual_segments_and_scale() {
     const uint8_t nodeId = (i < 4) ? 1 : 2;
     const uint8_t rpin = static_cast<uint8_t>(i < 4 ? i : (i - 4));
     char id[16];
-    uniuno::fmt_util::format_bounded(id, sizeof(id), FMT_COMPILE("vpin_{}"), vpin);
+    snprintf(id, sizeof(id), "vpin_%d", vpin);
     const SegmentType st = (i == 1)   ? SegmentType::AnalogOutput
                            : (i == 2) ? SegmentType::Input
                            : (i == 3) ? SegmentType::AnalogInput

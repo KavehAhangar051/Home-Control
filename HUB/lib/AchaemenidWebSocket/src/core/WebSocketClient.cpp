@@ -1,6 +1,5 @@
 #include "WebSocketClient.h"
 #include <Arduino.h>
-#include <Utilities/modern_format.h>
 #include <RadioCoordinator.h>
 #include <WiFiClientSecure.h>
 #include <tiny_websockets/network/generic_esp/generic_esp_clients.hpp>
@@ -138,66 +137,63 @@ void AchaemenidWebSocketClient::requestConfig() {
 
 void AchaemenidWebSocketClient::syncPinState(int pin, bool state, int16_t analogValue, uint8_t resolution) {
   char payload[96];
-  size_t written = 0;
+  int written = 0;
   if (analogValue >= 0) {
-    written = uniuno::fmt_util::format_bounded(
-        payload, sizeof(payload),
-        FMT_COMPILE("{{\"type\":\"sync_pin\",\"pin\":{},\"state\":{},\"value\":{},\"resolution\":{}}}"), pin,
-        state ? "true" : "false", static_cast<int>(analogValue), static_cast<unsigned int>(resolution));
+    written = snprintf(payload, sizeof(payload),
+                       "{\"type\":\"sync_pin\",\"pin\":%d,\"state\":%s,\"value\":%d,\"resolution\":%u}", pin,
+                       state ? "true" : "false", static_cast<int>(analogValue), static_cast<unsigned int>(resolution));
   } else {
-    written = uniuno::fmt_util::format_bounded(payload, sizeof(payload),
-                                               FMT_COMPILE("{{\"type\":\"sync_pin\",\"pin\":{},\"state\":{}}}"), pin,
-                                               state ? "true" : "false");
+    written = snprintf(payload, sizeof(payload), "{\"type\":\"sync_pin\",\"pin\":%d,\"state\":%s}", pin,
+                       state ? "true" : "false");
   }
-  if (written > 0 && written < sizeof(payload)) {
-    sendText(payload, written);
+  if (written > 0) {
+    const size_t len =
+        (static_cast<size_t>(written) < sizeof(payload)) ? static_cast<size_t>(written) : (sizeof(payload) - 1U);
+    sendText(payload, len);
   }
 }
 
 void AchaemenidWebSocketClient::reportRuleEvent(const CloudRuleEventRequestEvent& event) {
   if (!isNetworkAvailable()) return;
   char payload[1024];
-  size_t written = 0;
+  int written = 0;
 
   if (event.isAnalogRange) {
-    written = uniuno::fmt_util::format_bounded(
-        payload, sizeof(payload),
-        FMT_COMPILE("{{\"type\":\"rule_event\",\"trigger\":\"analog_range\",\"pin\":{},"
-                    "\"state\":{},\"value\":{},\"resolution\":{},\"rangeId\":{},"
-                    "\"edge\":\"{}\",\"hasLocalConditions\":{},\"conditionsPassed\":{}}}"),
-        event.pin, event.state ? "true" : "false", static_cast<int>(event.analogValue),
-        static_cast<unsigned int>(event.resolution), static_cast<unsigned int>(event.rangeId),
-        event.entering ? "enter" : "exit", event.hasLocalConditions ? "true" : "false",
-        event.conditionsPassed ? "true" : "false");
+    written = std::snprintf(payload, sizeof(payload),
+                            "{\"type\":\"rule_event\",\"trigger\":\"analog_range\",\"pin\":%d,"
+                            "\"state\":%s,\"value\":%d,\"resolution\":%u,\"rangeId\":%u,"
+                            "\"edge\":\"%s\",\"hasLocalConditions\":%s,\"conditionsPassed\":%s}",
+                            event.pin, event.state ? "true" : "false", static_cast<int>(event.analogValue),
+                            static_cast<unsigned int>(event.resolution), static_cast<unsigned int>(event.rangeId),
+                            event.entering ? "enter" : "exit", event.hasLocalConditions ? "true" : "false",
+                            event.conditionsPassed ? "true" : "false");
   } else {
-    written =
-        uniuno::fmt_util::format_bounded(payload, sizeof(payload),
-                                         FMT_COMPILE("{{\"type\":\"rule_event\",\"trigger\":\"digital\",\"pin\":{},"
-                                                     "\"state\":{},\"workerActions\":["),
-                                         event.pin, event.state ? "true" : "false");
-    if (written >= sizeof(payload)) return;
-    size_t offset = written;
+    written = std::snprintf(payload, sizeof(payload),
+                            "{\"type\":\"rule_event\",\"trigger\":\"digital\",\"pin\":%d,"
+                            "\"state\":%s,\"workerActions\":[",
+                            event.pin, event.state ? "true" : "false");
+    if (written <= 0 || static_cast<size_t>(written) >= sizeof(payload)) return;
+    size_t offset = static_cast<size_t>(written);
     const uint8_t count =
         event.workerActionCount > MAX_RULE_ACTIONS_PER_SIDE ? MAX_RULE_ACTIONS_PER_SIDE : event.workerActionCount;
     for (uint8_t i = 0; i < count; ++i) {
       const CloudRuleActionResult& action = event.workerActions[i];
-      const size_t appended = uniuno::fmt_util::format_bounded(
-          payload + offset, sizeof(payload) - offset,
-          FMT_COMPILE("{}{{\"index\":{},\"conditionsPassed\":{},\"hasLocalConditions\":{}}}"), i == 0 ? "" : ",",
-          static_cast<unsigned int>(action.index), action.conditionsPassed ? "true" : "false",
-          action.hasLocalConditions ? "true" : "false");
-      if (appended >= sizeof(payload) - offset) return;
-      offset += appended;
+      const int appended =
+          std::snprintf(payload + offset, sizeof(payload) - offset,
+                        "%s{\\\"index\\\":%u,\\\"conditionsPassed\\\":%s,\\\"hasLocalConditions\\\":%s}",
+                        i == 0 ? "" : ",", static_cast<unsigned int>(action.index),
+                        action.conditionsPassed ? "true" : "false", action.hasLocalConditions ? "true" : "false");
+      if (appended <= 0 || static_cast<size_t>(appended) >= sizeof(payload) - offset) return;
+      offset += static_cast<size_t>(appended);
     }
-    const size_t closing =
-        uniuno::fmt_util::format_bounded(payload + offset, sizeof(payload) - offset, FMT_COMPILE("]}}"));
-    if (closing >= sizeof(payload) - offset) return;
-    offset += closing;
-    written = offset;
+    const int closing = std::snprintf(payload + offset, sizeof(payload) - offset, "]}");
+    if (closing <= 0 || static_cast<size_t>(closing) >= sizeof(payload) - offset) return;
+    offset += static_cast<size_t>(closing);
+    written = static_cast<int>(offset);
   }
 
-  if (written > 0 && written < sizeof(payload)) {
-    sendText(payload, written);
+  if (written > 0 && static_cast<size_t>(written) < sizeof(payload)) {
+    sendText(payload, static_cast<size_t>(written));
   }
 }
 
@@ -386,16 +382,16 @@ void AchaemenidWebSocketClient::doConnect() {
   newClient->onEvent([this](websockets::WebsocketsEvent ev, const String& data) { this->onEventsCallback(ev, data); });
 
 #ifdef ESP32
-  uniuno::fmt_util::serialPrintf("[WebSocket] [wsIo] free8=%u, maxAlloc8=%u (internal=%lu)\n",
-                                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
-                                 static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
-                                 static_cast<unsigned long>(ESP.getFreeHeap()));
+  Serial.printf("[WebSocket] [wsIo] free8=%u, maxAlloc8=%u (internal=%lu)\n",
+                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
+                static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
+                static_cast<unsigned long>(ESP.getFreeHeap()));
 #endif
 
   pendingOpenSync_.store(false, std::memory_order_release);
   bool connected = false;
   if (config_.isValid()) {
-    uniuno::fmt_util::serialPrintf("[WebSocket] [wsIo] Connecting to configured URL: %s\n", config_.serverUrl.c_str());
+    Serial.printf("[WebSocket] [wsIo] Connecting to configured URL: %s\n", config_.serverUrl.c_str());
     ParsedWssUrl parsed{};
     if (parseWssUrl(config_.serverUrl.c_str(), parsed)) {
       // Use 3-arg connect() so WebsocketsClient preserves InsecureEsp32TcpClient
@@ -438,10 +434,10 @@ void AchaemenidWebSocketClient::doConnect() {
     nextConnectAttemptTime_ = 0;
     lastPingTime_ = lastConnectAttemptTime_;
 #ifdef ESP32
-    uniuno::fmt_util::serialPrintf("[WebSocket] [wsIo] Post-connect: free8=%u maxAlloc8=%u stackHWM=%lu\n",
-                                   static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
-                                   static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
-                                   static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
+    Serial.printf("[WebSocket] [wsIo] Post-connect: free8=%u maxAlloc8=%u stackHWM=%lu\n",
+                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
+                  static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
+                  static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
 #endif
   } else {
     // Release failed TLS/WebSocket client immediately so its heap is free before next retry.
@@ -451,9 +447,8 @@ void AchaemenidWebSocketClient::doConnect() {
     const unsigned long retryDelay =
         consecutiveFailures_ >= WS_MAX_FAST_RETRIES ? WS_RETRY_DELAY_AFTER_MAX_FAILURES_MS : WS_RETRY_DELAY_MS;
     nextConnectAttemptTime_ = lastConnectAttemptTime_ + retryDelay;
-    uniuno::fmt_util::serialPrintf(
-        "[WebSocket] [wsIo] Connection failed (%u consecutive failures). Next retry in %lu ms.\n",
-        static_cast<unsigned int>(consecutiveFailures_), retryDelay);
+    Serial.printf("[WebSocket] [wsIo] Connection failed (%u consecutive failures). Next retry in %lu ms.\n",
+                  static_cast<unsigned int>(consecutiveFailures_), retryDelay);
   }
 }
 
@@ -495,9 +490,9 @@ void AchaemenidWebSocketClient::onMessageCallback(const websockets::WebsocketsMe
   if (LIKELY(rxRing_.pushPrefixed(typePrefix, reinterpret_cast<const uint8_t*>(raw), len))) {
     core1TaskHandle_.wake();
   } else {
-    uniuno::fmt_util::serialPrintf("[WebSocket] RX ring full; dropped %u-byte %s frame (total dropped=%lu)\n",
-                                   static_cast<unsigned>(len), message.isBinary() ? "binary" : "text",
-                                   static_cast<unsigned long>(rxRing_.droppedCount()));
+    Serial.printf("[WebSocket] RX ring full; dropped %u-byte %s frame (total dropped=%lu)\n",
+                  static_cast<unsigned>(len), message.isBinary() ? "binary" : "text",
+                  static_cast<unsigned long>(rxRing_.droppedCount()));
   }
 }
 

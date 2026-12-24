@@ -17,14 +17,12 @@ static Future<void, time_t> sync_clock(WiFiConnector* connector, unsigned long t
                                    .and_then(create_future([]() {
                                      time_t now = time(nullptr);
 
-                                     TRACEF(FMT_COMPILE("synchronizing with NTP, time is: {:d}"),
-                                            static_cast<long long>(now));
+                                     TRACEF("synchronizing with NTP, time is: %l", now);
 
                                      if (now >= 8 * 3600 * 2) {
                                        struct tm timeinfo;
                                        gmtime_r(&now, &timeinfo);
-                                       DEBUGF(FMT_COMPILE("synchronized with NTP, current time: {}\n"),
-                                              asctime(&timeinfo));
+                                       DEBUGF("synchronized with NTP, current time: %s\n", asctime(&timeinfo));
                                        return AsyncResult<time_t>::resolve(now);
                                      }
 

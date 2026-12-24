@@ -1,5 +1,4 @@
 #include "NvsHwModuleStorage.h"
-#include <Utilities/modern_format.h>
 #include "NvsStorageHelper.h"
 #include <HwModuleManager.h>
 #include <Arduino.h>
@@ -65,13 +64,13 @@ template <typename OutResult> bool loadModuleBank(Preferences& prefs, char bank,
 
     StoredHwModuleV1 record{};
     if (prefs.getBytes(key, &record, sizeof(record)) != sizeof(record) || !isValidStoredModule(record)) {
-      uniuno::fmt_util::serialPrintf("[HwModStorage] Bank %c rejected: invalid module %s\n", bank, key);
+      Serial.printf("[HwModStorage] Bank %c rejected: invalid module %s\n", bank, key);
       return false;
     }
 
     const uint16_t modBit = static_cast<uint16_t>(1U << record.moduleId);
     if ((seenModMask & modBit) != 0U) {
-      uniuno::fmt_util::serialPrintf("[HwModStorage] Bank %c rejected: duplicate moduleId %u\n", bank, record.moduleId);
+      Serial.printf("[HwModStorage] Bank %c rejected: duplicate moduleId %u\n", bank, record.moduleId);
       return false;
     }
     seenModMask |= modBit;
@@ -115,7 +114,7 @@ template <typename ModuleProvider> void writeHwModules(Preferences& prefs, Modul
 
     if (!isValidStoredModule(record)) {
       writeOk = false;
-      uniuno::fmt_util::serialPrintf("[HwModStorage] Refusing invalid module at slot %d\n", i);
+      Serial.printf("[HwModStorage] Refusing invalid module at slot %d\n", i);
       break;
     }
 
@@ -148,8 +147,7 @@ template <typename ModuleProvider> void writeHwModules(Preferences& prefs, Modul
 
   prefs.end();
   if (writeOk) {
-    uniuno::fmt_util::serialPrintf("[HwModStorage] Saved %d hardware module(s) to NVS bank %c\n", savedCount,
-                                   targetBank);
+    Serial.printf("[HwModStorage] Saved %d hardware module(s) to NVS bank %c\n", savedCount, targetBank);
   } else {
     Serial.println("[HwModStorage] Save failed; previous active NVS bank preserved");
   }
@@ -173,15 +171,14 @@ template <typename OutResult> bool loadHwModulesImpl(OutResult& out) {
 
     if (loadModuleBank(prefs, active, out)) {
       prefs.end();
-      uniuno::fmt_util::serialPrintf("[HwModStorage] Loaded %d hardware module(s) from active NVS bank %c\n",
-                                     out.hwModuleCount, active);
+      Serial.printf("[HwModStorage] Loaded %d hardware module(s) from active NVS bank %c\n", out.hwModuleCount, active);
       return true;
     }
 
     if (loadModuleBank(prefs, backup, out)) {
       prefs.end();
-      uniuno::fmt_util::serialPrintf("[HwModStorage] Recovered %d hardware module(s) from backup NVS bank %c\n",
-                                     out.hwModuleCount, backup);
+      Serial.printf("[HwModStorage] Recovered %d hardware module(s) from backup NVS bank %c\n", out.hwModuleCount,
+                    backup);
       return true;
     }
   }

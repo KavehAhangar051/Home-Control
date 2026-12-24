@@ -7,7 +7,6 @@
 #include "WiFi.h"
 #include "WiFiGeneric.h"
 #include "WiFiAP.h"
-#include <Utilities/fmt_arduino.h>
 #if SOC_WIFI_SUPPORTED || CONFIG_ESP_HOSTED_ENABLED
 #include <stdint.h>
 #include <stdbool.h>
@@ -313,7 +312,7 @@ bool APClass::enableDhcpCaptivePortal() {
   }
 
   // Create Captive Portal URL: http://192.168.0.4
-  uniuno::fmt_util::format_bounded(captiveportal_uri, sizeof(captiveportal_uri), FMT_COMPILE("http://{}"), localIP());
+  snprintf(captiveportal_uri, sizeof(captiveportal_uri), "http://%s", localIP().toString().c_str());
   log_i("DHCP Captive Portal URL: %s", captiveportal_uri);
 
   // Stop DHCPS

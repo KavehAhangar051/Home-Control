@@ -168,14 +168,12 @@ HOT_PATH void SegmentParsers::parseAddSegment(const uint8_t* payload, size_t len
                                meta.adcHighThreshold, meta.adcLowThreshold};
     dispatcher->dispatch(evt);
     if (meta.isAnalogInput) {
-      INFOF(
-          FMT_COMPILE(
-              "[MQTT Handler] Binary Add: id={} type={} pin={:d} (res={:d} sint={:d}ms delta={:d} ath={:d} atl={:d})"),
-          idStr.c_str(), typeStr.c_str(), pinNum, meta.adcResolution, meta.adcSampleIntervalMs, meta.adcDeltaThreshold,
-          meta.adcHighThreshold, meta.adcLowThreshold);
+      INFOF("[MQTT Handler] Binary Add: id=%s type=%s pin=%d (res=%u sint=%ums delta=%u ath=%u atl=%u)", idStr.c_str(),
+            typeStr.c_str(), pinNum, meta.adcResolution, meta.adcSampleIntervalMs, meta.adcDeltaThreshold,
+            meta.adcHighThreshold, meta.adcLowThreshold);
     } else {
-      INFOF(FMT_COMPILE("[MQTT Handler] Binary Add: id={} type={} pin={:d} (res={:d} freq={:d}Hz init={:d})"),
-            idStr.c_str(), typeStr.c_str(), pinNum, meta.pwmResolution, meta.pwmFrequency, meta.initialValue);
+      INFOF("[MQTT Handler] Binary Add: id=%s type=%s pin=%d (res=%u freq=%uHz init=%u)", idStr.c_str(),
+            typeStr.c_str(), pinNum, meta.pwmResolution, meta.pwmFrequency, meta.initialValue);
     }
   }
 }
@@ -201,7 +199,7 @@ HOT_PATH void SegmentParsers::parseDeleteSegment(const uint8_t* payload, size_t 
     if (isValidManagedPin(static_cast<int>(rawPin))) {
       fallbackPin = static_cast<int>(rawPin);
     } else {
-      WARNINGF(FMT_COMPILE("[MQTT Handler] Ignoring out-of-range fallback pin {:d} in DELETE_SEGMENT (0x03)"), rawPin);
+      WARNINGF("[MQTT Handler] Ignoring out-of-range fallback pin %u in DELETE_SEGMENT (0x03)", rawPin);
     }
   }
 
@@ -213,9 +211,9 @@ HOT_PATH void SegmentParsers::parseDeleteSegment(const uint8_t* payload, size_t 
   SegmentRemoveRequestEvent evt{idStr.c_str(), fallbackPin};
   dispatcher->dispatch(evt);
   if (fallbackPin >= 0) {
-    INFOF(FMT_COMPILE("[MQTT Handler] Binary Delete: id={} pin={:d}"), idStr.c_str(), fallbackPin);
+    INFOF("[MQTT Handler] Binary Delete: id=%s pin=%d", idStr.c_str(), fallbackPin);
   } else {
-    INFOF(FMT_COMPILE("[MQTT Handler] Binary Delete: id={}"), idStr.c_str());
+    INFOF("[MQTT Handler] Binary Delete: id=%s", idStr.c_str());
   }
 }
 
@@ -224,7 +222,7 @@ HOT_PATH void SegmentParsers::parseDashboardPresence(const uint8_t* payload, siz
     bool isOnline = (payload[1] == binary_protocol::PIN_STATE_HIGH);
     DashboardPresenceEvent evt{isOnline};
     dispatcher->dispatch(evt);
-    INFOF(FMT_COMPILE("[MQTT Handler] Binary Presence: {}"), isOnline ? "online" : "offline");
+    INFOF("[MQTT Handler] Binary Presence: %s", isOnline ? "online" : "offline");
   }
 }
 
@@ -244,7 +242,7 @@ HOT_PATH void SegmentParsers::parseUpdateAnalogInputConfig(const uint8_t* payloa
 
   const int pinNum = payload[1];
   if (UNLIKELY(!isValidManagedPin(pinNum))) {
-    WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected UPDATE_ANALOG_INPUT_CONFIG (0x0C): invalid pin {:d}"), pinNum);
+    WARNINGF("[MQTT Handler] Rejected UPDATE_ANALOG_INPUT_CONFIG (0x0C): invalid pin %d", pinNum);
     return;
   }
 
@@ -257,18 +255,15 @@ HOT_PATH void SegmentParsers::parseUpdateAnalogInputConfig(const uint8_t* payloa
                                  : 0;
 
   if (resolution != 0 && (resolution < MIN_ADC_RESOLUTION || resolution > MAX_ADC_RESOLUTION)) {
-    WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected UPDATE_ANALOG_INPUT_CONFIG (0x0C): invalid resolution {:d}"),
-             resolution);
+    WARNINGF("[MQTT Handler] Rejected UPDATE_ANALOG_INPUT_CONFIG (0x0C): invalid resolution %u", resolution);
     return;
   }
 
   SegmentUpdateAnalogInputConfigRequestEvent evt{pinNum,        sampleIntervalMs, deltaThreshold,
                                                  highThreshold, lowThreshold,     resolution};
   dispatcher->dispatch(evt);
-  INFOF(
-      FMT_COMPILE(
-          "[MQTT Handler] Binary Update ADC Config (0x0C): pin={:d} sint={:d}ms delta={:d} ath={:d} atl={:d} res={:d}"),
-      pinNum, sampleIntervalMs, deltaThreshold, highThreshold, lowThreshold, resolution);
+  INFOF("[MQTT Handler] Binary Update ADC Config (0x0C): pin=%d sint=%ums delta=%u ath=%u atl=%u res=%u", pinNum,
+        sampleIntervalMs, deltaThreshold, highThreshold, lowThreshold, resolution);
 }
 
 /**
@@ -288,7 +283,7 @@ HOT_PATH void SegmentParsers::parseUpsertAuxNode(const uint8_t* payload, size_t 
   const uint8_t rawChip = payload[9];
 
   if (!isValidAuxNodeId(nodeId)) {
-    WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected UPSERT_AUX_NODE (0x0F): invalid nodeId {:d}"), nodeId);
+    WARNINGF("[MQTT Handler] Rejected UPSERT_AUX_NODE (0x0F): invalid nodeId %u", nodeId);
     return;
   }
   if (!isValidUnicastMac(mac)) {
@@ -296,11 +291,11 @@ HOT_PATH void SegmentParsers::parseUpsertAuxNode(const uint8_t* payload, size_t 
     return;
   }
   if (pinCapacity < 1 || pinCapacity > MAX_AUX_NODE_PIN_CAPACITY) {
-    WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected UPSERT_AUX_NODE (0x0F): invalid pinCapacity {:d}"), pinCapacity);
+    WARNINGF("[MQTT Handler] Rejected UPSERT_AUX_NODE (0x0F): invalid pinCapacity %u", pinCapacity);
     return;
   }
   if (rawChip > AUX_CHIP_MAX) {
-    WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected UPSERT_AUX_NODE (0x0F): invalid chipType {:d}"), rawChip);
+    WARNINGF("[MQTT Handler] Rejected UPSERT_AUX_NODE (0x0F): invalid chipType %u", rawChip);
     return;
   }
 
@@ -320,8 +315,8 @@ HOT_PATH void SegmentParsers::parseUpsertAuxNode(const uint8_t* payload, size_t 
 
   char macText[18];
   formatMacAddress(mac, macText, sizeof(macText));
-  INFOF(FMT_COMPILE("[MQTT Handler] Binary Upsert Aux Node (0x0F): id={:d} mac={} cap={:d} chip={:d} name='{}'"),
-        nodeId, macText, pinCapacity, rawChip, nameStr.c_str());
+  INFOF("[MQTT Handler] Binary Upsert Aux Node (0x0F): id=%u mac=%s cap=%u chip=%u name='%s'", nodeId, macText,
+        pinCapacity, rawChip, nameStr.c_str());
 }
 
 /**
@@ -352,8 +347,7 @@ HOT_PATH void SegmentParsers::parseDeleteAuxNode(const uint8_t* payload, size_t 
   }
 
   if (!isValidAuxNodeId(nodeId) && !hasMac) {
-    WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected DELETE_AUX_NODE (0x10): invalid nodeId {:d} and no valid MAC"),
-             nodeId);
+    WARNINGF("[MQTT Handler] Rejected DELETE_AUX_NODE (0x10): invalid nodeId %u and no valid MAC", nodeId);
     return;
   }
 
@@ -364,8 +358,8 @@ HOT_PATH void SegmentParsers::parseDeleteAuxNode(const uint8_t* payload, size_t 
   evt.cascadeSegments = cascadeSegments;
   dispatcher->dispatch(evt);
 
-  INFOF(FMT_COMPILE("[MQTT Handler] Binary Delete Aux Node (0x10): id={:d} hasMac={:d} cascade={:d}"), nodeId,
-        hasMac ? 1 : 0, cascadeSegments ? 1 : 0);
+  INFOF("[MQTT Handler] Binary Delete Aux Node (0x10): id=%u hasMac=%d cascade=%d", nodeId, hasMac ? 1 : 0,
+        cascadeSegments ? 1 : 0);
 }
 
 /**
@@ -386,16 +380,15 @@ HOT_PATH void SegmentParsers::parseAddVirtualSegment(const uint8_t* payload, siz
   const uint8_t legacyVal = payload[4];
 
   if (!isVirtualPin(virtualPin)) {
-    WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected ADD_VIRTUAL_SEGMENT (0x11): pin {:d} not in virtual range 40..127"),
-             virtualPin);
+    WARNINGF("[MQTT Handler] Rejected ADD_VIRTUAL_SEGMENT (0x11): pin %d not in virtual range 40..127", virtualPin);
     return;
   }
   if (!isValidAuxNodeId(nodeId)) {
-    WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected ADD_VIRTUAL_SEGMENT (0x11): invalid nodeId {:d}"), nodeId);
+    WARNINGF("[MQTT Handler] Rejected ADD_VIRTUAL_SEGMENT (0x11): invalid nodeId %u", nodeId);
     return;
   }
   if (!isValidAuxRemotePin(remotePin)) {
-    WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected ADD_VIRTUAL_SEGMENT (0x11): invalid remotePin {:d}"), remotePin);
+    WARNINGF("[MQTT Handler] Rejected ADD_VIRTUAL_SEGMENT (0x11): invalid remotePin %u", remotePin);
     return;
   }
 
@@ -428,8 +421,8 @@ HOT_PATH void SegmentParsers::parseAddVirtualSegment(const uint8_t* payload, siz
                                     meta.adcLowThreshold};
   dispatcher->dispatch(evt);
 
-  INFOF(FMT_COMPILE("[MQTT Handler] Binary Add Virtual Segment (0x11): id={} type={} vpin={:d} node={:d} rpin={:d}"),
-        idStr.c_str(), typeStr.c_str(), virtualPin, nodeId, remotePin);
+  INFOF("[MQTT Handler] Binary Add Virtual Segment (0x11): id=%s type=%s vpin=%d node=%u rpin=%u", idStr.c_str(),
+        typeStr.c_str(), virtualPin, nodeId, remotePin);
 }
 
 } // namespace uniuno

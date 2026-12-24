@@ -7,7 +7,6 @@
 #include <AchaemenidWebSocketClient.h>
 #include <Timer/Optimization/TimerAsm.h>
 #include <Preferences.h>
-#include <Utilities/modern_format.h>
 #include <RadioCoordinator.h>
 #include <WiFi.h>
 #include <ESPmDNS.h>
@@ -106,7 +105,7 @@ bool BootManager::startMdnsResponder(bool apMode) {
   }
 
   if (!MDNS.begin(mdnsHostname_)) {
-    WARNINGF(FMT_COMPILE("[mDNS] Failed to start mDNS responder for '{}'."), mdnsFqdn_);
+    WARNINGF("[mDNS] Failed to start mDNS responder for '%s'.", mdnsFqdn_);
     return false;
   }
 
@@ -116,7 +115,7 @@ bool BootManager::startMdnsResponder(bool apMode) {
   MDNS.addService("ws", "tcp", 81);
   MDNS.addServiceTxt("ws", "tcp", "app", "home-control");
 
-  INFOF(FMT_COMPILE("[mDNS] Responder active at {} ({} mode)"), portalUrl_, apMode ? "AP" : "STA");
+  INFOF("[mDNS] Responder active at %s (%s mode)", portalUrl_, apMode ? "AP" : "STA");
   return true;
 #elif defined(ACHAEMENID_MDNS_BACKEND_IDF)
   if (mdnsStarted_) {
@@ -125,7 +124,7 @@ bool BootManager::startMdnsResponder(bool apMode) {
   }
 
   if (mdns_init() != ESP_OK || mdns_hostname_set(mdnsHostname_) != ESP_OK) {
-    WARNINGF(FMT_COMPILE("[mDNS] Failed to start ESP-IDF mDNS responder for '{}'."), mdnsFqdn_);
+    WARNINGF("[mDNS] Failed to start ESP-IDF mDNS responder for '%s'.", mdnsFqdn_);
     return false;
   }
 
@@ -135,12 +134,12 @@ bool BootManager::startMdnsResponder(bool apMode) {
   mdns_service_add(nullptr, "_ws", "_tcp", 81, nullptr, 0);
   mdns_service_txt_item_set("_ws", "_tcp", "app", "home-control");
 
-  INFOF(FMT_COMPILE("[mDNS] ESP-IDF responder active at {} ({} mode)"), portalUrl_, apMode ? "AP" : "STA");
+  INFOF("[mDNS] ESP-IDF responder active at %s (%s mode)", portalUrl_, apMode ? "AP" : "STA");
   return true;
 #else
   (void)apMode;
-  WARNINGF(FMT_COMPILE("[mDNS] ESPmDNS disabled in current sdkconfig (CONFIG_MDNS_MAX_INTERFACES missing); Captive "
-                       "Portal DNS still resolves {}."),
+  WARNINGF("[mDNS] ESPmDNS disabled in current sdkconfig (CONFIG_MDNS_MAX_INTERFACES missing); Captive Portal DNS "
+           "still resolves %s.",
            mdnsFqdn_);
   return false;
 #endif
@@ -269,8 +268,7 @@ uniuno::AsyncResult<void> BootManager::bootPollFn() {
     }
     if (LIKELY(res.is_resolved())) {
       IPAddress ip = WiFi.localIP();
-      INFOF(FMT_COMPILE("[Boot] WiFi connected (IP: {:d}.{:d}.{:d}.{:d}). Starting mDNS & network services."), ip[0],
-            ip[1], ip[2], ip[3]);
+      INFOF("[Boot] WiFi connected (IP: %d.%d.%d.%d). Starting mDNS & network services.", ip[0], ip[1], ip[2], ip[3]);
       startMdnsResponder(false);
       // Local WebSocket server, MQTT, and Cloudflare WS all subscribe to NetworkStatusEvent{true}.
       NetworkStatusEvent netEvt{true};
@@ -315,7 +313,7 @@ void BootManager::scheduleRestartAsync(uint32_t delayMs) {
 }
 
 void BootManager::bootErrorFn(uniuno::Error e) {
-  ERRORF(FMT_COMPILE("[Boot] Critical Failure: {}. Restarting in 5s..."), (const char*)e);
+  ERRORF("[Boot] Critical Failure: %s. Restarting in 5s...", (const char*)e);
   scheduleRestartAsync(5000U);
 }
 
@@ -349,7 +347,7 @@ void BootManager::handlePortalRoot() {
     if (savedCount > 5) savedCount = 5;
     char keyBuf[16];
     for (int i = 0; i < savedCount; ++i) {
-      uniuno::fmt_util::format_bounded(keyBuf, sizeof(keyBuf), FMT_COMPILE("ssid{}"), i);
+      snprintf(keyBuf, sizeof(keyBuf), "ssid%d", i);
       savedSsids[i] = prefs.getString(keyBuf, "");
     }
     prefs.end();
@@ -426,7 +424,7 @@ void BootManager::handlePortalRoot() {
 
   for (int i = 0; i < 5; ++i) {
     char numBuf[8];
-    uniuno::fmt_util::format_bounded(numBuf, sizeof(numBuf), FMT_COMPILE("{}"), i);
+    snprintf(numBuf, sizeof(numBuf), "%d", i);
     html += F("<div class='slot'><div class='slot-title'>شبکه ");
     html += (i + 1);
     html += F("</div><label for='ssid");
@@ -634,9 +632,9 @@ void BootManager::handleSaveWifi() {
       prevPortalMask = readPrefs.isKey("wifiPortalMask") ? readPrefs.getUChar("wifiPortalMask", 0) : 0;
       char prevKey[16];
       for (int i = 0; i < prevCount; ++i) {
-        uniuno::fmt_util::format_bounded(prevKey, sizeof(prevKey), FMT_COMPILE("ssid{}"), i);
+        snprintf(prevKey, sizeof(prevKey), "ssid%d", i);
         prevSsids[i] = readPrefs.isKey(prevKey) ? readPrefs.getString(prevKey, "") : "";
-        uniuno::fmt_util::format_bounded(prevKey, sizeof(prevKey), FMT_COMPILE("pass{}"), i);
+        snprintf(prevKey, sizeof(prevKey), "pass%d", i);
         prevPasses[i] = readPrefs.isKey(prevKey) ? readPrefs.getString(prevKey, "") : "";
       }
       readPrefs.end();
@@ -650,9 +648,9 @@ void BootManager::handleSaveWifi() {
 
   char keyBuf[16];
   for (int i = 0; i < 5; ++i) {
-    uniuno::fmt_util::format_bounded(keyBuf, sizeof(keyBuf), FMT_COMPILE("ssid{}"), i);
+    snprintf(keyBuf, sizeof(keyBuf), "ssid%d", i);
     String ssid = provisioningServer_->arg(keyBuf);
-    uniuno::fmt_util::format_bounded(keyBuf, sizeof(keyBuf), FMT_COMPILE("pass{}"), i);
+    snprintf(keyBuf, sizeof(keyBuf), "pass%d", i);
     const String enteredPassword = provisioningServer_->arg(keyBuf);
     String password = enteredPassword;
     ssid.trim();
@@ -717,20 +715,20 @@ void BootManager::handleSaveWifi() {
   prefs.putInt("wifiCount", count);
   prefs.putUChar("wifiPortalMask", nextPortalMask);
   for (int i = 0; i < count; ++i) {
-    uniuno::fmt_util::format_bounded(keyBuf, sizeof(keyBuf), FMT_COMPILE("ssid{}"), i);
+    snprintf(keyBuf, sizeof(keyBuf), "ssid%d", i);
     prefs.putString(keyBuf, ssids[i]);
-    uniuno::fmt_util::format_bounded(keyBuf, sizeof(keyBuf), FMT_COMPILE("pass{}"), i);
+    snprintf(keyBuf, sizeof(keyBuf), "pass%d", i);
     prefs.putString(keyBuf, passwords[i]);
   }
   for (int i = count; i < 5; ++i) {
-    uniuno::fmt_util::format_bounded(keyBuf, sizeof(keyBuf), FMT_COMPILE("ssid{}"), i);
+    snprintf(keyBuf, sizeof(keyBuf), "ssid%d", i);
     if (prefs.isKey(keyBuf)) prefs.remove(keyBuf);
-    uniuno::fmt_util::format_bounded(keyBuf, sizeof(keyBuf), FMT_COMPILE("pass{}"), i);
+    snprintf(keyBuf, sizeof(keyBuf), "pass%d", i);
     if (prefs.isKey(keyBuf)) prefs.remove(keyBuf);
   }
   prefs.end();
 
-  INFOF(FMT_COMPILE("[Provisioning] Saved {:d} Wi-Fi network(s) to NVS. Restarting..."), count);
+  INFOF("[Provisioning] Saved %d Wi-Fi network(s) to NVS. Restarting...", count);
 
   provisioningServer_->sendHeader("Cache-Control", "no-store");
   provisioningServer_->send(
@@ -853,11 +851,11 @@ void BootManager::startProvisioningPortal() {
   const String apIp = WiFi.softAPIP().toString();
   Serial.println();
   Serial.println("========== HOME-CONTROL ACCESS POINT ==========");
-  uniuno::fmt_util::serialPrintf("[AP] SSID: %s\n", apSsid_.c_str());
-  uniuno::fmt_util::serialPrintf("[AP] Password: %s\n", apPassword.c_str());
-  uniuno::fmt_util::serialPrintf("[AP] IP Address: %s\n", apIp.c_str());
-  uniuno::fmt_util::serialPrintf("[AP] WebSocket: ws://%s:81\n", apIp.c_str());
-  uniuno::fmt_util::serialPrintf("[AP] Setup Portal: http://%s/\n", apIp.c_str());
+  Serial.printf("[AP] SSID: %s\n", apSsid_.c_str());
+  Serial.printf("[AP] Password: %s\n", apPassword.c_str());
+  Serial.printf("[AP] IP Address: %s\n", apIp.c_str());
+  Serial.printf("[AP] WebSocket: ws://%s:81\n", apIp.c_str());
+  Serial.printf("[AP] Setup Portal: http://%s/\n", apIp.c_str());
   Serial.println("================================================");
   Serial.println();
 
@@ -885,8 +883,8 @@ void BootManager::startProvisioningPortal() {
   touchProvisioningActivity();
   lastProvisioningIdleCheckMs_ = provisioningLastActivityMs_;
 
-  INFOF(FMT_COMPILE("[Provisioning] Access point '{}' started. Captive Portal active at {} ({})"), apSsid_.c_str(),
-        portalUrl_, WiFi.softAPIP().toString().c_str());
+  INFOF("[Provisioning] Access point '%s' started. Captive Portal active at %s (%s)", apSsid_.c_str(), portalUrl_,
+        WiFi.softAPIP().toString().c_str());
 }
 
 void BootManager::stopProvisioningPortal() {
@@ -1112,8 +1110,7 @@ __attribute__((noinline)) void BootManager::loadOfflineConfigFromNvs() const {
       ctx_.eventBus->dispatch(evt);
     }
   } else if (restoredAuxNodes > 0 || restoredHwModules > 0) {
-    INFOF(FMT_COMPILE(
-              "[Boot] Restored {:d} auxiliary ESP node(s) and {:d} HW module(s) from NVS; no segments configured yet."),
+    INFOF("[Boot] Restored %d auxiliary ESP node(s) and %d HW module(s) from NVS; no segments configured yet.",
           restoredAuxNodes, restoredHwModules);
   } else {
     WARNING("[Boot] NVS empty or storage unavailable. No configuration loaded. Please push config.");
@@ -1159,6 +1156,6 @@ void BootManager::startBootSequenceAsync(const BootContext& ctx) {
     return;
   }
 
-  INFOF(FMT_COMPILE("[BootManager] Starting WiFi connection (mDNS hostname: {})..."), mdnsFqdn_);
+  INFOF("[BootManager] Starting WiFi connection (mDNS hostname: %s)...", mdnsFqdn_);
   beginWifiConnectAttempt(true);
 }

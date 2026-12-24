@@ -14,7 +14,6 @@
 #include "netdb.h"
 #include <cstdio>
 #include <cstring>
-#include <Utilities/modern_format.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/portmacro.h>
 
@@ -234,15 +233,15 @@ const char* NetworkManager::getHostname() {
   if (s_defaultHostname[0] == '\0') {
     uint8_t eth_mac[6] = {0, 0, 0, 0, 0, 0};
     esp_base_mac_addr_get(eth_mac);
-    uniuno::fmt_util::format_bounded(s_defaultHostname, sizeof(s_defaultHostname), FMT_COMPILE("{}{:02X}{:02X}{:02X}"),
-                                     CONFIG_IDF_TARGET "-", eth_mac[3], eth_mac[4], eth_mac[5]);
+    snprintf(s_defaultHostname, sizeof(s_defaultHostname), "%s%02X%02X%02X", CONFIG_IDF_TARGET "-", eth_mac[3],
+             eth_mac[4], eth_mac[5]);
   }
   return static_cast<const char*>(s_defaultHostname);
 }
 
 bool NetworkManager::setHostname(const char* name) {
   if (name) {
-    uniuno::fmt_util::format_bounded(s_defaultHostname, sizeof(s_defaultHostname), FMT_COMPILE("{}"), name);
+    snprintf(s_defaultHostname, sizeof(s_defaultHostname), "%s", name);
   }
   return true;
 }

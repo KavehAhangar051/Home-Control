@@ -246,13 +246,13 @@ PIN_STATE_IRAM bool PinStateManager::setEntryState(PinEntry* entry, bool state) 
   if (LIKELY(!entry->isVirtual && !entry->isModuleChannel)) {
     if (entry->hasGpio) {
       entry->gpio.setState(state);
-      INFOF(FMT_COMPILE("[PinManager] Pin {:d} -> {}"), pin, state ? "ON" : "OFF");
+      INFOF("[PinManager] Pin %d -> %s", pin, state ? "ON" : "OFF");
       return true;
     }
     if (entry->hasPwm) {
       entry->pwm.setState(state);
-      INFOF(FMT_COMPILE("[PinManager] Pin {:d} (PWM) -> {} (duty={:d}/{:d})"), pin, state ? "ON" : "OFF",
-            entry->pwm.getValue(), entry->pwm.getMaxDuty());
+      INFOF("[PinManager] Pin %d (PWM) -> %s (duty=%u/%u)", pin, state ? "ON" : "OFF", entry->pwm.getValue(),
+            entry->pwm.getMaxDuty());
       return true;
     }
     return false;
@@ -261,8 +261,8 @@ PIN_STATE_IRAM bool PinStateManager::setEntryState(PinEntry* entry, bool state) 
   if (entry->isVirtual) {
     if (entry->type == SegmentType::Output) {
       entry->virtualState = state;
-      INFOF(FMT_COMPILE("[PinManager] Virtual Pin {:d} (node={:d} rpin={:d}) -> {}"), pin, entry->nodeId,
-            entry->remotePin, state ? "ON" : "OFF");
+      INFOF("[PinManager] Virtual Pin %d (node=%u rpin=%u) -> %s", pin, entry->nodeId, entry->remotePin,
+            state ? "ON" : "OFF");
       return true;
     }
     if (entry->type == SegmentType::AnalogOutput) {
@@ -278,8 +278,8 @@ PIN_STATE_IRAM bool PinStateManager::setEntryState(PinEntry* entry, bool state) 
         entry->virt.analogValue = 0;
         entry->virtualState = false;
       }
-      INFOF(FMT_COMPILE("[PinManager] Virtual Pin {:d} PWM (node={:d} rpin={:d}) -> {} (duty={:d}/{:d})"), pin,
-            entry->nodeId, entry->remotePin, state ? "ON" : "OFF", entry->virt.analogValue, maxDuty);
+      INFOF("[PinManager] Virtual Pin %d PWM (node=%u rpin=%u) -> %s (duty=%u/%u)", pin, entry->nodeId,
+            entry->remotePin, state ? "ON" : "OFF", entry->virt.analogValue, maxDuty);
       return true;
     }
     return false;
@@ -290,7 +290,7 @@ PIN_STATE_IRAM bool PinStateManager::setEntryState(PinEntry* entry, bool state) 
     if (LIKELY(_hwModuleManager != nullptr)) {
       _hwModuleManager->writeChannel(entry->nodeId, entry->remotePin, state);
     }
-    INFOF(FMT_COMPILE("[PinManager] Module Pin {:d} (mod#{:d} ch={:d}) -> {}"), pin, entry->nodeId, entry->remotePin,
+    INFOF("[PinManager] Module Pin %d (mod#%u ch=%u) -> %s", pin, entry->nodeId, entry->remotePin,
           state ? "ON" : "OFF");
     return true;
   }
@@ -317,8 +317,8 @@ PIN_STATE_IRAM bool PinStateManager::setEntryAnalogValue(PinEntry* entry, uint16
       return false;
     }
     entry->pwm.setValue(value);
-    INFOF(FMT_COMPILE("[PinManager] Pin {:d} PWM -> {:d}/{:d} ({:d}-bit)"), pin, entry->pwm.getValue(),
-          entry->pwm.getMaxDuty(), entry->pwm.getResolution());
+    INFOF("[PinManager] Pin %d PWM -> %u/%u (%u-bit)", pin, entry->pwm.getValue(), entry->pwm.getMaxDuty(),
+          entry->pwm.getResolution());
     return true;
   }
 
@@ -332,8 +332,8 @@ PIN_STATE_IRAM bool PinStateManager::setEntryAnalogValue(PinEntry* entry, uint16
     entry->virt.lastNonZeroValue = clamped;
   }
   entry->virtualState = (clamped > 0U);
-  INFOF(FMT_COMPILE("[PinManager] Virtual Pin {:d} PWM (node={:d} rpin={:d}) -> {:d}/{:d} ({:d}-bit)"), pin,
-        entry->nodeId, entry->remotePin, clamped, maxDuty, entry->virt.pwmResolution);
+  INFOF("[PinManager] Virtual Pin %d PWM (node=%u rpin=%u) -> %u/%u (%u-bit)", pin, entry->nodeId, entry->remotePin,
+        clamped, maxDuty, entry->virt.pwmResolution);
   return true;
 }
 

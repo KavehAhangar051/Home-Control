@@ -22,7 +22,7 @@
  *   Timer timer(&dispatcher);
  *
  *   dispatcher.on<TimerExpiredEvent>([](TimerExpiredEvent* e) {
- *     uniuno::fmt_util::serialPrintf("Timer %d expired\n", e->timer_id);
+ *     Serial.printf("Timer %d expired\n", e->timer_id);
  *   });
  * @endcode
  */

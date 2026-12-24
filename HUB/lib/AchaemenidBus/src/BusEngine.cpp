@@ -1,7 +1,6 @@
 #include "BusEngine.h"
 #include <Optimization/CompilerTraits.h>
 #include <Utilities/logging.h>
-#include <Utilities/modern_format.h>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -103,7 +102,7 @@ void BusEngine::bindHardwareSlot(size_t slot) {
       }
     }
     if (uartIdx == 0xFFU) {
-      WARNINGF(FMT_COMPILE("[Bus] No free hardware UART unit for busId={:d}"), cfg.busId);
+      WARNINGF("[Bus] No free hardware UART unit for busId=%u", cfg.busId);
       return;
     }
   } else if (cfg.kind == BusKind::I2c) {
@@ -115,14 +114,14 @@ void BusEngine::bindHardwareSlot(size_t slot) {
       }
     }
     if (i2cIdx == 0xFFU) {
-      WARNINGF(FMT_COMPILE("[Bus] No free hardware I2C unit for busId={:d}"), cfg.busId);
+      WARNINGF("[Bus] No free hardware I2C unit for busId=%u", cfg.busId);
       return;
     }
   } else if (cfg.kind == BusKind::Spi) {
     if ((spiUnitUsedMask_ & 1U) == 0U) {
       spiIdx = 0U;
     } else {
-      WARNINGF(FMT_COMPILE("[Bus] SPI unit already in use for busId={:d}"), cfg.busId);
+      WARNINGF("[Bus] SPI unit already in use for busId=%u", cfg.busId);
       return;
     }
   }
@@ -249,7 +248,7 @@ bool BusEngine::upsertCode(const BusCodeMeta& meta, const uint8_t* payload, uint
 
   uint16_t offset = 0U;
   if (len > 0U && !arena_.append(payload, len, offset)) {
-    WARNINGF(FMT_COMPILE("[Bus] Payload arena full ({:d}/{:d} B used)"), static_cast<unsigned>(arena_.usedBytes()),
+    WARNINGF("[Bus] Payload arena full (%u/%u B used)", static_cast<unsigned>(arena_.usedBytes()),
              static_cast<unsigned>(arena_.capacityBytes()));
     codes_[slot].reset();
     rebuildRuntimeHints();
@@ -510,8 +509,7 @@ void BusEngine::flushTxQueue() {
                           : BusHardwareDrivers::write(drivers_[bSlot], buses_[bSlot], meta.encoding, meta.targetAddr,
                                                       meta.regAddr, payload, meta.length);
     if (UNLIKELY(!txOk)) {
-      WARNINGF(FMT_COMPILE("[Bus] TX failed busId={:d} codeId={:d} len={:d}"), req.busId, req.codeId,
-               static_cast<unsigned>(meta.length));
+      WARNINGF("[Bus] TX failed busId=%u codeId=%u len=%u", req.busId, req.codeId, static_cast<unsigned>(meta.length));
     }
   }
 }
@@ -622,12 +620,11 @@ size_t BusEngine::exportStateJson(char* outBuf, size_t outBufSize) const noexcep
     return 0U;
   }
   size_t pos = 0U;
-  auto appendFmt = [&](const auto& format, auto... args) -> bool {
+  auto appendFmt = [&](const char* fmt, auto... args) -> bool {
     if (pos >= outBufSize) return false;
-    const size_t avail = outBufSize - pos;
-    const size_t need = uniuno::fmt_util::format_bounded(outBuf + pos, avail, format, args...);
-    if (need >= avail) return false;
-    pos += need;
+    const int n = std::snprintf(outBuf + pos, outBufSize - pos, fmt, args...);
+    if (n < 0 || static_cast<size_t>(n) >= (outBufSize - pos)) return false;
+    pos += static_cast<size_t>(n);
     return true;
   };
   auto appendLit = [&](const char* lit) -> bool {
@@ -646,7 +643,7 @@ size_t BusEngine::exportStateJson(char* outBuf, size_t outBufSize) const noexcep
     const BusConfig& b = buses_[i];
     if (!first && !appendLit(",")) return 0U;
     first = false;
-    if (!appendFmt(FMT_COMPILE("{{\"id\":{:d},\"k\":{},\"f\":{:d},\"p\":[{:d},{:d},{:d},{:d}],\"v\":{}}}"), b.busId,
+    if (!appendFmt("{\"id\":%u,\"k\":%u,\"f\":%u,\"p\":[%d,%d,%d,%d],\"v\":%lu}", b.busId,
                    static_cast<unsigned>(b.kind), b.flags, b.pins[0], b.pins[1], b.pins[2], b.pins[3],
                    static_cast<unsigned long>(b.param))) {
       return 0U;
@@ -661,8 +658,7 @@ size_t BusEngine::exportStateJson(char* outBuf, size_t outBufSize) const noexcep
     const BusCodeMeta& c = codes_[i];
     if (!first && !appendLit(",")) return 0U;
     first = false;
-    if (!appendFmt(FMT_COMPILE("{{\"id\":{:d},\"b\":{:d},\"d\":{},\"e\":{},\"f\":{:d},\"a\":{:d},\"r\":{:d},\"l\":{:d},"
-                               "\"m\":{},\"h\":\""),
+    if (!appendFmt("{\"id\":%u,\"b\":%u,\"d\":%u,\"e\":%u,\"f\":%u,\"a\":%u,\"r\":%u,\"l\":%u,\"m\":%u,\"h\":\"",
                    c.codeId, c.busId, static_cast<unsigned>(c.direction), static_cast<unsigned>(c.encoding), c.flags,
                    c.targetAddr, c.regAddr, c.readLen, c.pollIntervalMs)) {
       return 0U;
@@ -686,10 +682,9 @@ size_t BusEngine::exportStateJson(char* outBuf, size_t outBufSize) const noexcep
     const BusRuleEntry& r = rules_[i];
     if (!first && !appendLit(",")) return 0U;
     first = false;
-    if (!appendFmt(FMT_COMPILE("{{\"id\":{:d},\"b\":{:d},\"c\":{:d},\"f\":{:d},\"k\":{},\"t\":{:d},\"v\":{:d},\"d\":{:"
-                               "d},\"cl\":{:d},\"cc\":{:d}}}"),
-                   r.ruleId, r.busId, r.codeId, r.flags, static_cast<unsigned>(r.actionKind), r.targetId, r.actionParam,
-                   r.delaySec, r.conditionLogic, r.conditionCount)) {
+    if (!appendFmt("{\"id\":%u,\"b\":%u,\"c\":%u,\"f\":%u,\"k\":%u,\"t\":%u,\"v\":%d,\"d\":%u,\"cl\":%u,\"cc\":%u",
+                   r.ruleId, r.busId, r.codeId, r.flags, static_cast<unsigned>(r.actionKind), r.targetId,
+                   r.actionParam, r.delaySec, r.conditionLogic, r.conditionCount)) {
       return 0U;
     }
     if (r.conditionCount > 0U) {
@@ -697,7 +692,7 @@ size_t BusEngine::exportStateJson(char* outBuf, size_t outBufSize) const noexcep
       for (uint8_t ci = 0; ci < r.conditionCount; ++ci) {
         if (ci > 0U && !appendLit(",")) return 0U;
         const RuleCondition& cond = r.conditions[ci];
-        if (!appendFmt(FMT_COMPILE("[{:d},{:d},{},{}]"), cond.sourcePin, cond.op, cond.value, cond.maxValue)) return 0U;
+        if (!appendFmt("[%d,%u,%u,%u]", cond.sourcePin, cond.op, cond.value, cond.maxValue)) return 0U;
       }
       if (!appendLit("]")) return 0U;
     }

@@ -3,7 +3,6 @@
 #include <PinManager.h>
 #include <Arduino.h>
 #include <Events/EventHash.h>
-#include <Utilities/modern_format.h>
 #include <utility>
 #include <cstdlib>
 #include <cstring>
@@ -69,10 +68,10 @@ HOT_PATH bool WsServerParser::parseMessageInternal(const char* data, websockets:
     const bool staConnected = (WiFi.status() == WL_CONNECTED);
     const IPAddress activeIp = staConnected ? WiFi.localIP() : WiFi.softAPIP();
     char ackBuf[112];
-    uniuno::fmt_util::format_bounded(ackBuf, sizeof(ackBuf),
-                                     FMT_COMPILE("{{\"type\":\"transport_ack\",\"transport\":\"websocket\",\"ip\":\"{:"
-                                                 "d}.{:d}.{:d}.{:d}\",\"mode\":\"{}\"}}"),
-                                     activeIp[0], activeIp[1], activeIp[2], activeIp[3], staConnected ? "sta" : "ap");
+    std::snprintf(ackBuf, sizeof(ackBuf),
+                  "{\"type\":\"transport_ack\",\"transport\":\"websocket\",\"ip\":\"%u.%u.%u.%u\",\"mode\":\"%s\"}",
+                  static_cast<unsigned>(activeIp[0]), static_cast<unsigned>(activeIp[1]),
+                  static_cast<unsigned>(activeIp[2]), static_cast<unsigned>(activeIp[3]), staConnected ? "sta" : "ap");
     sendParserResponse(client, response, ackBuf);
 #else
     sendParserResponse(client, response, "{\"type\":\"transport_ack\",\"transport\":\"websocket\"}");
@@ -143,8 +142,7 @@ HOT_PATH bool WsServerParser::parseMessageInternal(const char* data, websockets:
         }
         cursor = std::strchr(objectEnd + 1, '{');
       }
-      uniuno::fmt_util::serialPrintf("[LocalWS] Batch command dispatched: %u action(s)\n",
-                                     static_cast<unsigned int>(dispatched));
+      Serial.printf("[LocalWS] Batch command dispatched: %u action(s)\n", static_cast<unsigned int>(dispatched));
     }
     break;
   }

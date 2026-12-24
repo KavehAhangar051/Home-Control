@@ -34,7 +34,7 @@ bool Core0NetWorker::start() {
     return false;
   }
   taskHandle_.store(handle, std::memory_order_release);
-  INFOF(FMT_COMPILE("[NetIo] Unified Core 0 task started (stack={:d} B, core={:d}, clients={:d})."),
+  INFOF("[NetIo] Unified Core 0 task started (stack=%lu B, core=%d, clients=%u).",
         static_cast<unsigned long>(kTaskStackBytes), static_cast<int>(kTaskCore),
         static_cast<unsigned int>(clientCount_));
   return true;

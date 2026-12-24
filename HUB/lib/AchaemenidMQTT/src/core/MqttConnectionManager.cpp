@@ -1,5 +1,4 @@
 #include "MqttConnectionManager.h"
-#include <Utilities/modern_format.h>
 #include "AchaemenidMQTT.h"
 #include <NetworkConfigHelper.h>
 #include <Arduino.h>
@@ -33,8 +32,7 @@ void MqttConnectionManager::onDisconnect() {
 
   const uint32_t delayMs = net_config::computeMqttReconnectDelayMs(retries);
   const float delaySeconds = static_cast<float>(delayMs) / 1000.0F;
-  uniuno::fmt_util::serialPrintf("[MQTT] Reconnecting in %.0fs (attempt %u)...\n", delaySeconds,
-                                 static_cast<unsigned int>(retries));
+  Serial.printf("[MQTT] Reconnecting in %.0fs (attempt %u)...\n", delaySeconds, static_cast<unsigned int>(retries));
 
   _nextRetryMs.store(static_cast<uint32_t>(millis()) + delayMs, std::memory_order_release);
   _retryPending.store(true, std::memory_order_release);

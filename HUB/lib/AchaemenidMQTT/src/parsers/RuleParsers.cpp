@@ -38,14 +38,13 @@ HOT_PATH void RuleParsers::parseUpdateRule(const uint8_t* payload, size_t len, I
   }
 
   if (!rule_codec::parseBinaryRuleUpdate(payload, len, evt->pin, evt->rule)) {
-    WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected binary rule frame (0x{:02X}, len={:d})"), payload[0],
-             static_cast<unsigned int>(len));
+    WARNINGF("[MQTT Handler] Rejected binary rule frame (0x%02X, len=%u)", payload[0], static_cast<unsigned int>(len));
     return;
   }
 
   dispatcher->dispatch(*evt);
-  INFOF(FMT_COMPILE("[MQTT Handler] Binary Update Rule (0x{:02X}): input_gpio={:d} high={:d} low={:d} active={:d}"),
-        payload[0], evt->pin, evt->rule.highActionCount, evt->rule.lowActionCount, evt->rule.active);
+  INFOF("[MQTT Handler] Binary Update Rule (0x%02X): input_gpio=%d high=%d low=%d active=%d", payload[0], evt->pin,
+        evt->rule.highActionCount, evt->rule.lowActionCount, evt->rule.active);
 }
 
 HOT_PATH void RuleParsers::parseUpdateAnalogRangeRules(const uint8_t* payload, size_t len,
@@ -59,15 +58,14 @@ HOT_PATH void RuleParsers::parseUpdateAnalogRangeRules(const uint8_t* payload, s
   }
 
   if (!rule_codec::parseBinaryAnalogRangeUpdate(payload, len, evt->pin, evt->rule)) {
-    WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected binary analog range frame (0x{:02X}, len={:d})"), payload[0],
+    WARNINGF("[MQTT Handler] Rejected binary analog range frame (0x%02X, len=%u)", payload[0],
              static_cast<unsigned int>(len));
     return;
   }
 
   dispatcher->dispatch(*evt);
-  INFOF(FMT_COMPILE(
-            "[MQTT Handler] Binary Update Analog Range Rules (0x{:02X}): input_gpio={:d} ranges={:d} active={:d}"),
-        payload[0], evt->pin, static_cast<unsigned int>(evt->rule.analogRangeCount), evt->rule.active);
+  INFOF("[MQTT Handler] Binary Update Analog Range Rules (0x%02X): input_gpio=%d ranges=%u active=%d", payload[0],
+        evt->pin, static_cast<unsigned int>(evt->rule.analogRangeCount), evt->rule.active);
 }
 
 } // namespace uniuno

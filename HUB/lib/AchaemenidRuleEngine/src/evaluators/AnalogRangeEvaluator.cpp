@@ -139,8 +139,8 @@ HOT_PATH uint8_t AnalogRangeEvaluator::evaluate(int sourcePin, uint16_t value, u
       const uint8_t actionCount =
           rawCount <= MAX_ANALOG_RANGE_ACTIONS_PER_EDGE ? rawCount : MAX_ANALOG_RANGE_ACTIONS_PER_EDGE;
 
-      INFOF(FMT_COMPILE("[AnalogRule] GPIO{:d} val={:d} {} range[{:d}] [{:d}..{:d}] (hyst={:d}) actions={:d}"),
-            sourcePin, static_cast<unsigned int>(value), entered ? "ENTERED" : "EXITED", static_cast<unsigned int>(i),
+      INFOF("[AnalogRule] GPIO%d val=%u %s range[%u] [%u..%u] (hyst=%u) actions=%u", sourcePin,
+            static_cast<unsigned int>(value), entered ? "ENTERED" : "EXITED", static_cast<unsigned int>(i),
             static_cast<unsigned int>(range.minValue), static_cast<unsigned int>(range.maxValue),
             static_cast<unsigned int>(range.hysteresis), static_cast<unsigned int>(actionCount));
 

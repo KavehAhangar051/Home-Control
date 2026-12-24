@@ -5,10 +5,8 @@ file(GLOB_RECURSE app_sources
 
 idf_component_register(
     SRCS ${app_sources}
-    INCLUDE_DIRS "." "../../../Shared" "../../include"
+    INCLUDE_DIRS "." "../../../Shared"
 )
-
-target_compile_definitions(${COMPONENT_LIB} PRIVATE FMT_HEADER_ONLY=1)
 
 if(IDF_VERSION_MAJOR VERSION_LESS 5)
     target_compile_options(${COMPONENT_LIB} PRIVATE

@@ -9,7 +9,6 @@ extern "C" {
 }
 
 #include <AchaemenidEspNowProtocol.h>
-#include <Utilities/modern_format.h>
 
 namespace {
 
@@ -228,9 +227,7 @@ void handlePacket(const RxItem& item) {
     bindHubPeer(item.srcMac, targetCh);
     sendHeartbeat();
     if (s_serialEnabled) {
-      Serial.print(::fmt::format(FMT_STRING("[ESP8266-01] Paired with Hub (node#{:d}, ch={:d})\n"),
-                                 s_nodeId, s_activeChannel)
-                       .c_str());
+      Serial.printf("[ESP8266-01] Paired with Hub (node#%u, ch=%u)\n", s_nodeId, s_activeChannel);
     }
     return;
   }
@@ -315,9 +312,7 @@ void setup() {
   esp_now_register_send_cb(onEspNowSend);
 
   if (s_serialEnabled) {
-    Serial.print(::fmt::format(FMT_STRING("\n[ESP8266-01] Ready | MAC={} | cachedCh={:d}\n"),
-                               WiFi.macAddress().c_str(), s_cachedChannel)
-                     .c_str());
+    Serial.printf("\n[ESP8266-01] Ready | MAC=%s | cachedCh=%u\n", WiFi.macAddress().c_str(), s_cachedChannel);
   }
   startChannelScan();
 }

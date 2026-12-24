@@ -5,7 +5,6 @@
 #include <Arduino.h>
 #include <Optimization/FramedSpscRing.h>
 #include <Optimization/ObjectPool.h>
-#include <Utilities/modern_format.h>
 #include <PinManager.h>
 
 #include <cstring>
@@ -132,8 +131,7 @@ void test_framed_spsc_ring_fifo_wraparound_and_nul_termination() {
   // Push and pop across multiple wrap-around cycles with varying lengths
   for (int i = 0; i < 30; ++i) {
     char msg[32];
-    const int n = static_cast<int>(
-        uniuno::fmt_util::format_bounded(msg, sizeof(msg), FMT_COMPILE("{{\"seq\":{},\"pin\":{}}}"), i, (i % 8) + 1));
+    const int n = std::snprintf(msg, sizeof(msg), "{\"seq\":%d,\"pin\":%d}", i, (i % 8) + 1);
     TEST_ASSERT_GREATER_THAN(0, n);
     TEST_ASSERT_TRUE(ring.push(reinterpret_cast<const uint8_t*>(msg), static_cast<size_t>(n)));
     TEST_ASSERT_TRUE(ring.hasPending());

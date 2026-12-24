@@ -2,7 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <Utilities/modern_format.h>
+#include <cstdio>
 
 namespace uniuno {
 namespace diagnostics {
@@ -50,12 +50,16 @@ inline size_t formatMqttOnlineStatusJson(char* outBuf, size_t outBufSize, uint8_
                                          uint8_t ip3, const char* resetReason, uint32_t minFreeHeap) {
   if (outBuf == nullptr || outBufSize == 0) return 0;
   const char* reason = (resetReason != nullptr && resetReason[0] != '\0') ? resetReason : "unknown";
+  const int written = std::snprintf(
+      outBuf, outBufSize, "{\"status\":\"online\",\"ip\":\"%u.%u.%u.%u\",\"resetReason\":\"%s\",\"minFreeHeap\":%lu}",
+      static_cast<unsigned int>(ip0), static_cast<unsigned int>(ip1), static_cast<unsigned int>(ip2),
+      static_cast<unsigned int>(ip3), reason, static_cast<unsigned long>(minFreeHeap));
+  if (written < 0) {
+    outBuf[0] = '\0';
+    return 0;
+  }
   const size_t maxLen = outBufSize - 1;
-  const size_t written = uniuno::fmt_util::format_bounded(
-      outBuf, outBufSize,
-      FMT_COMPILE("{{\"status\":\"online\",\"ip\":\"{:d}.{:d}.{:d}.{:d}\",\"resetReason\":\"{}\",\"minFreeHeap\":{}}}"),
-      ip0, ip1, ip2, ip3, reason, minFreeHeap);
-  return (written > maxLen) ? maxLen : written;
+  return (static_cast<size_t>(written) > maxLen) ? maxLen : static_cast<size_t>(written);
 }
 
 /**
