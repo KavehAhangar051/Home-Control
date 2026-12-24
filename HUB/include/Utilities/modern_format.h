@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <ProjectConfig.h>
+
 #ifndef FMT_HEADER_ONLY
 #define FMT_HEADER_ONLY 1
 #endif
@@ -116,31 +118,40 @@ inline std::size_t format_bounded(char* out, std::size_t capacity, const Format&
 }
 
 /**
- * Safe printf-compatible formatting into a bounded buffer, for legacy %-style
- * call sites. Uses fmt::sprintf (inline 500-char buffer, type-safe, overflow-safe)
- * and truncates explicitly to the caller's capacity.
+ * Zero-heap printf-compatible formatting into a fixed inline stack buffer.
+ * Only spills to the heap if the formatted line exceeds
+ * ACHAEMENID_LOG_LINE_BUF_SIZE (256 B by default). Returns the full length the
+ * formatted output would have (snprintf semantics) so truncation is detectable.
  */
 template <typename... Args>
 inline std::size_t printf_bounded(char* out, std::size_t capacity, const char* format, const Args&... args) {
   if (!out || capacity == 0) return 0;
-  const std::string formatted = sprintf(format, args...);
-  const std::size_t copyLen = formatted.size() < capacity - 1 ? formatted.size() : capacity - 1;
-  std::memcpy(out, formatted.data(), copyLen);
+  fmt::basic_memory_buffer<char, ACHAEMENID_LOG_LINE_BUF_SIZE> buf;
+  fmt::detail::vprintf(buf, fmt::string_view(format),
+                       fmt::basic_format_args<fmt::basic_printf_context_t<char>>(
+                           fmt::make_format_args<fmt::basic_printf_context_t<char>>(normalize_printf_arg(args)...)));
+  const std::size_t copyLen = buf.size() < capacity - 1 ? buf.size() : capacity - 1;
+  std::memcpy(out, buf.data(), copyLen);
   out[copyLen] = '\0';
-  return formatted.size();
+  return buf.size();
 }
 
 /**
- * Type-safe, overflow-safe drop-in replacement for Serial.printf.
+ * Type-safe, overflow-safe, zero-heap drop-in replacement for Serial.printf.
  * Keeps %-style format strings working while eliminating varargs UB and
- * newlib's unbounded printf formatter. On native builds writes to stdout.
+ * newlib's unbounded printf formatter. Formats into an inline stack buffer and
+ * emits one Serial.write() call (single mutex acquisition, no std::string, no
+ * heap allocation). On native builds writes to stdout.
  */
 template <typename... Args> inline void serialPrintf(const char* format, const Args&... args) {
-  const std::string line = sprintf(format, args...);
+  fmt::basic_memory_buffer<char, ACHAEMENID_LOG_LINE_BUF_SIZE> buf;
+  fmt::detail::vprintf(buf, fmt::string_view(format),
+                       fmt::basic_format_args<fmt::basic_printf_context_t<char>>(
+                           fmt::make_format_args<fmt::basic_printf_context_t<char>>(normalize_printf_arg(args)...)));
 #ifdef ARDUINO
-  Serial.print(line.c_str());
+  Serial.write(reinterpret_cast<const uint8_t*>(buf.data()), buf.size());
 #else
-  ::fputs(line.c_str(), stdout);
+  ::fwrite(buf.data(), 1, buf.size(), stdout);
 #endif
 }
 
