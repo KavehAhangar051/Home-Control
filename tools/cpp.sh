@@ -109,7 +109,7 @@ ensure_cpp_tools_installed() {
 cpp_source_files() {
   find "$ROOT_DIR/HUB/firmware" "$ROOT_DIR/HUB/include" "$ROOT_DIR/HUB/lib" "$ROOT_DIR/HUB/test" "$ROOT_DIR/Shared" "$ROOT_DIR/AuxNodes" \
     -type f \( -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) \
-    ! -path '*/.pio/*' ! -path '*/test/mocks/*' ! -path '*/original/*' 2>/dev/null | sort
+    ! -path '*/.pio/*' ! -path '*/test/mocks/*' ! -path '*/original/*' ! -path '*/fmt/*' 2>/dev/null | sort
 }
 
 generate_compiledb() {
