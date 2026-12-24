@@ -111,7 +111,7 @@ export function ConditionSegmentFilters({
             placeholder="جست‌وجوی نام ورودی، GPIO یا قطعه…"
             autoComplete="off"
             spellCheck={false}
-            className="h-9.5 pe-9 text-xs sm:text-sm"
+            className="h-11 pe-9 text-base @md/condition-filters:h-9.5 @md/condition-filters:text-sm"
           />
         </div>
 
@@ -127,7 +127,7 @@ export function ConditionSegmentFilters({
             onChange={(event) =>
               onComponentFilterChange(parseConditionComponentFilter(event.target.value))
             }
-            className="h-9.5 w-full text-xs"
+            className="h-11 w-full text-base @md/condition-filters:h-9.5 @md/condition-filters:text-xs"
           >
             <option value="all">همه قطعات ({formatCount(segments.length)})</option>
             {visibleComponentFilters.map((option) => (
@@ -142,7 +142,7 @@ export function ConditionSegmentFilters({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <fieldset className="m-0 min-w-0 border-0 p-0">
           <legend className="sr-only">نوع ورودی</legend>
-          <div className="grid grid-cols-3 gap-1 sm:inline-flex sm:items-center">
+          <div className="grid w-full grid-cols-3 gap-1 @md/condition-filters:inline-flex @md/condition-filters:w-auto @md/condition-filters:items-center">
             {kindOptions.map((option) => {
               const isActive = kindFilter === option.value;
 
@@ -156,8 +156,8 @@ export function ConditionSegmentFilters({
                   onClick={() => onKindFilterChange(option.value)}
                   className={
                     isActive
-                      ? "min-h-9.5 justify-center gap-1.5 border border-accent3/40 bg-accent3/12 px-2.5 text-xs font-bold text-accent3"
-                      : "min-h-9.5 justify-center gap-1.5 px-2.5 text-xs"
+                      ? "min-h-11 justify-center gap-1.5 border border-accent3/40 bg-accent3/12 px-1.5 text-xs font-bold text-accent3 @md/condition-filters:min-h-9.5 @md/condition-filters:px-2.5"
+                      : "min-h-11 justify-center gap-1.5 px-1.5 text-xs @md/condition-filters:min-h-9.5 @md/condition-filters:px-2.5"
                   }
                 >
                   {option.label}
@@ -185,7 +185,7 @@ export function ConditionSegmentFilters({
               variant="ghost"
               size="sm"
               onClick={onClearFilters}
-              className="min-h-9.5 px-2.5 text-xs font-semibold"
+              className="min-h-11 px-2.5 text-xs font-semibold @md/condition-filters:min-h-9.5"
             >
               پاک‌کردن فیلترها
             </Button>

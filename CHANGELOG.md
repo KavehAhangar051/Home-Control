@@ -1,3 +1,11 @@
+## Dashboard 1.60.0 — Board rules responsive studio
+
+- Rebuild the board-rules toolbar around the panel's own width: one compact column of controls on phones, a single Workflows-style row once the studio is wide enough, and an input picker that reuses the shared Select instead of tiny stepper buttons.
+- Raise every board-rules control to a 44px touch target on coarse pointers, move the node inspector to a bottom sheet on narrow panels with safe-area padding, and keep the palette and inspector exclusive so they never stack on a phone.
+- Make the circuit canvas readable from 320px: a scrollable quick-add strip, a shorter analog banner, larger simulation controls, wider port hit areas, and a fit-to-view zoom that stops shrinking node text on narrow canvases.
+- Switch the matrix, filters, palette, and full-rule editor from viewport breakpoints to container queries so narrow desktop panels behave like phones.
+- Tighten the section's copy and typography: balanced headings, pretty-wrapped helper text, 11px minimum labels on phones, and 16px search inputs that no longer trigger mobile zoom.
+
 ## Dashboard 1.59.0 — Responsive Easy Setup & System workspace
 
 - Add container-query breakpoints from 320px up to the Easy Setup workspace: compact tab labels with active-only icons, a mobile tool drawer for secondary canvas actions, and full-bleed canvas height so small screens keep the full drawing area above the dock.
