@@ -138,7 +138,7 @@ export default function BusCodesSection({
   return (
     <Card className="p-fluid-md space-y-fluid-md">
       <div className="space-y-1">
-        <h3 className="text-sm font-bold text-text-primary">2. کدهای ارسال و دریافت (متغیر‌طول)</h3>
+        <h3 className="heading-group">2. کدهای ارسال و دریافت (متغیر‌طول)</h3>
         <p className="text-xs leading-5 text-text-secondary">
           فرمان‌های کوتاه تنها چند بایت فضا می‌گیرند؛ فرمان‌های طولانی‌تر (مثل AT/SMS یا فریم‌های HEX) تا
           سقف 256 بایت پشتیبانی می‌شوند.

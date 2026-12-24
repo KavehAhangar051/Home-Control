@@ -125,7 +125,7 @@ export default function BusFormSection({
   return (
     <Card className="p-fluid-md space-y-fluid-md">
       <div className="space-y-1">
-        <h3 className="text-sm font-bold text-text-primary">1. تعریف باس سخت‌افزاری</h3>
+        <h3 className="heading-group">1. تعریف باس سخت‌افزاری</h3>
         <p className="text-xs leading-5 text-text-secondary">
           باس را بدون وابستگی به ماژول خاص تعریف کنید؛ سپس می‌توانید هر فرمان یا الگوی دریافتی را به
           آن متصل کنید.
