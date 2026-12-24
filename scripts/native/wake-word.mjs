@@ -300,12 +300,43 @@ public final class PersianWakePhraseMatcher {
             return WakeMatchResult.noMatch();
         }
 
+        // A capture may start with one stray token before the phrase (a
+        // filler word, or noise the ASR decoded from the pre-roll). Trying
+        // the phrase at offset 1 as well keeps those captures wakeable
+        // without accepting the phrase from the middle of a conversation:
+        // the phrase tokens themselves must still be contiguous.
+        for (int offset = 0; offset <= 1 && offset + phraseLen <= transcriptTokens.size(); offset++) {
+            WakeMatchResult result = matchAtOffset(
+                    trimmedTranscript,
+                    phraseTokens,
+                    transcriptTokens,
+                    phraseLen,
+                    offset,
+                    sensitivity,
+                    allowFuzzy
+            );
+            if (result != null) {
+                return result;
+            }
+        }
+        return WakeMatchResult.noMatch();
+    }
+
+    private static WakeMatchResult matchAtOffset(
+            String trimmedTranscript,
+            List<TokenSpan> phraseTokens,
+            List<TokenSpan> transcriptTokens,
+            int phraseLen,
+            int offset,
+            float sensitivity,
+            boolean allowFuzzy
+    ) {
         boolean exactRaw = true;
         boolean exactNormalized = true;
         boolean exactColloquial = true;
         for (int i = 0; i < phraseLen; i++) {
             TokenSpan expected = phraseTokens.get(i);
-            TokenSpan actual = transcriptTokens.get(i);
+            TokenSpan actual = transcriptTokens.get(offset + i);
             if (!expected.raw.equals(actual.raw)) {
                 exactRaw = false;
             }
@@ -317,7 +348,7 @@ public final class PersianWakePhraseMatcher {
             }
         }
 
-        int cutIndex = transcriptTokens.get(phraseLen - 1).endOffset;
+        int cutIndex = transcriptTokens.get(offset + phraseLen - 1).endOffset;
         String commandText = extractCommand(trimmedTranscript, cutIndex);
         boolean wakeOnly = normalize(commandText).isEmpty();
         if (wakeOnly) {
@@ -334,7 +365,7 @@ public final class PersianWakePhraseMatcher {
             return new WakeMatchResult(true, wakeOnly, commandText, 0.92f, WakeMatchResult.MatchKind.NORMALIZED);
         }
         if (!allowFuzzy) {
-            return WakeMatchResult.noMatch();
+            return null;
         }
 
         float clamped = WakeWordConfig.clampSensitivity(sensitivity);
@@ -343,15 +374,15 @@ public final class PersianWakePhraseMatcher {
         StringBuilder actualJoined = new StringBuilder();
         for (int i = 0; i < phraseLen; i++) {
             String exp = softGlottalFold(phraseTokens.get(i).normalized);
-            String act = softGlottalFold(transcriptTokens.get(i).normalized);
+            String act = softGlottalFold(transcriptTokens.get(offset + i).normalized);
             // Short tokens may not gain or lose a letter in fuzzy mode ("این" must not match "ای").
             if (exp.length() != act.length() && Math.max(exp.length(), act.length()) <= 3) {
-                return WakeMatchResult.noMatch();
+                return null;
             }
             int maxTokenLen = Math.max(exp.length(), act.length());
             int allowedTokenDistance = Math.max(1, maxTokenLen / 3);
             if (levenshtein(exp, act) > allowedTokenDistance) {
-                return WakeMatchResult.noMatch();
+                return null;
             }
             if (i > 0) {
                 expectedJoined.append(' ');
@@ -365,12 +396,12 @@ public final class PersianWakePhraseMatcher {
         String actAll = actualJoined.toString();
         int maxLen = Math.max(expAll.length(), actAll.length());
         if (maxLen == 0) {
-            return WakeMatchResult.noMatch();
+            return null;
         }
         int totalDistance = levenshtein(expAll, actAll);
         float ratio = 1.0f - ((float) totalDistance / (float) maxLen);
         if (ratio < minJoinedRatio) {
-            return WakeMatchResult.noMatch();
+            return null;
         }
         float confidence = Math.min(0.89f, Math.max(0.50f, ratio));
         return new WakeMatchResult(true, wakeOnly, commandText, confidence, WakeMatchResult.MatchKind.FUZZY);
@@ -1148,6 +1179,27 @@ public class WakeWordTest {
     }
 
     @Test
+    public void matcherAcceptsPhraseAfterOneLeadingToken() {
+        WakeMatchResult withFiller = PersianWakePhraseMatcher.match(
+                "خب هی خانه چراغ روشن کن",
+                "هی خانه",
+                0.65f,
+                true
+        );
+        assertTrue(withFiller.matched());
+        assertEquals("چراغ روشن کن", withFiller.commandText());
+
+        // One leading token is tolerated, but the phrase tokens must still be
+        // contiguous: mid-sentence lookalikes stay rejected.
+        assertFalse(PersianWakePhraseMatcher.match(
+                "امروز توی خانه مهمان داشتیم",
+                "هی خانه",
+                1.0f,
+                true
+        ).matched());
+    }
+
+    @Test
     public void modeSelectorRoutesDisabledDedicatedAndCustomModes() {
         FakeDedicatedBackend backend = new FakeDedicatedBackend("هی خانه", 0.9f);
 
@@ -1259,5 +1311,8 @@ export async function prepareWakeWord(sourceDirectory, packageName) {
 
 export async function prepareWakeWordUnitTests(testDirectory, packageName) {
   await mkdir(testDirectory, { recursive: true });
-  await writeFile(path.join(testDirectory, "WakeWordTest.java"), withPackage(packageName, WAKE_WORD_TEST));
+  await writeFile(
+    path.join(testDirectory, "WakeWordTest.java"),
+    withPackage(packageName, WAKE_WORD_TEST),
+  );
 }
