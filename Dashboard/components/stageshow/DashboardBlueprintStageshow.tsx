@@ -194,7 +194,7 @@ export default function DashboardBlueprintStageshow() {
                 preserveAspectRatio="none"
                 className={cn(
                   "absolute inset-0 size-full",
-                  reducedMotion ? "transition-none" : "transition-opacity duration-300",
+                  reducedMotion ? "transition-none" : "transition-opacity duration-250",
                   phase === 0 || phase === 4 ? "opacity-100" : "opacity-0",
                 )}
               >
@@ -242,7 +242,7 @@ export default function DashboardBlueprintStageshow() {
                 preserveAspectRatio="none"
                 className={cn(
                   "absolute inset-0 size-full overflow-visible",
-                  reducedMotion ? "transition-none" : "transition-opacity duration-300",
+                  reducedMotion ? "transition-none" : "transition-opacity duration-250",
                   phase === 2 ? "opacity-100" : "opacity-0",
                 )}
               >

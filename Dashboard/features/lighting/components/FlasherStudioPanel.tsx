@@ -91,7 +91,7 @@ const LiveLampPill = memo(function LiveLampPill({
           "size-2.5 shrink-0 rounded-full",
           reduceMotion
             ? "transition-none"
-            : "transition-[transform,opacity] duration-100 ease-[var(--ease-out)]",
+            : "transition-[transform,opacity] duration-120 ease-[var(--ease-out)]",
         )}
         style={{
           backgroundColor: isLit ? "var(--accent3)" : "var(--text-muted)",

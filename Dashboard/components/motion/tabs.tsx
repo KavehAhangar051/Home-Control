@@ -27,6 +27,7 @@ import {
 } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { triggerHaptic } from "@/lib/haptics";
+import { EASE_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
 const DEFAULT_LABELS = {
@@ -749,8 +750,8 @@ const ICON_ENTRANCE_ANIMATE = {
 } as const;
 
 const ICON_ENTRANCE_TRANSITION: Transition = {
-  duration: 0.16,
-  ease: [0.23, 1, 0.32, 1],
+  duration: 0.15,
+  ease: EASE_OUT,
 };
 
 function TriggerIcon({ icon, active }: { icon: ReactNode; active: boolean }) {
@@ -849,7 +850,7 @@ export function TabsTrigger({
           if (!event.defaultPrevented) setValue(value);
         }}
         className={cn(
-          "relative isolate -mb-px inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center whitespace-nowrap rounded-lg px-3 pt-1 pb-2.5 text-sm font-medium outline-none [-webkit-tap-highlight-color:transparent] transition-[color,background-color,scale] duration-100 active:duration-0 ease-[var(--ease-out)] motion-safe:active:not-disabled:scale-[0.97] hover:bg-card-bg-solid/40 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3",
+          "relative isolate -mb-px inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center whitespace-nowrap rounded-lg px-3 pt-1 pb-2.5 text-sm font-medium outline-none [-webkit-tap-highlight-color:transparent] transition-[color,background-color,scale] duration-120 active:duration-0 ease-[var(--ease-out)] motion-safe:active:not-disabled:scale-[0.97] hover:bg-card-bg-solid/40 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3",
           active ? "text-text-primary" : "text-text-secondary hover:text-text-primary",
           className,
         )}
@@ -911,7 +912,7 @@ export function TabsTrigger({
           if (!event.defaultPrevented) setValue(value);
         }}
         className={cn(
-          "relative z-10 inline-flex min-h-9 sm:min-h-8 cursor-pointer touch-manipulation items-center justify-center whitespace-nowrap rounded-full bg-transparent px-3.5 py-1.5 text-sm font-medium text-text-secondary outline-none [-webkit-tap-highlight-color:transparent] transition-[color,scale] duration-100 active:duration-0 ease-[var(--ease-out)] hover:text-text-primary motion-safe:active:not-disabled:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3",
+          "relative z-10 inline-flex min-h-9 sm:min-h-8 cursor-pointer touch-manipulation items-center justify-center whitespace-nowrap rounded-full bg-transparent px-3.5 py-1.5 text-sm font-medium text-text-secondary outline-none [-webkit-tap-highlight-color:transparent] transition-[color,scale] duration-120 active:duration-0 ease-[var(--ease-out)] hover:text-text-primary motion-safe:active:not-disabled:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3",
           className,
         )}
       >

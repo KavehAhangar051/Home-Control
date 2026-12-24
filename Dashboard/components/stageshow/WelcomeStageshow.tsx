@@ -174,7 +174,7 @@ function LightingScene({
           "flex items-center justify-between gap-3 rounded-xl border p-3",
           reducedMotion
             ? ""
-            : "transition-colors duration-260 [transition-timing-function:var(--ease-out)]",
+            : "transition-colors duration-250 [transition-timing-function:var(--ease-out)]",
           lightOn ? "border-accent3/45 bg-bg-main/70" : "border-border-color bg-bg-main/40",
         )}
       >
@@ -182,7 +182,7 @@ function LightingScene({
           <span
             className={cn(
               "flex size-8 shrink-0 items-center justify-center rounded-lg border",
-              reducedMotion ? "" : "transition-colors duration-260",
+              reducedMotion ? "" : "transition-colors duration-250",
               lightOn
                 ? "border-accent3/35 bg-accent3/15 text-accent3"
                 : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -211,7 +211,7 @@ function LightingScene({
       <div
         className={cn(
           "rounded-xl border p-3",
-          reducedMotion ? "" : "transition-colors duration-260",
+          reducedMotion ? "" : "transition-colors duration-250",
           dimmerActive ? "border-accent3/35 bg-bg-main/65" : "border-border-color bg-bg-main/40",
         )}
       >
@@ -285,7 +285,7 @@ function ModulesScene({
         <div
           className={cn(
             "rounded-xl border p-2.5",
-            reducedMotion ? "" : "transition-colors duration-260",
+            reducedMotion ? "" : "transition-colors duration-250",
             synced ? "border-accent3/45 bg-bg-main/80" : "border-border-color bg-bg-main/45",
           )}
         >
@@ -294,7 +294,7 @@ function ModulesScene({
               <span
                 className={cn(
                   "flex size-7 shrink-0 items-center justify-center rounded-lg border",
-                  reducedMotion ? "" : "transition-colors duration-260",
+                  reducedMotion ? "" : "transition-colors duration-250",
                   synced
                     ? "border-success/35 bg-success/15 text-success"
                     : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -382,7 +382,7 @@ function AutomationScene({
       <div
         className={cn(
           "flex items-center justify-between gap-3 rounded-xl border p-3",
-          reducedMotion ? "" : "transition-colors duration-260",
+          reducedMotion ? "" : "transition-colors duration-250",
           timeMatched ? "border-accent3/40 bg-bg-main/70" : "border-border-color bg-bg-main/45",
         )}
       >
@@ -390,7 +390,7 @@ function AutomationScene({
           <span
             className={cn(
               "flex size-7 shrink-0 items-center justify-center rounded-lg border",
-              reducedMotion ? "" : "transition-colors duration-260",
+              reducedMotion ? "" : "transition-colors duration-250",
               timeMatched
                 ? "border-accent3/35 bg-accent3/15 text-accent3"
                 : "border-border-color bg-card-bg-solid text-text-secondary",
@@ -436,7 +436,7 @@ function AutomationScene({
       <div
         className={cn(
           "flex items-center justify-between gap-3 rounded-xl border p-3",
-          reducedMotion ? "" : "transition-colors duration-260",
+          reducedMotion ? "" : "transition-colors duration-250",
           triggered ? "border-accent3/45 bg-bg-main/80" : "border-border-color bg-bg-main/40",
         )}
       >
@@ -444,7 +444,7 @@ function AutomationScene({
           <span
             className={cn(
               "flex size-7 shrink-0 items-center justify-center rounded-lg border",
-              reducedMotion ? "" : "transition-colors duration-260",
+              reducedMotion ? "" : "transition-colors duration-250",
               triggered
                 ? "border-accent3/30 bg-accent3/15 text-accent3"
                 : "border-border-color bg-card-bg-solid text-text-secondary",

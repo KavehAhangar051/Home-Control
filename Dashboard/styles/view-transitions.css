@@ -54,7 +54,7 @@ html[data-page-transition] {
   --pt-sign: 1;
   --pt-duration: var(--page-transition-duration, 320ms);
   --pt-exit-duration: var(--page-transition-exit-duration, 224ms);
-  --pt-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --pt-ease: var(--ease-out);
   --pt-ease-out-in: cubic-bezier(0.32, 0.72, 0, 1);
 }
 

@@ -416,7 +416,7 @@ export function AnalogRangeBarSlider({
           >
             <span className="size-1.5 rounded-full bg-current" />
             <span
-              className={`pointer-events-none absolute -top-6 rounded bg-bg-primary px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-text-primary shadow-sm ring-1 ring-border-color transition-opacity duration-125 ease-[var(--ease-out)] motion-reduce:transition-none ${
+              className={`pointer-events-none absolute -top-6 rounded bg-bg-primary px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-text-primary shadow-sm ring-1 ring-border-color transition-opacity duration-120 ease-[var(--ease-out)] motion-reduce:transition-none ${
                 dragging === "min" || dragging === "window"
                   ? "opacity-100"
                   : "opacity-0 can-hover:group-hover:opacity-100 group-focus-visible:opacity-100"
@@ -450,7 +450,7 @@ export function AnalogRangeBarSlider({
           >
             <span className="size-1.5 rounded-full bg-current" />
             <span
-              className={`pointer-events-none absolute -top-6 rounded bg-bg-primary px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-text-primary shadow-sm ring-1 ring-border-color transition-opacity duration-125 ease-[var(--ease-out)] motion-reduce:transition-none ${
+              className={`pointer-events-none absolute -top-6 rounded bg-bg-primary px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-text-primary shadow-sm ring-1 ring-border-color transition-opacity duration-120 ease-[var(--ease-out)] motion-reduce:transition-none ${
                 dragging === "max" || dragging === "window"
                   ? "opacity-100"
                   : "opacity-0 can-hover:group-hover:opacity-100 group-focus-visible:opacity-100"
