@@ -30,10 +30,13 @@ CONFIG_SPIRAM_SPEED_120M=y
 # CONFIG_SPIRAM_TIMING_TUNING_POINT_VIA_TEMPERATURE_SENSOR is not set
 CONFIG_SPIRAM_USE_MALLOC=y
 CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
-# Execute .text and .rodata from 8 MB Octal PSRAM (80 MHz DDR ~80 MB/s = 2x Quad Flash bandwidth,
-# and eliminates Core 1 flash-cache stalls during NVS writes)
-CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y
-CONFIG_SPIRAM_RODATA=y
+# Keep .text and .rodata in Flash (XIP via I/D-cache) instead of mapping them
+# into Octal PSRAM. On ESP-IDF 6.1.1 the PSRAM freq-scan timing tuning can fall
+# back to index 2 at 120 MHz; with >2.4 MB of PSRAM-mapped instructions/rodata
+# this can stall Core 0 during NVS/MSPI operations and trip the 15 s task WDT.
+# PSRAM remains available for heap (>1 KB), Wi-Fi/LwIP, NimBLE and mbedTLS.
+CONFIG_SPIRAM_FETCH_INSTRUCTIONS=n
+CONFIG_SPIRAM_RODATA=n
 # Route medium dynamic allocations (>1 KB) to Octal PSRAM while reserving internal SRAM for DMA/ISRs
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=1024
 CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
