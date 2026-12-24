@@ -712,6 +712,35 @@
     scrollbar-width: thin;
     scrollbar-color: var(--accent3-medium) transparent;
   }
+
+  /* Browser surfaces come from the palette; the platform default never ships.
+     Containers that hide or restyle their own bar still win (utility layer). */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent3-medium) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: var(--accent3-medium);
+    background-clip: content-box;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    *::-webkit-scrollbar-thumb:hover {
+      background-color: var(--accent3);
+    }
+  }
 }
 
 /* Reusable Tailwind v4 Design System Utilities */
