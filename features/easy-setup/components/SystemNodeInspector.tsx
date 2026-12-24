@@ -15,6 +15,8 @@ import type {
 } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
 import type { LightingEngineSnapshot } from "@/features/lighting";
+import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";
+import { useAndroidBackHandler } from "@/lib/capacitor/useAndroidBackButton";
 import type {
   EasySetupCustomGroup,
   EasySetupEdge,
@@ -112,9 +114,25 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
       ? props.macros.find((m) => m.id === selectedNode.entityId)
       : undefined;
 
-  if (!selectedNode && !selectedEdge && !selectedFrame && !isMultiSelect) {
+  const isOpen = Boolean(selectedNode || selectedEdge || selectedFrame || isMultiSelect);
+
+  useAndroidBackHandler(ANDROID_BACK_PRIORITY.DRAWER, isOpen, () => {
+    props.onClose();
+
+    return true;
+  });
+
+  if (!isOpen) {
     return null;
   }
+
+  const panelTitle = selectedFrame
+    ? selectedFrame.title
+    : isMultiSelect
+      ? `انتخاب گروهی (${selectedNodes.length})`
+      : selectedNode
+        ? selectedNode.title
+        : "جزئیات اتصال";
 
   const renderContent = () => {
     if (selectedEdge) {
@@ -335,7 +353,7 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
     <aside
       dir="rtl"
       aria-label="پنل تنظیمات گره"
-      className="@container/inspector absolute inset-x-2 bottom-[calc(var(--workspace-dock-clearance)-0.5rem)] z-30 flex max-h-[min(72dvh,calc(100%-var(--workspace-dock-clearance)))] w-auto flex-col overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid shadow-2xl @min-[360px]/easy-setup:inset-x-2.5 @min-[480px]/easy-setup:inset-x-3 @min-[480px]/easy-setup:max-h-[min(76dvh,calc(100%-var(--workspace-dock-clearance)))] @min-[640px]/easy-setup:inset-x-4 md:bottom-2 @min-[720px]/easy-setup:static @min-[720px]/easy-setup:z-auto @min-[720px]/easy-setup:h-full @min-[720px]/easy-setup:max-h-none @min-[720px]/easy-setup:w-84 @min-[960px]/easy-setup:w-96 @min-[1280px]/easy-setup:w-[27rem] @min-[720px]/easy-setup:rounded-none @min-[720px]/easy-setup:border-0 @min-[720px]/easy-setup:border-s @min-[720px]/easy-setup:shadow-none"
+      className="@container/inspector absolute inset-x-2 bottom-[calc(var(--workspace-dock-clearance)-0.5rem)] z-30 flex max-h-[min(72dvh,calc(100%-var(--workspace-dock-clearance)))] w-auto flex-col overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid shadow-2xl @min-[360px]/easy-setup:inset-x-2.5 @min-[480px]/easy-setup:inset-x-3 @min-[480px]/easy-setup:max-h-[min(76dvh,calc(100%-var(--workspace-dock-clearance)))] @min-[640px]/easy-setup:inset-x-4 [@media(max-height:520px)_and_(min-width:480px)_and_(max-width:719px)]:static [@media(max-height:520px)_and_(min-width:480px)_and_(max-width:719px)]:z-auto [@media(max-height:520px)_and_(min-width:480px)_and_(max-width:719px)]:h-full [@media(max-height:520px)_and_(min-width:480px)_and_(max-width:719px)]:max-h-none [@media(max-height:520px)_and_(min-width:480px)_and_(max-width:719px)]:w-72 [@media(max-height:520px)_and_(min-width:480px)_and_(max-width:719px)]:rounded-none [@media(max-height:520px)_and_(min-width:480px)_and_(max-width:719px)]:border-0 [@media(max-height:520px)_and_(min-width:480px)_and_(max-width:719px)]:border-s [@media(max-height:520px)_and_(min-width:480px)_and_(max-width:719px)]:shadow-none md:bottom-2 @min-[720px]/easy-setup:static @min-[720px]/easy-setup:z-auto @min-[720px]/easy-setup:h-full @min-[720px]/easy-setup:max-h-none @min-[720px]/easy-setup:w-84 @min-[960px]/easy-setup:w-96 @min-[1280px]/easy-setup:w-[27rem] @min-[720px]/easy-setup:rounded-none @min-[720px]/easy-setup:border-0 @min-[720px]/easy-setup:border-s @min-[720px]/easy-setup:shadow-none"
     >
       <div
         aria-hidden="true"
@@ -350,14 +368,8 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
               <SlidersHorizontal className="size-4" aria-hidden="true" />
             )}
           </span>
-          <span className="heading-group min-w-0 truncate">
-            {selectedFrame
-              ? selectedFrame.title
-              : isMultiSelect
-                ? `انتخاب گروهی (${selectedNodes.length})`
-                : selectedNode
-                  ? selectedNode.title
-                  : "جزئیات اتصال"}
+          <span className="heading-group min-w-0 truncate" title={panelTitle}>
+            {panelTitle}
           </span>
         </div>
         <Button
