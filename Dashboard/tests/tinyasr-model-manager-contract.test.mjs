@@ -147,6 +147,12 @@ describe("Phase 6: offline model manager and simulation plugin contract", () => 
       // Plugin preloads at load and exposes an explicit preloadModels method.
       assert.match(plugin, /controller\.preloadModelsAsync\(\)/);
       assert.match(plugin, /public void preloadModels\(PluginCall call\)/);
+
+      // Wake buzz lives in the controller so it survives WebView destruction.
+      assert.match(controller, /private void vibrateSoftWake\(\)/);
+      assert.match(controller, /public synchronized void setWakeHapticEnabled\(boolean enabled\)/);
+      assert.match(controller, /setWakeDetectedListener[\s\S]{0,200}vibrateSoftWake\(\);/);
+      assert.match(plugin, /public void setWakeHapticEnabled\(PluginCall call\)/);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

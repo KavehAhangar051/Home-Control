@@ -373,7 +373,10 @@ import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.media.AudioManager;
+import android.os.Build;
 import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import androidx.core.content.ContextCompat;
 import java.util.Collections;
 import java.util.List;
@@ -420,6 +423,12 @@ public final class TinyAsrSimulationController {
     });
     private volatile int modelsState = MODEL_STATE_NOT_LOADED;
     private volatile String modelsErrorCode = "";
+    private final ExecutorService hapticExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "TinyAsrWakeHaptic");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private volatile boolean wakeHapticEnabled = true;
     private volatile TinyAsrEngine sharedAsrEngine = null;
     private volatile StandaloneSileroVad sharedVad = null;
     private final ArrayDeque<AudioFrame> pttBuffer = new ArrayDeque<>();
@@ -699,6 +708,35 @@ public final class TinyAsrSimulationController {
 
     public synchronized long vadChunksSkipped() {
         return standaloneVad == null ? 0L : standaloneVad.chunksSkipped();
+    }
+
+    public synchronized void setWakeHapticEnabled(boolean enabled) {
+        wakeHapticEnabled = enabled;
+    }
+
+    // Wake acknowledgment lives in the controller (kept alive by the foreground
+    // service) so the buzz fires even when the WebView/activity is gone and no
+    // JS listener remains. Runs on its own thread: never blocks the audio path.
+    private void vibrateSoftWake() {
+        if (!wakeHapticEnabled) {
+            return;
+        }
+        try {
+            hapticExecutor.execute(() -> {
+                try {
+                    Vibrator vibrator = (Vibrator) appContext.getSystemService(Context.VIBRATOR_SERVICE);
+                    if (vibrator != null && vibrator.hasVibrator()) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            vibrator.vibrate(VibrationEffect.createOneShot(60L, 100));
+                        } else {
+                            vibrator.vibrate(32L);
+                        }
+                    }
+                } catch (RuntimeException | LinkageError ignored) {
+                }
+            });
+        } catch (RuntimeException ignored) {
+        }
     }
 
     public synchronized WakeWordConfig currentWakeWordConfig() {
@@ -1121,6 +1159,7 @@ public final class TinyAsrSimulationController {
                     }
                 });
                 newOrchestrator.setWakeDetectedListener((wakeEventId, timestampNs) -> {
+                    vibrateSoftWake();
                     WakeDetectedCallback cb = wakeDetectedCallback;
                     if (cb != null) {
                         cb.onWakeDetected(wakeEventId, timestampNs);
@@ -1726,6 +1765,13 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     @PluginMethod
     public void preloadModels(PluginCall call) {
         controller.preloadModelsAsync();
+        call.resolve(buildStatusObject());
+    }
+
+    @PluginMethod
+    public void setWakeHapticEnabled(PluginCall call) {
+        Boolean enabled = call.getBoolean("enabled");
+        controller.setWakeHapticEnabled(enabled == null || enabled);
         call.resolve(buildStatusObject());
     }
 
