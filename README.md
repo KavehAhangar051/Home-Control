@@ -3,13 +3,16 @@
 A Persian RTL smart-home dashboard for web (PWA / static export) and Capacitor mobile apps (Android & iOS). It connects to supported home devices via MQTT, local WebSocket, Bluetooth LE, and configured service/platform bridges.
 
 > The dashboard is a client application; device firmware, brokers, and external services are separate systems. Live deployment: [kavehahangar051.github.io/Home-Control-Dashboard](https://kavehahangar051.github.io/Home-Control-Dashboard/).
+>
+> **SI/AI coding agents:** start with [`agents/README.md`](agents/README.md), then follow [`AGENTS.md`](AGENTS.md).
 
 ## Core capabilities
 
 - **Multi-transport device control:** MQTT, local ESP32 WebSocket, Bluetooth LE, and optional remote sync/auth bridges.
 - **Persian RTL-first interface:** Accessible layout, customizable themes/typography, reduced-motion support, and interactive 2D/3D spatial views.
-- **Offline-capable client & voice:** Local browser/IndexedDB persistence, voice control and audio processing, and mobile Capacitor bridges.
-- **Native mobile delivery:** Capacitor 8 Android/iOS targets with OTA bundle updates backed by GitHub Releases.
+- **Offline-first client:** Device-local owner login, browser/IndexedDB persistence, and LAN WebSocket or BLE use without internet; Cloudflare Worker sync is optional. See [`docs/OFFLINE-FIRST-AUTH.md`](docs/OFFLINE-FIRST-AUTH.md).
+- **Persian voice control:** On-device Vosk speech recognition on Android with user-supplied models, an optional always-on foreground service, and conversation guards. See [`docs/VOICE-AI-GUIDE.md`](docs/VOICE-AI-GUIDE.md).
+- **Native mobile delivery:** Capacitor 8 Android/iOS targets with OTA bundle updates backed by **published GitHub Releases**.
 
 ## Stack and repository layout
 
@@ -30,11 +33,16 @@ Built with **Next.js (App Router)**, **React 19**, **TypeScript**, **Tailwind CS
 | Guide | Purpose |
 | --- | --- |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Module boundaries, runtime data flow, and task entry points |
+| [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md) | Concise current architecture and ownership boundaries |
 | [`AGENTS.md`](AGENTS.md) | Engineering conventions, safety priority, and agent workflow |
 | [`agents/README.md`](agents/README.md) | Start-here guide for SI/AI coding agents |
+| [`docs/AGENT-INSTRUCTIONS.md`](docs/AGENT-INSTRUCTIONS.md) | Which agent-facing file is canonical and how adapters relate |
 | [`DESIGN.md`](DESIGN.md) | Persian RTL, visual-system rules, and Android signing policy |
 | [`docs/AI-HARDWARE-ACTION-BOUNDARY.md`](docs/AI-HARDWARE-ACTION-BOUNDARY.md) | Physical-device safety and confirmation boundaries |
 | [`docs/TESTING.md`](docs/TESTING.md) | Verification commands, check scope, and test safety rules |
+| [`docs/BLE-TRANSPORT.md`](docs/BLE-TRANSPORT.md) | Bluetooth LE transport, protocol UUIDs, and permissions |
+| [`docs/OFFLINE-FIRST-AUTH.md`](docs/OFFLINE-FIRST-AUTH.md) | Device-local login, offline fallback, and migration rules |
+| [`docs/VOICE-AI-GUIDE.md`](docs/VOICE-AI-GUIDE.md) | Persian offline voice setup, behavior, and troubleshooting (Persian) |
 | [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) | Android build and installation guide |
 | [`docs/native/RELEASE-OPERATIONS.md`](docs/native/RELEASE-OPERATIONS.md) | Native and OTA release operations |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branching, PR workflow, and code boundary guidelines |
@@ -47,10 +55,13 @@ Built with **Next.js (App Router)**, **React 19**, **TypeScript**, **Tailwind CS
 
 ```sh
 bun ci
+cp .env.example .env.local   # optional: set non-default values
 bun run dev
 ```
 
 Open `http://localhost:3000`.
+
+To preview the production static export locally, run `bun run build`, then `bun run serve:static`. Use `bun run clean` to remove generated `.next`, `out`, and TypeScript build cache output.
 
 ### Environment configuration
 
@@ -78,6 +89,20 @@ Run the narrowest checks relevant to your change, or run the full CI suite (`bun
 | `bun run build` | Production build (including configured WASM and export steps) |
 
 For Android/iOS native preparation and sync (`bun run android:prepare`, `bun run android:sync`, `bun run ios:prepare`, `bun run ios:sync`), see [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) and [`docs/native/RELEASE-OPERATIONS.md`](docs/native/RELEASE-OPERATIONS.md).
+
+## Troubleshooting
+
+- **Devices stay offline:** Installing or starting the dashboard does not configure MQTT, WebSocket, BLE, Cloudflare Worker, or ESP32 firmware. Check the selected transport, broker settings, and firmware separately.
+- **Android rejects an APK update:** Official releases use one persistent signing certificate. Verify the file source and checksum, and do not bypass a signature conflict. See [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) and [`docs/ANDROID-RELEASE-SIGNING.md`](docs/ANDROID-RELEASE-SIGNING.md).
+- **Dependencies behave differently from CI:** Install from the committed lockfile with `bun ci`; do not mix package managers or edit `bun.lock` by hand.
+- **Checks fail after changing docs or UI:** Run the narrow checks in [`docs/TESTING.md`](docs/TESTING.md) and report exact results. For UI changes, verify RTL, keyboard access, responsive layout, and reduced motion.
+
+## For AI/SI coding agents
+
+1. Read [`docs/AI-HARDWARE-ACTION-BOUNDARY.md`](docs/AI-HARDWARE-ACTION-BOUNDARY.md) before any device, protocol, relay, lock, HVAC, or live-action change.
+2. Follow [`AGENTS.md`](AGENTS.md) and [`.ai-architect/architecture-contract.yaml`](.ai-architect/architecture-contract.yaml).
+3. Use [`agents/README.md`](agents/README.md) for the full agent workflow, boundaries, and reporting format.
+4. Do not use live devices, brokers, or production credentials in tests or previews. Report exact check results and any skipped checks.
 
 ## Releases and mobile updater
 
