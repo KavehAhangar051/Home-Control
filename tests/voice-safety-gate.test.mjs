@@ -193,6 +193,44 @@ describe("voice safety gate: authorization (fail-closed ACL)", () => {
     assertRejected(run(proposal({ targetKind: "everything" })).decision, "authorization_acl_check");
     assertRejected(run(proposal({ targetId: "   " })).decision, "authorization_acl_check");
   });
+
+  it("stays exact when the same allowlist array is reused across evaluations", () => {
+    const shared = [
+      { targetId: "light.kitchen", targetKind: "device" },
+      { targetId: "hall.group", targetKind: "group" },
+    ];
+
+    assert.equal(
+      run(proposal(), policy({ authorizedTargets: shared })).decision.status,
+      "simulated_only",
+    );
+    assert.equal(
+      run(
+        proposal({ targetId: "hall.group", targetKind: "group" }),
+        policy({ authorizedTargets: shared }),
+      ).decision.status,
+      "simulated_only",
+    );
+    assertRejected(
+      run(proposal({ targetId: "light.bedroom" }), policy({ authorizedTargets: shared }))
+        .decision,
+      "authorization_acl_check",
+    );
+    // A new policy object reusing the same array hits the cached index.
+    assert.equal(
+      run(proposal(), policy({ authorizedTargets: shared })).decision.status,
+      "simulated_only",
+    );
+  });
+
+  it("falls back to exact comparison for malformed allowlist entries", () => {
+    const malformed = [{ targetId: 7, targetKind: "device" }];
+
+    assertRejected(
+      run(proposal({ targetId: "7" }), policy({ authorizedTargets: malformed })).decision,
+      "authorization_acl_check",
+    );
+  });
 });
 
 describe("voice safety gate: cooldown", () => {

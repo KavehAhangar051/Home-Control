@@ -353,6 +353,18 @@ const semanticPhraseCache = new Map<string, string>();
 const foldedPhraseCache = new Map<string, string>();
 const splitGluedCache = new Map<string, string>();
 
+function setPhraseCache(cache: Map<string, string>, key: string, value: string): void {
+  if (!cache.has(key) && cache.size >= VOICE_PHRASE_CACHE_LIMIT) {
+    const oldest = cache.keys().next().value;
+
+    if (oldest !== undefined) {
+      cache.delete(oldest);
+    }
+  }
+
+  cache.set(key, value);
+}
+
 function normalizeDigits(value: string): string {
   return value.replace(/[۰-۹٠-٩]/g, (digit) => {
     const code = digit.charCodeAt(0);
@@ -495,11 +507,7 @@ export function normalizeStrictVoicePhrase(value: string): string {
   const result = normalizeStrictVoicePhraseUncached(value);
 
   if (value.length <= 128) {
-    if (strictPhraseCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
-      strictPhraseCache.clear();
-    }
-
-    strictPhraseCache.set(value, result);
+    setPhraseCache(strictPhraseCache, value, result);
   }
 
   return result;
@@ -602,11 +610,7 @@ export function foldPersianPhoneticFallback(value: string): string {
 
   if (!strict) {
     if (value.length <= 128) {
-      if (foldedPhraseCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
-        foldedPhraseCache.clear();
-      }
-
-      foldedPhraseCache.set(value, "");
+      setPhraseCache(foldedPhraseCache, value, "");
     }
 
     return "";
@@ -634,11 +638,7 @@ export function foldPersianPhoneticFallback(value: string): string {
   const result = out.join(" ").trim();
 
   if (value.length <= 128) {
-    if (foldedPhraseCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
-      foldedPhraseCache.clear();
-    }
-
-    foldedPhraseCache.set(value, result);
+    setPhraseCache(foldedPhraseCache, value, result);
   }
 
   return result;
@@ -681,11 +681,7 @@ export function splitGluedPersianTokens(value: string): string {
 
   if (!strict) {
     if (value.length <= 128) {
-      if (splitGluedCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
-        splitGluedCache.clear();
-      }
-
-      splitGluedCache.set(value, "");
+      setPhraseCache(splitGluedCache, value, "");
     }
 
     return "";
@@ -738,11 +734,7 @@ export function splitGluedPersianTokens(value: string): string {
   const result = output.join(" ").trim();
 
   if (value.length <= 128) {
-    if (splitGluedCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
-      splitGluedCache.clear();
-    }
-
-    splitGluedCache.set(value, result);
+    setPhraseCache(splitGluedCache, value, result);
   }
 
   return result;
@@ -908,11 +900,7 @@ export function normalizeSemanticVoicePhrase(value: string): string {
   const result = canonicalWords.join(" ");
 
   if (value.length <= 128) {
-    if (semanticPhraseCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
-      semanticPhraseCache.clear();
-    }
-
-    semanticPhraseCache.set(value, result);
+    setPhraseCache(semanticPhraseCache, value, result);
   }
 
   return result;

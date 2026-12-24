@@ -242,4 +242,15 @@ describe("Path A Step 3: definitive proposal origin, FIFO dedup, mic gate", () =
       /const showLastError = !running && Boolean\(status\?\.lastErrorCode\) && !lastErrorStale;/,
     );
   });
+
+  it("indexes voice targets and group pins instead of rebuilding them per proposal", () => {
+    const bridge = read(BRIDGE);
+
+    assert.match(bridge, /function buildGroupPinIndex\(/);
+    assert.match(bridge, /const groupPinIndex = useMemo\(/);
+    assert.match(bridge, /ctx\.groupPinIndex\.get\(name\)/);
+    assert.match(bridge, /const authorizedTargets = useMemo<AuthorizedVoiceTarget\[\]>\(/);
+    assert.match(bridge, /const authorizedTargets = ctx\.authorizedTargets;/);
+    assert.doesNotMatch(bridge, /ctx\.authorizedSegments\.filter\(/);
+  });
 });

@@ -207,6 +207,38 @@ export function voiceSafetyReasonLabel(reasonCode: string): string {
   return SAFETY_REASON_LABELS.get(reasonCode) ?? "فرمان صوتی رد شد.";
 }
 
+interface GroupPinSet {
+  pins: Set<string>;
+  count: number;
+}
+
+/** Hash index from group name to its authorized member pins, built once per segment change. */
+function buildGroupPinIndex(
+  segments: readonly { group?: string | null; pin: string }[],
+): Map<string, GroupPinSet> {
+  const index = new Map<string, GroupPinSet>();
+
+  for (const segment of segments) {
+    const name = segment.group?.trim();
+
+    if (!name) {
+      continue;
+    }
+
+    let entry = index.get(name);
+
+    if (!entry) {
+      entry = { pins: new Set<string>(), count: 0 };
+      index.set(name, entry);
+    }
+
+    entry.pins.add(segment.pin.trim());
+    entry.count += 1;
+  }
+
+  return index;
+}
+
 interface BridgeLatestState {
   actions: ReturnType<typeof useDashboardActions>;
   bridgeUser: ReturnType<typeof useBridgeAuthUser>;
@@ -215,6 +247,8 @@ interface BridgeLatestState {
   macros: Macro[];
   voiceCommands: ReturnType<typeof useIoTStore.getState>["voiceCommands"];
   authorizedSegments: ReturnType<typeof useIoTStore.getState>["segments"];
+  authorizedTargets: AuthorizedVoiceTarget[];
+  groupPinIndex: Map<string, GroupPinSet>;
   safeGroupNames: string[];
   canUseVoice: boolean;
   prefs: VoiceLivePrefsSnapshot;
@@ -250,6 +284,22 @@ export function useTinyAsrLiveBridge(): void {
     [authorizedSegments, segments],
   );
 
+  const authorizedTargets = useMemo<AuthorizedVoiceTarget[]>(
+    () => [
+      ...authorizedSegments.map((segment) => ({
+        targetId: segment.pin,
+        targetKind: "device" as const,
+      })),
+      ...safeGroupNames.map((name) => ({ targetId: name, targetKind: "group" as const })),
+      ...macros
+        .filter((macro) => canBridgeUserExecuteMacro(bridgeUser, macro, segments, compositeDevices))
+        .map((macro) => ({ targetId: macro.id, targetKind: "macro" as const })),
+    ],
+    [authorizedSegments, bridgeUser, compositeDevices, macros, safeGroupNames, segments],
+  );
+
+  const groupPinIndex = useMemo(() => buildGroupPinIndex(authorizedSegments), [authorizedSegments]);
+
   const visibleGroups = useMemo(
     () => filterVisibleBridgeGroups(bridgeUser, groupsOrder, segments, compositeDevices),
     [bridgeUser, compositeDevices, groupsOrder, segments],
@@ -275,6 +325,8 @@ export function useTinyAsrLiveBridge(): void {
       macros,
       voiceCommands,
       authorizedSegments,
+      authorizedTargets,
+      groupPinIndex,
       safeGroupNames,
       canUseVoice,
       prefs,
@@ -456,15 +508,19 @@ export function useTinyAsrLiveBridge(): void {
         const batchPinSet = new Set(batchActions.map((item) => item.targetPin.trim()));
 
         const groupName = ctx.safeGroupNames.find((name) => {
-          const members = ctx.authorizedSegments.filter(
-            (segment) => segment.group?.trim() === name,
-          );
+          const entry = ctx.groupPinIndex.get(name);
 
-          return (
-            members.length > 0 &&
-            members.length === batchPinSet.size &&
-            members.every((segment) => batchPinSet.has(segment.pin.trim()))
-          );
+          if (!entry || entry.count !== batchPinSet.size) {
+            return false;
+          }
+
+          for (const pin of entry.pins) {
+            if (!batchPinSet.has(pin)) {
+              return false;
+            }
+          }
+
+          return true;
         });
 
         targetId = groupName ?? batchActions[0]?.targetPin ?? "";
@@ -486,18 +542,7 @@ export function useTinyAsrLiveBridge(): void {
         action = singleActions[0]?.state ? "on" : "off";
       }
 
-      const authorizedTargets: AuthorizedVoiceTarget[] = [
-        ...ctx.authorizedSegments.map((segment) => ({
-          targetId: segment.pin,
-          targetKind: "device" as const,
-        })),
-        ...ctx.safeGroupNames.map((name) => ({ targetId: name, targetKind: "group" as const })),
-        ...ctx.macros
-          .filter((macro) =>
-            canBridgeUserExecuteMacro(ctx.bridgeUser, macro, ctx.segments, ctx.compositeDevices),
-          )
-          .map((macro) => ({ targetId: macro.id, targetKind: "macro" as const })),
-      ];
+      const authorizedTargets = ctx.authorizedTargets;
 
       const nowMs = Date.now();
 
