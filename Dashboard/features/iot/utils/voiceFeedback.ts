@@ -2,13 +2,18 @@
  * Short output-only feedback for voice interactions: a brief tone through the Web Audio
  * output graph plus a gentle vibration. This module never captures audio and stays
  * best-effort: any failure is silently ignored so feedback can never break a command.
+ *
+ * Every operation here is async and non-blocking, so wake acknowledgment fires promptly
+ * while the microphone/ASR session keeps listening for the user's command.
  */
+
+import { triggerSoftWakeHaptic } from "@/lib/capacitor/tinyasr-simulation";
 
 export type VoiceFeedbackKind = "wake" | "accepted" | "rejected";
 
 let sharedCtx: AudioContext | null = null;
 
-function getOutputContext(): AudioContext | null {
+async function getOutputContext(): Promise<AudioContext | null> {
   if (typeof window === "undefined") {
     return null;
   }
@@ -28,14 +33,19 @@ function getOutputContext(): AudioContext | null {
   }
 
   if (sharedCtx.state === "suspended") {
-    void sharedCtx.resume().catch(() => {});
+    await sharedCtx.resume().catch(() => undefined);
   }
 
   return sharedCtx;
 }
 
-function playTone(freqHz: number, durationMs: number, delaySec: number, gainPeak: number): void {
-  const ctx = getOutputContext();
+async function playTone(
+  freqHz: number,
+  durationMs: number,
+  delaySec: number,
+  gainPeak: number,
+): Promise<void> {
+  const ctx = await getOutputContext();
 
   if (!ctx) {
     return;
@@ -61,32 +71,59 @@ function playTone(freqHz: number, durationMs: number, delaySec: number, gainPeak
   }
 }
 
-export function triggerVoiceFeedback(kind: VoiceFeedbackKind, enabled: boolean): void {
-  if (!enabled || typeof window === "undefined") {
+async function vibrate(pattern: number | number[]): Promise<void> {
+  if (typeof navigator === "undefined" || !("vibrate" in navigator)) {
     return;
   }
 
   try {
-    if ("vibrate" in navigator) {
-      if (kind === "wake") {
-        navigator.vibrate(25);
-      } else if (kind === "accepted") {
-        navigator.vibrate([20, 40, 25]);
-      } else {
-        navigator.vibrate(60);
-      }
-    }
+    navigator.vibrate(pattern);
   } catch {
     // Ignore vibration denial.
   }
+}
 
-  if (kind === "wake") {
-    playTone(660, 75, 0, 0.08);
-    playTone(880, 90, 0.085, 0.07);
-  } else if (kind === "accepted") {
-    playTone(784, 80, 0, 0.07);
-    playTone(1046, 110, 0.09, 0.08);
-  } else {
-    playTone(300, 120, 0, 0.06);
+/**
+ * Gentle, soft haptic pulse for wake detection: low-amplitude native pulse on Android,
+ * with a short light Web Vibration fallback on other runtimes. Never blocks callers.
+ */
+export async function playSoftWakeHaptic(): Promise<void> {
+  if (typeof window === "undefined") {
+    return;
   }
+
+  try {
+    if (await triggerSoftWakeHaptic()) {
+      return;
+    }
+  } catch {
+    // Fall through to the Web Vibration API fallback.
+  }
+
+  await vibrate(35);
+}
+
+export async function triggerVoiceFeedback(
+  kind: VoiceFeedbackKind,
+  enabled: boolean,
+): Promise<void> {
+  if (!enabled || typeof window === "undefined") {
+    return;
+  }
+
+  const haptic =
+    kind === "wake"
+      ? playSoftWakeHaptic()
+      : kind === "accepted"
+        ? vibrate([20, 40, 25])
+        : vibrate(60);
+
+  const tones =
+    kind === "wake"
+      ? Promise.all([playTone(660, 75, 0, 0.08), playTone(880, 90, 0.085, 0.07)])
+      : kind === "accepted"
+        ? Promise.all([playTone(784, 80, 0, 0.07), playTone(1046, 110, 0.09, 0.08)])
+        : playTone(300, 120, 0, 0.06);
+
+  await Promise.all([haptic, tones]);
 }

@@ -157,17 +157,17 @@ export default function AndroidVoiceButton({
 
         if (permission !== "granted") {
           setMicDenied(true);
-          triggerVoiceFeedback("rejected", prefs.feedbackEnabled);
+          void triggerVoiceFeedback("rejected", prefs.feedbackEnabled).catch(() => undefined);
 
           return;
         }
 
         setMicDenied(false);
-        triggerVoiceFeedback("wake", prefs.feedbackEnabled);
+        void triggerVoiceFeedback("wake", prefs.feedbackEnabled).catch(() => undefined);
         await startTinyAsrPtt();
       }
     } catch {
-      triggerVoiceFeedback("rejected", prefs.feedbackEnabled);
+      void triggerVoiceFeedback("rejected", prefs.feedbackEnabled).catch(() => undefined);
     } finally {
       setBusy(false);
     }
