@@ -11,7 +11,8 @@ function pruneExpiredEvents(nowMs: number): void {
   if (recentInputEvents.length === 0) return;
 
   recentInputEvents = recentInputEvents.filter(
-    (event) => Number.isFinite(event.timestamp) && event.timestamp >= cutoff && event.timestamp <= nowMs,
+    (event) =>
+      Number.isFinite(event.timestamp) && event.timestamp >= cutoff && event.timestamp <= nowMs,
   );
 }
 

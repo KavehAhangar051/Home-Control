@@ -43,6 +43,7 @@ import { DURATION, EASE_DRAWER, EASE_OUT, EXIT_DURATION } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
 import { type ConditionRuleStatusFilter, summarizeSegmentRule } from "./conditionCircuitModel";
 import { CONDITION_PALETTE_MIME, type ConditionPaletteDragPayload } from "./conditionFlowGraph";
+import { useLivePinValues, useTrackedPins } from "./useLivePinValues";
 import {
   CONDITION_COMPONENT_FILTERS,
   type ConditionComponentFilter,
@@ -132,8 +133,11 @@ export function ConditionInputRail({
     }
   }, [hasActiveSegment]);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const pinsState = useIoTStore((s) => s.pinsState);
-  const pinsAnalogValue = useIoTStore((s) => s.pinsAnalogValue);
+  // Live readouts are limited to the inputs actually listed in the rail.
+  const trackedPins = useTrackedPins(
+    useMemo(() => segments.map((segment) => segment.pin), [segments]),
+  );
+  const { pinsState, pinsAnalogValue } = useLivePinValues(trackedPins);
   const pinsPwmResolution = useIoTStore((s) => s.pinsPwmResolution);
   const dashboardReduced = useDashboardReducedMotion();
   const shouldAnimateMotion = animationsEnabled && !dashboardReduced;
@@ -202,26 +206,26 @@ export function ConditionInputRail({
         {
           reqHold: RULE_TRIGGER_DOUBLE_CLICK,
           code: "DBL",
-          title: "دابل‌کلیک سریع",
+          title: "دو کلیک سریع",
           sub: "دو بار فشردن متوالی کلید",
         },
         {
           reqHold: 3,
           code: "H·3s",
-          title: "نگه‌داشتن ۳ ثانیه",
-          sub: "فشار پیوسته به‌مدت ۳ ثانیه",
+          title: "نگه‌داشتن 3 ثانیه",
+          sub: "فشار پیوسته به‌مدت 3 ثانیه",
         },
         {
           reqHold: 5,
           code: "H·5s",
-          title: "نگه‌داشتن ۵ ثانیه",
-          sub: "فشار پیوسته به‌مدت ۵ ثانیه",
+          title: "نگه‌داشتن 5 ثانیه",
+          sub: "فشار پیوسته به‌مدت 5 ثانیه",
         },
         {
           reqHold: 10,
           code: "H·10s",
-          title: "نگه‌داشتن ۱۰ ثانیه",
-          sub: "فشار طولانی ۱۰ ثانیه‌ای",
+          title: "نگه‌داشتن 10 ثانیه",
+          sub: "فشار طولانی 10 ثانیه‌ای",
         },
         {
           reqHold: -DEFAULT_HOLD_REPEAT_INTERVAL_MS,
@@ -248,14 +252,14 @@ export function ConditionInputRail({
       delay: 3,
       code: "T·ON",
       title: "تایمر تأخیر (Delay)",
-      sub: "صبر پیش از فعال‌سازی خروجی (پیش‌فرض ۳ ثانیه)",
+      sub: "صبر پیش از فعال‌سازی خروجی (پیش‌فرض 3 ثانیه)",
     },
     {
       actionType: 2,
       delay: 10,
       code: "T·PULSE",
       title: "تایمر مدت‌دار (Duration)",
-      sub: "اجرا به مدت مشخص سپس برگشت (پیش‌فرض ۱۰ ثانیه)",
+      sub: "اجرا به مدت مشخص سپس برگشت (پیش‌فرض 10 ثانیه)",
     },
     {
       actionType: 3,
@@ -263,7 +267,7 @@ export function ConditionInputRail({
       periodicIntervalSec: 1,
       code: "T·LOOP",
       title: "تایمر دوره‌ای (Periodic)",
-      sub: "تکرار هر ۱ ثانیه به مدت ۱۰ ثانیه روی میکرو",
+      sub: "تکرار هر 1 ثانیه به مدت 10 ثانیه روی میکرو",
     },
   ];
   const filteredTimers = timerEntries.filter((t) =>
@@ -299,7 +303,7 @@ export function ConditionInputRail({
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="heading-group truncate">کتابخانه گره‌ها و ورودی‌ها</h2>
-            <p className="text-[11px] tabular-nums text-text-muted md:text-[10px]">
+            <p className="text-xs tabular-nums text-text-muted md:text-xs">
               {allInputSegments.length} ورودی ثبت‌شده · {totalCounts.configured} شرط‌دار
             </p>
           </div>
@@ -327,7 +331,7 @@ export function ConditionInputRail({
                 key={id}
                 value={id}
                 icon={<Icon className="size-3 shrink-0" aria-hidden="true" />}
-                className="min-h-11 flex-1 px-2 py-1 text-xs font-semibold md:min-h-7 md:text-[11px]"
+                className="min-h-11 flex-1 px-2 py-1 text-xs font-semibold md:min-h-7 md:text-xs"
               >
                 {label}
               </TabsTrigger>
@@ -348,7 +352,7 @@ export function ConditionInputRail({
                 onChange={(e) => onSearchQueryChange(e.target.value)}
                 aria-label="جستجو در ورودی‌ها"
                 placeholder="نام ورودی یا GPIO…"
-                className="h-11 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-8 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35 md:h-8 md:text-[11px]"
+                className="h-11 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-8 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35 md:h-8 md:text-xs"
               />
               {searchQuery.length > 0 && (
                 <button
@@ -402,7 +406,7 @@ export function ConditionInputRail({
                     type="button"
                     aria-pressed={active}
                     onClick={() => onStatusFilterChange(tab.id)}
-                    className={`flex min-h-10 cursor-pointer items-center justify-between gap-1 rounded-md px-2 text-[11px] font-semibold transition-colors md:min-h-7 md:py-0.5 md:text-[10px] ${
+                    className={`flex min-h-10 cursor-pointer items-center justify-between gap-1 rounded-md px-2 text-xs font-semibold transition-colors md:min-h-7 md:py-0.5 md:text-xs ${
                       active
                         ? "bg-accent3 text-accent3-foreground shadow-2xs"
                         : "text-text-secondary hover:bg-card-bg-solid hover:text-text-primary"
@@ -428,7 +432,7 @@ export function ConditionInputRail({
                 onChange={(e) => setBlocksQuery(e.target.value)}
                 aria-label="جستجو در گره‌ها و خروجی‌ها"
                 placeholder="جستجو در گره‌ها و خروجی‌ها…"
-                className="h-11 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-8 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35 md:h-8 md:text-[11px]"
+                className="h-11 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-8 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35 md:h-8 md:text-xs"
               />
               {blocksQuery.length > 0 && (
                 <button
@@ -441,10 +445,9 @@ export function ConditionInputRail({
                 </button>
               )}
             </div>
-            <p className="px-0.5 text-[11px] leading-5 text-pretty text-text-muted md:text-[10px] md:leading-4">
-              گره را روی بوم <strong className="text-text-secondary">بکشید</strong> یا{" "}
-              <strong className="text-text-secondary">بزنید</strong>، بعد پورت‌هایشان را به هم وصل
-              کنید.
+            <p className="px-0.5 text-xs leading-5 text-pretty text-text-muted md:text-xs md:leading-4">
+              گره را روی بوم <strong className="text-text-secondary">بکش</strong> یا{" "}
+              <strong className="text-text-secondary">بزن</strong>، بعد پورت‌هایشان را به هم وصل کن.
             </p>
           </div>
         )}
@@ -463,12 +466,12 @@ export function ConditionInputRail({
           segments.length === 0 ? (
             <div className="space-y-2 rounded-xl border border-dashed border-border-color bg-bg-main px-3 py-6 text-center">
               <p className="text-xs font-semibold text-text-primary">ورودی‌ای پیدا نشد</p>
-              <p className="text-[11px] text-text-muted">فیلتر جست‌وجو یا وضعیت را تغییر دهید.</p>
+              <p className="text-xs text-text-muted">فیلتر جست‌وجو یا وضعیت را عوض کن.</p>
               {hasActiveFilters && (
                 <button
                   type="button"
                   onClick={onClearFilters}
-                  className="inline-flex min-h-8 cursor-pointer items-center rounded-lg border border-border-color bg-card-bg-solid px-2.5 text-[11px] font-semibold text-text-primary hover:border-accent3"
+                  className="inline-flex min-h-8 cursor-pointer items-center rounded-lg border border-border-color bg-card-bg-solid px-2.5 text-xs font-semibold text-text-primary hover:border-accent3"
                 >
                   پاک‌کردن فیلترها
                 </button>
@@ -540,7 +543,7 @@ export function ConditionInputRail({
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="truncate text-[11px] font-bold text-text-primary">
+                        <span className="truncate text-xs font-bold text-text-primary">
                           {segment.title}
                         </span>
                         <span
@@ -557,7 +560,7 @@ export function ConditionInputRail({
                         />
                       </div>
 
-                      <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[11px] text-text-muted md:text-[10px]">
+                      <div className="mt-0.5 flex items-center justify-between gap-1.5 text-xs text-text-muted md:text-xs">
                         <span className="truncate">
                           <bdi dir="ltr" className="font-mono tabular-nums">
                             GPIO {segment.pin}
@@ -574,7 +577,7 @@ export function ConditionInputRail({
                         </span>
                       </div>
 
-                      <div className="mt-0.5 flex items-center justify-between gap-1 text-[10px]">
+                      <div className="mt-0.5 flex items-center justify-between gap-1 text-xs">
                         <span
                           className={
                             summary.hasRules ? "font-semibold text-accent3" : "text-text-muted"
@@ -598,15 +601,15 @@ export function ConditionInputRail({
           )
         ) : !activeSegment ? (
           <p className="py-6 text-center text-xs text-pretty text-text-muted">
-            برای دیدن مراحل مدار، اول یک ورودی انتخاب کنید.
+            برای دیدن مراحل مدار، اول یک ورودی انتخاب کن.
           </p>
         ) : (
           <div className="space-y-4">
             {/* Step 1: Base Input Node */}
             {matchesBlocksQuery([activeSegment.title, activeSegment.pin, "ورودی پایه"]) && (
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between px-1 text-[10px] font-bold text-text-muted">
-                  <span>۱. سگمنت ورودی پایه</span>
+                <div className="flex items-center justify-between px-1 text-xs font-bold text-text-muted">
+                  <span>1. قطعه ورودی پایه</span>
                   <span dir="ltr" className="font-mono">
                     {activeIsAnalog ? "AI" : "DI (HIGH / LOW)"}
                   </span>
@@ -624,13 +627,13 @@ export function ConditionInputRail({
                     <Cpu className="size-4" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[11px] font-bold text-text-primary">
+                    <span className="block truncate text-xs font-bold text-text-primary">
                       {activeSegment.title} (GPIO {activeSegment.pin})
                     </span>
-                    <span className="block text-[11px] text-text-muted md:text-[10px]">
+                    <span className="block text-xs text-text-muted md:text-xs">
                       {activeIsAnalog
-                        ? "۱ پورت خروجی سیگنال آنالوگ"
-                        : "۲ پورت خروجی: فعال (HIGH) و غیرفعال (LOW)"}
+                        ? "1 پورت خروجی سیگنال آنالوگ"
+                        : "2 پورت خروجی: فعال (HIGH) و غیرفعال (LOW)"}
                     </span>
                   </span>
                 </button>
@@ -639,10 +642,10 @@ export function ConditionInputRail({
 
             {/* Step 2: Digital State OR Analog Range Comparator */}
             <div className="space-y-1.5">
-              <div className="px-1 text-[10px] font-bold text-text-muted">
+              <div className="px-1 text-xs font-bold text-text-muted">
                 {activeIsAnalog
-                  ? "۲. گره بازه آستانه آنالوگ (اختیاری / الزامی برای خروجی)"
-                  : "۲. گره حالت محرک دیجیتال (اختیاری)"}
+                  ? "2. گره بازه آستانه آنالوگ (اختیاری / الزامی برای خروجی)"
+                  : "2. گره حالت محرک دیجیتال (اختیاری)"}
               </div>
 
               {activeIsAnalog ? (
@@ -658,10 +661,10 @@ export function ConditionInputRail({
                       <SlidersHorizontal className="size-4" aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] font-bold text-text-primary">
+                      <span className="block text-xs font-bold text-text-primary">
                         بازه آستانه (CMP · بازه)
                       </span>
-                      <span className="block text-[11px] text-text-muted md:text-[10px]">
+                      <span className="block text-xs text-text-muted md:text-xs">
                         دارای خروجی‌های ورود، خروج و تناسب PWM
                       </span>
                     </span>
@@ -688,14 +691,14 @@ export function ConditionInputRail({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-1">
-                          <span className="truncate text-[11px] font-bold text-text-primary">
+                          <span className="truncate text-xs font-bold text-text-primary">
                             {trig.title}
                           </span>
-                          <span dir="ltr" className="font-mono text-[10px] font-bold text-success">
+                          <span dir="ltr" className="font-mono text-xs font-bold text-success">
                             {trig.code}
                           </span>
                         </span>
-                        <span className="block truncate text-[11px] text-text-muted md:text-[10px]">
+                        <span className="block truncate text-xs text-text-muted md:text-xs">
                           {trig.sub}
                         </span>
                       </span>
@@ -708,9 +711,7 @@ export function ConditionInputRail({
             {/* Step 3: Optional Timer Nodes */}
             {filteredTimers.length > 0 && (
               <div className="space-y-1.5">
-                <div className="px-1 text-[10px] font-bold text-text-muted">
-                  ۳. گره تایمر (اختیاری)
-                </div>
+                <div className="px-1 text-xs font-bold text-text-muted">3. گره تایمر (اختیاری)</div>
                 <div className="space-y-1">
                   {filteredTimers.map((t) => (
                     <button
@@ -740,14 +741,14 @@ export function ConditionInputRail({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-1">
-                          <span className="truncate text-[11px] font-bold text-text-primary">
+                          <span className="truncate text-xs font-bold text-text-primary">
                             {t.title}
                           </span>
-                          <span dir="ltr" className="font-mono text-[10px] font-bold text-warning">
+                          <span dir="ltr" className="font-mono text-xs font-bold text-warning">
                             {t.code}
                           </span>
                         </span>
-                        <span className="block truncate text-[11px] text-text-muted md:text-[10px]">
+                        <span className="block truncate text-xs text-text-muted md:text-xs">
                           {t.sub}
                         </span>
                       </span>
@@ -760,8 +761,8 @@ export function ConditionInputRail({
             {/* Step 4: Optional Guard Nodes */}
             {filteredGuards.length > 0 && (
               <div className="space-y-1.5">
-                <div className="px-1 text-[10px] font-bold text-text-muted">
-                  ۴. شرط کمکی اجرا (اختیاری)
+                <div className="px-1 text-xs font-bold text-text-muted">
+                  4. شرط کمکی اجرا (اختیاری)
                 </div>
                 <div className="space-y-1">
                   {filteredGuards.map((g) => (
@@ -788,14 +789,14 @@ export function ConditionInputRail({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-1">
-                          <span className="truncate text-[11px] font-bold text-text-primary">
+                          <span className="truncate text-xs font-bold text-text-primary">
                             {g.title}
                           </span>
-                          <span dir="ltr" className="font-mono text-[10px] font-bold text-accent3">
+                          <span dir="ltr" className="font-mono text-xs font-bold text-accent3">
                             {g.code}
                           </span>
                         </span>
-                        <span className="block truncate text-[11px] text-text-muted md:text-[10px]">
+                        <span className="block truncate text-xs text-text-muted md:text-xs">
                           {g.sub}
                         </span>
                       </span>
@@ -807,8 +808,8 @@ export function ConditionInputRail({
 
             {/* Step 5: Reference Output Segments & HTTP */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between px-1 text-[10px] font-bold text-text-muted">
-                <span>۵. سگمنت مرجع و عملیات خروجی</span>
+              <div className="flex items-center justify-between px-1 text-xs font-bold text-text-muted">
+                <span>5. قطعه مرجع و عملیات خروجی</span>
                 <span className="font-mono tabular-nums">{filteredOutputs.length}</span>
               </div>
 
@@ -844,12 +845,12 @@ export function ConditionInputRail({
                           <OutIcon className="size-3.5" aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[11px] font-bold text-text-primary">
+                          <span className="block truncate text-xs font-bold text-text-primary">
                             {out.title}
                           </span>
                           <span
                             dir="ltr"
-                            className="block font-mono text-[11px] text-text-muted md:text-[10px]"
+                            className="block font-mono text-xs text-text-muted md:text-xs"
                           >
                             GPIO {out.pin} {isPwm ? "· PWM" : ""}
                           </span>
@@ -878,7 +879,7 @@ export function ConditionInputRail({
                               isProportional: true,
                             })
                           }
-                          className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-accent3/40 bg-accent3/10 px-1.5 text-[10px] font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
+                          className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-accent3/40 bg-accent3/10 px-1.5 text-xs font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
                         >
                           <Activity className="size-3" aria-hidden="true" />
                           <span>تناسب</span>
@@ -913,10 +914,10 @@ export function ConditionInputRail({
                         <BellDot className="size-3.5" aria-hidden="true" />
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate text-[11px] font-bold text-accent3">
+                        <span className="block truncate text-xs font-bold text-accent3">
                           نمایش پیام اعلان
                         </span>
-                        <span className="block text-[11px] text-text-muted md:text-[10px]">
+                        <span className="block text-xs text-text-muted md:text-xs">
                           اعلان داخل داشبورد (بدون سخت‌افزار)
                         </span>
                       </span>
@@ -950,10 +951,10 @@ export function ConditionInputRail({
                         <Globe className="size-3.5" aria-hidden="true" />
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate text-[11px] font-bold text-accent3">
+                        <span className="block truncate text-xs font-bold text-accent3">
                           درخواست وب (HTTP)
                         </span>
-                        <span className="block text-[11px] text-text-muted md:text-[10px]">
+                        <span className="block text-xs text-text-muted md:text-xs">
                           Webhook / API ابری
                         </span>
                       </span>
@@ -964,7 +965,7 @@ export function ConditionInputRail({
               </div>
 
               {filteredOutputs.length === 0 && (
-                <div className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-color px-3 py-4 text-[11px] text-text-muted">
+                <div className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-color px-3 py-4 text-xs text-text-muted">
                   <Power className="size-3.5" aria-hidden="true" />
                   <span>خروجی دیگری با این نام یافت نشد.</span>
                 </div>

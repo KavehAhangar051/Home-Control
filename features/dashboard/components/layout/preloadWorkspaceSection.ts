@@ -83,11 +83,7 @@ const preloadEasySetupOnce = createRetryablePreloader(
 );
 
 export type PreloadableWorkspaceView =
-  | "easy_setup"
-  | "modules"
-  | "lighting"
-  | "automations"
-  | "settings";
+  "easy_setup" | "modules" | "lighting" | "automations" | "settings";
 
 interface NetworkInformationLike {
   saveData?: boolean;

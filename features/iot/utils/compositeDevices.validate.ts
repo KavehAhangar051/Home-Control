@@ -146,7 +146,7 @@ export function validateCompositeDeviceDraft(
   if (device.customBundle.memberSegmentIds.length < 2) {
     return {
       valid: false,
-      errorMessage: "برای تجهیز ترکیبی سفارشی حداقل ۲ قطعه انتخاب کن.",
+      errorMessage: "برای تجهیز ترکیبی سفارشی حداقل 2 قطعه انتخاب کن.",
     };
   }
 

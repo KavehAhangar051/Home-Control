@@ -259,27 +259,40 @@
 }
 
 @theme {
+  /* Dense type roles below the xs step. `inherit` keeps the utility from
+     resetting line-height, so each caller keeps the leading it already sets. */
+  --text-nano: 0.625rem; /* 10px — tags inside chips, canvas badges */
+  --text-nano--line-height: inherit;
+  --text-micro: 0.6875rem; /* 11px — dense metadata, secondary labels */
+  --text-micro--line-height: inherit;
+
   --container-xs: 20rem;
   --container-sm: 24rem;
   --container-md: 28rem;
   --container-lg: 32rem;
 
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* One curve for the whole app; --ease-smooth-out is the semantic alias. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-ambient: cubic-bezier(0.37, 0, 0.63, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-stage-travel: cubic-bezier(0.45, 0, 0.1, 1);
   --ease-stage-arrive: cubic-bezier(0.25, 0.8, 0.25, 1);
 
-  --animate-fade-in: fade-in 0.2s cubic-bezier(0.23, 1, 0.32, 1);
-  --animate-fade-out: fade-out 0.14s cubic-bezier(0.23, 1, 0.32, 1);
-  --animate-slide-in: slide-in 0.25s cubic-bezier(0.23, 1, 0.32, 1);
-  --animate-slide-out: slide-out 0.175s cubic-bezier(0.23, 1, 0.32, 1);
-  --animate-dialog-in: dialog-fade-in 0.2s cubic-bezier(0.23, 1, 0.32, 1);
-  --animate-dialog-out: dialog-fade-out 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+  /* Stage choreography runs longer than UI timing on purpose; named so it is
+     never mistaken for an off-scale state transition. */
+  --stage-travel: 600ms;
+  --stage-settle: 520ms;
+
+  --animate-fade-in: fade-in var(--duration-quick) var(--ease-out);
+  --animate-fade-out: fade-out var(--duration-quick) var(--ease-out);
+  --animate-slide-in: slide-in var(--duration-fast) var(--ease-out);
+  --animate-slide-out: slide-out var(--duration-quick) var(--ease-out);
+  --animate-dialog-in: dialog-fade-in var(--motion-overlay-enter) var(--ease-out);
+  --animate-dialog-out: dialog-fade-out var(--motion-overlay-exit) var(--ease-out);
   --animate-node-spark: node-perimeter-orbit 2.4s linear infinite;
   --animate-node-spark-fast: node-perimeter-orbit 1.15s linear infinite;
-  --animate-port-wakeup: port-wakeup-ring 1.1s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+  --animate-port-wakeup: port-wakeup-ring 1.1s var(--ease-out) infinite;
   --animate-stage-check-spin: stage-check-spin 0.85s linear infinite;
 
   @keyframes stage-check-spin {
@@ -673,8 +686,11 @@
   textarea:-webkit-autofill,
   select:-webkit-autofill {
     -webkit-text-fill-color: var(--text-primary);
+    /* Opaque inset shadow paints over Chrome's autofill yellow; pairing it with
+       text-fill-color keeps the field on-theme without a parked transition. */
     box-shadow: 0 0 0 1000px var(--bg-main) inset;
-    transition: background-color 9999s ease-in-out 0s;
+    caret-color: var(--text-primary);
+    transition: box-shadow var(--motion-hover-in) var(--motion-ease);
   }
 
   a {
@@ -702,6 +718,35 @@
   .custom-scrollbar {
     scrollbar-width: thin;
     scrollbar-color: var(--accent3-medium) transparent;
+  }
+
+  /* Browser surfaces come from the palette; the platform default never ships.
+     Containers that hide or restyle their own bar still win (utility layer). */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent3-medium) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: var(--accent3-medium);
+    background-clip: content-box;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    *::-webkit-scrollbar-thumb:hover {
+      background-color: var(--accent3);
+    }
   }
 }
 
@@ -783,11 +828,11 @@
 }
 
 @utility heading-panel {
-  @apply text-[clamp(0.95rem,0.75rem_+_0.9vw,1.25rem)] font-semibold leading-[1.3] text-text-primary;
+  @apply text-[clamp(0.95rem,0.75rem_+_0.9vw,1.25rem)] font-semibold leading-[1.3] text-balance text-text-primary;
 }
 
 @utility heading-item {
-  @apply text-[clamp(0.875rem,0.8rem_+_0.35vw,1rem)] font-semibold leading-[1.35] text-text-primary;
+  @apply text-[clamp(0.875rem,0.8rem_+_0.35vw,1rem)] font-semibold leading-[1.35] text-balance text-text-primary;
 }
 
 @utility heading-group {
@@ -920,17 +965,17 @@
 }
 
 .header-title-marquee .header-title-marquee-track {
-  animation: header-title-marquee 10s linear infinite;
+  animation: header-title-marquee var(--motion-ambient-marquee) linear infinite;
 }
 
 /* Keep continuous indicators contained and calm with Corporate/Premium sine breathing */
 .animate-pulse {
-  animation-duration: 2.4s;
+  animation-duration: var(--motion-ambient-pulse);
   animation-timing-function: var(--ease-ambient);
 }
 
 .animate-ping {
-  animation-duration: 1.6s;
+  animation-duration: var(--motion-ambient-ping);
   animation-timing-function: var(--ease-out);
 }
 
@@ -1011,9 +1056,13 @@ html[data-dashboard-motion="reduced"] *::after {
 html[data-dashboard-motion="reduced"]
   :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]),
 html[data-dashboard-motion="reduced"]
-  :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]) * {
+  :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"])
+  * {
   /* biome-ignore lint/complexity/noImportantStyles: Reset interactive scale feedback, including nested icon scales; disabling transitions alone still permits a one-frame transform jump. */
   scale: 1 !important;
+  /* The reset above is instantaneous by design; declaring it keeps the snap
+     from being read as a missing transition. */
+  transition: scale 0s linear !important;
 }
 
 html[data-dashboard-motion="reduced"] [data-starting-style],
@@ -1043,7 +1092,8 @@ html[data-dashboard-motion="reduced"] [data-pressed]::before {
   html:not([data-dashboard-motion])
     :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]),
   html:not([data-dashboard-motion])
-    :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]) * {
+    :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"])
+    * {
     /* biome-ignore lint/complexity/noImportantStyles: Reset interactive scale feedback when only the OS reduced-motion preference applies. */
     scale: 1 !important;
   }
@@ -1052,6 +1102,7 @@ html[data-dashboard-motion="reduced"] [data-pressed]::before {
    changing the shared Input, Select, slider or icon picker in other views. */
 [data-wizard-root] :is([data-slot="input"], button[aria-haspopup]) {
   border-color: var(--input);
+  transition: border-color var(--motion-hover-out) var(--motion-ease);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1380,7 +1431,7 @@ html {
   background:
     radial-gradient(42rem 42rem at 80% -10%, rgba(150, 120, 80, 0.05), transparent 60%),
     radial-gradient(36rem 36rem at 4% 16%, rgba(80, 120, 150, 0.04), transparent 60%);
-  animation: ed-drift 26s ease-in-out infinite alternate;
+  animation: ed-drift var(--motion-ambient-drift) ease-in-out infinite alternate;
 }
 
 @keyframes ed-drift {
@@ -1418,10 +1469,7 @@ html {
   color: var(--ed-muted);
   font-size: 0.9rem;
   text-decoration: none;
-  transition: color 0.2s ease;
-}
-.ed-nav__link:hover {
-  color: var(--ed-ink);
+  transition: color var(--motion-hover-out) var(--motion-ease);
 }
 
 /* ---------- Hero ---------- */
@@ -1429,14 +1477,6 @@ html {
   padding-block: clamp(4rem, 10vw, 8rem) clamp(3rem, 7vw, 6rem);
   display: grid;
   gap: 1.75rem;
-}
-.ed-eyebrow {
-  margin: 0;
-  font-family: var(--ed-font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ed-muted);
 }
 .ed-h1 {
   margin: 0;
@@ -1481,13 +1521,9 @@ html {
   cursor: pointer;
   font-family: inherit;
   transition:
-    background 0.2s ease,
-    border-color 0.2s ease,
-    transform 0.12s ease;
-}
-.ed-btn:hover {
-  background: #333;
-  border-color: #333;
+    background var(--motion-hover-out) var(--motion-ease),
+    border-color var(--motion-hover-out) var(--motion-ease),
+    transform var(--motion-press) var(--motion-ease);
 }
 .ed-btn:active {
   transform: scale(0.98);
@@ -1496,10 +1532,9 @@ html {
   background: transparent;
   color: var(--ed-ink);
   border-color: var(--ed-border);
-}
-.ed-btn--ghost:hover {
-  background: var(--ed-surface-alt);
-  border-color: var(--ed-border);
+  transition:
+    background var(--motion-hover-out) var(--motion-ease),
+    border-color var(--motion-hover-out) var(--motion-ease);
 }
 
 /* ---------- Badges ---------- */
@@ -1544,12 +1579,8 @@ html {
   padding: 1.75rem;
   box-shadow: none;
   transition:
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
-}
-.ed-card:hover {
-  box-shadow: var(--ed-shadow);
-  border-color: #e4e4e2;
+    box-shadow var(--motion-hover-out) var(--motion-ease),
+    border-color var(--motion-hover-out) var(--motion-ease);
 }
 .ed-bento {
   display: grid;
@@ -1635,6 +1666,7 @@ html {
   font-size: 1.05rem;
   line-height: 1.6;
   max-width: 46ch;
+  text-wrap: pretty;
 }
 
 /* ---------- Principles ---------- */
@@ -1787,6 +1819,7 @@ html {
   line-height: 1.65;
   margin: 0 0 1.4rem;
   max-width: 54ch;
+  text-wrap: pretty;
 }
 
 /* ---------- Faux-OS window mock ---------- */
@@ -1901,10 +1934,33 @@ html {
   color: var(--ed-muted);
   text-decoration: none;
   font-size: 0.85rem;
-  transition: color 0.2s ease;
+  transition: color var(--motion-hover-out) var(--motion-ease);
 }
-.ed-footer__back:hover {
-  color: var(--ed-ink);
+
+/* Hover feedback is pointer-only: on touch the state would stick after a tap. */
+@media (hover: hover) and (pointer: fine) {
+  .ed-nav__link:hover {
+    color: var(--ed-ink);
+  }
+
+  .ed-btn:hover {
+    background: #333;
+    border-color: #333;
+  }
+
+  .ed-btn--ghost:hover {
+    background: var(--ed-surface-alt);
+    border-color: var(--ed-border);
+  }
+
+  .ed-card:hover {
+    box-shadow: var(--ed-shadow);
+    border-color: #e4e4e2;
+  }
+
+  .ed-footer__back:hover {
+    color: var(--ed-ink);
+  }
 }
 
 /* ---------- Scroll-entry motion ---------- */
@@ -1912,9 +1968,9 @@ html {
   opacity: 0;
   transform: translateY(12px);
   transition:
-    opacity 0.6s var(--ease-out),
-    transform 0.6s var(--ease-out);
-  transition-delay: calc(var(--index, 0) * 80ms);
+    opacity var(--duration-very-slow) var(--motion-ease),
+    transform var(--duration-very-slow) var(--motion-ease);
+  transition-delay: calc(var(--index, 0) * var(--duration-micro));
 }
 .ed-reveal.is-visible {
   opacity: 1;
@@ -2053,4 +2109,113 @@ html {
 [data-pin-pending="true"]:not(:focus-visible) {
   outline: 2px dashed currentColor;
   outline-offset: -5px;
+}
+
+/* ==========================================================================
+   Motion system (transitions.dev)
+   --------------------------------------------------------------------------
+   One duration scale, one curve, one pre-scale set. Components should reach
+   for the semantic `--motion-*` tokens; the primitive values mirror
+   `lib/ease.ts` so CSS and JS-driven motion land on the same beats.
+   ========================================================================== */
+:root {
+  /* Primitive durations */
+  --duration-micro: 80ms;
+  --duration-quick: 150ms;
+  --duration-fast: 250ms;
+  --duration-medium: 350ms;
+  --duration-slow: 400ms;
+  --duration-very-slow: 500ms;
+
+  /* Primitive easing */
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
+
+  /* Primitive pre-scale + travel */
+  --scale-large: 0.96;
+  --scale-medium: 0.97;
+  --scale-small: 0.98;
+  --scale-tiny: 0.99;
+  --distance-sm: 4px;
+  --distance-md: 6px;
+  --distance-lg: 8px;
+  --distance-xl: 12px;
+  --distance-2xl: 30px;
+  --blur-sm: 2px;
+  --blur-md: 3px;
+  --blur-lg: 8px;
+
+  /* Semantic: what a motion is for, not how long it happens to be */
+  --motion-ease: var(--ease-smooth-out);
+  --motion-hover-in: 120ms;
+  --motion-hover-out: 200ms;
+  --motion-press: var(--duration-micro);
+  --motion-press-scale: 0.97;
+  --motion-press-scale-icon: 0.95;
+  --motion-overlay-enter: var(--duration-fast);
+  --motion-overlay-exit: var(--duration-quick);
+  --motion-hint-enter: var(--duration-quick);
+  --motion-hint-exit: 50ms;
+  --motion-swap: var(--duration-quick);
+  --motion-list-collapse: 200ms;
+  --motion-feedback-delay: 300ms;
+  --motion-feedback-min: 500ms;
+
+  /* Decorative loops: named so they never pass for UI timing. */
+  --motion-ambient-marquee: 10s;
+  --motion-ambient-pulse: 2.4s;
+  --motion-ambient-ping: 1.6s;
+  --motion-ambient-drift: 26s;
+  --motion-ambient-cycle: 30s;
+}
+
+/* Reduced motion: collapse spatial motion, keep opacity feedback meaningful. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --scale-large: 1;
+    --scale-medium: 1;
+    --scale-small: 1;
+    --scale-tiny: 1;
+    --distance-sm: 0px;
+    --distance-md: 0px;
+    --distance-lg: 0px;
+    --distance-xl: 0px;
+    --distance-2xl: 0px;
+    --blur-sm: 0px;
+    --blur-md: 0px;
+    --blur-lg: 0px;
+    --motion-press-scale: 1;
+    --motion-press-scale-icon: 1;
+  }
+}
+
+/* Chart tooltips mount with the hover, so their entrance is a keyframe rather
+   than a state swap. The reduced-motion blocks above stop it entirely. */
+.gauge-tooltip-enter {
+  animation: gauge-tooltip-enter var(--motion-hint-enter) var(--motion-ease) both;
+}
+
+@keyframes gauge-tooltip-enter {
+  from {
+    opacity: 0;
+    scale: var(--scale-small);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* Overlay motion lives here so popups share one timing pair; the components
+   only own their starting/ending states and their transform origin. */
+[data-slot="dropdown-menu-content"],
+[data-slot="popover-content"] {
+  transition-property: opacity, scale;
+  transition-duration: var(--motion-overlay-enter);
+  transition-timing-function: var(--motion-ease);
+}
+
+[data-slot="dropdown-menu-content"][data-ending-style],
+[data-slot="popover-content"][data-ending-style] {
+  transition-duration: var(--motion-overlay-exit);
 }

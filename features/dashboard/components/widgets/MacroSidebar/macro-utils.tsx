@@ -33,7 +33,7 @@ export function MacroGlyph({
       return (
         <span
           aria-hidden="true"
-          className="inline-flex shrink-0 items-center justify-center px-1 font-mono text-[10px] font-semibold tracking-tight leading-none"
+          className="inline-flex shrink-0 items-center justify-center px-1 font-mono text-nano font-semibold tracking-tight leading-none"
           dir="ltr"
         >
           {icon.trim()}

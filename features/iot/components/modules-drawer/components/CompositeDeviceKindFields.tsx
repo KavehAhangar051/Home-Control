@@ -279,7 +279,7 @@ function CompositeDeviceKindFields({
                         >
                           {seg.title}
                         </span>
-                        <span className="block truncate font-mono text-[11px] text-text-muted">
+                        <span className="block truncate font-mono text-micro text-text-muted">
                           {formatSegmentPinLabel(seg)} · {resolveSegmentGroup(seg.group)}
                         </span>
                       </div>
@@ -294,7 +294,7 @@ function CompositeDeviceKindFields({
                           type="button"
                           onClick={() => setThermostatOutputRole(seg.id, "heating")}
                           aria-pressed={binding.role === "heating"}
-                          className={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-[11px] font-semibold transition-colors ${
+                          className={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-micro font-semibold transition-colors ${
                             binding.role === "heating"
                               ? "bg-warning/20 text-warning"
                               : "text-text-secondary hover:text-text-primary"
@@ -307,7 +307,7 @@ function CompositeDeviceKindFields({
                           type="button"
                           onClick={() => setThermostatOutputRole(seg.id, "cooling")}
                           aria-pressed={binding.role === "cooling"}
-                          className={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-[11px] font-semibold transition-colors ${
+                          className={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-micro font-semibold transition-colors ${
                             binding.role === "cooling"
                               ? "bg-accent3/20 text-accent3"
                               : "text-text-secondary hover:text-text-primary"
@@ -408,7 +408,7 @@ function CompositeDeviceKindFields({
             <span className="block text-xs font-semibold text-text-primary">
               همگام‌سازی خودکار روی برد ESP32
             </span>
-            <span className="mt-0.5 block text-[11px] leading-5 text-text-secondary">
+            <span className="mt-0.5 block text-micro leading-5 text-text-secondary">
               آستانه‌های دما به‌عنوان قانون بازه‌ای روی سنسور ذخیره می‌شوند تا حتی بدون باز بودن داشبورد
               نیز اجرا شوند.
             </span>
@@ -592,7 +592,7 @@ function CompositeDeviceKindFields({
       <div className="space-y-4">
         {analogOutputs.length < 3 && (
           <MissingPrerequisiteNotice
-            message={`برای کنترلر RGB حداقل ۳ خروجی آنالوگ (قرمز، سبز و آبی) نیاز است. اکنون ${analogOutputs.length} خروجی آنالوگ ثبت شده است.`}
+            message={`برای کنترلر RGB حداقل 3 خروجی آنالوگ (قرمز، سبز و آبی) نیاز است. اکنون ${analogOutputs.length} خروجی آنالوگ ثبت شده است.`}
             buttonLabel="افزودن خروجی آنالوگ"
             onAction={onJumpToAddSegment}
           />
@@ -743,7 +743,7 @@ function CompositeDeviceKindFields({
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-text-primary">
-          قطعات عضو این تجهیز (حداقل ۲ قطعه)
+          قطعات عضو این تجهیز (حداقل 2 قطعه)
         </span>
         <span className="font-mono text-xs tabular-nums text-text-muted">
           {draft.bundleMemberIds.length} انتخاب‌شده
@@ -752,7 +752,7 @@ function CompositeDeviceKindFields({
 
       {allActiveSegments.length < 2 ? (
         <MissingPrerequisiteNotice
-          message="برای ساخت تجهیز ترکیبی سفارشی حداقل ۲ قطعه فعال نیاز است."
+          message="برای ساخت تجهیز ترکیبی سفارشی حداقل 2 قطعه فعال نیاز است."
           buttonLabel="افزودن قطعه"
           onAction={onJumpToAddSegment}
         />
@@ -786,14 +786,14 @@ function CompositeDeviceKindFields({
                     >
                       {seg.title}
                     </span>
-                    <span className="block truncate text-[11px] text-text-muted">
+                    <span className="block truncate text-micro text-text-muted">
                       {getSegmentTypeShortLabel(seg)} · {resolveSegmentGroup(seg.group)}
                     </span>
                   </div>
                 </div>
                 <span
                   dir="ltr"
-                  className="shrink-0 font-mono text-[11px] font-medium tabular-nums text-text-secondary"
+                  className="shrink-0 font-mono text-micro font-medium tabular-nums text-text-secondary"
                 >
                   {formatSegmentPinLabel(seg)}
                 </span>

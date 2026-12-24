@@ -245,15 +245,26 @@ export default function Lm35GaugeSettings({
       </div>
 
       {/* Transparent LM35 / ESP32 ADC math summary */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-secondary/70 px-2.5 py-2 text-[11px] leading-5 text-text-secondary">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-secondary/70 px-2.5 py-2 text-micro leading-5 text-text-secondary">
         <span>
-          LM35: <bdi dir="ltr" className="font-mono tabular-nums text-text-primary">{voltageInfo.mvPerC}mV/°C</bdi>
+          LM35:{" "}
+          <bdi dir="ltr" className="font-mono tabular-nums text-text-primary">
+            {voltageInfo.mvPerC}mV/°C
+          </bdi>
           {" · "}
-          حداکثر <bdi dir="ltr" className="font-mono tabular-nums text-text-primary">{voltageInfo.maxTempC}°C = {voltageInfo.maxVoltageV.toFixed(2)}V</bdi>
-          {" ("}ADC ≈ <bdi dir="ltr" className="font-mono tabular-nums text-text-primary">{voltageInfo.rawAt150C}</bdi>{")"}
+          حداکثر{" "}
+          <bdi dir="ltr" className="font-mono tabular-nums text-text-primary">
+            {voltageInfo.maxTempC}°C = {voltageInfo.maxVoltageV.toFixed(2)}V
+          </bdi>
+          {" ("}ADC ≈{" "}
+          <bdi dir="ltr" className="font-mono tabular-nums text-text-primary">
+            {voltageInfo.rawAt150C}
+          </bdi>
+          {")"}
         </span>
         <span className="font-mono tabular-nums" dir="ltr">
-          {adcResolution}-bit · ~{(voltageInfo.adcFullScaleMv / 1000).toFixed(2)}V · 1 ADC ≈ {displayDegreesPerCount.toFixed(2)}
+          {adcResolution}-bit · ~{(voltageInfo.adcFullScaleMv / 1000).toFixed(2)}V · 1 ADC ≈{" "}
+          {displayDegreesPerCount.toFixed(2)}
           {unit}
           {voltageInfo.isCalibrated ? " (کالیبره)" : ""}
         </span>
@@ -343,10 +354,11 @@ export default function Lm35GaugeSettings({
         >
           <span>موارد بیشتر</span>
           <span className="flex items-center gap-2">
-            <span className="text-[11px] font-normal text-text-secondary">{effectiveSummary}</span>
+            <span className="text-micro font-normal text-text-secondary">{effectiveSummary}</span>
             <ChevronDown
-              className={`size-4 text-text-secondary transition-transform duration-200 motion-reduce:transition-none ${showMore ? "rotate-180" : ""
-                }`}
+              className={`size-4 text-text-secondary transition-transform duration-200 motion-reduce:transition-none ${
+                showMore ? "rotate-180" : ""
+              }`}
               aria-hidden="true"
             />
           </span>
@@ -379,7 +391,8 @@ export default function Lm35GaugeSettings({
                       ))}
                       {arcPreset === "custom" && (
                         <option value="custom" className="bg-card-bg-solid">
-                          سفارشی ({interpretation.gaugeStartAngle}° تا {interpretation.gaugeEndAngle}°)
+                          سفارشی ({interpretation.gaugeStartAngle}° تا{" "}
+                          {interpretation.gaugeEndAngle}°)
                         </option>
                       )}
                     </Select>
@@ -403,16 +416,16 @@ export default function Lm35GaugeSettings({
                         بدون اعشار (25)
                       </option>
                       <option value={1} className="bg-card-bg-solid">
-                        ۱ رقم اعشار (25.4)
+                        1 رقم اعشار (25.4)
                       </option>
                       <option value={2} className="bg-card-bg-solid">
-                        ۲ رقم اعشار (25.42)
+                        2 رقم اعشار (25.42)
                       </option>
                     </Select>
                   </div>
                 </div>
 
-                <p className="rounded-lg bg-secondary/60 px-2.5 py-1.5 text-[11px] leading-5 text-text-secondary">
+                <p className="rounded-lg bg-secondary/60 px-2.5 py-1.5 text-micro leading-5 text-text-secondary">
                   تعداد درجه‌بندی (خطوط ریز دور گیج) به‌صورت خودکار از روی بازه{" "}
                   <bdi dir="ltr" className="font-mono tabular-nums text-text-primary">
                     {min}–{max} {unit}

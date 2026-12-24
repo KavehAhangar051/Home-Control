@@ -151,12 +151,7 @@ export interface Macro {
 }
 
 export type AuxChipType =
-  | "unknown"
-  | "esp8266_01"
-  | "esp8266_12"
-  | "esp32"
-  | "esp32_c3"
-  | "esp32_s3";
+  "unknown" | "esp8266_01" | "esp8266_12" | "esp32" | "esp32_c3" | "esp32_s3";
 
 export const AUX_CHIP_CODE_MAP: Record<AuxChipType, number> = GENERATED_AUX_CHIP_CODES;
 

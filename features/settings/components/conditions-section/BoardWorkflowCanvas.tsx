@@ -72,6 +72,8 @@ import {
   getFlowNodePorts,
 } from "./conditionFlowGraph";
 import { computeRangeTrackGeometry } from "./rangeSliderMath";
+import { useLivePinValues, useTrackedPins } from "./useLivePinValues";
+import { useRafValue } from "./useRafValue";
 
 interface BoardWorkflowCanvasProps {
   segment: Segment;
@@ -106,10 +108,10 @@ interface BoardWorkflowCanvasProps {
 
 const DIGITAL_SIM_PATTERNS: ReadonlyArray<{ hold: number; label: string }> = [
   { hold: 0, label: "تک‌کلیک" },
-  { hold: RULE_TRIGGER_DOUBLE_CLICK, label: "دابل‌کلیک" },
-  { hold: 3, label: "۳ ثانیه" },
-  { hold: 5, label: "۵ ثانیه" },
-  { hold: 10, label: "۱۰ ثانیه" },
+  { hold: RULE_TRIGGER_DOUBLE_CLICK, label: "دو کلیک" },
+  { hold: 3, label: "3 ثانیه" },
+  { hold: 5, label: "5 ثانیه" },
+  { hold: 10, label: "10 ثانیه" },
   { hold: -DEFAULT_HOLD_REPEAT_INTERVAL_MS, label: "تکرار" },
 ];
 
@@ -139,8 +141,23 @@ export function BoardWorkflowCanvas({
   onSimulationChange,
 }: BoardWorkflowCanvasProps) {
   const pinsPwmResolution = useIoTStore((s) => s.pinsPwmResolution);
-  const pinsAnalogValue = useIoTStore((s) => s.pinsAnalogValue);
-  const pinsState = useIoTStore((s) => s.pinsState);
+  // Only the pins drawn by this canvas drive live readouts; unrelated telemetry frames
+  // must not re-render the node graph.
+  const trackedPins = useTrackedPins(
+    useMemo(
+      () => [
+        segment.pin,
+        ...Object.values(nodeSegments ?? {}).map((owner) => owner.pin),
+        ...flowGraph.nodes.map((node) => {
+          const pin = (node.data as { targetPin?: string }).targetPin;
+
+          return typeof pin === "string" ? pin : undefined;
+        }),
+      ],
+      [flowGraph.nodes, nodeSegments, segment.pin],
+    ),
+  );
+  const { pinsState, pinsAnalogValue } = useLivePinValues(trackedPins);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const dashboardReduced = useDashboardReducedMotion();
   const isLiteTier = useIsLitePerformanceTier();
@@ -156,7 +173,11 @@ export function BoardWorkflowCanvas({
     y: 28,
     zoom: 0.85,
   });
-  const [transientNodePos, setTransientNodePos] = useState<{
+  const {
+    value: transientNodePos,
+    queue: queueTransientNodePos,
+    flush: flushTransientNodePos,
+  } = useRafValue<{
     nodeId: string;
     x: number;
     y: number;
@@ -172,7 +193,11 @@ export function BoardWorkflowCanvas({
   } | null>(null);
   const wireCleanupRef = useRef<(() => void) | null>(null);
   useEffect(() => () => wireCleanupRef.current?.(), []);
-  const [wireDraft, setWireDraft] = useState<{
+  const {
+    value: wireDraft,
+    queue: queueWireDraft,
+    flush: flushWireDraft,
+  } = useRafValue<{
     sourceNodeId: string;
     sourcePortId: string;
     pointerWorldX: number;
@@ -383,7 +408,7 @@ export function BoardWorkflowCanvas({
     lastFittedSegmentIdRef.current = fitIdentity;
     prevNodeCountRef.current = flowGraph.nodes.length;
     setConnectingSource(null);
-    setWireDraft(null);
+    flushWireDraft(null);
     const el = viewportRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -395,6 +420,7 @@ export function BoardWorkflowCanvas({
   }, [
     computeFittedViewport,
     flowGraph.nodes.length,
+    flushWireDraft,
     multiSegmentMode,
     segment.id,
     syncViewportToDom,
@@ -503,14 +529,14 @@ export function BoardWorkflowCanvas({
     const zoom = Math.max(0.25, viewportRefState.current.zoom);
     drag.curX = Math.round(drag.origX + dx / zoom);
     drag.curY = Math.round(drag.origY + dy / zoom);
-    setTransientNodePos({ nodeId: drag.nodeId, x: drag.curX, y: drag.curY });
+    queueTransientNodePos({ nodeId: drag.nodeId, x: drag.curX, y: drag.curY });
   };
 
   const finishNodeDrag = (e: React.PointerEvent<HTMLElement>, commit: boolean) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     dragRef.current = null;
-    setTransientNodePos(null);
+    flushTransientNodePos(null);
     if (commit && drag.moved && (drag.curX !== drag.origX || drag.curY !== drag.origY)) {
       onMoveNode(drag.nodeId, drag.curX, drag.curY);
     }
@@ -610,7 +636,7 @@ export function BoardWorkflowCanvas({
       const snap = findNearestCompatibleInput(worldX, worldY);
       latestMagnetic = snap ? { nodeId: snap.nodeId, portId: snap.portId } : null;
 
-      setWireDraft({
+      queueWireDraft({
         sourceNodeId: sourceNode.id,
         sourcePortId,
         pointerWorldX: snap ? snap.anchorX : worldX,
@@ -624,7 +650,7 @@ export function BoardWorkflowCanvas({
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
-      setWireDraft(null);
+      flushWireDraft(null);
     };
 
     const onCancel = (cancelEvent: PointerEvent) => {
@@ -828,7 +854,7 @@ export function BoardWorkflowCanvas({
             aria-pressed={isLocked}
             onClick={() => setIsLocked((prev) => !prev)}
             aria-label={isLocked ? "باز کردن قفل بوم" : "قفل کردن بوم"}
-            className={`inline-flex h-8 md:h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs md:text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+            className={`inline-flex h-8 md:h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs md:text-micro font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
               isLocked
                 ? "bg-warning-soft text-warning"
                 : "text-text-muted hover:bg-secondary hover:text-text-primary"
@@ -857,7 +883,7 @@ export function BoardWorkflowCanvas({
           <div className="hidden min-w-0 items-center gap-1.5 @min-[420px]/canvas:flex @min-[460px]/canvas:gap-2">
             <span
               dir="ltr"
-              className="shrink-0 rounded-md border border-border-color bg-bg-main px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-accent3"
+              className="shrink-0 rounded-md border border-border-color bg-bg-main px-1.5 py-0.5 font-mono text-nano font-bold tabular-nums text-accent3"
             >
               {isAnalog ? "AI" : "DI"} · GPIO {segment.pin}
             </span>
@@ -866,7 +892,7 @@ export function BoardWorkflowCanvas({
             </span>
             {!isAnalog && (
               <span
-                className={`shrink-0 text-[11px] font-semibold ${
+                className={`shrink-0 text-micro font-semibold ${
                   liveDigitalState ? "text-success" : "text-text-muted"
                 }`}
               >
@@ -883,7 +909,7 @@ export function BoardWorkflowCanvas({
             {/* On the narrowest panels the input identity folds into this scroll row. */}
             <span
               dir="ltr"
-              className="inline-flex shrink-0 items-center rounded-md border border-border-color bg-bg-main px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-accent3 @min-[420px]/canvas:hidden"
+              className="inline-flex shrink-0 items-center rounded-md border border-border-color bg-bg-main px-1.5 py-0.5 font-mono text-nano font-bold tabular-nums text-accent3 @min-[420px]/canvas:hidden"
             >
               {isAnalog ? "AI" : "DI"} · GPIO {segment.pin}
             </span>
@@ -891,7 +917,7 @@ export function BoardWorkflowCanvas({
               <button
                 type="button"
                 onClick={() => onDropPaletteNode({ kind: "analog_range" })}
-                className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-success/45 bg-success/10 px-2.5 text-xs font-bold text-success transition-colors hover:bg-success hover:text-white @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-[11px]"
+                className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-success/45 bg-success/10 px-2.5 text-xs font-bold text-success transition-colors hover:bg-success hover:text-white @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-micro"
               >
                 <Plus className="size-3.5 shrink-0 @min-[680px]/canvas:size-3" aria-hidden="true" />
                 <span>بازه آستانه</span>
@@ -900,7 +926,7 @@ export function BoardWorkflowCanvas({
               <button
                 type="button"
                 onClick={() => onDropPaletteNode({ kind: "digital_state", reqHold: 0 })}
-                className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-success/45 bg-success/10 px-2.5 text-xs font-bold text-success transition-colors hover:bg-success hover:text-white @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-[11px]"
+                className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-success/45 bg-success/10 px-2.5 text-xs font-bold text-success transition-colors hover:bg-success hover:text-white @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-micro"
               >
                 <Plus className="size-3.5 shrink-0 @min-[680px]/canvas:size-3" aria-hidden="true" />
                 <span>حالت محرک</span>
@@ -910,7 +936,7 @@ export function BoardWorkflowCanvas({
             <button
               type="button"
               onClick={() => onDropPaletteNode({ kind: "timer", actionType: 1, delay: 3 })}
-              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-warning/45 bg-warning/10 px-2.5 text-xs font-bold text-warning transition-colors hover:bg-warning hover:text-black @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-[11px]"
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-warning/45 bg-warning/10 px-2.5 text-xs font-bold text-warning transition-colors hover:bg-warning hover:text-black @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-micro"
             >
               <Plus className="size-3.5 shrink-0 @min-[680px]/canvas:size-3" aria-hidden="true" />
               <span>تایمر</span>
@@ -919,7 +945,7 @@ export function BoardWorkflowCanvas({
             <button
               type="button"
               onClick={() => onDropPaletteNode({ kind: "guard", conditionLogic: "and" })}
-              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-border-color bg-bg-main px-2.5 text-xs font-semibold text-text-primary transition-colors hover:border-accent3 hover:text-accent3 @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-[11px]"
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-border-color bg-bg-main px-2.5 text-xs font-semibold text-text-primary transition-colors hover:border-accent3 hover:text-accent3 @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-micro"
             >
               <Plus className="size-3.5 shrink-0 @min-[680px]/canvas:size-3" aria-hidden="true" />
               <span>شرط کمکی</span>
@@ -934,10 +960,10 @@ export function BoardWorkflowCanvas({
                   targetPin: allOutputSegments[0]?.pin ?? "",
                 })
               }
-              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-accent3/50 bg-accent3/10 px-2.5 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-[11px]"
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-accent3/50 bg-accent3/10 px-2.5 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground @min-[680px]/canvas:h-7 @min-[680px]/canvas:px-2 @min-[680px]/canvas:text-micro"
             >
               <Plus className="size-3.5 shrink-0 @min-[680px]/canvas:size-3" aria-hidden="true" />
-              <span>سگمنت خروجی</span>
+              <span>قطعه خروجی</span>
             </button>
           </div>
         </div>
@@ -946,7 +972,7 @@ export function BoardWorkflowCanvas({
       {/* Analog Spectrum Bar */}
       {isAnalog && analogMeta && (
         <div className="shrink-0 border-b border-border-color/70 bg-card-bg/60 px-2 py-1.5 @min-[460px]/canvas:px-3">
-          <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] leading-5">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-micro leading-5">
             <span className="text-pretty font-semibold text-text-secondary">
               بازهٔ مقایسه: {analogMeta.displayRange.min} تا {analogMeta.displayRange.max}{" "}
               {analogMeta.displayRange.unit}
@@ -1005,7 +1031,7 @@ export function BoardWorkflowCanvas({
                   type="button"
                   onClick={() => onSelect({ kind: "node", nodeId: rangeNode.id }, true)}
                   style={{ left: `${minPct}%`, width: `${widthPct}%` }}
-                  className={`absolute inset-y-0.5 flex cursor-pointer items-center justify-center overflow-hidden rounded text-[10px] font-bold transition-[background-color,color,opacity,box-shadow] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${
+                  className={`absolute inset-y-0.5 flex cursor-pointer items-center justify-center overflow-hidden rounded text-nano font-bold transition-[background-color,color,opacity] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${
                     isSimHit
                       ? "bg-success/85 text-white ring-1 ring-success"
                       : isSelected
@@ -1041,7 +1067,7 @@ export function BoardWorkflowCanvas({
             <button
               type="button"
               onClick={() => onSimulationChange({ guardsPass: !simulation.guardsPass })}
-              className={`min-h-9 shrink-0 cursor-pointer rounded-md border px-2 text-[11px] font-semibold @min-[680px]/canvas:min-h-0 @min-[680px]/canvas:py-0.5 ${
+              className={`min-h-9 shrink-0 cursor-pointer rounded-md border px-2 text-micro font-semibold @min-[680px]/canvas:min-h-0 @min-[680px]/canvas:py-0.5 ${
                 simulation.guardsPass
                   ? "border-success/50 bg-success/15 text-success"
                   : "border-destructive/50 bg-destructive/10 text-destructive"
@@ -1053,7 +1079,7 @@ export function BoardWorkflowCanvas({
 
           {isAnalog && analogMeta ? (
             <div className="flex items-center gap-3">
-              <span className="shrink-0 text-[11px] font-semibold text-text-secondary">
+              <span className="shrink-0 text-micro font-semibold text-text-secondary">
                 مقدار فرضی:
               </span>
               <input
@@ -1082,7 +1108,7 @@ export function BoardWorkflowCanvas({
                 <button
                   type="button"
                   onClick={() => onSimulationChange({ digitalEdge: "high" })}
-                  className={`min-h-9 cursor-pointer rounded-md px-2.5 text-[11px] font-bold @min-[680px]/canvas:min-h-0 @min-[680px]/canvas:py-0.5 ${
+                  className={`min-h-9 cursor-pointer rounded-md px-2.5 text-micro font-bold @min-[680px]/canvas:min-h-0 @min-[680px]/canvas:py-0.5 ${
                     simulation.digitalEdge === "high"
                       ? "bg-success text-white"
                       : "text-text-secondary"
@@ -1093,7 +1119,7 @@ export function BoardWorkflowCanvas({
                 <button
                   type="button"
                   onClick={() => onSimulationChange({ digitalEdge: "low" })}
-                  className={`min-h-9 cursor-pointer rounded-md px-2.5 text-[11px] font-bold @min-[680px]/canvas:min-h-0 @min-[680px]/canvas:py-0.5 ${
+                  className={`min-h-9 cursor-pointer rounded-md px-2.5 text-micro font-bold @min-[680px]/canvas:min-h-0 @min-[680px]/canvas:py-0.5 ${
                     simulation.digitalEdge === "low"
                       ? "bg-warning text-black"
                       : "text-text-secondary"
@@ -1110,7 +1136,7 @@ export function BoardWorkflowCanvas({
                       key={pat.hold}
                       type="button"
                       onClick={() => onSimulationChange({ holdPattern: pat.hold })}
-                      className={`min-h-9 cursor-pointer rounded-md border px-2 text-[11px] font-semibold @min-[680px]/canvas:min-h-0 @min-[680px]/canvas:py-0.5 ${
+                      className={`min-h-9 cursor-pointer rounded-md border px-2 text-micro font-semibold @min-[680px]/canvas:min-h-0 @min-[680px]/canvas:py-0.5 ${
                         simulation.holdPattern === pat.hold
                           ? "border-accent3 bg-accent3 text-accent3-foreground"
                           : "border-border-color bg-card-bg-solid text-text-secondary"
@@ -1125,7 +1151,7 @@ export function BoardWorkflowCanvas({
           )}
 
           {simResult.outputs.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5 text-micro">
               <span className="font-semibold text-text-secondary">خروجی‌های فعال‌شده:</span>
               {simResult.outputs.map((out) => (
                 <span
@@ -1185,7 +1211,7 @@ export function BoardWorkflowCanvas({
                   : { opacity: 0, transition: { duration: 0 } }
               }
               onPointerDown={STOP_POINTER_DOWN}
-              className="absolute top-3 left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-accent3/45 bg-card-bg-solid px-3 py-1.5 text-[11px] font-bold text-accent3 shadow-lg"
+              className="absolute top-3 left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-accent3/45 bg-card-bg-solid px-3 py-1.5 text-micro font-bold text-accent3 shadow-lg"
             >
               <span className="min-w-0 break-words">
                 پورت ورودی گره مقصد را انتخاب کن (یا Esc برای لغو)
@@ -1193,7 +1219,7 @@ export function BoardWorkflowCanvas({
               <button
                 type="button"
                 onClick={() => setConnectingSource(null)}
-                className="cursor-pointer rounded-md bg-accent3 px-2 py-0.5 text-[10px] text-accent3-foreground"
+                className="cursor-pointer rounded-md bg-accent3 px-2 py-0.5 text-nano text-accent3-foreground"
               >
                 لغو
               </button>
@@ -1337,7 +1363,7 @@ export function BoardWorkflowCanvas({
                             e.stopPropagation();
                             onSelect({ kind: "edge", edgeId: edge.id }, true);
                           }}
-                          className={`cursor-pointer rounded-md border px-1.5 py-0.5 text-[10px] font-bold shadow-xs transition-colors ${
+                          className={`cursor-pointer rounded-md border px-1.5 py-0.5 text-nano font-bold shadow-xs transition-colors ${
                             isSelected
                               ? "border-accent3 bg-accent3 text-accent3-foreground"
                               : "border-border-color bg-card-bg-solid text-text-secondary hover:border-accent3 hover:text-text-primary"
@@ -1603,7 +1629,7 @@ export function BoardWorkflowCanvas({
                           />
                         }
                       />
-                      <TooltipContent>بکشید یا کلیک کنید: {outPort.label}</TooltipContent>
+                      <TooltipContent>بکش یا کلیک کن: {outPort.label}</TooltipContent>
                     </Tooltip>
                   );
                 })}
@@ -1639,7 +1665,7 @@ export function BoardWorkflowCanvas({
                     />
                     <span
                       dir="ltr"
-                      className="truncate font-mono text-[10px] font-bold text-text-secondary"
+                      className="truncate font-mono text-nano font-bold text-text-secondary"
                     >
                       {cardMeta.code}
                     </span>
@@ -1647,12 +1673,12 @@ export function BoardWorkflowCanvas({
 
                   <span className="flex shrink-0 items-center gap-1">
                     {node.kind !== "input" && isUnwired && (
-                      <span className="rounded bg-bg-main px-1 py-0.5 text-[9px] font-bold text-text-muted">
+                      <span className="rounded bg-bg-main px-1 py-0.5 text-nano font-bold text-text-muted">
                         بی‌اتصال
                       </span>
                     )}
                     {node.kind !== "input" && !isUnwired && isDangling && (
-                      <span className="rounded bg-warning/15 px-1 py-0.5 text-[9px] font-bold text-warning">
+                      <span className="rounded bg-warning/15 px-1 py-0.5 text-nano font-bold text-warning">
                         بی‌خروجی
                       </span>
                     )}
@@ -1679,14 +1705,14 @@ export function BoardWorkflowCanvas({
                     <div className="truncate text-xs font-bold text-text-primary">
                       {cardMeta.title}
                     </div>
-                    <div className="mt-0.5 truncate text-[10px] text-text-secondary">
+                    <div className="mt-0.5 truncate text-nano text-text-secondary">
                       {cardMeta.subtitle}
                     </div>
                   </div>
 
                   {/* Multi-output Port Terminal Labels directly aligned inside card */}
                   {node.kind === "input" && !nodeIsAnalog && (
-                    <div className="space-y-1.5 pt-1 text-[10px] font-bold">
+                    <div className="space-y-1.5 pt-1 text-nano font-bold">
                       <div className="flex items-center justify-end gap-1.5 text-success">
                         <span>فعال (HIGH)</span>
                         <span className="size-1.5 rounded-full bg-success" />
@@ -1699,7 +1725,7 @@ export function BoardWorkflowCanvas({
                   )}
 
                   {node.kind === "input" && nodeIsAnalog && (
-                    <div className="flex items-center justify-end gap-1.5 pt-1 text-[10px] font-bold text-accent3">
+                    <div className="flex items-center justify-end gap-1.5 pt-1 text-nano font-bold text-accent3">
                       <span>سیگنال آنالوگ (AI)</span>
                       <span className="size-1.5 rounded-full bg-accent3" />
                     </div>
@@ -1725,7 +1751,7 @@ export function BoardWorkflowCanvas({
 
                       return (
                         <div className="space-y-1.5 pt-0.5">
-                          <div className="space-y-1 text-[10px] font-bold">
+                          <div className="space-y-1 text-nano font-bold">
                             <div className="flex items-center justify-end gap-1 text-success">
                               <span>{ar.triggerOnBoot ? "ورود / درون بازه" : "ورود"}</span>
                               <span className="size-1.5 rounded-full bg-success" />
@@ -1772,7 +1798,7 @@ export function BoardWorkflowCanvas({
                                 triggerOnBoot: !ar.triggerOnBoot,
                               }));
                             }}
-                            className={`pointer-events-auto flex h-5 w-full cursor-pointer items-center justify-center rounded-md border text-[9px] font-bold transition-colors ${
+                            className={`pointer-events-auto flex h-5 w-full cursor-pointer items-center justify-center rounded-md border text-nano font-bold transition-colors ${
                               ar.triggerOnBoot
                                 ? "border-success/55 bg-success/15 text-success"
                                 : "border-border-color bg-bg-main text-text-muted hover:border-accent3 hover:text-text-primary"
@@ -1797,13 +1823,13 @@ export function BoardWorkflowCanvas({
                             reqHold: Number.isFinite(reqHold) ? reqHold : 0,
                           }));
                         }}
-                        className="h-7 w-full cursor-pointer rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-semibold text-text-primary outline-none focus:border-accent3"
+                        className="h-7 w-full cursor-pointer rounded-lg border border-border-color bg-bg-main px-2 text-micro font-semibold text-text-primary outline-none focus:border-accent3"
                       >
                         <option value={0}>تک‌کلیک لحظه‌ای</option>
-                        <option value={RULE_TRIGGER_DOUBLE_CLICK}>دابل‌کلیک سریع</option>
-                        <option value={3}>نگه‌داشتن ۳ ثانیه</option>
-                        <option value={5}>نگه‌داشتن ۵ ثانیه</option>
-                        <option value={10}>نگه‌داشتن ۱۰ ثانیه</option>
+                        <option value={RULE_TRIGGER_DOUBLE_CLICK}>دو کلیک سریع</option>
+                        <option value={3}>نگه‌داشتن 3 ثانیه</option>
+                        <option value={5}>نگه‌داشتن 5 ثانیه</option>
+                        <option value={10}>نگه‌داشتن 10 ثانیه</option>
                         <option value={-DEFAULT_HOLD_REPEAT_INTERVAL_MS}>تکرار دوره‌ای</option>
                       </select>
                     </div>
@@ -1825,7 +1851,7 @@ export function BoardWorkflowCanvas({
                             delay: prev.delay,
                           }));
                         }}
-                        className="h-6 cursor-pointer rounded-md border border-warning/45 bg-warning/10 px-2 text-[10px] font-bold text-warning hover:bg-warning hover:text-black"
+                        className="h-6 cursor-pointer rounded-md border border-warning/45 bg-warning/10 px-2 text-nano font-bold text-warning hover:bg-warning hover:text-black"
                       >
                         {(node.data as FlowTimerData).actionType === 1 ? "تأخیر" : "مدت‌دار"}
                       </button>
@@ -1848,7 +1874,7 @@ export function BoardWorkflowCanvas({
                         </button>
                         <span
                           dir="ltr"
-                          className="min-w-8 text-center font-mono text-[11px] font-bold tabular-nums text-text-primary"
+                          className="min-w-8 text-center font-mono text-micro font-bold tabular-nums text-text-primary"
                         >
                           {(node.data as FlowTimerData).delay}s
                         </span>
@@ -1887,11 +1913,11 @@ export function BoardWorkflowCanvas({
                             conditionLogic: prev.conditionLogic === "and" ? "or" : "and",
                           }));
                         }}
-                        className="h-6 cursor-pointer rounded-md border border-accent3/45 bg-accent3/10 px-2 font-mono text-[10px] font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
+                        className="h-6 cursor-pointer rounded-md border border-accent3/45 bg-accent3/10 px-2 font-mono text-nano font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
                       >
                         {(node.data as FlowGuardData).conditionLogic.toUpperCase()}
                       </button>
-                      <span className="text-[10px] text-text-muted">
+                      <span className="text-nano text-text-muted">
                         {(node.data as FlowGuardData).conditions.length === 0
                           ? "تنظیم در بازرس"
                           : `${(node.data as FlowGuardData).conditions.filter((c) => c.enabled !== false).length} پیش‌شرط`}
@@ -1922,7 +1948,7 @@ export function BoardWorkflowCanvas({
                               actionOn: !prev.actionOn,
                             }));
                           }}
-                          className={`h-6 cursor-pointer rounded-md border px-2 text-[10px] font-bold ${
+                          className={`h-6 cursor-pointer rounded-md border px-2 text-nano font-bold ${
                             (node.data as FlowOutputData).actionOn
                               ? "border-success/50 bg-success/15 text-success"
                               : "border-warning/50 bg-warning/15 text-warning"
@@ -1931,9 +1957,9 @@ export function BoardWorkflowCanvas({
                           {(node.data as FlowOutputData).actionOn ? "روشن (ON)" : "خاموش (OFF)"}
                         </button>
                       ) : (
-                        <span className="text-[10px] text-text-muted">تنظیم در بازرس</span>
+                        <span className="text-nano text-text-muted">تنظیم در بازرس</span>
                       )}
-                      <span className="text-[10px] font-semibold text-accent3">ویرایش ◂</span>
+                      <span className="text-nano font-semibold text-accent3">ویرایش ◂</span>
                     </div>
                   )}
                 </div>
@@ -1951,10 +1977,10 @@ export function BoardWorkflowCanvas({
           >
             <div className="pointer-events-auto max-w-md rounded-2xl border border-dashed border-border-color bg-card-bg-solid/95 px-5 py-3.5 text-center shadow-sm">
               <p className="text-xs font-bold text-text-primary">این ورودی هنوز شرطی ندارد</p>
-              <p className="mt-1 text-[11px] leading-5 text-text-muted">
+              <p className="mt-1 text-xs leading-5 text-text-muted">
                 {isAnalog
-                  ? "از نوار بالا گره «بازه آستانه» را اضافه کنید، بعد تایمر و سگمنت خروجی را به آن وصل کنید."
-                  : "از نوار بالا «حالت محرک» یا «تایمر» را اضافه کنید و خروجی گره ورودی را به آن وصل کنید."}
+                  ? "از نوار بالا گره «بازه آستانه» را اضافه کن، بعد تایمر و قطعه خروجی را به آن وصل کن."
+                  : "از نوار بالا «حالت محرک» یا «تایمر» را اضافه کن و خروجی گره ورودی را به آن وصل کن."}
               </p>
             </div>
           </div>

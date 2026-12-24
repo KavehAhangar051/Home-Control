@@ -181,7 +181,7 @@ function AnalogInputBody({
             </span>
             <div className="flex shrink-0 items-baseline gap-1 font-mono tabular-nums" dir="ltr">
               <span
-                className={`font-semibold ${isUltraCompact ? "text-[11px]" : "text-sm"} ${
+                className={`font-semibold ${isUltraCompact ? "text-micro" : "text-sm"} ${
                   isAlertHigh
                     ? "text-accent3"
                     : hasReading
@@ -191,7 +191,7 @@ function AnalogInputBody({
               >
                 {displayText}
               </span>
-              <span className="text-[10px] font-medium text-text-muted">{display.unit}</span>
+              <span className="text-nano font-medium text-text-muted">{display.unit}</span>
             </div>
           </div>
         </div>
@@ -237,7 +237,7 @@ function AnalogInputBody({
                 type="button"
                 onClick={handleInstantRead}
                 aria-label={`خواندن آنی ${segment.title}`}
-                className={`flex shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-border-color bg-secondary p-0 text-text-secondary transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:border-accent3/60 hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 size-11 min-h-11 min-w-11`}
+                className={`flex shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-border-color bg-secondary p-0 text-text-secondary transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:border-accent3/60 hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 size-11 min-h-11 min-w-11`}
               >
                 <RefreshCw
                   className={`${isUltraCompact ? "size-3" : "size-3.5"} ${isRefreshing ? "animate-spin text-accent3" : ""}`}

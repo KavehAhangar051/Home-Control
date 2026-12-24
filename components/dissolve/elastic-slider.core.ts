@@ -23,7 +23,6 @@ import {
   value,
   vibrate,
 } from "./kit";
-import { CSS_EASE_OUT } from "@/lib/ease";
 import { capturePointer } from "@/lib/touch";
 
 export const ELASTIC_SLIDER_SIZES = {
@@ -130,12 +129,12 @@ const CSS = `
 :where(.dissolve-es-value) > span { display: block; }
 :where(.dissolve-es-value[hidden]) { display: none; }
 :where(.dissolve-es-digit) { display: inline-block; overflow: hidden; }
-:where(.dissolve-es-digit) > span { display: flex; flex-direction: column; transition: transform .24s ${CSS_EASE_OUT}; backface-visibility: hidden; }
+:where(.dissolve-es-digit) > span { display: flex; flex-direction: column; transition: transform var(--duration-fast) var(--motion-ease); backface-visibility: hidden; }
 `;
 
 const ASCII_DIGITS = Array.from({ length: 10 }, (_, i) => `<span>${i}</span>`).join("");
 
-const PERSIAN_DIGITS = Array.from({ length: 10 }, (_, i) => `<span>${"۰۱۲۳۴۵۶۷۸۹"[i]}</span>`).join(
+const PERSIAN_DIGITS = Array.from({ length: 10 }, (_, i) => `<span>${"0123456789"[i]}</span>`).join(
   "",
 );
 

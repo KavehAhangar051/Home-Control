@@ -68,12 +68,13 @@ export function AnalogRangeRuleCard({
 
   return (
     <div
-      className={`rounded-lg border border-transparent p-2.5 ring-1 ring-inset transition-colors ${isCurrentlyActive
+      className={`rounded-lg border border-transparent p-2.5 ring-1 ring-inset transition-colors ${
+        isCurrentlyActive
           ? "bg-success/5 ring-success/40"
           : isEnabled
             ? "bg-bg-primary/45 ring-border-color/60"
             : "bg-bg-primary/25 ring-border-color/40"
-        }`}
+      }`}
     >
       {/* Header Row: Index, Live Range Status, Enable Toggle, Delete */}
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:gap-3">
@@ -88,10 +89,11 @@ export function AnalogRangeRuleCard({
             </span>
           ) : (
             <span
-              className={`inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium sm:text-xs ${isEnabled
+              className={`inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium sm:text-xs ${
+                isEnabled
                   ? "border-border-color bg-bg-primary text-text-muted"
                   : "border-border-color/70 bg-bg-primary/60 text-text-muted"
-                }`}
+              }`}
             >
               {isEnabled ? "در انتظار ورود به بازه" : "این بازه غیرفعال است"}
             </span>
@@ -115,10 +117,11 @@ export function AnalogRangeRuleCard({
               onUpdate({ enabled: nextEnabled });
               triggerHaptic(nextEnabled ? "toggleOn" : "toggleOff");
             }}
-            className={`inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 sm:text-xs ${isEnabled
+            className={`inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 sm:text-xs ${
+              isEnabled
                 ? "border-accent3/50 bg-accent3/15 text-accent3"
                 : "border-border-color bg-bg-primary text-text-muted"
-              }`}
+            }`}
           >
             <span>{isEnabled ? "فعال" : "غیرفعال"}</span>
             <GrainToggleEffect
@@ -160,7 +163,7 @@ export function AnalogRangeRuleCard({
             <span className="block text-xs font-semibold text-text-primary">
               شرط درون بازه در شروع / ریست
             </span>
-            <p className="text-[11px] leading-snug text-text-muted">
+            <p className="text-xs leading-snug text-text-muted">
               اگر دستگاه هنگام روشن‌شدن یا ریست از قبل داخل این بازه باشد، عملیات ورود بلافاصله اجرا
               شود.
             </p>
@@ -175,10 +178,11 @@ export function AnalogRangeRuleCard({
               onUpdate({ triggerOnBoot: nextBoot });
               triggerHaptic(nextBoot ? "toggleOn" : "toggleOff");
             }}
-            className={`inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-semibold transition-colors ${triggerOnBoot
+            className={`inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-semibold transition-colors ${
+              triggerOnBoot
                 ? "border-success/50 bg-success/15 text-success"
                 : "border-border-color bg-bg-primary text-text-muted"
-              }`}
+            }`}
           >
             <span>{triggerOnBoot ? "فعال" : "خاموش"}</span>
             <GrainToggleEffect
@@ -193,7 +197,6 @@ export function AnalogRangeRuleCard({
       </div>
 
       <div className="grid gap-2 text-xs sm:gap-2.5 sm:text-xs">
-
         <div className="space-y-2">
           <div className="space-y-1">
             <Label
@@ -222,9 +225,7 @@ export function AnalogRangeRuleCard({
             </Select>
           </div>
           <AnalogRangeActionsEditor
-            title={
-              triggerOnBoot ? "هنگام ورود یا حضور اولیه درون بازه" : "هنگام ورود به بازه"
-            }
+            title={triggerOnBoot ? "هنگام ورود یا حضور اولیه درون بازه" : "هنگام ورود به بازه"}
             edge="enter"
             inputPin={inputPin}
             actions={rule.onEnterActions ?? []}

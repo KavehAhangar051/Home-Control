@@ -171,7 +171,7 @@ export default function TrellisGroupView({
             {auxNode ? (
               <span
                 dir="ltr"
-                className="mt-0.5 inline-flex max-w-full items-center gap-1 rounded border border-accent4/40 bg-accent4-transparent px-1.5 py-0 font-mono text-[10px] font-medium tabular-nums text-text-primary"
+                className="mt-0.5 inline-flex max-w-full items-center gap-1 rounded border border-accent4/40 bg-accent4-transparent px-1.5 py-0 font-mono text-nano font-medium tabular-nums text-text-primary"
               >
                 <span
                   className={`size-1.5 shrink-0 rounded-full ${
@@ -184,7 +184,7 @@ export default function TrellisGroupView({
                 </span>
               </span>
             ) : (
-              <span className="block text-[11px] font-normal tabular-nums text-text-muted">
+              <span className="block text-micro font-normal tabular-nums text-text-muted">
                 {groupSegments.length} قطعه · {groupMacros.length} دکمه · {activeCount} فعال
               </span>
             )}
@@ -240,7 +240,9 @@ export default function TrellisGroupView({
       </div>
 
       <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5 @sm/trellis-group:p-3">
-        {visibleGroupSegments.length === 0 && groupCompositeDevices.length === 0 && groupMacros.length === 0 ? (
+        {visibleGroupSegments.length === 0 &&
+        groupCompositeDevices.length === 0 &&
+        groupMacros.length === 0 ? (
           <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-color p-4 text-center text-xs text-text-muted">
             <span>هنوز قطعه‌ای در این گروه نیست</span>
             {canEditHardware && (

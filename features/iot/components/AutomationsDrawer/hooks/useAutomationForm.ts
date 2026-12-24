@@ -167,7 +167,7 @@ export function buildValidatedAutomationDraft(
       return { ok: false, errorMessage: `عملیات ${index + 1}: متن اعلان را وارد کن.` };
     }
     if (message.length > 200) {
-      return { ok: false, errorMessage: `عملیات ${index + 1}: متن اعلان حداکثر ۲۰۰ کاراکتر باشد.` };
+      return { ok: false, errorMessage: `عملیات ${index + 1}: متن اعلان حداکثر 200 کاراکتر باشد.` };
     }
   }
 

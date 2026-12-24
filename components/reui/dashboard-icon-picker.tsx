@@ -118,7 +118,7 @@ function renderSelectedGlyph(selectedIcon: string, iconStyle: DashboardIconStyle
     return (
       <span
         aria-hidden="true"
-        className="rounded bg-card-hover-bg px-1.5 py-0.5 font-mono text-[11px] font-semibold text-accent3"
+        className="rounded bg-card-hover-bg px-1.5 py-0.5 font-mono text-micro font-semibold text-accent3"
       >
         {selectedIcon.trim()}
       </span>

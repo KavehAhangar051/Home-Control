@@ -1,5 +1,3 @@
-import { CSS_EASE_OUT } from "@/lib/ease";
-
 export function getBaseStyles(_isDark: boolean): string {
   return `
     /* Cursor semantics: interactive buttons/controls get pointer, text fields stay text */
@@ -15,7 +13,7 @@ export function getBaseStyles(_isDark: boolean): string {
 
     /* Dropdown, Input, & Form Controls — preserve visible WCAG focus rings and invalid states */
     select, input, textarea {
-      transition: border-color 0.15s ${CSS_EASE_OUT}, background-color 0.15s ${CSS_EASE_OUT};
+      transition: border-color var(--motion-hover-in) var(--motion-ease), background-color var(--motion-hover-in) var(--motion-ease);
     }
     select:focus-visible:not([aria-invalid="true"]):not(:user-invalid),
     input:focus-visible:not([aria-invalid="true"]):not(:user-invalid),
@@ -56,6 +54,7 @@ export function getBaseStyles(_isDark: boolean): string {
         background: var(--accent3-medium);
         border-radius: 4px;
         border: 2px solid var(--bg-main);
+        transition: background-color var(--motion-hover-out) var(--motion-ease);
       }
       @media (hover: hover) and (pointer: fine) {
         ::-webkit-scrollbar-thumb:hover {

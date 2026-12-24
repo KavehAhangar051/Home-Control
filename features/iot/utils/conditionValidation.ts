@@ -81,7 +81,7 @@ export function validateConditionEntry(
   const sourcePin = String(cond.sourcePin ?? "").trim();
 
   if (!sourcePin) {
-    return `${labelPrefix}: سگمنت مرجع شرط را انتخاب کن.`;
+    return `${labelPrefix}: قطعه مرجع شرط را انتخاب کن.`;
   }
 
   if (excludeSourcePin && sourcePin === excludeSourcePin.trim()) {
@@ -91,7 +91,7 @@ export function validateConditionEntry(
   const sourceSeg = segments.find((s) => s.pin.trim() === sourcePin && s.type !== "placeholder");
 
   if (!sourceSeg) {
-    return `${labelPrefix}: سگمنت مرجع شرط (GPIO ${sourcePin}) در داشبورد وجود ندارد.`;
+    return `${labelPrefix}: قطعه مرجع شرط (GPIO ${sourcePin}) در داشبورد وجود ندارد.`;
   }
 
   if (cond.parameter === "input_event") {
@@ -114,7 +114,7 @@ export function validateConditionEntry(
     const windowSec = cond.windowSec ?? 0;
 
     if (!Number.isInteger(windowSec) || windowSec < 1 || windowSec > MAX_RULE_EVENT_WINDOW_SEC) {
-      return `${labelPrefix}: بازه زمانی شرط باید عددی صحیح بین ۱ تا ${MAX_RULE_EVENT_WINDOW_SEC} ثانیه باشد.`;
+      return `${labelPrefix}: بازه زمانی شرط باید عددی صحیح بین 1 تا ${MAX_RULE_EVENT_WINDOW_SEC} ثانیه باشد.`;
     }
 
     return null;
@@ -167,7 +167,7 @@ export function validateConditionEntry(
     const val = cond.value ?? -1;
 
     if (!Number.isFinite(val) || val < 0 || val > maxLimit) {
-      return `${labelPrefix}: مقدار شرط خروجی آنالوگ باید بین ۰ تا ${maxLimit} باشد.`;
+      return `${labelPrefix}: مقدار شرط خروجی آنالوگ باید بین 0 تا ${maxLimit} باشد.`;
     }
 
     if (isRangeOperator(cond.operator)) {

@@ -8,7 +8,7 @@ export default function NotFound() {
       className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-8 text-center text-foreground font-sans"
     >
       <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-border bg-card p-6 sm:p-8">
-        <span className="font-mono text-4xl font-bold tabular-nums text-accent3">۴۰۴</span>
+        <span className="font-mono text-4xl font-bold tabular-nums text-accent3">404</span>
         <h1 className="heading-hero">صفحه مورد نظر یافت نشد</h1>
         <p className="text-xs leading-6 text-muted-foreground">
           نشانی واردشده در داشبورد وجود ندارد یا جابه‌جا شده است. برای ادامه به صفحه اصلی بازگردید.

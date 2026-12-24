@@ -1,6 +1,6 @@
 "use client";
 
-import { Send } from "lucide-react";
+import { Send } from "@/components/ui/hugeicons-groups/controls";
 import { Button } from "@/components/ui/button";
 import { useBusStore } from "@/features/iot/hooks/useBusStore";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -24,7 +24,7 @@ export default function BusQuickActionsBar() {
       dir="rtl"
       className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-border/60 bg-card/70 px-3 py-2"
     >
-      <span className="ml-1 text-[11px] font-semibold text-text-secondary">فرمان‌های سریع باس:</span>
+      <span className="ml-1 text-micro font-semibold text-text-secondary">فرمان‌های سریع باس:</span>
       {txCodes.map((code) => {
         const busLabel = buses.find((b) => b.busId === code.busId)?.label ?? `#${code.busId}`;
 
@@ -37,11 +37,13 @@ export default function BusQuickActionsBar() {
             onClick={() => {
               const sent = publishSendBusCode(code.busId, code.codeId);
               showToast(
-                sent ? `ارسال «${code.label}» روی ${busLabel} انجام شد.` : "ارتباط MQTT برقرار نیست.",
+                sent
+                  ? `ارسال «${code.label}» روی ${busLabel} انجام شد.`
+                  : "ارتباط MQTT برقرار نیست.",
                 sent ? "success" : "error",
               );
             }}
-            className="h-7 gap-1 rounded-lg px-2.5 text-[11px]"
+            className="h-7 gap-1 rounded-lg px-2.5 text-micro"
           >
             <Send className="size-3" aria-hidden="true" />
             {code.label}
@@ -51,4 +53,3 @@ export default function BusQuickActionsBar() {
     </div>
   );
 }
-

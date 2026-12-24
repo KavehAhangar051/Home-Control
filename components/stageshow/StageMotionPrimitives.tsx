@@ -166,7 +166,7 @@ export function StageRollText({
         key={`in-${slot.tick}`}
         className={cn(
           "col-start-1 row-start-1 whitespace-nowrap",
-          isRolling && "[animation:stage-roll-in_280ms_var(--ease-out)_forwards]",
+          isRolling && "[animation:stage-roll-in_250ms_var(--ease-out)_forwards]",
         )}
       >
         {slot.current}
@@ -253,7 +253,7 @@ export function StageCheck({
             "origin-center",
             reducedMotion
               ? ""
-              : "transition-[transform,opacity] duration-260 [transition-timing-function:var(--ease-out)]",
+              : "transition-[transform,opacity] duration-250 [transition-timing-function:var(--ease-out)]",
             on ? "scale-100 opacity-100" : "scale-[0.35] opacity-0",
           )}
         />
@@ -401,11 +401,11 @@ export function StageConnector({
       {badge ? (
         <span
           className={cn(
-            "absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-[5px] border border-border-color bg-card-bg-solid px-1.5 py-0.5 font-mono text-[9px] font-semibold leading-none tracking-wide text-text-secondary shadow-xs",
+            "absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-[5px] border border-border-color bg-card-bg-solid px-1.5 py-0.5 font-mono text-nano font-semibold leading-none tracking-wide text-text-secondary shadow-xs",
             reducedMotion
               ? ""
               : active
-                ? "transition-[transform,opacity] duration-220 delay-260 [transition-timing-function:var(--ease-out)]"
+                ? "transition-[transform,opacity] duration-200 delay-260 [transition-timing-function:var(--ease-out)]"
                 : "transition-[transform,opacity] duration-150 [transition-timing-function:var(--ease-out)]",
             active ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0",
           )}

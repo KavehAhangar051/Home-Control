@@ -310,13 +310,7 @@ export const DashboardSlider = memo(function DashboardSlider({
           : isCompact
             ? "h-9"
             : "h-16";
-      const barClass = matchControlHeight
-        ? "h-8"
-        : isUltra
-          ? "h-5"
-          : isCompact
-            ? "h-6.5"
-            : "h-12";
+      const barClass = matchControlHeight ? "h-8" : isUltra ? "h-5" : isCompact ? "h-6.5" : "h-12";
       const bars = isUltra ? 16 : isCompact ? 22 : 30;
 
       return (

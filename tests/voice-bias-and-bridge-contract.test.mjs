@@ -223,4 +223,34 @@ describe("Path A Step 3: definitive proposal origin, FIFO dedup, mic gate", () =
     assert.match(panel, /خطای ضبط دستی/);
     assert.match(panel, /status\?\.biasPhraseCount \?\? 0/);
   });
+
+  it("hides stale model-not-installed errors once the model is installed", () => {
+    const panel = read(
+      "features/settings/components/android-section/VoiceCommandsAndroidSection.tsx",
+    );
+
+    assert.match(
+      panel,
+      /status\?\.lastErrorCode === "asr_model_not_installed" && status\?\.asrModel\.installed === true/,
+    );
+    assert.match(
+      panel,
+      /status\?\.lastErrorCode === "vad_model_not_installed" && status\?\.vadModel\.installed === true/,
+    );
+    assert.match(
+      panel,
+      /const showLastError = !running && Boolean\(status\?\.lastErrorCode\) && !lastErrorStale;/,
+    );
+  });
+
+  it("indexes voice targets and group pins instead of rebuilding them per proposal", () => {
+    const bridge = read(BRIDGE);
+
+    assert.match(bridge, /function buildGroupPinIndex\(/);
+    assert.match(bridge, /const groupPinIndex = useMemo\(/);
+    assert.match(bridge, /ctx\.groupPinIndex\.get\(name\)/);
+    assert.match(bridge, /const authorizedTargets = useMemo<AuthorizedVoiceTarget\[\]>\(/);
+    assert.match(bridge, /const authorizedTargets = ctx\.authorizedTargets;/);
+    assert.doesNotMatch(bridge, /ctx\.authorizedSegments\.filter\(/);
+  });
 });

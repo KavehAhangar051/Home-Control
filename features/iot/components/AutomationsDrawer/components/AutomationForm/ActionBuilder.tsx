@@ -134,7 +134,7 @@ export default function ActionBuilder({
                     <option value="warning">هشدار</option>
                     <option value="error">خطا</option>
                   </Select>
-                  <p className="text-[11px] leading-5 text-text-muted">
+                  <p className="text-micro leading-5 text-text-muted">
                     این پیام هنگام اجرای اتوماسیون ارسال می‌شود و هیچ پایه‌ای را کنترل نمی‌کند.
                   </p>
                 </div>

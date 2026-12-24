@@ -1,4 +1,4 @@
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "@/components/ui/dashboard-direct-icons";
 import { HousePlug } from "@/components/ui/hugeicons-groups/shell";
 import { Skeleton } from "@/components/ui/skeleton";
 

@@ -521,7 +521,7 @@ function MobileDockNav() {
                   aria-pressed={isActive}
                   onClick={() => handleSelectDisplayMode(option.id)}
                   className={cn(
-                    "flex min-h-11 min-w-0 cursor-pointer touch-manipulation items-center justify-center gap-1 min-[360px]:gap-1.5 rounded-lg px-1.5 min-[360px]:px-2 text-[11px] min-[360px]:text-xs font-medium transition-[background-color,color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                    "flex min-h-11 min-w-0 cursor-pointer touch-manipulation items-center justify-center gap-1 min-[360px]:gap-1.5 rounded-lg px-1.5 min-[360px]:px-2 text-micro min-[360px]:text-xs font-medium transition-[background-color,color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                     isActive
                       ? "bg-accent3 text-accent3-foreground shadow-2xs"
                       : "text-text-secondary hover:text-text-primary",

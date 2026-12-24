@@ -55,14 +55,14 @@ export function RuleEffectActionFields({
   };
 
   return (
-    <div className="space-y-2 rounded-lg bg-accent3/5 p-2 text-[11px] sm:text-xs">
+    <div className="space-y-2 rounded-lg bg-accent3/5 p-2 text-micro sm:text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold text-accent3">
           {executionTarget === "dashboard"
             ? `افکت داشبوردی (عملیات ${index})`
             : `افکت مستقل میکروکنترلر (عملیات ${index})`}
         </span>
-        <span className="text-[11px] text-text-muted">
+        <span className="text-micro text-text-muted">
           {executionTarget === "dashboard"
             ? "تا باز بودن داشبورد اجرا می‌شود؛ زمان‌بندی ممکن است در پس‌زمینه با تأخیر همراه باشد."
             : "حتی با بستن داشبورد روی ESP32 اجرا می‌شود"}
@@ -119,7 +119,7 @@ export function RuleEffectActionFields({
                 key={presetMs}
                 type="button"
                 onClick={() => commit({ intervalMs: presetMs })}
-                className={`inline-flex min-h-8 min-w-9 items-center justify-center rounded-md border px-2 py-1 font-mono text-[11px] tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 ${
+                className={`inline-flex min-h-8 min-w-9 items-center justify-center rounded-md border px-2 py-1 font-mono text-micro tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 ${
                   fx.intervalMs === presetMs
                     ? "border-accent3 bg-accent3 text-accent3-foreground font-semibold"
                     : "border-border-color bg-card-bg-solid text-text-muted hover:text-text-primary"
@@ -133,7 +133,7 @@ export function RuleEffectActionFields({
 
         <div>
           <Label htmlFor={repeatId} className="block font-semibold mb-1.5">
-            تعداد تکرار سیکل (۰ = مداوم / تابع زمان اجرا)
+            تعداد تکرار سیکل (0 = مداوم / تابع زمان اجرا)
           </Label>
           <Input
             id={repeatId}
@@ -151,8 +151,8 @@ export function RuleEffectActionFields({
             }}
             className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:h-10 sm:text-sm"
           />
-          <p className="mt-1 text-[11px] text-text-muted">
-            اگر ۰ بماند، تا توقف دستی یا پایان «مدت اجرا» ادامه دارد.
+          <p className="mt-1 text-micro text-text-muted">
+            اگر 0 بماند، تا توقف دستی یا پایان «مدت اجرا» ادامه دارد.
           </p>
         </div>
       </div>
@@ -175,7 +175,7 @@ export function RuleEffectActionFields({
               }}
               className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-base sm:h-10 sm:text-sm"
             >
-              <option value="current">از روشنایی فعلی چراغ (اگر خاموش است ۵۰٪)</option>
+              <option value="current">از روشنایی فعلی چراغ (اگر خاموش است 50٪)</option>
               <option value="custom">درصد ثابت دلخواه</option>
             </Select>
 

@@ -57,7 +57,7 @@ export const AnalogCardGaugePanel = memo(function AnalogCardGaugePanel({
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {isAlertHigh ? (
-            <span className="rounded-md border border-border-color px-1.5 py-0.5 text-[10px] font-medium text-text-secondary">
+            <span className="rounded-md border border-border-color px-1.5 py-0.5 text-nano font-medium text-text-secondary">
               هشدار
             </span>
           ) : null}
@@ -96,7 +96,7 @@ export const AnalogCardGaugePanel = memo(function AnalogCardGaugePanel({
           />
         </div>
         {!isUltraCompact && (
-          <span className="shrink-0 font-sans text-[10px] tabular-nums text-text-muted" dir="rtl">
+          <span className="shrink-0 font-sans text-nano tabular-nums text-text-muted" dir="rtl">
             {display.spanText}
           </span>
         )}

@@ -165,8 +165,8 @@ export function ConditionNetworkMatrix({
             <h3 className="heading-group text-balance text-text-primary">نقشهٔ سراسری اتصال‌ها</h3>
           </div>
           <p className="text-xs leading-relaxed text-pretty text-text-secondary">
-            روی یک ورودی یا خروجی بزنید تا فقط مسیرهای همان ورودی بمانند. برای ویرایش، «مدار» را باز
-            کنید.
+            روی یک ورودی یا خروجی بزن تا فقط مسیرهای همان ورودی بمانند. برای ویرایش، «مدار» را باز
+            کن.
           </p>
         </div>
 
@@ -256,7 +256,7 @@ export function ConditionNetworkMatrix({
 
         <div className="relative z-10 grid grid-cols-1 gap-3 @min-[680px]/matrix:grid-cols-[minmax(0,1fr)_120px_minmax(0,1fr)] @min-[980px]/matrix:grid-cols-[minmax(0,1fr)_180px_minmax(0,1fr)] @min-[680px]/matrix:gap-4">
           <div className="space-y-1.5">
-            <div className="heading-eyebrow font-bold">بلوک‌های ورودی (AI / DI)</div>
+            <div className="heading-eyebrow font-bold">ورودی‌های پایه</div>
             <div className="space-y-1.5">
               {inputSegments.map((seg) => {
                 const effectiveRule = draftRules[seg.id] ?? seg.rule;
@@ -309,7 +309,7 @@ export function ConditionNetworkMatrix({
                               />
                             )}
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-text-muted">
+                          <div className="flex items-center gap-1.5 text-xs text-text-muted">
                             <span dir="ltr" className="font-mono tabular-nums">
                               GPIO {seg.pin}
                             </span>
@@ -325,7 +325,7 @@ export function ConditionNetworkMatrix({
                         type="button"
                         onClick={() => onOpenInputCircuit(seg.id)}
                         title={`باز کردن مدار ${seg.title}`}
-                        className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg-solid px-2 text-[11px] font-semibold text-accent3 hover:border-accent3 hover:bg-accent3 hover:text-accent3-foreground @min-[680px]/matrix:min-h-8 @min-[680px]/matrix:py-1"
+                        className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-card-bg-solid px-2 text-xs font-semibold text-accent3 hover:border-accent3 hover:bg-accent3 hover:text-accent3-foreground @min-[680px]/matrix:min-h-8 @min-[680px]/matrix:py-1"
                       >
                         <span>مدار</span>
                         <ArrowRight className="size-3 rotate-180" aria-hidden="true" />
@@ -334,17 +334,17 @@ export function ConditionNetworkMatrix({
 
                     {linkedOutputs.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1 ps-9 @min-[680px]/matrix:hidden">
-                        <span className="text-[10px] font-semibold text-text-muted">به:</span>
+                        <span className="text-xs font-semibold text-text-muted">به:</span>
                         {linkedOutputs.slice(0, 3).map((output) => (
                           <span
                             key={output.key}
-                            className="max-w-32 truncate rounded-md border border-accent3/30 bg-accent3/10 px-1.5 py-0.5 text-[10px] font-semibold text-accent3"
+                            className="max-w-32 truncate rounded-md border border-accent3/30 bg-accent3/10 px-1.5 py-0.5 text-xs font-semibold text-accent3"
                           >
                             {output.title}
                           </span>
                         ))}
                         {linkedOutputs.length > 3 && (
-                          <span className="text-[10px] font-semibold text-text-muted">
+                          <span className="text-xs font-semibold text-text-muted">
                             +{linkedOutputs.length - 3}
                           </span>
                         )}
@@ -390,7 +390,7 @@ export function ConditionNetworkMatrix({
                       } ${isDimmed ? "opacity-45" : "opacity-100"}`}
                     >
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-card-bg-solid font-mono text-[11px] font-bold text-text-primary">
+                        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-card-bg-solid font-mono text-xs font-bold text-text-primary">
                           {out.isHttp ? (
                             <Globe className="size-3.5 text-accent3" aria-hidden="true" />
                           ) : (
@@ -401,7 +401,7 @@ export function ConditionNetworkMatrix({
                           <div className="truncate text-xs font-bold text-text-primary">
                             {out.title}
                           </div>
-                          <div className="text-[11px] text-text-muted">
+                          <div className="text-xs text-text-muted">
                             {out.isHttp ? "سرویس ابری HTTP" : `GPIO ${out.pin}`}
                             {out.isAnalog ? " · دیمر/PWM" : ""}
                           </div>

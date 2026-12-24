@@ -118,7 +118,7 @@ export function SensorSwitcher({
               </span>
               {reading && (
                 <span
-                  className="text-[11px] tabular-nums text-text-muted"
+                  className="text-micro tabular-nums text-text-muted"
                   dir={isDigital ? "rtl" : "ltr"}
                 >
                   {reading}

@@ -89,11 +89,11 @@ export const SPEED_PRESETS = [
 
 export const DURATION_PRESETS = [
   { label: "پیوسته (تا توقف دستی)", seconds: 0 },
-  { label: "۱۵ ثانیه", seconds: 15 },
-  { label: "۳۰ ثانیه", seconds: 30 },
-  { label: "۱ دقیقه", seconds: 60 },
-  { label: "۳ دقیقه", seconds: 180 },
-  { label: "۵ دقیقه", seconds: 300 },
+  { label: "15 ثانیه", seconds: 15 },
+  { label: "30 ثانیه", seconds: 30 },
+  { label: "1 دقیقه", seconds: 60 },
+  { label: "3 دقیقه", seconds: 180 },
+  { label: "5 دقیقه", seconds: 300 },
 ] as const;
 
 export const STOP_BEHAVIOR_OPTIONS: ReadonlyArray<{

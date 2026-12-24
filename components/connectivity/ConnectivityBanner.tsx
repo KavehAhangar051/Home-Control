@@ -1,7 +1,15 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { ChevronDown, Globe, RefreshCw, Smartphone, Monitor, WifiOff, CheckCircle2 } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronDown,
+  Globe,
+  Monitor,
+  RefreshCw,
+  WifiOff,
+} from "@/components/ui/dashboard-direct-icons";
+import { Smartphone } from "@/components/ui/hugeicons-groups/media";
 import { useAuthStore } from "@/features/auth";
 import {
   getCloudflareWorkerUrl,
@@ -104,7 +112,10 @@ export function ConnectivityBanner() {
               onClick={() => void handleSyncClick()}
               className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-primary px-3 py-1 text-xs font-medium text-primary-foreground transition-opacity disabled:opacity-60"
             >
-              <RefreshCw className={`size-3.5 ${isSyncing ? "animate-spin" : ""}`} aria-hidden="true" />
+              <RefreshCw
+                className={`size-3.5 ${isSyncing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
               <span>{isSyncing ? "در حال بررسی…" : "همگام‌سازی با سرور"}</span>
             </button>
           )}
@@ -133,30 +144,28 @@ export function ConnectivityBanner() {
               <div
                 key={row.platform}
                 className={`rounded-xl border p-3 leading-6 ${
-                  isCurrent
-                    ? "border-accent3/40 bg-accent3/5"
-                    : "border-border-color bg-bg-main/70"
+                  isCurrent ? "border-accent3/40 bg-accent3/5" : "border-border-color bg-bg-main/70"
                 }`}
               >
                 <div className="mb-1 flex items-center gap-1.5 font-semibold text-text-primary">
                   <Icon className="size-3.5 text-accent3" aria-hidden="true" />
                   <span>{row.title}</span>
                   {isCurrent && (
-                    <span className="ms-auto text-[11px] font-normal text-accent3">دستگاه فعلی</span>
+                    <span className="ms-auto text-micro font-normal text-accent3">دستگاه فعلی</span>
                   )}
                 </div>
-                <p className="text-[11px] text-text-secondary">
+                <p className="text-micro text-text-secondary">
                   <strong className="text-text-primary">وقتی اینترنت قطع است:</strong>{" "}
                   {row.offlineBehavior}
                 </p>
-                <p className="mt-1 text-[11px] text-text-secondary">
+                <p className="mt-1 text-micro text-text-secondary">
                   <strong className="text-text-primary">وقتی اینترنت وصل شد:</strong>{" "}
                   {row.reconnectBehavior}
                 </p>
               </div>
             );
           })}
-          <p className="text-[11px] leading-5 text-text-muted sm:col-span-2">
+          <p className="text-micro leading-5 text-text-muted sm:col-span-2">
             {snapshot.description}
           </p>
         </div>

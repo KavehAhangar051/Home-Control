@@ -57,7 +57,7 @@ export default function SliderStyleSection() {
             <span className="font-medium text-text-primary break-words">
               پیش‌نمایش زنده: {activeOption.title}
             </span>
-            <span className="text-[11px] text-text-muted shrink-0" dir="ltr">
+            <span className="text-micro text-text-muted shrink-0" dir="ltr">
               ({activeOption.englishName})
             </span>
           </div>
@@ -96,7 +96,7 @@ export default function SliderStyleSection() {
                 {AUTO_CONTEXT_BADGES.map((item) => (
                   <span
                     key={item.context}
-                    className="inline-flex items-center gap-1 rounded-md border border-border-color bg-bg-main px-2 py-0.5 text-[10px] text-text-secondary"
+                    className="inline-flex items-center gap-1 rounded-md border border-border-color bg-bg-main px-2 py-0.5 text-nano text-text-secondary"
                   >
                     <span>{item.context}:</span>
                     <span className="font-mono text-text-primary" dir="ltr">
@@ -134,22 +134,22 @@ export default function SliderStyleSection() {
                     <span className="text-xs sm:text-sm font-semibold text-text-primary">
                       {option.title}
                     </span>
-                    <span className="text-[11px] text-text-muted" aria-hidden="true">
+                    <span className="text-micro text-text-muted" aria-hidden="true">
                       ·
                     </span>
-                    <span className="text-[11px] font-mono text-text-muted" dir="ltr">
+                    <span className="text-micro font-mono text-text-muted" dir="ltr">
                       {option.englishName}
                     </span>
                     {option.isDefault && (
                       <>
-                        <span className="text-[11px] text-text-muted" aria-hidden="true">
+                        <span className="text-micro text-text-muted" aria-hidden="true">
                           ·
                         </span>
-                        <span className="text-[11px] text-accent3">پیش‌فرض</span>
+                        <span className="text-micro text-accent3">پیش‌فرض</span>
                       </>
                     )}
                   </div>
-                  <p className="text-[11px] text-text-muted mt-1 leading-5">{option.description}</p>
+                  <p className="text-micro text-text-muted mt-1 leading-5">{option.description}</p>
                 </div>
 
                 <span

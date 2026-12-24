@@ -139,7 +139,7 @@ export default function AddSegmentTypeStep({
               <span className="block text-xs font-semibold leading-5 text-text-primary sm:text-sm">
                 برد مرکزی
               </span>
-              <span className="block text-[11px] leading-4 text-text-secondary">ESP32</span>
+              <span className="block text-xs leading-4 text-text-secondary">ESP32</span>
             </span>
             {sourceMode === "local" && (
               <Check
@@ -180,7 +180,7 @@ export default function AddSegmentTypeStep({
               <span className="block text-xs font-semibold leading-5 text-text-primary sm:text-sm">
                 برد کمکی
               </span>
-              <span className="block text-[11px] leading-4 text-text-secondary">
+              <span className="block text-xs leading-4 text-text-secondary">
                 {auxNodes.length > 0 ? `${auxNodes.length} برد ثبت‌شده` : "بی‌سیم · ESP-NOW"}
               </span>
             </span>
