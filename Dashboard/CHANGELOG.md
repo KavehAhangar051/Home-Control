@@ -1,3 +1,8 @@
+## Dashboard 1.69.4 — the heading guard goes green again
+
+- Put five drawer and canvas headings back on a role. Easy Setup's empty canvas and the four bus sections sized their headings with `text-sm font-bold text-text-primary` instead of a step, so `tests/heading-hierarchy.test.mjs` failed on them: they now take `heading-group`, the 13–15px/600 tier the scale reserves for a compact cluster header, which is exactly what a drawer section title is.
+- Record the ladder the font registry actually ships. `tests/dashboard-fonts.test.mjs` still expected Pinar's Latin companion to carry 800 and 900 after 1.69.2 unregistered them, so its expectation now reads 300–700 and states the reason: the interface addresses 400–700, and 300 is the family's light end.
+
 ## Dashboard 1.69.3 — Radii back on the scale, direction written down
 
 - Move the eleven `rounded-[Npx]` literals that were already exact scale steps onto the steps: `rounded-[6px]` → `rounded-md`, `rounded-[16px]` → `rounded-2xl`, `rounded-[24px]` → `rounded-3xl` (verified against the compiled theme: `--radius-md` is `calc(var(--radius) - 2px)` = 6px, `--radius-2xl` is 1rem, `--radius-3xl` is 1.5rem, so nothing moves by a pixel). The bespoke values stay because the scale cannot express them: the 18px card radius, the 10px canvas ticks, the 3px store thumb, the 1–2px hairlines on chips and dots.
