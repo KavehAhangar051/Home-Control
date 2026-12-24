@@ -124,14 +124,14 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
   };
 
   return (
-    <Card className="@container/hardware-effect min-w-0 space-y-4 border-accent3/35 bg-card-bg p-4 @sm/hardware-effect:p-5">
+    <Card className="@container/hardware-effect min-w-0 space-y-fluid-md border-accent3/35 bg-card-bg !p-fluid-md @sm/hardware-effect:!p-fluid-lg">
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </p>
-      <div className="flex min-w-0 flex-col gap-3 @lg/hardware-effect:flex-row @lg/hardware-effect:items-center @lg/hardware-effect:justify-between">
-        <div className="space-y-1">
+      <div className="flex min-w-0 flex-col gap-fluid-sm @lg/hardware-effect:flex-row @lg/hardware-effect:items-center @lg/hardware-effect:justify-between @lg/hardware-effect:gap-fluid-md">
+        <div className="min-w-0 space-y-1.5">
           <div className="flex min-w-0 items-center gap-2">
-            <Cpu className="size-4 text-accent3" aria-hidden="true" />
+            <Cpu className="size-4 shrink-0 text-accent3" aria-hidden="true" />
             <h3 className="heading-item">اجرای مستقل افکت روی میکروکنترلر (دائمی)</h3>
           </div>
           <p className="text-xs leading-5 text-text-muted">
@@ -140,7 +140,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid min-w-0 grid-cols-1 gap-2 @sm/hardware-effect:flex @sm/hardware-effect:flex-wrap @sm/hardware-effect:items-center">
           <Button
             type="button"
             variant="accent"
@@ -175,12 +175,12 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
         </div>
       </div>
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold text-text-primary">
+      <div className="space-y-fluid-sm">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-fluid-xs">
+          <span className="text-xs font-semibold text-text-primary">
             خروجی‌های روشنایی هدف ({selectedSegments.length}/{lightingSegments.length})
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setSelectedPins(lightingSegments.map((s) => s.pin.trim()))}
@@ -198,7 +198,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
           </div>
         </div>
 
-        <div className="grid min-w-0 grid-cols-1 gap-2 @md/hardware-effect:grid-cols-2 @2xl/hardware-effect:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-2 @sm/hardware-effect:grid-cols-2 @md/hardware-effect:grid-cols-3 @lg/hardware-effect:grid-cols-3 @xl/hardware-effect:grid-cols-4 @2xl/hardware-effect:gap-2.5">
           {lightingSegments.map((seg) => {
             const pin = seg.pin.trim();
             const checked = selectedPins.includes(pin);
@@ -212,7 +212,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
                     : "border-border-color bg-bg-primary/50 text-text-secondary"
                 }`}
               >
-                <span className="flex items-center gap-2 min-w-0">
+                <span className="flex min-w-0 items-center gap-2">
                   <Checkbox checked={checked} onCheckedChange={() => togglePin(pin)} />
                   <span className="min-w-0 truncate font-semibold" title={seg.title}>
                     {seg.title}
@@ -230,7 +230,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-fluid-sm">
         <RuleEffectActionFields
           index={1}
           isAnalog={hasAnalogSelected}
@@ -238,7 +238,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
           onChange={setEffectConfig}
         />
 
-        <div className="grid min-w-0 grid-cols-1 gap-3 @lg/hardware-effect:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-fluid-sm @md/hardware-effect:grid-cols-2">
           <div>
             <Label htmlFor="hw-effect-duration" className="block text-xs font-semibold mb-1.5">
               حداکثر مدت اجرای زمان‌دار (ثانیه — ۰ یعنی بدون تایمر)

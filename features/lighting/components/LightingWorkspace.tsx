@@ -81,9 +81,9 @@ export default function LightingWorkspace() {
   const digitalCount = lightingSegments.length - analogCount;
 
   return (
-    <div className="@container/lighting-workspace min-w-0 space-y-fluid-md">
+    <div className="@container/lighting-workspace min-w-0 space-y-fluid-md @3xl/lighting-workspace:space-y-fluid-lg">
       {/* Sub-navigation + Quick Stats Bar */}
-      <div className="flex min-w-0 flex-col gap-fluid-sm @xl/workspace:flex-row @xl/workspace:flex-wrap @xl/workspace:items-center @xl/workspace:justify-between">
+      <div className="flex min-w-0 flex-col gap-fluid-sm @2xl/lighting-workspace:flex-row @2xl/lighting-workspace:flex-wrap @2xl/lighting-workspace:items-center @2xl/lighting-workspace:justify-between">
         <Tabs
           value={activeLightingTab}
           onValueChange={(nextId) => {
@@ -107,7 +107,7 @@ export default function LightingWorkspace() {
                   icon={
                     <TabIcon aria-hidden="true" strokeWidth={1.75} className="size-3.5 shrink-0" />
                   }
-                  className="min-h-11 min-w-11 px-3 py-1.5 text-xs font-semibold @sm/lighting-workspace:px-3.5"
+                  className="min-h-11 min-w-11 shrink-0 px-3 py-1.5 text-xs font-semibold @sm/lighting-workspace:px-3.5"
                 >
                   {tab.compactTitle}
                 </TabsTrigger>
@@ -116,7 +116,7 @@ export default function LightingWorkspace() {
           </TabsList>
         </Tabs>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-text-secondary @2xl/lighting-workspace:justify-end">
           <span className="inline-flex items-center gap-1.5 rounded-lg border border-border-color bg-card-bg px-2.5 py-1.5 tabular-nums">
             <Lightbulb className="size-3.5 text-accent3" aria-hidden="true" />
             <span>
