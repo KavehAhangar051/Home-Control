@@ -459,10 +459,22 @@ public final class TinyAsrSimulationController {
         void onStatusChanged(String reason);
     }
 
+    public interface WakeDetectedCallback {
+        void onWakeDetected(long wakeEventId, long timestampNs);
+    }
+
     private volatile StatusCallback statusCallback = null;
+    private volatile WakeDetectedCallback wakeDetectedCallback = null;
 
     public synchronized void setStatusCallback(StatusCallback callback) {
         this.statusCallback = callback;
+    }
+
+    public synchronized void setWakeDetectedCallback(WakeDetectedCallback callback) {
+        this.wakeDetectedCallback = callback;
+        if (orchestrator != null) {
+            orchestrator.setWakeDetectedListener(callback);
+        }
     }
 
     private void notifyStatus(String reason) {
@@ -474,6 +486,10 @@ public final class TinyAsrSimulationController {
 
     public synchronized long earlyWakeCount() {
         return orchestrator == null ? 0L : orchestrator.earlyWakeCount();
+    }
+
+    public synchronized long wakeEventCount() {
+        return orchestrator == null ? 0L : orchestrator.wakeEventCount();
     }
 
     public synchronized long fastNoiseCancelCount() {
@@ -668,6 +684,17 @@ public final class TinyAsrSimulationController {
         }
     }
 
+    public void clearWakeDetectedCallbackIfCurrent(WakeDetectedCallback expected) {
+        if (wakeDetectedCallback == expected) {
+            wakeDetectedCallback = null;
+            synchronized (this) {
+                if (orchestrator != null) {
+                    orchestrator.setWakeDetectedListener(null);
+                }
+            }
+        }
+    }
+
     public void stopUnlessForegroundServiceRunning() {
         if (!TinyAsrForegroundService.isServiceRunning()) {
             stopSimulation();
@@ -856,6 +883,7 @@ public final class TinyAsrSimulationController {
                         cb.onStatusChanged(reason);
                     }
                 });
+                newOrchestrator.setWakeDetectedListener(wakeDetectedCallback);
                 newOrchestrator.start();
             }
             PttSessionController newPtt = new PttSessionController(newAsr, guard, fakeSink);
@@ -1113,9 +1141,13 @@ public final class TinyAsrSimulationController {
 const TINY_ASR_SIMULATION_PLUGIN = `package __PACKAGE__;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
@@ -1135,7 +1167,10 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     private TinyAsrSimulationController controller;
     private volatile long lastPartialEmitMs = 0L;
     private TinyAsrSimulationController.StatusCallback statusCallback = null;
+    private TinyAsrSimulationController.WakeDetectedCallback wakeDetectedCallback = this::onControllerWakeDetected;
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService wakeEventExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService hapticExecutor = Executors.newSingleThreadExecutor();
 
     @Override
     public void load() {
@@ -1143,6 +1178,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         controller = TinyAsrRuntimeHolder.get(getContext());
         statusCallback = this::onControllerStatus;
         controller.setStatusCallback(statusCallback);
+        controller.setWakeDetectedCallback(wakeDetectedCallback);
     }
 
     @Override
@@ -1150,9 +1186,12 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         if (controller != null) {
             // Keep the always-on service alive across WebView/activity destruction.
             controller.clearStatusCallbackIfCurrent(statusCallback);
+            controller.clearWakeDetectedCallbackIfCurrent(wakeDetectedCallback);
             controller.stopUnlessForegroundServiceRunning();
         }
         ioExecutor.shutdownNow();
+        wakeEventExecutor.shutdownNow();
+        hapticExecutor.shutdownNow();
         super.handleOnDestroy();
     }
 
@@ -1175,6 +1214,52 @@ public final class TinyAsrSimulationPlugin extends Plugin {
             });
         } catch (RuntimeException ignored) {
             // Executor shut down during destroy.
+        }
+    }
+
+    private void onControllerWakeDetected(long wakeEventId, long timestampNs) {
+        // Runs on the simulation thread while the orchestrator lock is held: queue only.
+        // The lightweight wake event bypasses buildStatusObject() so the soft haptic can
+        // fire immediately while the ASR session keeps listening for the command.
+        try {
+            wakeEventExecutor.execute(() -> {
+                try {
+                    JSObject payload = new JSObject();
+                    payload.put("wakeEventId", wakeEventId);
+                    payload.put("timestampNs", timestampNs);
+                    notifyListeners("wakeDetected", payload, false);
+                } catch (RuntimeException ignored) {
+                    // Listener delivery must never affect the audio pipeline.
+                }
+            });
+        } catch (RuntimeException ignored) {
+            // Executor shut down during destroy.
+        }
+    }
+
+    @PluginMethod
+    public void triggerSoftWakeHaptic(PluginCall call) {
+        try {
+            hapticExecutor.execute(() -> {
+                boolean vibrated = false;
+                try {
+                    Vibrator vibrator = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+                    if (vibrator != null && vibrator.hasVibrator()) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            // Low amplitude, short pulse: gentle/soft acknowledgment, never a harsh buzz.
+                            vibrator.vibrate(VibrationEffect.createOneShot(42L, 60));
+                        } else {
+                            vibrator.vibrate(32L);
+                        }
+                        vibrated = true;
+                    }
+                } catch (RuntimeException ignored) {
+                    // Haptic denial must never affect voice capture.
+                }
+                call.resolve(new JSObject().put("vibrated", vibrated));
+            });
+        } catch (RuntimeException ignored) {
+            call.resolve(new JSObject().put("vibrated", false));
         }
     }
 
@@ -1510,6 +1595,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("vadModel", vadObj);
         obj.put("activeModelId", activeModel.id());
         obj.put("earlyWakeCount", controller.earlyWakeCount());
+        obj.put("wakeEventCount", controller.wakeEventCount());
         obj.put("fastNoiseCancelCount", controller.fastNoiseCancelCount());
         JSArray registryArr = new JSArray();
         for (TinyAsrModelDescriptor d : TinyAsrModelRegistry.all()) {
