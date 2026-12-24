@@ -38,7 +38,7 @@ export function Checkbox({
       )}
       {...props}
     >
-      <CheckboxPrimitive.Indicator className="inline-flex items-center justify-center text-current data-unchecked:hidden">
+      <CheckboxPrimitive.Indicator className="inline-flex items-center justify-center text-current transition-[opacity,scale] duration-[var(--motion-swap)] ease-[var(--motion-ease)] data-unchecked:hidden data-unchecked:scale-[var(--scale-small)] data-unchecked:opacity-0 motion-reduce:transition-none">
         <Check
           className={size === "sm" ? "size-3" : "size-3.5"}
           strokeWidth={2.5}

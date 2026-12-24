@@ -1,6 +1,6 @@
 {
   "name": "home-control-dashboard",
-  "version": "1.64.0",
+  "version": "1.65.0",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack -p 3000 -H 0.0.0.0",
@@ -48,7 +48,8 @@
     "build:assemblyscript-wasm": "node scripts/build-assemblyscript-wasm.mjs",
     "fire:check": "node scripts/build-fire-wasm.mjs --check",
     "fire:wasm": "node scripts/build-fire-wasm.mjs",
-    "check:module-resolution": "node scripts/check-module-resolution-collisions.mjs"
+    "check:module-resolution": "node scripts/check-module-resolution-collisions.mjs",
+    "motion:scan": "npx -y transitions-agent@latest --json"
   },
   "dependencies": {
     "@animate-ui/react": "^2.5.1",
