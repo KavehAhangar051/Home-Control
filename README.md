@@ -31,6 +31,7 @@ Built with **Next.js (App Router)**, **React 19**, **TypeScript**, **Tailwind CS
 | --- | --- |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Module boundaries, runtime data flow, and task entry points |
 | [`AGENTS.md`](AGENTS.md) | Engineering conventions, safety priority, and agent workflow |
+| [`agents/README.md`](agents/README.md) | Start-here guide for SI/AI coding agents |
 | [`DESIGN.md`](DESIGN.md) | Persian RTL, visual-system rules, and Android signing policy |
 | [`docs/AI-HARDWARE-ACTION-BOUNDARY.md`](docs/AI-HARDWARE-ACTION-BOUNDARY.md) | Physical-device safety and confirmation boundaries |
 | [`docs/TESTING.md`](docs/TESTING.md) | Verification commands, check scope, and test safety rules |
