@@ -17,6 +17,7 @@ For release decisions, also read [`VERSIONING.md`](../VERSIONING.md). For struct
 | `CLAUDE.md` | Small adapter that redirects compatible assistants to `AGENTS.md` | No |
 | `.github/copilot-instructions.md` | GitHub Copilot adapter/instructions | No |
 | `.agents/plugins/` | Installed agent plugin configuration | No |
+| `.claude/` (parent workspace root) | Claude Code agentic configuration: path-scoped rules, commands, specialized agents, hooks, and shared settings; adapts to `AGENTS.md` | No |
 | `agents/skills/` | Optional task-specific playbooks; consult only when specialised guidance is needed | No |
 | `docs/AGENT-INSTRUCTIONS.md` | Human-readable map of these paths | No |
 
