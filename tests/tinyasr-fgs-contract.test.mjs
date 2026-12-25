@@ -67,6 +67,9 @@ describe("Phase 10F: TinyAsrForegroundService contract", () => {
       assert.match(manager, /public void setKeepAliveOnAppClosed\(PluginCall call\)/);
       assert.match(manager, /controller\.setKeepAliveOnAppClosed\(/);
       assert.match(manager, /obj\.put\("continueWhenAppClosed"/);
+      assert.match(service, /serviceExecutor\.execute\(controller::stopSimulation\)/);
+      assert.match(service, /serviceExecutor\.shutdown\(\);/);
+      assert.equal(service.includes("serviceExecutor.shutdownNow();\n        super.onDestroy();"), false);
 
       const wakeWord = await readFile(
         new URL("../scripts/native/wake-word.mjs", import.meta.url),
