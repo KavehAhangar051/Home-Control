@@ -43,7 +43,7 @@ Simulation، WallTime و Memory را با هم مقایسه نکن و هشدار
 نتایج را با نسخه واقعی قطعه، دیتاشیت سازنده و محدودیت سخت‌افزار تطبیق بده.
 
 ## 7) Agentic Atlas
-- `atlas_orient` برای کشف الگوی مناسب؛ `atlas_cards` برای مقایسه تا 8 ID؛ `atlas_read` برای متن کامل یا بخش دقیق؛ `atlas_links` برای روابط (cursor تا انتها)؛ `atlas_navigate` برای مرور کل درخت/tour.
+- `atlas_orient` برای کشف الگوی مناسب؛ `atlas_cards` برای مقایسه تا ۸ ID؛ `atlas_read` برای متن کامل یا بخش دقیق؛ `atlas_links` برای روابط (cursor تا انتها)؛ `atlas_navigate` برای مرور کل درخت/tour.
 - coherence و ID/slug برگشتی را حفظ کن؛ چیزی را حدس نزن. Atlas فقط read-only است و جایگزین دیتاشیت یا docs نیست.
 
 ## 8) گردش‌کار Firmware

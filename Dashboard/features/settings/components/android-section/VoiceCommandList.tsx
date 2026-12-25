@@ -9,8 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { type AutomationAction, type Macro, type Segment, useIoTStore } from "@/features/iot";
-import ActionBuilder from "@/features/iot/components/AutomationsDrawer/components/AutomationForm/ActionBuilder";
-import type { VoiceCommand } from "@/features/iot/hooks/store/types";
+import ActionBuilder from "@/features/iot/public/AutomationActionBuilder";
+import type { VoiceCommand } from "@/features/iot/public/storeTypes";
 
 type MatchingMode = NonNullable<VoiceCommand["matchingMode"]>;
 

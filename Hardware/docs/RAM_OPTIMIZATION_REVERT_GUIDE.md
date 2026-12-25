@@ -1,6 +1,6 @@
 # راهنمای تغییرات کاهش مصرف RAM (و نحوه بازگردانی روی میکروی قوی‌تر)
 
-این سند تمام تغییراتی را که برای آزادسازی حدود **28.7 کیلوبایت DRAM** روی ESP32 فعلی (جهت جلوگیری از خطاهای `(-16) BIGNUM - Memory allocation failed` و `(-32512) SSL - Memory allocation failed` هنگام TLS Handshake با Cloudflare Worker) اعمال شد، مستند می‌کند.
+این سند تمام تغییراتی را که برای آزادسازی حدود **۲۸.۷ کیلوبایت DRAM** روی ESP32 فعلی (جهت جلوگیری از خطاهای `(-16) BIGNUM - Memory allocation failed` و `(-32512) SSL - Memory allocation failed` هنگام TLS Handshake با Cloudflare Worker) اعمال شد، مستند می‌کند.
 
 > [!NOTE]
 > **تأثیر روی سرعت و بهینه‌سازی‌های قبلی پروژه:**
@@ -14,24 +14,24 @@
 - **RAM استاتیک (`.data` + `.bss`) در خروجی `pio run -e esp32dev`:**
   - قبل: `110,100` بایت (`33.6%` از `327,680` بایت)
   - بعد: `95,732` بایت (`29.2%` از `327,680` بایت)
-  - صرفه‌جویی استاتیک: **14٬368 بایت**
+  - صرفه‌جویی استاتیک: **۱۴٬۳۶۸ بایت**
 - **Heap پویا (استک تسک‌ها):**
-  - کاهش استک `AsyncTCP`: **8٬192 بایت**
-  - کاهش استک `loopTask`: **6٬144 بایت**
-  - مجموع صرفه‌جویی استک‌ها: **14٬336 بایت**
-- **جمع کل صرفه‌جویی تضمینی:** حدود **28٬704 بایت (~28 کیلوبایت)** + جلوگیری از نگهداری آبجکت بلااستفاده `WebsocketsClient` روی Heap پیش از اتصال و پس از شکست اتصال.
+  - کاهش استک `AsyncTCP`: **۸٬۱۹۲ بایت**
+  - کاهش استک `loopTask`: **۶٬۱۴۴ بایت**
+  - مجموع صرفه‌جویی استک‌ها: **۱۴٬۳۳۶ بایت**
+- **جمع کل صرفه‌جویی تضمینی:** حدود **۲۸٬۷۰۴ بایت (~۲۸ کیلوبایت)** + جلوگیری از نگهداری آبجکت بلااستفاده `WebsocketsClient` روی Heap پیش از اتصال و پس از شکست اتصال.
 
 ---
 
 ## فهرست دقیق تغییرات و روش بازگردانی
 
-### 1. کاهش ظرفیت `EventDispatcher`
+### ۱. کاهش ظرفیت `EventDispatcher`
 - **فایل‌ها:**
-  - `Hardware/include/Events/Impl/EventDispatcherTemplate.h` (خطوط 7 و 127)
-  - `Hardware/include/Events/Impl/EventDispatcherInterface.h` (خطوط 10 و 59)
-- **مقدار قبلی:** `<32, 8>` (حداکثر 32 نوع رویداد و 8 شنونده برای هر رویداد)
-- **مقدار فعلی:** `<20, 4>` (حداکثر 20 نوع رویداد و 4 شنونده برای هر رویداد)
-- **تأثیر واقعی:** با توجه به اینکه در `EventHandlers.cpp` جمعاً 16 نوع رویداد (هرکدام با 1 شنونده) ثبت شده است، **هیچ تأثیری روی سرعت یا عملکرد فعلی ندارد**؛ تنها محدودیت این است که اگر در آینده تعداد رویدادهای متمایز از 20 بیشتر شود یا برای یک رویداد بیش از 4 شنونده ثبت کنید، ثبت جدید رد می‌شود.
+  - `Hardware/include/Events/Impl/EventDispatcherTemplate.h` (خطوط ۷ و ۱۲۷)
+  - `Hardware/include/Events/Impl/EventDispatcherInterface.h` (خطوط ۱۰ و ۵۹)
+- **مقدار قبلی:** `<32, 8>` (حداکثر ۳۲ نوع رویداد و ۸ شنونده برای هر رویداد)
+- **مقدار فعلی:** `<20, 4>` (حداکثر ۲۰ نوع رویداد و ۴ شنونده برای هر رویداد)
+- **تأثیر واقعی:** با توجه به اینکه در `EventHandlers.cpp` جمعاً ۱۶ نوع رویداد (هرکدام با ۱ شنونده) ثبت شده است، **هیچ تأثیری روی سرعت یا عملکرد فعلی ندارد**؛ تنها محدودیت این است که اگر در آینده تعداد رویدادهای متمایز از ۲۰ بیشتر شود یا برای یک رویداد بیش از ۴ شنونده ثبت کنید، ثبت جدید رد می‌شود.
 - **نحوه بازگردانی روی میکروی قوی‌تر:**
   در هر دو فایل بالا مقادیر `<20, 4>` را به `<32, 8>` (یا بیشتر) برگردانید:
   ```cpp
@@ -48,26 +48,26 @@
 
 ---
 
-### 2. کاهش اندازه استک تسک `AsyncTCP`
-- **فایل:** `Hardware/include/AsyncTCP/AsyncTCP.h` (خط 54)
+### ۲. کاهش اندازه استک تسک `AsyncTCP`
+- **فایل:** `Hardware/include/AsyncTCP/AsyncTCP.h` (خط ۵۴)
 - **مقدار قبلی:**
   ```cpp
   #define CONFIG_ASYNC_TCP_STACK_SIZE 8192 * 2
   ```
-  (معادل 16٬384 بایت)
+  (معادل ۱۶٬۳۸۴ بایت)
 - **مقدار فعلی:**
   ```cpp
   #define CONFIG_ASYNC_TCP_STACK_SIZE 8192
   ```
-  (معادل 8٬192 بایت)
-- **تأثیر واقعی:** سرعت اجرای `AsyncTCP` و MQTT تغییری نمی‌کند؛ فقط فضای استک تسک `async_tcp` از 16KB به 8KB کم شده است. اگر در آینده در کالبک‌های `AsyncMqttClient` متغیرهای محلی بسیار سنگین روی استک قرار دهید، ممکن است نیاز به افزایش دوباره باشد.
+  (معادل ۸٬۱۹۲ بایت)
+- **تأثیر واقعی:** سرعت اجرای `AsyncTCP` و MQTT تغییری نمی‌کند؛ فقط فضای استک تسک `async_tcp` از ۱۶KB به ۸KB کم شده است. اگر در آینده در کالبک‌های `AsyncMqttClient` متغیرهای محلی بسیار سنگین روی استک قرار دهید، ممکن است نیاز به افزایش دوباره باشد.
 - **نحوه بازگردانی روی میکروی قوی‌تر:**
-  خط 54 را دوباره به `8192 * 2` برگردانید.
+  خط ۵۴ را دوباره به `8192 * 2` برگردانید.
 
 ---
 
-### 3. کاهش اندازه استک `loopTask` آردوینو
-- **فایل:** `Hardware/firmware/src/main.cpp` (خط 34)
+### ۳. کاهش اندازه استک `loopTask` آردوینو
+- **فایل:** `Hardware/firmware/src/main.cpp` (خط ۳۴)
 - **مقدار قبلی:**
   ```cpp
   size_t getArduinoLoopTaskStackSize(void) {
@@ -86,10 +86,10 @@
 
 ---
 
-### 4. تخصیص تنبل و آزادسازی فوری `WebsocketsClient` در `AchaemenidWebSocketClient`
+### ۴. تخصیص تنبل و آزادسازی فوری `WebsocketsClient` در `AchaemenidWebSocketClient`
 - **فایل:** `Hardware/lib/AchaemenidWebSocket/src/core/WebSocketClient.cpp`
 - **تغییر اعمال‌شده:**
-  1. در سازنده `AchaemenidWebSocketClient` (خطوط 56–61)، ساخت یک نمونه اولیه `WebsocketsClient` + `InsecureEsp32TcpClient` حذف شد (چون `doConnect()` بلافاصله آن را `delete` می‌کرد و یک نمونه جدید می‌ساخت).
+  1. در سازنده `AchaemenidWebSocketClient` (خطوط ۵۶–۶۱)، ساخت یک نمونه اولیه `WebsocketsClient` + `InsecureEsp32TcpClient` حذف شد (چون `doConnect()` بلافاصله آن را `delete` می‌کرد و یک نمونه جدید می‌ساخت).
   2. در `doConnect()`، اگر `newClient->connect(...)` شکست بخورد، `newClient` بلافاصله بسته و `delete` می‌شود (به‌جای نگه‌داشتن آبجکت مرده تا تلاش بعدی).
   3. چاپ `Free heap` و `Max alloc` پیش از اتصال اضافه شد.
 - **تأثیر واقعی:** این تغییر نه‌تنها به سرعت ضربه نمی‌زند، بلکه یک مصرف بیهوده و نگه‌داری حافظه مرده را برطرف کرده است؛ بنابراین **توصیه می‌شود حتی روی میکروی قوی‌تر هم همین حالت را نگه دارید** (در صورت نیاز فقط لاگ `Serial.printf` مربوط به `Free heap` را حذف کنید).
@@ -105,11 +105,11 @@
 
 ---
 
-## فاز 2: بهینه‌سازی صفر-سیکل Flash، RAM و نقاط داغ (بدون حتی 1 سیکل سربار CPU)
+## فاز ۲: بهینه‌سازی صفر-سیکل Flash، RAM و نقاط داغ (بدون حتی ۱ سیکل سربار CPU)
 
 در این مرحله بدون اضافه کردن حتی یک سیکل به CPU (و با **سریع‌تر شدن** حلقه اصلی `loop()` و مسیر خواندن GPIO)، حافظه‌های RAM استاتیک و Flash در هر دو محیط `esp32dev` و `esp32dev_core3` به‌شکل چشمگیری کاهش یافت:
 
-### خلاصه صرفه‌جویی فاز 2 (اعداد اندازه‌گیری‌شده از ELF و `firmware.bin`)
+### خلاصه صرفه‌جویی فاز ۲ (اعداد اندازه‌گیری‌شده از ELF و `firmware.bin`)
 - **`esp32dev` (Core v2):**
   - RAM استاتیک (`.data` + `.bss`): از `106,812 B` (`32.6%`) به **`80,752 B` (`24.6%`)** → **`-26,060 B` (`-25.45 KB`)**
   - Flash (مجموع سکشن‌های ایمیج و `firmware.bin`): از `1,237,552 B` به **`1,169,120 B`** → **`-68,432 B` (`-66.83 KB`)**
@@ -121,10 +121,10 @@
   - IRAM (`.iram0.text`): از `93,999 B` به **`93,727 B`** (`-272 B`)
 
 ### موارد قابل بازگردانی در صورت افزایش ظرفیت پروژه روی میکروی قوی‌تر
-1. **`ExecutorBase<8>` (`include/Core/Async/Executor.h`):** از `32` تسک به `8` تسک کاهش یافت (`-6,480 B` DRAM؛ هم‌اکنون 1 تسک استفاده می‌شود). برای بازگردانی، `8` را به `32` برگردانید.
+1. **`ExecutorBase<8>` (`include/Core/Async/Executor.h`):** از `32` تسک به `8` تسک کاهش یافت (`-6,480 B` DRAM؛ هم‌اکنون ۱ تسک استفاده می‌شود). برای بازگردانی، `8` را به `32` برگردانید.
 2. **فلگ‌های تایمر (`include/Timer/TimerConfig.h`):** قابلیت‌های استفاده‌نشده `TIMER_ENABLE_IMMEDIATE`، `TIMER_ENABLE_INTERVAL_UNTIL` و `TIMER_ENABLE_GROUPS` غیرفعال شدند (`-4,800 B` DRAM + حذف شاخه اضافه از حلقه داغ `Timer::update`). در صورت نیاز به این APIها مقدارشان را به `1` تغییر دهید.
-3. **`PinStateManager::MAX_ANALOG_SLOTS = 8` (`lib/PinManager/src/state/PinStateManager.h`):** از `MAX_PINS` (64) به `8` اسلات ورودی آنالوگ کاهش یافت (`-4,256 B` DRAM؛ مناسب برای ADC1 روی ESP32 که هم‌زمان با Wi-Fi حداکثر 6 تا 8 کانال دارد). در صورت استفاده از میکرو با کانال‌های ADC بیشتر، این ثابت را افزایش دهید.
-4. **ظرفیت SBO کالبک‌های `FastFunction<..., 16>`:** در `EventCallback` (`include/Events/Base/ListenerEntry.h`)، `AsyncMqttClient` (`Callbacks.hpp` و `AckWithIdPacket.hpp`)، `AsyncTCP.h`، `AchaemenidMQTT.h`، `ArduinoWebsockets/tiny_websockets/client.hpp` و `ErrorHandler.h` از `64` (که به‌خاطر گرد شدن توان 2 معادل `128 B` می‌شد) به `16` (`32 B` کل، ظرفیت inline برابر 4 اشاره‌گر، صفر تخصیص Heap) تنظیم شد. همچنین `EventStorage::kBuckets` برای `MaxEvents <= 20` به `64` کاهش یافت و `SmallVector` کالبک‌های `AsyncMqttClient` به ظرفیت inline برابر `1` تغییر کرد. اگر در آینده لامبداهای بزرگ‌تر از 16 بایت کپچر کردید، فقط همان کالبک خاص را به `32` یا `64` افزایش دهید.
+3. **`PinStateManager::MAX_ANALOG_SLOTS = 8` (`lib/PinManager/src/state/PinStateManager.h`):** از `MAX_PINS` (۶۴) به `8` اسلات ورودی آنالوگ کاهش یافت (`-4,256 B` DRAM؛ مناسب برای ADC1 روی ESP32 که هم‌زمان با Wi-Fi حداکثر ۶ تا ۸ کانال دارد). در صورت استفاده از میکرو با کانال‌های ADC بیشتر، این ثابت را افزایش دهید.
+4. **ظرفیت SBO کالبک‌های `FastFunction<..., 16>`:** در `EventCallback` (`include/Events/Base/ListenerEntry.h`)، `AsyncMqttClient` (`Callbacks.hpp` و `AckWithIdPacket.hpp`)، `AsyncTCP.h`، `AchaemenidMQTT.h`، `ArduinoWebsockets/tiny_websockets/client.hpp` و `ErrorHandler.h` از `64` (که به‌خاطر گرد شدن توان ۲ معادل `128 B` می‌شد) به `16` (`32 B` کل، ظرفیت inline برابر ۴ اشاره‌گر، صفر تخصیص Heap) تنظیم شد. همچنین `EventStorage::kBuckets` برای `MaxEvents <= 20` به `64` کاهش یافت و `SmallVector` کالبک‌های `AsyncMqttClient` به ظرفیت inline برابر `1` تغییر کرد. اگر در آینده لامبداهای بزرگ‌تر از ۱۶ بایت کپچر کردید، فقط همان کالبک خاص را به `32` یا `64` افزایش دهید.
 5. **`ErrorHandler` (`include/Core/Error/ErrorHandler.h`):** `HISTORY_SIZE` از `10` به `4`، `context_stack_` از `10` به `6` و `throttle_map_`/`dedup_map_` از `16` به `8` کاهش یافت (`-1,848 B` DRAM).
 6. **غیرفعال‌سازی Exceptions و RTTI (`platformio.ini` + `scripts/pio_esp32_includes.py` + `scripts/pio_export_prebuilt.py`):** با `-fno-exceptions` و `-fno-rtti` جداول EH و متادیتای RTTI به‌طور کامل حذف شدند. در صورت نیاز به `try/catch` یا `dynamic_cast` در آینده، این فلگ‌ها را بردارید.
 
@@ -138,28 +138,28 @@
 
 ---
 
-## فاز 3: متمرکزسازی توکن‌ها (`include/ProjectConfig.h`) و کاهش مجدد Flash / IRAM / RAM
+## فاز ۳: متمرکزسازی توکن‌ها (`include/ProjectConfig.h`) و کاهش مجدد Flash / IRAM / RAM
 
-تمام مقادیر قابل تنظیم فاز 1 و 2 (استک‌ها، ظرفیت `EventBus`، `Executor`، `MAX_ANALOG_SLOTS`، `FastFunction` SBO، فلگ‌های `Timer`، `ErrorHandler`، `ESP_NOW` و تنظیمات لاگینگ/شبکه) اکنون در یک فایل واحد یعنی **`include/ProjectConfig.h`** متمرکز شده‌اند؛ بنابراین برای تغییر یا بازگردانی هر مورد، دیگر نیازی به ویرایش چندین فایل نیست.
+تمام مقادیر قابل تنظیم فاز ۱ و ۲ (استک‌ها، ظرفیت `EventBus`، `Executor`، `MAX_ANALOG_SLOTS`، `FastFunction` SBO، فلگ‌های `Timer`، `ErrorHandler`، `ESP_NOW` و تنظیمات لاگینگ/شبکه) اکنون در یک فایل واحد یعنی **`include/ProjectConfig.h`** متمرکز شده‌اند؛ بنابراین برای تغییر یا بازگردانی هر مورد، دیگر نیازی به ویرایش چندین فایل نیست.
 
-### بهینه‌سازی‌های اضافه‌شده در فاز 3 (صفر یا منفی سیکل CPU)
-1. **یکپارچه‌سازی ماکروهای لاگ (`include/Utilities/logging.h`):** جایگزینی 4 تا 5 فراخوانی `Serial.print/printf/println` در 220 نقطه لاگ با دو تابع `noinline, cold` مشترک (`emitMsg` / `emitFmt`) با فقط 1 قفل UART در هر خط لاگ + کنترل `ACHAEMENID_LOG_INCLUDE_FILE_LINE`.
+### بهینه‌سازی‌های اضافه‌شده در فاز ۳ (صفر یا منفی سیکل CPU)
+1. **یکپارچه‌سازی ماکروهای لاگ (`include/Utilities/logging.h`):** جایگزینی ۴ تا ۵ فراخوانی `Serial.print/printf/println` در ۲۲۰ نقطه لاگ با دو تابع `noinline, cold` مشترک (`emitMsg` / `emitFmt`) با فقط ۱ قفل UART در هر خط لاگ + کنترل `ACHAEMENID_LOG_INCLUDE_FILE_LINE`.
 2. **گیت کردن `ESP_NOW` استفاده‌نشده (`ACHAEMENID_ENABLE_ESP_NOW = 0`):** حذف کامل آبجکت سراسری `ESP_NOW` و توابع IRAM درایور آن تا زمان نیاز واقعی.
-3. **حذف تایمر مرده 60 ثانیه‌ای در `SystemSetup.cpp`**، **ارسال `const RuleConfig&` به‌جای کپی ارزشی در `PinManager`**، **حذف نوشتن‌های تکراری پیش از `reset()` در `NvsSegmentStorage.cpp`** و **حذف اینلاین 5برابری `applyState` + اشتراک لامبدای تایمر در `ActionStrategies.cpp`**.
+3. **حذف تایمر مرده ۶۰ ثانیه‌ای در `SystemSetup.cpp`**، **ارسال `const RuleConfig&` به‌جای کپی ارزشی در `PinManager`**، **حذف نوشتن‌های تکراری پیش از `reset()` در `NvsSegmentStorage.cpp`** و **حذف اینلاین ۵برابری `applyState` + اشتراک لامبدای تایمر در `ActionStrategies.cpp`**.
 
-### نتیجه نهایی پس از فاز 3 (اندازه‌گیری‌شده از ELF و `firmware.bin`)
+### نتیجه نهایی پس از فاز ۳ (اندازه‌گیری‌شده از ELF و `firmware.bin`)
 - **`esp32dev` (Core v2):**
-  - RAM استاتیک: **`80,484 B`** (`24.6%`, `-268 B` نسبت به فاز 2)
-  - IRAM (`.iram0.text`): **`85,099 B`** (`-2,032 B` نسبت به فاز 2)
-  - Flash گزارش PlatformIO: **`1,146,565 B`** (`58.3%`, **`-16,240 B`** نسبت به فاز 2) | `firmware.bin`: **`1,153,136 B`** (`-15,984 B`)
+  - RAM استاتیک: **`80,484 B`** (`24.6%`, `-268 B` نسبت به فاز ۲)
+  - IRAM (`.iram0.text`): **`85,099 B`** (`-2,032 B` نسبت به فاز ۲)
+  - Flash گزارش PlatformIO: **`1,146,565 B`** (`58.3%`, **`-16,240 B`** نسبت به فاز ۲) | `firmware.bin`: **`1,153,136 B`** (`-15,984 B`)
 - **`esp32dev_core3` (Core v3):**
-  - RAM استاتیک: **`86,052 B`** (`26.3%`, `-272 B` نسبت به فاز 2)
-  - IRAM (`.iram0.text`): **`91,939 B`** (`-1,788 B` نسبت به فاز 2)
-  - Flash گزارش PlatformIO: **`1,288,063 B`** (`65.5%`, **`-14,860 B`** نسبت به فاز 2) | `firmware.bin`: **`1,292,848 B`** (`-14,864 B`)
+  - RAM استاتیک: **`86,052 B`** (`26.3%`, `-272 B` نسبت به فاز ۲)
+  - IRAM (`.iram0.text`): **`91,939 B`** (`-1,788 B` نسبت به فاز ۲)
+  - Flash گزارش PlatformIO: **`1,288,063 B`** (`65.5%`, **`-14,860 B`** نسبت به فاز ۲) | `firmware.bin`: **`1,292,848 B`** (`-14,864 B`)
 
 ---
 
-## فاز 4: Object Pooling، پردازش موازی دوهسته‌ای (Core 0 / Core 1) و حذف کپی داده‌های بزرگ
+## فاز ۴: Object Pooling، پردازش موازی دوهسته‌ای (Core 0 / Core 1) و حذف کپی داده‌های بزرگ
 
 در این فاز سه اصل مهندسی کارایی بدون افزودن تسک اضافی FreeRTOS (صفر بایت استک اضافه) پیاده‌سازی شد:
 
@@ -168,21 +168,21 @@
    - جایگزینی `new`/`delete` مکرر `SegmentUpdateRuleRequestEvent` (~736 B) در `RuleParsers.cpp` و `WsClientParser.cpp` با `uniuno::ruleEventPool()` (قابل تنظیم با `ACHAEMENID_RULE_EVENT_POOL_SLOTS` در `ProjectConfig.h`).
 2. **پردازش موازی واقعی روی دو هسته ESP32 (`include/Optimization/FramedSpscRing.h` + `ProjectConfig.h`):**
    - انتقال `CONFIG_ASYNC_TCP_RUNNING_CORE` از هسته `1` به **هسته `0` (`PRO_CPU`)** هم‌تراز با `Wi-Fi`، `LwIP` و `wsConnect` TLS (`ACHAEMENID_ASYNC_TCP_CORE = 0`, `ACHAEMENID_WS_CONNECT_CORE = 0`) تا **هسته `1` (`APP_CPU`)** به‌طور انحصاری در اختیار `loop()` (GPIO/ADC/Timers/RuleEngine) باشد.
-   - افزودن حلقه Lock-Free و Wait-Free به نام `FramedSpscRing<2048>` (تراز 4 بایتی، خاتمه خودکار `\0` برای مصرف بدون کپی و جداسازی Cache-Line روی `head_`/`tail_`) برای تحویل بدون Race Condition پیام‌های MQTT از Core 0 به Core 1؛ گیت بررسی داخل `LOOP_IRAM_ATTR void loop()` تنها ~2 سیکل CPU مصرف می‌کند.
-   - تمام تنظیمات از طریق بخش 7 فایل `include/ProjectConfig.h` (`ACHAEMENID_MQTT_DUAL_CORE_QUEUE`، `ACHAEMENID_MQTT_RX_RING_BYTES`، `ACHAEMENID_ASYNC_TCP_CORE`) قابل تغییر یا بازگردانی هستند.
+   - افزودن حلقه Lock-Free و Wait-Free به نام `FramedSpscRing<2048>` (تراز ۴ بایتی، خاتمه خودکار `\0` برای مصرف بدون کپی و جداسازی Cache-Line روی `head_`/`tail_`) برای تحویل بدون Race Condition پیام‌های MQTT از Core 0 به Core 1؛ گیت بررسی داخل `LOOP_IRAM_ATTR void loop()` تنها ~۲ سیکل CPU مصرف می‌کند.
+   - تمام تنظیمات از طریق بخش ۷ فایل `include/ProjectConfig.h` (`ACHAEMENID_MQTT_DUAL_CORE_QUEUE`، `ACHAEMENID_MQTT_RX_RING_BYTES`، `ACHAEMENID_ASYNC_TCP_CORE`) قابل تغییر یا بازگردانی هستند.
 3. **پرهیز از کپی داده‌های بزرگ و حذف `String` از مسیرهای داغ:**
    - تغییر خروجی `PinManager::getRuleByPin()` و `PinStateManager::getRuleByPin()` از کپی ارزشی `RuleConfig` (~724 B) به `const RuleConfig&`، `getPendingHoldAction()` به `const RuleAction&` و سازنده `RuleEngine(const RuleContext&)`.
-   - کش کردن `stateTopic` یک‌بار در `AchaemenidMQTT::begin()` و افزودن `publishState(const char*, size_t)` برای حذف 3 تا 4 تخصیص Heap `String` در هر تغییر وضعیت پین (`EventHandlers.cpp` و `WebSocketClient::syncPinState()`).
+   - کش کردن `stateTopic` یک‌بار در `AchaemenidMQTT::begin()` و افزودن `publishState(const char*, size_t)` برای حذف ۳ تا ۴ تخصیص Heap `String` در هر تغییر وضعیت پین (`EventHandlers.cpp` و `WebSocketClient::syncPinState()`).
    - بازنویسی کامل `WsClientParser` و `WsServerParser` روی `const char*` (ارسال `msg.c_str()` بدون کپی `msg.data()`).
 
-### نتیجه نهایی پس از فاز 4 (اندازه‌گیری‌شده از ELF و `firmware.bin`)
+### نتیجه نهایی پس از فاز ۴ (اندازه‌گیری‌شده از ELF و `firmware.bin`)
 - **`esp32dev` (Core v2):**
   - RAM استاتیک (`.data + .bss`): **`83,436 B`** (`25.5%` — شامل `+2,952 B` حافظه استاتیک قطعی و بدون Fragmentation برای `FramedSpscRing<2048>`، `ruleEventPool` و `stateTopic` کش‌شده)
   - IRAM (`.iram0.text`): **`85,103 B`** (تنها `+4 B` برای گیت Lock-Free دوهسته‌ای داخل `loop()`)
-  - Flash گزارش PlatformIO: **`1,146,553 B`** (`58.3%`, **`-12 B`** کمتر از فاز 3) | `firmware.bin`: **`1,153,136 B`** (`0 B` تغییر)
+  - Flash گزارش PlatformIO: **`1,146,553 B`** (`58.3%`, **`-12 B`** کمتر از فاز ۳) | `firmware.bin`: **`1,153,136 B`** (`0 B` تغییر)
 - **`esp32dev_core3` (Core v3):**
   - RAM استاتیک (`.data + .bss`): **`88,988 B`** (`27.2%`, `+2,936 B` حافظه استاتیک قطعی برای صف Lock-Free و Pool)
-  - IRAM (`.iram0.text`): **`91,931 B`** (**`-8 B`** کمتر از فاز 3)
+  - IRAM (`.iram0.text`): **`91,931 B`** (**`-8 B`** کمتر از فاز ۳)
   - Flash: **`1,288,727 B`** (`65.5%`) | `firmware.bin`: **`1,293,264 B`** (`+416 B` همراه با تغییرات جدید لاگ SoftAP و WebSocket محلی STA)
 
 ---

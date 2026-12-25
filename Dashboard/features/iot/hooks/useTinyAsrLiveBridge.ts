@@ -21,6 +21,7 @@ import {
 } from "@/components/MasterHeader/VoiceCommandButton/utils";
 import { useDashboardActions } from "@/features/dashboard";
 import type { Macro } from "@/features/iot";
+import { yieldToMain } from "@/lib/asyncScheduler";
 import {
   canBridgeUserControlPin,
   canBridgeUserExecuteMacro,
@@ -175,9 +176,13 @@ export function useVoiceLiveOutcome(): VoiceLiveOutcomeRecord | null {
 function recordOutcome(record: VoiceLiveOutcomeRecord): void {
   lastOutcomeSnapshot = record;
 
-  for (const listener of outcomeListeners) {
-    listener();
-  }
+  // Publish the record on a microtask: the command path never blocks on downstream
+  // React listener scheduling, and the per-proposal callback returns immediately.
+  queueMicrotask(() => {
+    for (const listener of outcomeListeners) {
+      listener();
+    }
+  });
 }
 
 const SAFETY_REASON_LABELS = new Map<string, string>([
@@ -444,6 +449,11 @@ export function useTinyAsrLiveBridge(): void {
 
         return;
       }
+
+      // Everything past this point (probe + safety gate + dispatch + feedback) runs on
+      // the cooperative scheduler: the native status callback returns immediately and
+      // no heavy matching work ever blocks the detection event.
+      await yieldToMain();
 
       const singleActions: Array<{ pin: string; state: boolean }> = [];
       const batchActions: Array<{ targetPin: string; actionOn: boolean }> = [];
