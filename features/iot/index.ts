@@ -73,6 +73,7 @@ export {
   type WorkspaceView,
 } from "./hooks/store/types";
 export { useBridgeAuthUser } from "./hooks/useBridgeAuthUser";
+export { useLivePinSnapshot, useTrackedPins } from "./hooks/useLivePinSnapshot";
 export { useDashboardState } from "./hooks/useDashboardState";
 export { useIoTStore } from "./hooks/useIoTStore";
 export { useMediaQuery } from "./hooks/useMediaQuery";
@@ -186,6 +187,7 @@ export {
   publishMqttCommand,
   setMqttClient,
   stateCallbacks,
+  subscribeMqttClientChange,
   waitForMqttConnection,
   type MqttResolvedSettings,
   type MqttSettingsDeps,
