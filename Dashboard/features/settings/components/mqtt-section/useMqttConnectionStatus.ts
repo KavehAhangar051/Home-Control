@@ -2,7 +2,7 @@
 
 import type { MqttClient } from "mqtt";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getMqttClient, reconnectMqtt } from "@/features/iot";
+import { getMqttClient, reconnectMqtt, subscribeMqttClientChange } from "@/features/iot";
 
 export type MqttBrokerConnectionStatus =
   "connecting" | "connected" | "reconnecting" | "disconnected" | "error";
@@ -20,6 +20,7 @@ function deriveInitialStatus(client: MqttClient | null): MqttBrokerConnectionSta
 /**
  * Observes the singleton MQTT client connection lifecycle without initiating extra connections
  * except when the user explicitly clicks Retry. Ignores events emitted by replaced clients.
+ * Client attachment is event-driven, so no polling timer runs while settings are open.
  */
 export function useMqttConnectionStatus() {
   const [status, setStatus] = useState<MqttBrokerConnectionStatus>(() =>
@@ -31,14 +32,19 @@ export function useMqttConnectionStatus() {
 
   useEffect(() => {
     let disposed = false;
-    let pollTimer: number | null = null;
     let cleanupCurrent: (() => void) | null = null;
 
-    const attachToClient = (client: MqttClient) => {
+    const detachCurrent = () => {
       if (cleanupCurrent) {
         cleanupCurrent();
         cleanupCurrent = null;
       }
+
+      attachedClientRef.current = null;
+    };
+
+    const attachToClient = (client: MqttClient) => {
+      detachCurrent();
 
       attachedClientRef.current = client;
       const isCurrent = () => !disposed && getMqttClient() === client;
@@ -86,42 +92,28 @@ export function useMqttConnectionStatus() {
       if (disposed) return;
       const liveClient = getMqttClient();
 
-      if (liveClient && liveClient !== attachedClientRef.current) {
-        attachToClient(liveClient);
+      if (liveClient === attachedClientRef.current) return;
 
-        if (pollTimer !== null) {
-          window.clearInterval(pollTimer);
-          pollTimer = null;
-        }
+      if (!liveClient) {
+        detachCurrent();
+        setStatus("connecting");
+
+        return;
       }
+
+      attachToClient(liveClient);
     };
 
-    const startWatching = () => {
-      syncClientAttachment();
+    const unsubscribeClientChanges = subscribeMqttClientChange(syncClientAttachment);
 
-      if (!attachedClientRef.current && pollTimer === null) {
-        pollTimer = window.setInterval(syncClientAttachment, 400);
-      } else if (attachedClientRef.current !== getMqttClient() && pollTimer === null) {
-        pollTimer = window.setInterval(syncClientAttachment, 400);
-      }
-    };
-
-    startWatchRef.current = startWatching;
-    startWatching();
+    startWatchRef.current = syncClientAttachment;
+    syncClientAttachment();
 
     return () => {
       disposed = true;
       startWatchRef.current = null;
-
-      if (pollTimer !== null) {
-        window.clearInterval(pollTimer);
-      }
-
-      if (cleanupCurrent) {
-        cleanupCurrent();
-      }
-
-      attachedClientRef.current = null;
+      unsubscribeClientChanges();
+      detachCurrent();
     };
   }, []);
 

@@ -11,10 +11,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useOptionalDashboardActions } from "@/features/dashboard";
 import type { CompositeDevice, Segment } from "@/features/iot/hooks/store/types";
 import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
+import { useLivePinSnapshot, useTrackedPins } from "@/features/iot/hooks/useLivePinSnapshot";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   evaluateCompositeDeviceHealth,
   getCompositeDeviceKindMeta,
+  getCompositeDeviceMemberIds,
 } from "@/features/iot/utils/compositeDevices";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
@@ -62,7 +64,6 @@ function CompositeDeviceCard({
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const segments = useIoTStore((state) => state.segments);
   const auxNodes = useIoTStore((state) => state.auxNodes);
-  const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
   const hasReceivedMqttStatus = useIoTStore((state) => state.hasReceivedMqttStatus);
   const isMqttDeviceOnline = useIoTStore((state) => state.isMqttDeviceOnline);
   const isLocalWebSocketConnected = useIoTStore((state) => state.isLocalWebSocketConnected);
@@ -79,6 +80,11 @@ function CompositeDeviceCard({
 
     return map;
   }, [segments]);
+
+  const trackedPins = useTrackedPins(
+    getCompositeDeviceMemberIds(device).map((segmentId) => segmentsById.get(segmentId)?.pin),
+  );
+  const { pinsAnalogValue } = useLivePinSnapshot(trackedPins);
 
   const memberHealth = useMemo(
     () =>
