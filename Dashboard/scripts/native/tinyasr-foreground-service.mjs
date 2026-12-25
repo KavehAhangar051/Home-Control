@@ -39,12 +39,15 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.media.AudioManager;
 import android.media.AudioRecordingConfiguration;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -63,6 +66,8 @@ public final class TinyAsrForegroundService extends Service {
     public static final int NOTIFICATION_ID = 4102;
     private static final long WAKE_LOCK_TIMEOUT_MS = 60L * 60L * 1000L;
     private static final long WAKE_LOCK_REFRESH_MS = 15L * 60L * 1000L;
+    private static final long POWER_GUARD_INTERVAL_MS = 60L * 1000L;
+    private static final int POWER_GUARD_LOW_BATTERY_PERCENT = 15;
 
     private static volatile boolean serviceRunning = false;
 
@@ -81,9 +86,29 @@ public final class TinyAsrForegroundService extends Service {
             mainHandler.postDelayed(this, WAKE_LOCK_REFRESH_MS);
         }
     };
+    private final Runnable powerGuardTask = new Runnable() {
+        @Override
+        public void run() {
+            if (stopping || !serviceRunning) {
+                return;
+            }
+            if (shouldPauseForPowerState()) {
+                if (TinyAsrRuntimeHolder.hasInstance()) {
+                    TinyAsrRuntimeHolder.get(TinyAsrForegroundService.this).reportExternalError(
+                            "power_guard_paused",
+                            "Always-on listening stopped to protect battery or thermal state"
+                    );
+                }
+                stopSelfSafely();
+                return;
+            }
+            mainHandler.postDelayed(this, POWER_GUARD_INTERVAL_MS);
+        }
+    };
     private PowerManager.WakeLock wakeLock = null;
     private AudioManager audioManager = null;
     private Object recordingCallback = null;
+    private BroadcastReceiver screenReceiver = null;
     private volatile boolean stopping = false;
 
     public static boolean isServiceRunning() {
@@ -140,8 +165,11 @@ public final class TinyAsrForegroundService extends Service {
 
         stopping = false;
         serviceRunning = true;
-        acquireWakeLockBounded();
+        registerScreenReceiver();
+        updateWakeLockForScreen();
         registerRecordingCallback();
+        mainHandler.removeCallbacks(powerGuardTask);
+        mainHandler.postDelayed(powerGuardTask, POWER_GUARD_INTERVAL_MS);
 
         final TinyAsrSimulationController controller = TinyAsrRuntimeHolder.get(this);
         serviceExecutor.execute(() -> {
@@ -174,9 +202,10 @@ public final class TinyAsrForegroundService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                || ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-                != PackageManager.PERMISSION_GRANTED) {
+        boolean hasMicrophone = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
+        boolean keepAlive = WakeWordConfigStore.shouldContinueWhenAppClosed(this);
+        if (!hasMicrophone || !keepAlive) {
             stopSelfSafely();
         }
         super.onTaskRemoved(rootIntent);
@@ -278,6 +307,51 @@ public final class TinyAsrForegroundService extends Service {
         }
     }
 
+    private void registerScreenReceiver() {
+        if (screenReceiver != null) {
+            return;
+        }
+        try {
+            BroadcastReceiver receiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (stopping) {
+                        return;
+                    }
+                    updateWakeLockForScreen();
+                }
+            };
+            IntentFilter filter = new IntentFilter();
+            filter.addAction(Intent.ACTION_SCREEN_ON);
+            filter.addAction(Intent.ACTION_SCREEN_OFF);
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(receiver, filter);
+            }
+            screenReceiver = receiver;
+        } catch (RuntimeException ignored) {
+            screenReceiver = null;
+        }
+    }
+
+    private void updateWakeLockForScreen() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            boolean interactive = pm != null && pm.isInteractive();
+            if (interactive && screenReceiver != null) {
+                // The lit screen already keeps the CPU awake; releasing the lock here
+                // avoids an unnecessary partial wakelock while the user is using the phone.
+                releaseWakeLockOnly();
+            } else {
+                // Screen off, or the screen receiver could not register: keep the old
+                // always-held lock so capture never stalls silently.
+                acquireWakeLockBounded();
+            }
+        } catch (RuntimeException ignored) {
+        }
+    }
+
     private void refreshWakeLockBounded() {
         try {
             if (wakeLock == null) {
@@ -292,13 +366,59 @@ public final class TinyAsrForegroundService extends Service {
         }
     }
 
-    private void releaseWakeLock() {
+    private boolean shouldPauseForPowerState() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            // Normal Power Saver mode is intentionally allowed: only severe thermal
+            // pressure or a critically low battery stops always-on listening.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pm != null) {
+                int thermal = pm.getCurrentThermalStatus();
+                if (thermal >= PowerManager.THERMAL_STATUS_SEVERE) {
+                    return true;
+                }
+            }
+            Intent batteryIntent = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (batteryIntent != null) {
+                int status = batteryIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING
+                        || status == BatteryManager.BATTERY_STATUS_FULL;
+                int level = batteryIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                int scale = batteryIntent.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+                if (!charging && level >= 0 && scale > 0
+                        && (level * 100 / scale) <= POWER_GUARD_LOW_BATTERY_PERCENT) {
+                    return true;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Never let a power probe crash the listening service.
+        }
+        return false;
+    }
+
+    private void releaseWakeLockOnly() {
         mainHandler.removeCallbacks(wakeLockRefreshTask);
         try {
             if (wakeLock != null && wakeLock.isHeld()) {
                 wakeLock.release();
             }
         } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void releaseWakeLock() {
+        mainHandler.removeCallbacks(wakeLockRefreshTask);
+        mainHandler.removeCallbacks(powerGuardTask);
+        releaseWakeLockOnly();
+    }
+
+    private void unregisterScreenReceiver() {
+        if (screenReceiver != null) {
+            try {
+                unregisterReceiver(screenReceiver);
+            } catch (RuntimeException ignored) {
+            } finally {
+                screenReceiver = null;
+            }
         }
     }
 
@@ -362,6 +482,7 @@ public final class TinyAsrForegroundService extends Service {
         serviceRunning = false;
         try {
             unregisterRecordingCallback();
+            unregisterScreenReceiver();
             if (TinyAsrRuntimeHolder.hasInstance()) {
                 TinyAsrRuntimeHolder.get(this).stopSimulation();
             }

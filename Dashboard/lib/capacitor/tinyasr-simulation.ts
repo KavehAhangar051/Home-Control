@@ -81,11 +81,13 @@ export interface PttStatus {
 export interface TinyAsrSimulationStatus {
   running: boolean;
   foregroundServiceRunning?: boolean;
+  continueWhenAppClosed?: boolean;
   ptt: PttStatus;
   simulatedOnly: boolean;
   engine: string;
   modelId: string;
   framesProcessed: number;
+  framesDropped?: number;
   vadChunksSkipped?: number;
   lastErrorCode: string;
   lastErrorMessage?: string;
@@ -128,8 +130,13 @@ interface TinyAsrSimulationPluginInterface {
     eventName: "wakeDetected",
     listenerFunc: (event: WakeDetectedEvent) => void,
   ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    eventName: "commandProposal",
+    listenerFunc: (proposal: SimulatedProposal) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
   triggerSoftWakeHaptic?(): Promise<{ vibrated?: boolean }>;
   setWakeHapticEnabled(options: { enabled: boolean }): Promise<TinyAsrSimulationStatus>;
+  setKeepAliveOnAppClosed(options: { enabled: boolean }): Promise<TinyAsrSimulationStatus>;
   setWakeWordConfig(options: {
     enabled: boolean;
     phrase: string;
@@ -266,6 +273,18 @@ export async function setTinyAsrWakeHapticEnabled(
   return plugin.setWakeHapticEnabled({ enabled });
 }
 
+export async function setTinyAsrKeepAliveOnAppClosed(
+  enabled: boolean,
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.setKeepAliveOnAppClosed({ enabled });
+}
+
 export async function startTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> {
   const plugin = getPlugin();
 
@@ -353,6 +372,25 @@ export async function subscribeTinyAsrSimulationStatus(
   }
 
   const handle = await plugin.addListener("statusChanged", onStatus);
+  return () => handle.remove();
+}
+
+/**
+ * Subscribes to the lightweight native command-proposal event. It is emitted right
+ * after dispatch, before the full status payload, so the dashboard command path does
+ * not wait for status serialization. Duplicates are filtered by proposal key.
+ */
+export async function subscribeTinyAsrCommandProposal(
+  onProposal: (proposal: SimulatedProposal) => void,
+): Promise<(() => Promise<void>) | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  const handle = await plugin.addListener("commandProposal", onProposal);
+
   return () => handle.remove();
 }
 

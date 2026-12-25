@@ -22,7 +22,8 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
       "utf8",
     );
     assert.match(vad, /DEFAULT_SPEECH_ON_THRESHOLD\s*=\s*0\.30f/);
-    assert.match(vad, /MAX_CONSECUTIVE_SILENCE_SKIPS\s*=\s*15/);
+    assert.match(vad, /MAX_CONSECUTIVE_SILENCE_SKIPS\s*=\s*31/);
+    assert.match(vad, /ENERGY_GATE_PROBE_INTERVAL_CHUNKS\s*=\s*16/);
     assert.match(vad, /energyGateSkipsSilentChunksAndForceFeedsPeriodically/);
     assert.match(vad, /DEFAULT_SPEECH_OFF_THRESHOLD\s*=\s*0\.22f/);
     assert.match(manager, /MIN_PRE_ROLL_FRAMES\s*=\s*22/);
