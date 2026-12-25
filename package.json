@@ -2,6 +2,7 @@
   "name": "home-control-dashboard",
   "version": "1.69.5",
   "private": true,
+  "packageManager": "bun@1.4.4",
   "scripts": {
     "dev": "next dev --turbopack -p 3000 -H 0.0.0.0",
     "build": "node scripts/check-module-resolution-collisions.mjs && npm run build:canvas-wasm && npm run build:assemblyscript-wasm && NODE_ENV=production next build --turbopack && node scripts/compress-export.mjs",

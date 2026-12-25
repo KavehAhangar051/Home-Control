@@ -32,7 +32,11 @@ import {
   setVoiceLiveDispatchOptIn,
   useVoiceLivePrefs,
 } from "@/features/iot/public/useTinyAsrLiveBridge";
-import { requestAndroidPermission } from "@/lib/capacitor/android-permissions";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import {
+  ensureAndroidMicrophonePermission,
+  invalidateAndroidMicrophonePermission,
+} from "@/lib/capacitor/android-permissions";
 import {
   cancelTinyAsrPtt,
   deleteTinyAsrModel,
@@ -44,6 +48,7 @@ import {
   saveTinyAsrWakeWordConfig,
   setActiveTinyAsrModel,
   setTinyAsrComputePreset,
+  setTinyAsrKeepAliveOnAppClosed,
   startTinyAsrPtt,
   startTinyAsrSimulation,
   stopTinyAsrPtt,
@@ -238,6 +243,8 @@ export function VoiceCommandsAndroidSection() {
   const [formInitialized, setFormInitialized] = useState(false);
   const [pendingLiveConfirm, setPendingLiveConfirm] = useState(false);
   const voiceLivePrefs = useVoiceLivePrefs();
+  const continueWhenAppClosed = usePreferencesStore((s) => s.alwaysOnContinueWhenAppClosed);
+  const setVoicePreference = usePreferencesStore((s) => s.setVoicePreference);
 
   const syncForm = useCallback(
     (next: TinyAsrSimulationStatus) => {
@@ -292,6 +299,14 @@ export function VoiceCommandsAndroidSection() {
       }
     };
   }, [syncForm]);
+
+  useEffect(() => {
+    if (!isAndroidTinyAsrAvailable()) {
+      return;
+    }
+
+    void setTinyAsrKeepAliveOnAppClosed(continueWhenAppClosed).catch(() => undefined);
+  }, [continueWhenAppClosed]);
 
   if (!isAndroidTinyAsrAvailable()) {
     return null;
@@ -349,6 +364,10 @@ export function VoiceCommandsAndroidSection() {
         return;
       }
 
+      if (readErrorCode(err) === "record_audio_permission_denied") {
+        invalidateAndroidMicrophonePermission();
+      }
+
       setErrorText(friendlyMessage(readErrorCode(err)));
     } finally {
       setBusy(false);
@@ -356,7 +375,7 @@ export function VoiceCommandsAndroidSection() {
   };
 
   const ensureMicPermission = async (): Promise<boolean> => {
-    const result = await requestAndroidPermission("microphone");
+    const result = await ensureAndroidMicrophonePermission();
 
     if (result !== "granted") {
       setErrorText(FRIENDLY_ERRORS.record_audio_permission_denied);
@@ -506,6 +525,14 @@ export function VoiceCommandsAndroidSection() {
           {running ? "توقف شنود همیشگی" : "شروع شنود همیشگی"}
         </Button>
       </div>
+
+      <SettingsSwitchRow
+        label="ادامهٔ شنود پس از بستن برنامه"
+        description="اگر روشن باشد، با بستن برنامه از برنامه‌های اخیر سرویس شنود قطع نمی‌شود و در پس‌زمینه ادامه می‌دهد."
+        pressed={continueWhenAppClosed}
+        onPressedChange={(next) => setVoicePreference("alwaysOnContinueWhenAppClosed", next)}
+        icon={ShieldCheck}
+      />
 
       {(status?.lastPartialTranscript || status?.lastFinalTranscript) && (
         <div className="space-y-2 rounded-xl border border-border-color bg-bg-main p-3 text-sm">
