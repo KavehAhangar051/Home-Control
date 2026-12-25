@@ -153,6 +153,34 @@ describe("Architecture boundary lock (App Router & cross-feature public entries)
 
     assert.deepEqual(violations, []);
   });
+
+  it("keeps lib/ off the feature barrels so shared helpers stay cheap to load", () => {
+    const root = process.cwd();
+    const files = walkSourceFiles(path.join(root, "lib"));
+    const violations = [];
+    const importRegex = /(?:from\s+|import\s*\()\s*["']([^"']+)["']/g;
+
+    for (const absFile of files) {
+      const relFile = path.relative(root, absFile).replace(/\\/g, "/");
+      const content = fs.readFileSync(absFile, "utf8");
+
+      for (const match of content.matchAll(importRegex)) {
+        const target = resolveImportPath(relFile, match[1]);
+
+        if (!target) continue;
+
+        // A feature barrel pulls that feature's whole module graph. A shared lib/
+        // helper that imports it charges every consumer (and every test process)
+        // for the whole feature: importing lib/permissions.ts cost ~13s of module
+        // loading and delayed the test suite by more than a minute.
+        if (/^\/features\/[^/]+(?:\/index)?$/.test(target)) {
+          violations.push(`${relFile} -> ${match[1]}`);
+        }
+      }
+    }
+
+    assert.deepEqual(violations, []);
+  });
 });
 
 describe("Typed storage contracts (lib/contracts/storageContracts.ts)", () => {
