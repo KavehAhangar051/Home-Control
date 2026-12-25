@@ -7,6 +7,7 @@ import {
   getPageTransitionEntranceEasing,
   mapViewportOriginToContainer,
 } from "../components/animate-ui/primitives/effects/page-transition-keyframes.ts";
+import { CSS_EASE_DRAWER, CSS_EASE_OUT } from "../lib/ease.ts";
 
 describe("Page transition WAAPI presets", () => {
   it("scopes snapshot capture to the workspace without affecting the theme reveal", () => {
@@ -55,8 +56,8 @@ describe("Page transition WAAPI presets", () => {
     assert.match(String(iris[0].clipPath), /24% 70%/);
     assert.equal(bands.length, 3);
     assert.equal(bands[1].offset, 0.5);
-    assert.equal(slide, "cubic-bezier(0.32, 0.72, 0, 1)");
-    assert.equal(flow, "cubic-bezier(0.23, 1, 0.32, 1)");
+    assert.equal(slide, CSS_EASE_DRAWER);
+    assert.equal(flow, CSS_EASE_OUT);
   });
 
   it("maps viewport pointer coordinates into the local transition container", () => {

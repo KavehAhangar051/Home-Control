@@ -259,11 +259,16 @@ public final class DeviceComputeProfileResolver {
         }
 
         if (preset == PerformancePreset.FASTEST && !powerConstrained) {
+            // The end-of-turn path already ends the session as soon as speech stops;
+            // the wake and command windows are only backstops for a missed end-of-turn,
+            // so snap them to the orchestrator floor instead of keeping the tier defaults.
             alwaysOnThreads = Math.min(4, maxSafeThreads);
             pttThreads = Math.min(6, maxSafeThreads);
             alwaysOnBeam = 1;
             pttBeam = 1;
             lowCpu = false;
+            maxWakeWindowMs = 1200L;
+            commandWindowMs = 2500L;
         } else if (preset == PerformancePreset.LOW_POWER || powerConstrained) {
             alwaysOnThreads = Math.min(2, maxSafeThreads);
             pttThreads = Math.min(2, maxSafeThreads);

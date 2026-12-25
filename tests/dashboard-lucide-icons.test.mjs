@@ -6,6 +6,7 @@ import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "../components/ui/dashboard-lucide
 import { PHOSPHOR_ICONS_BY_HUGEICON_NAME } from "../components/ui/dashboard-phosphor-icons.ts";
 import { TABLER_ICONS_BY_HUGEICON_NAME } from "../components/ui/dashboard-tabler-icons.ts";
 import { HUGEICONS_SEGMENT_ICONS } from "../features/iot/utils/hugeiconsSegmentIcons.tsx";
+import { usePreferencesStore } from "../features/iot/hooks/usePreferencesStore.ts";
 import { TABLER_SEGMENT_ICONS } from "../features/iot/utils/tablerSegmentIcons.ts";
 import {
   DASHBOARD_ICON_STYLE_OPTIONS,
@@ -246,6 +247,18 @@ test("dashboard icon styles persist safely including Blockprint", () => {
   assert.equal(resolveDashboardIconStyle("unknown"), DEFAULT_DASHBOARD_ICON_STYLE);
   assert.equal(resolveDashboardIconStyle(undefined), DEFAULT_DASHBOARD_ICON_STYLE);
   assert.equal(resolveDashboardIconStyle(null), DEFAULT_DASHBOARD_ICON_STYLE);
+});
+
+test("the schema-18 migration converts only pre-18 hugeicons, and leaves every other pack alone", () => {
+  const migrate = usePreferencesStore.persist.getOptions().migrate;
+
+  // Before schema 18 the default written to storage was hugeicons, so those rows become Phosphor once.
+  assert.equal(migrate({ dashboardIconStyle: "hugeicons" }, 17).dashboardIconStyle, "phosphor");
+  // Once the schema is 18, hugeicons is an explicit choice and must survive.
+  assert.equal(migrate({ dashboardIconStyle: "hugeicons" }, 18).dashboardIconStyle, "hugeicons");
+  assert.equal(migrate({ dashboardIconStyle: "tabler" }, 3).dashboardIconStyle, "tabler");
+  assert.equal(migrate({ dashboardIconStyle: "blockprint" }, 18).dashboardIconStyle, "blockprint");
+  assert.equal(migrate({}, 18).dashboardIconStyle, "phosphor");
 });
 
 test("Phosphor is the dashboard icon default", () => {

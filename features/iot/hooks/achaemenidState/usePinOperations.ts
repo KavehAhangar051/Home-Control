@@ -151,8 +151,12 @@ let cachedAudioModule: AudioModule | null = null;
 
 function playPinToggleSound(isOn: boolean): void {
   if (cachedAudioModule) {
-    if (isOn) cachedAudioModule.soundManager.playToggleOn();
-    else cachedAudioModule.soundManager.playToggleOff();
+    // Defer to a microtask: no sound-module work runs synchronously inside the
+    // calling execute path, the toggle keeps feeling instant to the caller.
+    queueMicrotask(() => {
+      if (isOn) cachedAudioModule?.soundManager.playToggleOn();
+      else cachedAudioModule?.soundManager.playToggleOff();
+    });
 
     return;
   }

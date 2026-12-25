@@ -27,10 +27,14 @@ describe("LocalWS batch_state wire payload", () => {
     assert.equal(ok, true);
     assert.equal(sentFrames.length, 1);
 
-    const parsed = JSON.parse(sentFrames[0]);
-    assert.equal(parsed.command, "batch_state");
-    assert.deepEqual(parsed.actions, [{ pin: 2, state: true, timer: 0 }]);
-    assert.equal(typeof parsed.actions[0].pin, "number");
+    // The Local WebSocket carries the wire v2 batch frame, not a JSON envelope:
+    // [0x83][hasTimer:1|count:7] then per action [state:1|pin:7] (untimed frame).
+    const frame = sentFrames[0];
+    assert.ok(frame instanceof Uint8Array, "batch_state is binary on the wire");
+    assert.deepEqual(Array.from(frame), [0x83, 0x01, 0x82]);
+    // The pin is packed as an integer bit field, which is what the ESP32 WsServerParser reads.
+    assert.equal(frame[2] & 0x7f, 2);
+    assert.equal((frame[2] & 0x80) !== 0, true);
   });
 
   // The native ClosedVoiceDispatch half was removed in Phase 8A; only the lighting writer remains.
