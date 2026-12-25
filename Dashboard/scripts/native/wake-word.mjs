@@ -1056,6 +1056,7 @@ public final class WakeWordConfigStore {
     private static final String KEY_PHRASE = "phrase";
     private static final String KEY_SENSITIVITY = "sensitivity";
     private static final String KEY_PREFERRED_MODE = "preferred_mode";
+    private static final String KEY_CONTINUE_WHEN_APP_CLOSED = "continue_when_app_closed";
 
     private WakeWordConfigStore() {
     }
@@ -1109,6 +1110,26 @@ public final class WakeWordConfigStore {
 
     public static void resetToDefaults(Context context) {
         save(context, WakeWordConfig.defaults());
+    }
+
+    public static boolean shouldContinueWhenAppClosed(Context context) {
+        if (context == null) {
+            return true;
+        }
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            return prefs.getBoolean(KEY_CONTINUE_WHEN_APP_CLOSED, true);
+        } catch (RuntimeException ignored) {
+            return true;
+        }
+    }
+
+    public static void setContinueWhenAppClosed(Context context, boolean enabled) {
+        if (context == null) {
+            return;
+        }
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().putBoolean(KEY_CONTINUE_WHEN_APP_CLOSED, enabled).apply();
     }
 
     private static WakeWordMode parseMode(String modeName) {
