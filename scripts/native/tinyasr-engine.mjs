@@ -786,6 +786,9 @@ public final class TinyAsrEngine {
     private boolean endOfTurnDetected = false;
     private double lastEouProbability = 0.0d;
     private long sessionsStarted = 0L;
+    // Frames with no new ASR events reuse this immutable snapshot instead of
+    // re-joining words and copying the committed-word list 31 times per second.
+    private TinyAsrSessionSnapshot cachedSnapshot = null;
 
     public TinyAsrEngine(TinyAsrEngineBackend backend) {
         if (backend == null) {
@@ -831,6 +834,11 @@ public final class TinyAsrEngine {
         return backend.engineVersion();
     }
 
+    public int chunkMs() {
+        int ms = backend.chunkMs();
+        return ms > 0 ? ms : 160;
+    }
+
     /** Pins the calling thread to the big cores; call on the thread that will drive the session. */
     public int pinToBigCores() {
         return backend.pinToBigCores();
@@ -870,6 +878,7 @@ public final class TinyAsrEngine {
         partialWords.clear();
         endOfTurnDetected = false;
         lastEouProbability = 0.0d;
+        cachedSnapshot = null;
         sessionsStarted++;
     }
 
@@ -879,7 +888,9 @@ public final class TinyAsrEngine {
         }
         int safeCount = Math.min(frame.sampleCount, frame.pcmFloat.length);
         String json = backend.pushSession(activeSessionHandle, frame.pcmFloat, safeCount);
-        applyEvents(TinyAsrEventParser.parseEvents(json));
+        if (json != null && !json.isEmpty() && !"[]".equals(json)) {
+            applyEvents(TinyAsrEventParser.parseEvents(json));
+        }
         return snapshot();
     }
 
@@ -891,8 +902,11 @@ public final class TinyAsrEngine {
         activeSessionHandle = 0L;
         try {
             String json = backend.finishSession(handle);
-            applyEvents(TinyAsrEventParser.parseEvents(json));
+            if (json != null && !json.isEmpty() && !"[]".equals(json)) {
+                applyEvents(TinyAsrEventParser.parseEvents(json));
+            }
             partialWords.clear();
+            cachedSnapshot = null;
             return snapshot();
         } finally {
             backend.freeSession(handle);
@@ -910,6 +924,7 @@ public final class TinyAsrEngine {
                 partialWords.clear();
                 endOfTurnDetected = false;
                 lastEouProbability = 0.0d;
+                cachedSnapshot = null;
             }
         }
     }
@@ -933,17 +948,24 @@ public final class TinyAsrEngine {
     }
 
     public synchronized TinyAsrSessionSnapshot snapshot() {
-        return new TinyAsrSessionSnapshot(
-                joinWords(committedWords),
-                joinWords(partialWords),
-                committedWords,
-                activeLanguage,
-                endOfTurnDetected,
-                lastEouProbability
-        );
+        if (cachedSnapshot == null) {
+            cachedSnapshot = new TinyAsrSessionSnapshot(
+                    joinWords(committedWords),
+                    joinWords(partialWords),
+                    committedWords,
+                    activeLanguage,
+                    endOfTurnDetected,
+                    lastEouProbability
+            );
+        }
+        return cachedSnapshot;
     }
 
     private void applyEvents(List<TinyAsrEvent> events) {
+        if (events.isEmpty()) {
+            return;
+        }
+        cachedSnapshot = null;
         for (int i = 0; i < events.size(); i++) {
             TinyAsrEvent event = events.get(i);
             if (event.type() == TinyAsrEvent.Type.COMMIT) {

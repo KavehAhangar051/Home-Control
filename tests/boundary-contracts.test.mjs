@@ -348,7 +348,7 @@ describe("Store migration & schema guards (usePreferencesStore & useIoTStore)", 
     assert.deepEqual(migrated.dailyIconAssignmentsByProfile, {});
     assert.equal(migrated.alwaysOnVoiceEnabled, true);
     assert.equal(migrated.alwaysOnWakeWordEnabled, true);
-    assert.equal(migrated.alwaysOnContinueWhenAppClosed, false);
+    assert.equal(migrated.alwaysOnContinueWhenAppClosed, true);
     assert.equal(migrate({ alwaysOnVoiceEnabled: false }, 14).alwaysOnVoiceEnabled, true);
     assert.equal(migrated.alwaysOnWakeWord, "هی خانه");
     assert.equal(migrated.alwaysOnSensitivity, "quiet");

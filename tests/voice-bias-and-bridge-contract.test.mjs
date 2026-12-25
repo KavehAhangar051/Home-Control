@@ -231,7 +231,7 @@ describe("Path A Step 3: definitive proposal origin, FIFO dedup, mic gate", () =
   it("checks microphone permission before PTT and subtitles from the PTT partial", () => {
     const button = read(BUTTON);
 
-    assert.match(button, /requestAndroidPermission\("microphone"\)/);
+    assert.match(button, /ensureAndroidMicrophonePermission\(\)/);
     assert.match(button, /دسترسی میکروفون داده نشده است/);
     assert.match(button, /status\?\.ptt\?\.lastPartialTranscript/);
   });

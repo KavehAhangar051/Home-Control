@@ -609,7 +609,9 @@ final class AudioRecordOwner implements AudioFrameSource {
     static final int SAMPLE_RATE = 16000;
     static final int[] CANDIDATE_RATES_HZ = {16000, 48000, 44100, 32000, 22050, 8000};
     static volatile int lastAudioSource = -1;
-    private static final int READ_SAMPLES = 512;
+    // Read two 512-sample frames per blocking AudioRecord call while the pipeline
+    // still emits exact 512-sample AudioFrames. This halves mic wakeups in standby.
+    private static final int READ_SAMPLES = 1024;
 
     private final AudioRecord record;
     private final int captureRateHz;

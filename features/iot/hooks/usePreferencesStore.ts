@@ -478,7 +478,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               writingVoicePreference = false;
             }
           },
-          alwaysOnContinueWhenAppClosed: false,
+          alwaysOnContinueWhenAppClosed: true,
           alwaysOnVoiceEnabled: true,
           voskGrammarBiasEnabled: true,
           alwaysOnWakeWordEnabled: true,
@@ -768,7 +768,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               )
                 ? persisted.animatedHomeWidgetEnabledByProfile
                 : {},
-              alwaysOnContinueWhenAppClosed: persisted.alwaysOnContinueWhenAppClosed === true,
+              alwaysOnContinueWhenAppClosed: persisted.alwaysOnContinueWhenAppClosed !== false,
               alwaysOnVoiceEnabled: isJsonBoolean(persisted.alwaysOnVoiceEnabled)
                 ? persisted.alwaysOnVoiceEnabled
                 : true,

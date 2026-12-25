@@ -9,7 +9,10 @@ import {
   useVoiceLivePrefs,
   voiceSafetyReasonLabel,
 } from "@/features/iot/public/useTinyAsrLiveBridge";
-import { requestAndroidPermission } from "@/lib/capacitor/android-permissions";
+import {
+  ensureAndroidMicrophonePermission,
+  invalidateAndroidMicrophonePermission,
+} from "@/lib/capacitor/android-permissions";
 import {
   getTinyAsrSimulationStatus,
   isAndroidTinyAsrAvailable,
@@ -192,7 +195,7 @@ export default function AndroidVoiceButton({
 
     void (async () => {
       try {
-        const permission = await requestAndroidPermission("microphone");
+        const permission = await ensureAndroidMicrophonePermission();
 
         if (permission !== "granted") {
           setMicDenied(true);
@@ -210,6 +213,7 @@ export default function AndroidVoiceButton({
         void triggerVoiceFeedback("wake", prefs.feedbackEnabled).catch(() => undefined);
         await startTinyAsrPtt();
       } catch {
+        invalidateAndroidMicrophonePermission();
         void triggerVoiceFeedback("rejected", prefs.feedbackEnabled).catch(() => undefined);
       } finally {
         startRequestRef.current = false;

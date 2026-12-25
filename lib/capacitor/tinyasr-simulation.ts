@@ -86,6 +86,7 @@ export interface TinyAsrSimulationStatus {
   engine: string;
   modelId: string;
   framesProcessed: number;
+  framesDropped?: number;
   vadChunksSkipped?: number;
   lastErrorCode: string;
   lastErrorMessage?: string;
@@ -127,6 +128,10 @@ interface TinyAsrSimulationPluginInterface {
   addListener(
     eventName: "wakeDetected",
     listenerFunc: (event: WakeDetectedEvent) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    eventName: "commandProposal",
+    listenerFunc: (proposal: SimulatedProposal) => void,
   ): Promise<{ remove: () => Promise<void> }>;
   triggerSoftWakeHaptic?(): Promise<{ vibrated?: boolean }>;
   setWakeHapticEnabled(options: { enabled: boolean }): Promise<TinyAsrSimulationStatus>;
@@ -353,6 +358,25 @@ export async function subscribeTinyAsrSimulationStatus(
   }
 
   const handle = await plugin.addListener("statusChanged", onStatus);
+  return () => handle.remove();
+}
+
+/**
+ * Subscribes to the lightweight native command-proposal event. It is emitted right
+ * after dispatch, before the full status payload, so the dashboard command path does
+ * not wait for status serialization. Duplicates are filtered by proposal key.
+ */
+export async function subscribeTinyAsrCommandProposal(
+  onProposal: (proposal: SimulatedProposal) => void,
+): Promise<(() => Promise<void>) | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  const handle = await plugin.addListener("commandProposal", onProposal);
+
   return () => handle.remove();
 }
 

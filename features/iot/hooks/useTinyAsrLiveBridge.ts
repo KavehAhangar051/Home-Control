@@ -34,6 +34,7 @@ import {
   type SimulatedProposal,
   setTinyAsrContextBiasPhrases,
   setTinyAsrWakeHapticEnabled,
+  subscribeTinyAsrCommandProposal,
   subscribeTinyAsrSimulationStatus,
   subscribeTinyAsrWakeDetected,
   type TinyAsrSimulationStatus,
@@ -696,6 +697,23 @@ export function useTinyAsrLiveBridge(): void {
       })
       .catch(() => undefined);
 
+    const handleIncomingProposal = (proposal: SimulatedProposal) => {
+      if (cancelled) {
+        return;
+      }
+
+      const key = `${proposal.timestampNs}:${proposal.commandText}`;
+
+      if (processedKeysRef.current.has(key)) {
+        return;
+      }
+
+      rememberKey(key);
+      void processProposal(proposal);
+    };
+
+    let unsubscribeProposal: (() => Promise<void>) | null = null;
+
     void subscribeTinyAsrSimulationStatus((status) => {
       if (cancelled) {
         return;
@@ -705,14 +723,7 @@ export function useTinyAsrLiveBridge(): void {
       setWakePhrase((prev) => (prev === phrase ? prev : phrase));
 
       for (const proposal of status.simulatedProposals ?? []) {
-        const key = `${proposal.timestampNs}:${proposal.commandText}`;
-
-        if (processedKeysRef.current.has(key)) {
-          continue;
-        }
-
-        rememberKey(key);
-        void processProposal(proposal);
+        handleIncomingProposal(proposal);
       }
     })
       .then((remove) => {
@@ -720,6 +731,18 @@ export function useTinyAsrLiveBridge(): void {
           void remove?.();
         } else {
           unsubscribe = remove;
+        }
+      })
+      .catch(() => undefined);
+
+    void subscribeTinyAsrCommandProposal((proposal) => {
+      handleIncomingProposal(proposal);
+    })
+      .then((remove) => {
+        if (cancelled) {
+          void remove?.();
+        } else {
+          unsubscribeProposal = remove;
         }
       })
       .catch(() => undefined);
@@ -765,6 +788,10 @@ export function useTinyAsrLiveBridge(): void {
 
       if (unsubscribeWake) {
         void unsubscribeWake();
+      }
+
+      if (unsubscribeProposal) {
+        void unsubscribeProposal();
       }
     };
     // The subscription is installed once for the Android host; live values are read

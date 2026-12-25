@@ -32,7 +32,10 @@ import {
   setVoiceLiveDispatchOptIn,
   useVoiceLivePrefs,
 } from "@/features/iot/public/useTinyAsrLiveBridge";
-import { requestAndroidPermission } from "@/lib/capacitor/android-permissions";
+import {
+  ensureAndroidMicrophonePermission,
+  invalidateAndroidMicrophonePermission,
+} from "@/lib/capacitor/android-permissions";
 import {
   cancelTinyAsrPtt,
   deleteTinyAsrModel,
@@ -349,6 +352,10 @@ export function VoiceCommandsAndroidSection() {
         return;
       }
 
+      if (readErrorCode(err) === "record_audio_permission_denied") {
+        invalidateAndroidMicrophonePermission();
+      }
+
       setErrorText(friendlyMessage(readErrorCode(err)));
     } finally {
       setBusy(false);
@@ -356,7 +363,7 @@ export function VoiceCommandsAndroidSection() {
   };
 
   const ensureMicPermission = async (): Promise<boolean> => {
-    const result = await requestAndroidPermission("microphone");
+    const result = await ensureAndroidMicrophonePermission();
 
     if (result !== "granted") {
       setErrorText(FRIENDLY_ERRORS.record_audio_permission_denied);
