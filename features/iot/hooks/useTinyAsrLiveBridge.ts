@@ -33,7 +33,9 @@ import {
   getTinyAsrSimulationStatus,
   type SimulatedProposal,
   setTinyAsrContextBiasPhrases,
+  setTinyAsrKeepAliveOnAppClosed,
   setTinyAsrWakeHapticEnabled,
+  subscribeTinyAsrCommandProposal,
   subscribeTinyAsrSimulationStatus,
   subscribeTinyAsrWakeDetected,
   type TinyAsrSimulationStatus,
@@ -50,6 +52,7 @@ import { buildHomeContextBiasPhrases } from "../utils/voiceBiasBuilder";
 import { triggerVoiceFeedback } from "../utils/voiceFeedback";
 import { useBridgeAuthUser } from "./useBridgeAuthUser";
 import { useIoTStore } from "./useIoTStore";
+import { usePreferencesStore } from "./usePreferencesStore";
 
 const FEEDBACK_ENABLED_KEY = "hc_voice_feedback_enabled";
 const LIVE_DISPATCH_OPT_IN_KEY = "hc_voice_live_dispatch_opt_in";
@@ -270,6 +273,7 @@ export function useTinyAsrLiveBridge(): void {
   const compositeDevices = useIoTStore((s) => s.compositeDevices);
   const macros = useIoTStore((s) => s.macros);
   const voiceCommands = useIoTStore((s) => s.voiceCommands);
+  const continueWhenAppClosed = usePreferencesStore((s) => s.alwaysOnContinueWhenAppClosed);
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
   const showToast = useIoTStore((s) => s.showToast);
 
@@ -380,6 +384,16 @@ export function useTinyAsrLiveBridge(): void {
 
     void setTinyAsrWakeHapticEnabled(prefs.feedbackEnabled).catch(() => undefined);
   }, [prefs.feedbackEnabled, canUseVoice, isAndroid]);
+
+  // Mirror the keep-alive preference into native storage so the foreground service
+  // knows whether to survive task removal even after the WebView is gone.
+  useEffect(() => {
+    if (!isAndroid || !canUseVoice) {
+      return;
+    }
+
+    void setTinyAsrKeepAliveOnAppClosed(continueWhenAppClosed).catch(() => undefined);
+  }, [continueWhenAppClosed, canUseVoice, isAndroid]);
 
   useEffect(() => {
     if (!isAndroid) {
@@ -696,6 +710,23 @@ export function useTinyAsrLiveBridge(): void {
       })
       .catch(() => undefined);
 
+    const handleIncomingProposal = (proposal: SimulatedProposal) => {
+      if (cancelled) {
+        return;
+      }
+
+      const key = `${proposal.timestampNs}:${proposal.commandText}`;
+
+      if (processedKeysRef.current.has(key)) {
+        return;
+      }
+
+      rememberKey(key);
+      void processProposal(proposal);
+    };
+
+    let unsubscribeProposal: (() => Promise<void>) | null = null;
+
     void subscribeTinyAsrSimulationStatus((status) => {
       if (cancelled) {
         return;
@@ -705,14 +736,7 @@ export function useTinyAsrLiveBridge(): void {
       setWakePhrase((prev) => (prev === phrase ? prev : phrase));
 
       for (const proposal of status.simulatedProposals ?? []) {
-        const key = `${proposal.timestampNs}:${proposal.commandText}`;
-
-        if (processedKeysRef.current.has(key)) {
-          continue;
-        }
-
-        rememberKey(key);
-        void processProposal(proposal);
+        handleIncomingProposal(proposal);
       }
     })
       .then((remove) => {
@@ -720,6 +744,18 @@ export function useTinyAsrLiveBridge(): void {
           void remove?.();
         } else {
           unsubscribe = remove;
+        }
+      })
+      .catch(() => undefined);
+
+    void subscribeTinyAsrCommandProposal((proposal) => {
+      handleIncomingProposal(proposal);
+    })
+      .then((remove) => {
+        if (cancelled) {
+          void remove?.();
+        } else {
+          unsubscribeProposal = remove;
         }
       })
       .catch(() => undefined);
@@ -765,6 +801,10 @@ export function useTinyAsrLiveBridge(): void {
 
       if (unsubscribeWake) {
         void unsubscribeWake();
+      }
+
+      if (unsubscribeProposal) {
+        void unsubscribeProposal();
       }
     };
     // The subscription is installed once for the Android host; live values are read

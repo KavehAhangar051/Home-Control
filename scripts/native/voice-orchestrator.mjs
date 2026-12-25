@@ -353,6 +353,7 @@ public final class AlwaysOnOrchestrator {
     private boolean wakeNotifiedForCapture = false;
     private long lastPartialChangeAtNs = -1L;
     private long lastLoudFrameNs = -1L;
+    private String lastWakeEvaluatedPartial = "";
     private StatusListener statusListener = null;
     private WakeDetectedListener wakeDetectedListener = null;
 
@@ -376,6 +377,12 @@ public final class AlwaysOnOrchestrator {
     // 1000ms (was 800): a slow two-word wake phrase with an inter-word pause must
     // not be cancelled as unmatched noise; noise captures just stream ~200ms longer.
     public static final long WAKE_PARTIAL_QUIET_MS = 1000L;
+
+    // Command endpoint: once a partial exists and both the audio and the partial
+    // have been quiet this long, finish the turn without waiting for the model EOU
+    // or the multi-second command window.
+    public static final long COMMAND_SILENCE_ENDPOINT_MS = 700L;
+    public static final long COMMAND_PARTIAL_QUIET_MS = 400L;
 
     public AlwaysOnOrchestrator(
             PreRollRingBuffer preRollRing,
@@ -419,7 +426,10 @@ public final class AlwaysOnOrchestrator {
     }
 
     public synchronized void setTiming(long maxWakeWindowMs, long commandWindowMs) {
-        this.maxWakeWindowMs = Math.max(1200L, maxWakeWindowMs);
+        // Wake-only captures use beam 1; once a phrase is recognised the same
+        // stream keeps decoding, so cap the wake window instead of letting noise
+        // hold an ASR session open for the full profile window.
+        this.maxWakeWindowMs = Math.max(1200L, Math.min(1600L, maxWakeWindowMs));
         this.commandWindowMs = Math.max(2500L, commandWindowMs);
     }
 
@@ -505,6 +515,7 @@ public final class AlwaysOnOrchestrator {
         capturePurpose = CapturePurpose.NONE;
         followUpDeadlineNs = -1L;
         lastPartialTranscript = "";
+        lastWakeEvaluatedPartial = "";
         state = VoicePipelineState.PAUSED;
     }
 
@@ -521,6 +532,7 @@ public final class AlwaysOnOrchestrator {
         capturePurpose = CapturePurpose.NONE;
         followUpDeadlineNs = -1L;
         lastPartialTranscript = "";
+        lastWakeEvaluatedPartial = "";
         state = VoicePipelineState.STOPPED;
     }
 
@@ -615,10 +627,14 @@ public final class AlwaysOnOrchestrator {
         );
         earlyWakeTriggered = false;
         wakeNotifiedForCapture = false;
+        lastWakeEvaluatedPartial = "";
+        int captureBeam = purpose == CapturePurpose.AWAITING_CUSTOM_WAKE
+                ? 1
+                : decodeBeam;
         asrEngine.startSessionWithBias(
                 activeLanguage,
                 activeLanguage,
-                decodeBeam,
+                captureBeam,
                 decodeLowCpu,
                 contextBiasPhrases,
                 contextBiasWeight
@@ -666,7 +682,9 @@ public final class AlwaysOnOrchestrator {
         // Early wake detection on partial ONLY transitions state; NEVER validates/dispatches partial!
         if (capturePurpose == CapturePurpose.AWAITING_CUSTOM_WAKE
                 && !earlyWakeTriggered
-                && !lastPartialTranscript.isEmpty()) {
+                && !lastPartialTranscript.isEmpty()
+                && !lastPartialTranscript.equals(lastWakeEvaluatedPartial)) {
+            lastWakeEvaluatedPartial = lastPartialTranscript;
             WakeWordDetectionEvent earlyWake = wakeWordDetector.evaluateTranscript(
                     lastPartialTranscript,
                     frame.sequenceNumber,
@@ -715,6 +733,19 @@ public final class AlwaysOnOrchestrator {
             notifyStatus("partial");
         }
 
+        if ((capturePurpose == CapturePurpose.COMMAND_AFTER_WAKE
+                || capturePurpose == CapturePurpose.CONTINUOUS_NO_WAKE)
+                && !lastPartialTranscript.isEmpty()
+                && captureStartedAtNs >= 0L
+                && (frame.timestampNs - captureStartedAtNs) >= COMMAND_PARTIAL_QUIET_MS * 1_000_000L
+                && lastPartialChangeAtNs >= 0L
+                && (frame.timestampNs - lastPartialChangeAtNs) >= COMMAND_PARTIAL_QUIET_MS * 1_000_000L
+                && lastLoudFrameNs >= 0L
+                && (frame.timestampNs - lastLoudFrameNs) >= COMMAND_SILENCE_ENDPOINT_MS * 1_000_000L) {
+            finalizeCapture(frame.sequenceNumber, frame.timestampNs);
+            return;
+        }
+
         long windowNs = commandWindowMs * 1_000_000L;
         boolean timedOut = captureStartedAtNs >= 0L && (frame.timestampNs - captureStartedAtNs) >= windowNs;
         if (snap.isEndOfTurnDetected() || timedOut) {
@@ -726,6 +757,7 @@ public final class AlwaysOnOrchestrator {
         asrEngine.cancelSession();
         capturePurpose = CapturePurpose.NONE;
         earlyWakeTriggered = false;
+        lastWakeEvaluatedPartial = "";
         lastPartialTranscript = "";
         falseWakeFilteredCount++;
         fastNoiseCancelCount++;
@@ -740,6 +772,7 @@ public final class AlwaysOnOrchestrator {
         capturePurpose = CapturePurpose.NONE;
         boolean wasEarlyWake = earlyWakeTriggered;
         earlyWakeTriggered = false;
+        lastWakeEvaluatedPartial = "";
 
         TinyAsrSessionSnapshot finalSnap = asrEngine.finishSession();
         String finalText = finalSnap.finalTranscript();
@@ -761,7 +794,7 @@ public final class AlwaysOnOrchestrator {
             emitWakeDetectedIfNeeded(timestampNs);
             if (wake.wakeOnly()) {
                 wakeOnlyCount++;
-                followUpDeadlineNs = timestampNs + (wakeConfig.commandWindowMs() * 1_000_000L);
+                followUpDeadlineNs = timestampNs + (commandWindowMs * 1_000_000L);
                 lastRejectReason = "wake_only_waiting_command";
                 returnToStandbyOrContinuous(timestampNs);
                 return;
@@ -816,7 +849,7 @@ public final class AlwaysOnOrchestrator {
                 emitWakeDetectedIfNeeded(timestampNs);
                 if (stripWake.wakeOnly()) {
                     wakeOnlyCount++;
-                    followUpDeadlineNs = timestampNs + (wakeConfig.commandWindowMs() * 1_000_000L);
+                    followUpDeadlineNs = timestampNs + (commandWindowMs * 1_000_000L);
                     lastRejectReason = "wake_only_waiting_command";
                     returnToStandbyOrContinuous(timestampNs);
                     return;
@@ -901,6 +934,7 @@ public final class AlwaysOnOrchestrator {
         capturePurpose = CapturePurpose.NONE;
         followUpDeadlineNs = -1L;
         lastPartialTranscript = "";
+        lastWakeEvaluatedPartial = "";
         lastErrorCode = errorCode == null ? "voice_error" : errorCode;
         state = VoicePipelineState.ERROR;
         notifyStatus("error");

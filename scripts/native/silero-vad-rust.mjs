@@ -183,7 +183,7 @@ public final class StandaloneSileroVad {
     // so the LSTM state keeps tracking slow room-tone drift.
     public static final float SILENCE_PEAK_MAX = 0.0035f;
     public static final float SILENCE_RMS_MAX = 0.0009f;
-    public static final int MAX_CONSECUTIVE_SILENCE_SKIPS = 15;
+    public static final int MAX_CONSECUTIVE_SILENCE_SKIPS = 31;
     // Adaptive second gate for rooms that are never near digital silence
     // (steady room tone above the absolute floors): chunks at the learned
     // noise floor skip inference too, with a periodic probe inside
@@ -192,7 +192,7 @@ public final class StandaloneSileroVad {
     // of VAD reaction time and is never clipped from the ASR session.
     public static final float ENERGY_GATE_MIN_RMS = 0.004f;
     public static final float ENERGY_GATE_RATIO = 3.0f;
-    public static final int ENERGY_GATE_PROBE_INTERVAL_CHUNKS = 8;
+    public static final int ENERGY_GATE_PROBE_INTERVAL_CHUNKS = 16;
     public static final int ENERGY_GATE_HANGOVER_CHUNKS = 30;
 
     private final SileroVadBackend backend;
@@ -692,29 +692,30 @@ public class StandaloneSileroVadTest {
         vad.loadOrFail(payload, StandaloneSileroVad.sha256Hex(payload));
 
         backend.nextProb = 0.05f;
-        for (int i = 0; i < StandaloneSileroVad.MAX_CONSECUTIVE_SILENCE_SKIPS; i++) {
+        int maxSkips = StandaloneSileroVad.MAX_CONSECUTIVE_SILENCE_SKIPS;
+        for (int i = 0; i < maxSkips; i++) {
             assertTrue(vad.pushFrame(makeFrame(i, 512, 0.0f)).isEmpty());
         }
         assertEquals(0, backend.chunkCalls);
-        assertEquals(15, vad.chunksSkipped());
+        assertEquals(maxSkips, vad.chunksSkipped());
 
         // The next silent chunk is force-fed so the recurrent state tracks drift.
-        assertEquals(1, vad.pushFrame(makeFrame(15L, 512, 0.0f)).size());
+        assertEquals(1, vad.pushFrame(makeFrame(maxSkips, 512, 0.0f)).size());
         assertEquals(1, backend.chunkCalls);
 
         // Speech-range energy evaluates immediately and turns speech on.
         backend.nextProb = 0.80f;
-        assertTrue(vad.pushFrame(makeFrame(16L, 512, 0.2f)).get(0).isSpeechActive());
+        assertTrue(vad.pushFrame(makeFrame(maxSkips + 1L, 512, 0.2f)).get(0).isSpeechActive());
 
         // While speech is active, silent chunks still evaluate (off-crossing).
         backend.nextProb = 0.05f;
-        assertFalse(vad.pushFrame(makeFrame(17L, 512, 0.0f)).get(0).isSpeechActive());
+        assertFalse(vad.pushFrame(makeFrame(maxSkips + 2L, 512, 0.0f)).get(0).isSpeechActive());
         assertEquals(3, backend.chunkCalls);
 
         // Once speech is off, the gate skips silence again.
-        assertTrue(vad.pushFrame(makeFrame(18L, 512, 0.0f)).isEmpty());
+        assertTrue(vad.pushFrame(makeFrame(maxSkips + 3L, 512, 0.0f)).isEmpty());
         assertEquals(3, backend.chunkCalls);
-        assertEquals(16, vad.chunksSkipped());
+        assertEquals(maxSkips + 1, vad.chunksSkipped());
     }
 
     @Test
@@ -730,16 +731,17 @@ public class StandaloneSileroVadTest {
         assertFalse(vad.pushFrame(makeFrame(0L, 512, 0.01f)).get(0).isSpeechActive());
         assertEquals(1, backend.chunkCalls);
 
-        for (long seq = 1L; seq <= 8L; seq++) {
+        int probeInterval = StandaloneSileroVad.ENERGY_GATE_PROBE_INTERVAL_CHUNKS;
+        for (long seq = 1L; seq < probeInterval; seq++) {
             assertFalse(vad.pushFrame(makeFrame(seq, 512, 0.01f)).get(0).isSpeechActive());
         }
         assertEquals(1, backend.chunkCalls);
 
-        assertFalse(vad.pushFrame(makeFrame(9L, 512, 0.01f)).get(0).isSpeechActive());
+        assertFalse(vad.pushFrame(makeFrame(probeInterval, 512, 0.01f)).get(0).isSpeechActive());
         assertEquals(2, backend.chunkCalls);
 
         backend.nextProb = 0.8f;
-        assertTrue(vad.pushFrame(makeFrame(10L, 512, 0.2f)).get(0).isSpeechActive());
+        assertTrue(vad.pushFrame(makeFrame(probeInterval + 1L, 512, 0.2f)).get(0).isSpeechActive());
         assertEquals(3, backend.chunkCalls);
     }
 
