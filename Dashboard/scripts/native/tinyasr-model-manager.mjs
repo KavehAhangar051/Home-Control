@@ -1632,6 +1632,14 @@ public final class TinyAsrSimulationController {
         return fakeSink.proposals();
     }
 
+    public synchronized List<VoiceCommandProposal> recentSimulatedProposals(int maxEntries) {
+        return fakeSink.recentProposals(maxEntries);
+    }
+
+    public synchronized VoiceCommandProposal latestProposedCommand() {
+        return fakeSink.lastProposal();
+    }
+
     public synchronized AlwaysOnOrchestrator orchestrator() {
         return orchestrator;
     }
@@ -1727,11 +1735,10 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     }
 
     private void emitLatestCommandProposal() {
-        List<VoiceCommandProposal> list = controller.simulatedProposals();
-        if (list == null || list.isEmpty()) {
+        VoiceCommandProposal p = controller.latestProposedCommand();
+        if (p == null) {
             return;
         }
-        VoiceCommandProposal p = list.get(list.size() - 1);
         String key = p.timestampNs() + ":" + p.commandText();
         if (key.equals(lastEmittedProposalKey)) {
             return;
@@ -2106,6 +2113,9 @@ public final class TinyAsrSimulationPlugin extends Plugin {
 
     private JSObject buildStatusObject() {
         JSObject obj = new JSObject();
+        // Status is emitted up to ~8x per second; serializing the entire 200-item
+        // proposal history every time wastes CPU and battery. Keep only recent entries.
+        final int maxStatusProposals = 16;
         TinyAsrModelManager.ModelsStatus models = controller.modelManager().status();
         TinyAsrModelDescriptor activeModel = controller.activeModelDescriptor();
         TinyAsrModelManager.InstalledModelInfo activeInfo =
@@ -2136,7 +2146,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
 
         AlwaysOnOrchestrator orch = controller.orchestrator();
         JSArray proposals = new JSArray();
-        List<VoiceCommandProposal> list = controller.simulatedProposals();
+        List<VoiceCommandProposal> list = controller.recentSimulatedProposals(maxStatusProposals);
         for (int i = 0; i < list.size(); i++) {
             VoiceCommandProposal p = list.get(i);
             JSObject item = new JSObject();

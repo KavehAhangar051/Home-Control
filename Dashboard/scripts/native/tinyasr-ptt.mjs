@@ -346,6 +346,7 @@ public class PttSessionControllerTest {
 
         int loadCalls = 0;
         int startCalls = 0;
+        int pushCalls = 0;
         int finishCalls = 0;
         int freeCalls = 0;
         String pushJson = "[]";
@@ -383,6 +384,7 @@ public class PttSessionControllerTest {
 
         @Override
         public String pushSession(long sessionHandle, float[] pcm, int sampleCount) {
+            pushCalls++;
             return pushJson;
         }
 
@@ -487,6 +489,30 @@ public class PttSessionControllerTest {
         assertNull(ptt.finish(1_500_000_000L));
         assertEquals(0, sink.count());
         assertEquals("empty_command", ptt.lastRejectReason());
+    }
+
+    @Test
+    public void pttStreamsChunksWhileRecordingAndFinishOnlyFlushesTail() {
+        FakeAsrBackend backend = new FakeAsrBackend();
+        TinyAsrEngine engine = loadFakeEngine(backend);
+        FakeCommandSink sink = new FakeCommandSink();
+        PttSessionController ptt = new PttSessionController(engine, new SimulatedCommandGuard(2500L), sink);
+
+        ptt.start(1_000_000_000L);
+        // Five 32ms frames fill one 160ms engine chunk while the finger is still down.
+        for (int i = 0; i < 5; i++) {
+            ptt.processFrame(makeFrame(i, 1_100_000_000L + i * 32_000_000L));
+        }
+        assertEquals(1, backend.pushCalls);
+        // One more frame stays buffered until release; finish flushes only that 32ms tail.
+        ptt.processFrame(makeFrame(5, 1_260_000_000L));
+        assertEquals(1, backend.pushCalls);
+        assertEquals(0, backend.finishCalls);
+
+        backend.finishJson = "[]";
+        ptt.finish(1_500_000_000L);
+        assertEquals(2, backend.pushCalls);
+        assertEquals(1, backend.finishCalls);
     }
 
     @Test

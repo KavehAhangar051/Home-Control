@@ -46,6 +46,22 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
     assert.equal(orch.includes("commandGuard.evaluate(lastPartialTranscript"), false);
   });
 
+  it("bounds status proposal history and reads only the latest proposal for events", async () => {
+    const orchestrator = await readFile(
+      new URL("../scripts/native/voice-orchestrator.mjs", import.meta.url),
+      "utf8",
+    );
+    const manager = await readFile(
+      new URL("../scripts/native/tinyasr-model-manager.mjs", import.meta.url),
+      "utf8",
+    );
+    assert.match(orchestrator, /recentProposals\(int maxEntries\)/);
+    assert.match(manager, /recentSimulatedProposals\(maxStatusProposals\)/);
+    assert.match(manager, /final int maxStatusProposals = 16;/);
+    assert.match(manager, /VoiceCommandProposal p = controller\.latestProposedCommand\(\);/);
+    assert.equal(manager.includes("List<VoiceCommandProposal> list = controller.simulatedProposals();\n        for (int i = 0; i < list.size(); i++) {\n            VoiceCommandProposal p"), false);
+  });
+
   it("replaces 1s UI polling with throttled Capacitor statusChanged events", async () => {
     const manager = await readFile(
       new URL("../scripts/native/tinyasr-model-manager.mjs", import.meta.url),

@@ -163,6 +163,17 @@ public final class FakeCommandSink implements VoiceCommandSink {
         return Collections.unmodifiableList(new ArrayList<>(recorded));
     }
 
+    /** Copies only the newest entries so frequent status updates do not copy the full history. */
+    public synchronized List<VoiceCommandProposal> recentProposals(int maxEntries) {
+        int limit = Math.max(0, Math.min(maxEntries, recorded.size()));
+        if (limit == 0) {
+            return Collections.emptyList();
+        }
+        return Collections.unmodifiableList(new ArrayList<>(
+                recorded.subList(recorded.size() - limit, recorded.size())
+        ));
+    }
+
     public synchronized int count() {
         return recorded.size();
     }
