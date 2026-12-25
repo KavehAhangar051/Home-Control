@@ -51,11 +51,11 @@
 
 ### برد پیش‌فرض: ESP32-S3 N16R8
 
-پروفایل `[esp32s3_n16r8]` در `platformio.ini` مشخصات برد پایهٔ `esp32-s3-devkitc-1` را برای هر دو نسخهٔ Core و محیط‌های فلش سریع تنظیم می‌کند: **16 مگابایت فلش QIO** و **8 مگابایت PSRAM اکتال** (`qio_opi`). جدول `default_16MB.csv` دو پارتیشن OTA با ظرفیت 6٫25 مگابایت برای هر برنامه دارد و محل NVS تغییر نمی‌کند.
+پروفایل `[esp32s3_n16r8]` در `platformio.ini` مشخصات برد پایهٔ `esp32-s3-devkitc-1` را برای هر دو نسخهٔ Core و محیط‌های فلش سریع تنظیم می‌کند: **۱۶ مگابایت فلش QIO** و **۸ مگابایت PSRAM اکتال** (`qio_opi`). جدول `default_16MB.csv` دو پارتیشن OTA با ظرفیت ۶٫۲۵ مگابایت برای هر برنامه دارد و محل NVS تغییر نمی‌کند.
 
 **اولین آپلود پس از تغییر جدول پارتیشن:** اگر در SPIFFS داده‌ای دارید، ابتدا از آن نسخهٔ پشتیبان بگیرید؛ محل آن تغییر می‌کند. با اتصال USB دستور `pio run -e esp32s3 -t upload` را اجرا کنید، نه `upload_app_only` یا OTA. برای فلش سریع هم ابتدا باینری همان محیط را از سورس بسازید. در مانیتور سریال با سرعت `115200`، خط `[Health]` ظرفیت فلش و اندازهٔ حافظهٔ قابل استفادهٔ PSRAM را برحسب بایت نشان می‌دهد.
 
-**پایه‌های محلی:** در محدودهٔ فعلی پروتکل، `GPIO0..21` و `GPIO38..39` قابل تخصیص‌اند. روی این مدل `GPIO22..25` وجود ندارند و `GPIO26..37` در اختیار فلش و PSRAM هستند. هنگام استفاده از USB داخلی، `GPIO19..20` را آزاد بگذارید. شماره‌های `40..127` همچنان مجازی‌اند. روی S3، ورودی ADC1 روی `GPIO1..10` و PWM با 8 کانال LEDC پشتیبانی می‌شود.
+**پایه‌های محلی:** در محدودهٔ فعلی پروتکل، `GPIO0..21` و `GPIO38..39` قابل تخصیص‌اند. روی این مدل `GPIO22..25` وجود ندارند و `GPIO26..37` در اختیار فلش و PSRAM هستند. هنگام استفاده از USB داخلی، `GPIO19..20` را آزاد بگذارید. شماره‌های `40..127` همچنان مجازی‌اند. روی S3، ورودی ADC1 روی `GPIO1..10` و PWM با ۸ کانال LEDC پشتیبانی می‌شود.
 
 نصب یا بازسازی محیط PlatformIO در `.agent-state/platformio/`:
 ```bash
@@ -99,8 +99,8 @@ bun run r -- bash ./tools/cpp.sh lint
 | **`esp32dev_core3` (Core v3)** | `88,988 B` (`27.2%` از `327,680 B`) | `1,288,727 B` (`65.5%`) / `firmware.bin: 1,293,264 B` | `91,931 B` |
 
 - **منبع واحد تنظیمات (`include/ProjectConfig.h`):** تمام فلگ‌ها و توکن‌های پرتکرار پروژه (آدرس WSS/MQTT، پورتال Captive، تایمرها، سطح لاگ، اندازه استک‌ها، نگاشت هسته‌های CPU، اندازه بافر SPSC و Object Pool) در این یک فایل با صفر سربار Compile-Time متمرکز شده‌اند و با `-D ACHAEMENID_...=...` نیز قابل override هستند.
-- **معماری دوهسته‌ای بدون قفل (`FramedSpscRing` + Core 0 / Core 1):** تسک‌های شبکه و پروتکل (`Wi-Fi`، `LwIP`، `AsyncTCP`/MQTT و `wsConnect` TLS) روی **Core 0 (PRO_CPU)** و حلقه بلادرنگ `loop()` (GPIO/ADC/Timers/RuleEngine) روی **Core 1 (APP_CPU)** اجرا می‌شوند؛ تحویل فرمان‌های MQTT بین دو هسته از طریق حلقه Lock-Free `FramedSpscRing<2048>` با چک ~2 سیکلی داخل IRAM انجام می‌شود.
-- **Object Pooling و Zero-Copy در مسیرهای داغ:** تخصیص‌های تکراری `SegmentUpdateRuleRequestEvent` (~736 B) با `StaticObjectPool` (O(1) با `__builtin_ctz`) حذف شد، کپی‌های 724 بایتی `RuleConfig` در `PinManager::getRuleByPin()` به `const RuleConfig&` تبدیل شد، و ارسال/پارس MQTT و WebSocket (کلاینت و سرور) به `const char*` و `publishState()` بدون تخصیص `String` روی Heap بازنویسی شدند.
+- **معماری دوهسته‌ای بدون قفل (`FramedSpscRing` + Core 0 / Core 1):** تسک‌های شبکه و پروتکل (`Wi-Fi`، `LwIP`، `AsyncTCP`/MQTT و `wsConnect` TLS) روی **Core 0 (PRO_CPU)** و حلقه بلادرنگ `loop()` (GPIO/ADC/Timers/RuleEngine) روی **Core 1 (APP_CPU)** اجرا می‌شوند؛ تحویل فرمان‌های MQTT بین دو هسته از طریق حلقه Lock-Free `FramedSpscRing<2048>` با چک ~۲ سیکلی داخل IRAM انجام می‌شود.
+- **Object Pooling و Zero-Copy در مسیرهای داغ:** تخصیص‌های تکراری `SegmentUpdateRuleRequestEvent` (~736 B) با `StaticObjectPool` (O(1) با `__builtin_ctz`) حذف شد، کپی‌های ۷۲۴ بایتی `RuleConfig` در `PinManager::getRuleByPin()` به `const RuleConfig&` تبدیل شد، و ارسال/پارس MQTT و WebSocket (کلاینت و سرور) به `const char*` و `publishState()` بدون تخصیص `String` روی Heap بازنویسی شدند.
 - **مسیرهای داغ صفر-سربار (IRAM Hot Path) & Zero-Heap SBO:** تمام چک‌های دوره‌ای `loop()` مستقیماً در IRAM اینلاین شده‌اند؛ کالبک‌های `FastFunction<..., 16>` (`32 B` کل)، `-fno-exceptions`/`-fno-rtti` و شتاب‌دهنده سخت‌افزاری `mbedtls_sha1` فعال هستند.
 
 ---

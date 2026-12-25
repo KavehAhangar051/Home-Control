@@ -4,18 +4,18 @@
 
 ---
 
-## 1. ریشه مشکل (چرا این باگ رخ می‌داد؟)
+## ۱. ریشه مشکل (چرا این باگ رخ می‌داد؟)
 
 1. **تولید شناسه تصادفی (Random ID) برای سگمنت‌های سخت‌افزاری:**
-   در فایل `features/iot/hooks/achaemenidState/core/segmentOperations.ts` (خط 45)، تابع `createSegmentId()` با `Math.random().toString(36).substring(2, 9)` یک رشته تصادفی 7 کاراکتری (مثل `jjib4yz`) می‌سازد. از آنجایی که هر پایه فیزیکی GPIO در ESP32 و داشبورد حداکثر **یک سگمنت فعال** دارد، هر بار که یک پایه (مثلاً GPIO 5) پس از قطع ارتباط، ریستور بکاپ، اختلاف کش، یا عدم دریافت پیام حذف مجدداً اضافه می‌شد، داشبورد یک ID تصادفی جدید برای همان GPIO 5 می‌ساخت، در حالی که ESP32 در NVS شناسه قدیمی آن پایه را نگه داشته بود.
+   در فایل `features/iot/hooks/achaemenidState/core/segmentOperations.ts` (خط ۴۵)، تابع `createSegmentId()` با `Math.random().toString(36).substring(2, 9)` یک رشته تصادفی ۷ کاراکتری (مثل `jjib4yz`) می‌سازد. از آنجایی که هر پایه فیزیکی GPIO در ESP32 و داشبورد حداکثر **یک سگمنت فعال** دارد، هر بار که یک پایه (مثلاً GPIO 5) پس از قطع ارتباط، ریستور بکاپ، اختلاف کش، یا عدم دریافت پیام حذف مجدداً اضافه می‌شد، داشبورد یک ID تصادفی جدید برای همان GPIO 5 می‌ساخت، در حالی که ESP32 در NVS شناسه قدیمی آن پایه را نگه داشته بود.
 2. **نبود شماره پایه (`pin`) در فریم باینری `DELETE_SEGMENT (0x03)`:**
    در کل پروتکل باینری MQTT (`0x01` تا `0x0E`)، تمام دستورات با `pin:u8` با سخت‌افزار صحبت می‌کنند **به‌جز** `DELETE_SEGMENT (0x03)` که فقط `[0x03][id_ascii...][0x00]` را ارسال می‌کرد. بنابراین تمام کنترل‌ها و Ruleها روی GPIO 5 درست کار می‌کردند، اما هنگام حذف سگمنت، اگر ID داشبورد و ESP32 حتی یک کاراکتر فرق داشت، حذف با خطای `Segment '<id>' not found.` شکست می‌خورد.
 
 ---
 
-## 2. تغییراتی که از پیش در فریم‌ور ESP32 اعمال شده‌اند (طرف سخت‌افزار)
+## ۲. تغییراتی که از پیش در فریم‌ور ESP32 اعمال شده‌اند (طرف سخت‌افزار)
 
-فریم‌ور سخت‌افزار اکنون با حفظ **100٪ سازگاری عقب‌رو (Backward Compatibility)** به قابلیت‌های زیر مجهز شده است:
+فریم‌ور سخت‌افزار اکنون با حفظ **۱۰۰٪ سازگاری عقب‌رو (Backward Compatibility)** به قابلیت‌های زیر مجهز شده است:
 
 1. **پشتیبانی از فریم توسعه‌یافته `DELETE_SEGMENT (0x03)` v2:**
    - فرمت قدیم: `[0x03][id_ascii...][0x00]` (همچنان پشتیبانی می‌شود)
@@ -40,13 +40,13 @@
 
 ---
 
-## 3. تغییرات مورد نیاز در داشبورد (`Home-Control-Dashboard`)
+## ۳. تغییرات مورد نیاز در داشبورد (`Home-Control-Dashboard`)
 
 لطفاً تغییرات زیر را به ترتیب در ریپازیتوری داشبورد اعمال کنید:
 
-### تغییر 1: افزودن بایت اختیاری `pin` به فریم `DELETE_SEGMENT (0x03)`
+### تغییر ۱: افزودن بایت اختیاری `pin` به فریم `DELETE_SEGMENT (0x03)`
 
-#### الف) `features/iot/services/mqtt/segmentPublishers.ts` (خطوط 179 تا 192)
+#### الف) `features/iot/services/mqtt/segmentPublishers.ts` (خطوط ۱۷۹ تا ۱۹۲)
 
 تابع‌های `buildDeleteSegmentFrame` و `publishDeleteSegmentCommand` را به‌صورت زیر به‌روزرسانی کنید تا در صورت وجود شماره پایه معتبر (`0..39`)، یک بایت `pin & 0xff` بلافاصله پس از بایت `0x00` اضافه شود:
 
@@ -80,7 +80,7 @@ export const publishDeleteSegmentCommand = (id: string, pin?: number | string) =
 };
 ```
 
-#### ب) `features/iot/services/ports.ts` (خط 39) و `features/iot/services/deviceGatewayAdapter.ts` (خطوط 83 تا 85)
+#### ب) `features/iot/services/ports.ts` (خط ۳۹) و `features/iot/services/deviceGatewayAdapter.ts` (خطوط ۸۳ تا ۸۵)
 
 امضای متد `publishDeleteSegment` را در پورت و آداپتر به‌صورت backward-compatible به‌روزرسانی کنید:
 
@@ -96,7 +96,7 @@ publishDeleteSegment(id: string, pin?: number | string): void {
 }
 ```
 
-#### ج) `features/iot/hooks/achaemenidState/useSegmentManagement.ts` (خطوط 192 تا 220)
+#### ج) `features/iot/hooks/achaemenidState/useSegmentManagement.ts` (خطوط ۱۹۲ تا ۲۲۰)
 
 در هر دو تابع `handleRemoveSegment` و `handleRemoveGroup`، شماره پایه (`target.pin` / `segment.pin`) را هم به `publishDeleteSegmentCommand` پاس بدهید:
 
@@ -134,9 +134,9 @@ publishDeleteSegment(id: string, pin?: number | string): void {
 
 ---
 
-### تغییر 2: تولید شناسه قطعی (Deterministic Pin-Based ID) برای سگمنت‌های سخت‌افزاری جدید
+### تغییر ۲: تولید شناسه قطعی (Deterministic Pin-Based ID) برای سگمنت‌های سخت‌افزاری جدید
 
-در `features/iot/hooks/achaemenidState/core/segmentOperations.ts` (خطوط 45 تا 90):
+در `features/iot/hooks/achaemenidState/core/segmentOperations.ts` (خطوط ۴۵ تا ۹۰):
 
 برای جلوگیری از تولید IDهای تصادفی متفاوت برای یک GPIO یکسان در جلسات مختلف، برای سگمنت‌های سخت‌افزاری جدید (هر نوعی به‌جز `placeholder`) از شناسه قطعی `gpio_<pin>` (مثلاً `gpio_5`) استفاده کنید. شناسه‌های تصادفی فقط برای `placeholder`ها (که پایه فیزیکی ندارند) یا زمانی که پایه معتبر نیست استفاده شوند.
 
@@ -155,7 +155,7 @@ export function createHardwareSegmentId(
 }
 ```
 
-و در `planAddSegment(...)` (حدود خط 85):
+و در `planAddSegment(...)` (حدود خط ۸۵):
 
 ```ts
   const resolvedId =
@@ -174,9 +174,9 @@ export function createHardwareSegmentId(
 
 ---
 
-### تغییر 3: پارس کردن فیلد اختیاری `ids` در پیام `state_sync` (برای همگام‌سازی و تشخیص Drift)
+### تغییر ۳: پارس کردن فیلد اختیاری `ids` در پیام `state_sync` (برای همگام‌سازی و تشخیص Drift)
 
-#### الف) `features/iot/services/mqtt/messageParser.ts` (خطوط 34 تا 40 و 215 تا 226)
+#### الف) `features/iot/services/mqtt/messageParser.ts` (خطوط ۳۴ تا ۴۰ و ۲۱۵ تا ۲۲۶)
 
 در نوع بازگشتی `state_sync`، فیلد اختیاری `ids?: Record<string, string>` را اضافه کنید:
 
@@ -217,7 +217,7 @@ export function createHardwareSegmentId(
         };
 ```
 
-#### ب) `features/iot/services/mqtt/init.ts` (حدود خط 430 — اختیاری ولی توصیه‌شده)
+#### ب) `features/iot/services/mqtt/init.ts` (حدود خط ۴۳۰ — اختیاری ولی توصیه‌شده)
 
 در بلوک `else if (parsedState.kind === "state_sync")` می‌توانید هنگام دریافت `parsedState.ids`، در صورت وجود اختلاف بین `segment.id` در داشبورد و `parsedState.ids[String(segment.pin)]` در ESP32، یک لاگ دیباگ ثبت کنید (یا در صورت تمایل یک پیام `0x02 ADD_SEGMENT` مجدد ارسال کنید که اکنون با رفتار `upsertSegment` در ESP32 بلافاصله ID را بدون حذف تنظیمات داشبورد همگام می‌کند).
 
@@ -225,7 +225,7 @@ export function createHardwareSegmentId(
 
 ---
 
-### تغییر 4: بررسی سازگاری Cloudflare Worker (در صورت وجود ریپازیتوری جداگانه Worker)
+### تغییر ۴: بررسی سازگاری Cloudflare Worker (در صورت وجود ریپازیتوری جداگانه Worker)
 
 در کدی که JSON ذخیره شده در Cloudflare KV را به متن `ESP_CFG_V2` تبدیل می‌کند، مطمئن شوید:
 1. خط `C n=<تعداد سگمنت‌ها>` همیشه چاپ شود (حتی وقتی `n=0` است تا حذف آخرین سگمنت نیز روی ESP32 اعمال شود).
@@ -233,7 +233,7 @@ export function createHardwareSegmentId(
 
 ---
 
-## 4. تست‌های پیشنهادی برای افزودن در داشبورد
+## ۴. تست‌های پیشنهادی برای افزودن در داشبورد
 
 در تست‌های موجود ریپازیتوری داشبورد (به‌خصوص `tests/safety-net.test.mjs`، `tests/domain-contracts.test.mjs` و `tests/mqtt-state-sync.test.mjs`) موارد زیر را اضافه و اجرا کنید:
 
@@ -251,7 +251,7 @@ export function createHardwareSegmentId(
 
 ---
 
-## 5. خلاصه پروتکل باینری `DELETE_SEGMENT (0x03)` (مرجع سریع)
+## ۵. خلاصه پروتکل باینری `DELETE_SEGMENT (0x03)` (مرجع سریع)
 
 | نسخه | ساختار بایت‌ها | طول | توضیح |
 | :--- | :--- | :--- | :--- |
@@ -261,4 +261,4 @@ export function createHardwareSegmentId(
 - **سازگاری کامل دوطرفه:**
   - داشبورد جدید + فریم‌ور قدیمی: فریم‌ور قدیمی تا `0x00` را می‌خواند و بایت انتهایی را نادیده می‌گیرد (بدون کرش).
   - داشبورد قدیمی + فریم‌ور جدید: فریم‌ور جدید نبود بایت انتهایی را تشخیص می‌دهد و با `id` (و الگوی `gpio_<N>`) کار می‌کند.
-  - داشبورد جدید + فریم‌ور جدید: حتی در صورت وجود هرگونه ناهماهنگی ID از گذشته، حذف سگمنت و افزودن مجدد آن روی هر GPIO به‌صورت 100٪ تضمینی عمل می‌کند.
+  - داشبورد جدید + فریم‌ور جدید: حتی در صورت وجود هرگونه ناهماهنگی ID از گذشته، حذف سگمنت و افزودن مجدد آن روی هر GPIO به‌صورت ۱۰۰٪ تضمینی عمل می‌کند.
