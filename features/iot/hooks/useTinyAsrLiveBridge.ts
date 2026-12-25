@@ -33,6 +33,7 @@ import {
   getTinyAsrSimulationStatus,
   type SimulatedProposal,
   setTinyAsrContextBiasPhrases,
+  setTinyAsrKeepAliveOnAppClosed,
   setTinyAsrWakeHapticEnabled,
   subscribeTinyAsrCommandProposal,
   subscribeTinyAsrSimulationStatus,
@@ -51,6 +52,7 @@ import { buildHomeContextBiasPhrases } from "../utils/voiceBiasBuilder";
 import { triggerVoiceFeedback } from "../utils/voiceFeedback";
 import { useBridgeAuthUser } from "./useBridgeAuthUser";
 import { useIoTStore } from "./useIoTStore";
+import { usePreferencesStore } from "./usePreferencesStore";
 
 const FEEDBACK_ENABLED_KEY = "hc_voice_feedback_enabled";
 const LIVE_DISPATCH_OPT_IN_KEY = "hc_voice_live_dispatch_opt_in";
@@ -271,6 +273,7 @@ export function useTinyAsrLiveBridge(): void {
   const compositeDevices = useIoTStore((s) => s.compositeDevices);
   const macros = useIoTStore((s) => s.macros);
   const voiceCommands = useIoTStore((s) => s.voiceCommands);
+  const continueWhenAppClosed = usePreferencesStore((s) => s.alwaysOnContinueWhenAppClosed);
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
   const showToast = useIoTStore((s) => s.showToast);
 
@@ -381,6 +384,16 @@ export function useTinyAsrLiveBridge(): void {
 
     void setTinyAsrWakeHapticEnabled(prefs.feedbackEnabled).catch(() => undefined);
   }, [prefs.feedbackEnabled, canUseVoice, isAndroid]);
+
+  // Mirror the keep-alive preference into native storage so the foreground service
+  // knows whether to survive task removal even after the WebView is gone.
+  useEffect(() => {
+    if (!isAndroid || !canUseVoice) {
+      return;
+    }
+
+    void setTinyAsrKeepAliveOnAppClosed(continueWhenAppClosed).catch(() => undefined);
+  }, [continueWhenAppClosed, canUseVoice, isAndroid]);
 
   useEffect(() => {
     if (!isAndroid) {

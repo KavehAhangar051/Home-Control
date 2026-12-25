@@ -202,9 +202,10 @@ public final class TinyAsrForegroundService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                || ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-                != PackageManager.PERMISSION_GRANTED) {
+        boolean hasMicrophone = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
+        boolean keepAlive = WakeWordConfigStore.shouldContinueWhenAppClosed(this);
+        if (!hasMicrophone || !keepAlive) {
             stopSelfSafely();
         }
         super.onTaskRemoved(rootIntent);
@@ -323,7 +324,11 @@ public final class TinyAsrForegroundService extends Service {
             IntentFilter filter = new IntentFilter();
             filter.addAction(Intent.ACTION_SCREEN_ON);
             filter.addAction(Intent.ACTION_SCREEN_OFF);
-            registerReceiver(receiver, filter);
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(receiver, filter);
+            }
             screenReceiver = receiver;
         } catch (RuntimeException ignored) {
             screenReceiver = null;
@@ -334,11 +339,13 @@ public final class TinyAsrForegroundService extends Service {
         try {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             boolean interactive = pm != null && pm.isInteractive();
-            if (interactive) {
+            if (interactive && screenReceiver != null) {
                 // The lit screen already keeps the CPU awake; releasing the lock here
                 // avoids an unnecessary partial wakelock while the user is using the phone.
                 releaseWakeLockOnly();
             } else {
+                // Screen off, or the screen receiver could not register: keep the old
+                // always-held lock so capture never stalls silently.
                 acquireWakeLockBounded();
             }
         } catch (RuntimeException ignored) {

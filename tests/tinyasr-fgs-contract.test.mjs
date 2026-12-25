@@ -50,6 +50,35 @@ describe("Phase 10F: TinyAsrForegroundService contract", () => {
     }
   });
 
+  it("keeps the service after task removal unless continue-when-app-closed is disabled", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "tinyasr-fgs-"));
+
+    try {
+      await prepareTinyAsrForegroundService(root, "com.homecontrol.dashboard");
+      const service = await readFile(path.join(root, "TinyAsrForegroundService.java"), "utf8");
+      assert.match(service, /WakeWordConfigStore\.shouldContinueWhenAppClosed\(this\)/);
+      assert.match(service, /if \(!hasMicrophone \|\| !keepAlive\)/);
+      assert.equal(service.includes("Build.VERSION.SDK_INT >= Build.VERSION_CODES.S\n                || ContextCompat.checkSelfPermission"), false);
+
+      const manager = await readFile(
+        new URL("../scripts/native/tinyasr-model-manager.mjs", import.meta.url),
+        "utf8",
+      );
+      assert.match(manager, /public void setKeepAliveOnAppClosed\(PluginCall call\)/);
+      assert.match(manager, /controller\.setKeepAliveOnAppClosed\(/);
+      assert.match(manager, /obj\.put\("continueWhenAppClosed"/);
+
+      const wakeWord = await readFile(
+        new URL("../scripts/native/wake-word.mjs", import.meta.url),
+        "utf8",
+      );
+      assert.match(wakeWord, /shouldContinueWhenAppClosed\(Context context\)/);
+      assert.match(wakeWord, /setContinueWhenAppClosed\(Context context, boolean enabled\)/);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("shares process-scoped TinyAsrRuntimeHolder and does not stop FGS on WebView destroy", async () => {
     const manager = await readFile(
       new URL("../scripts/native/tinyasr-model-manager.mjs", import.meta.url),

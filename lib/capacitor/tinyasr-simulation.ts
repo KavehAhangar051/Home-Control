@@ -81,6 +81,7 @@ export interface PttStatus {
 export interface TinyAsrSimulationStatus {
   running: boolean;
   foregroundServiceRunning?: boolean;
+  continueWhenAppClosed?: boolean;
   ptt: PttStatus;
   simulatedOnly: boolean;
   engine: string;
@@ -135,6 +136,7 @@ interface TinyAsrSimulationPluginInterface {
   ): Promise<{ remove: () => Promise<void> }>;
   triggerSoftWakeHaptic?(): Promise<{ vibrated?: boolean }>;
   setWakeHapticEnabled(options: { enabled: boolean }): Promise<TinyAsrSimulationStatus>;
+  setKeepAliveOnAppClosed(options: { enabled: boolean }): Promise<TinyAsrSimulationStatus>;
   setWakeWordConfig(options: {
     enabled: boolean;
     phrase: string;
@@ -269,6 +271,18 @@ export async function setTinyAsrWakeHapticEnabled(
   }
 
   return plugin.setWakeHapticEnabled({ enabled });
+}
+
+export async function setTinyAsrKeepAliveOnAppClosed(
+  enabled: boolean,
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.setKeepAliveOnAppClosed({ enabled });
 }
 
 export async function startTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> {

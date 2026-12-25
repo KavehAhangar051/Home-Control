@@ -732,6 +732,14 @@ public final class TinyAsrSimulationController {
         wakeHapticEnabled = enabled;
     }
 
+    public void setKeepAliveOnAppClosed(boolean enabled) {
+        WakeWordConfigStore.setContinueWhenAppClosed(appContext, enabled);
+    }
+
+    public boolean isKeepAliveOnAppClosed() {
+        return WakeWordConfigStore.shouldContinueWhenAppClosed(appContext);
+    }
+
     // Wake acknowledgment lives in the controller (kept alive by the foreground
     // service) so the buzz fires even when the WebView/activity is gone and no
     // JS listener remains. Runs on its own thread: never blocks the audio path.
@@ -1980,6 +1988,19 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setKeepAliveOnAppClosed(PluginCall call) {
+        Boolean enabled = call.getBoolean("enabled", true);
+        ioExecutor.execute(() -> {
+            try {
+                controller.setKeepAliveOnAppClosed(enabled == null || enabled);
+                call.resolve(buildStatusObject());
+            } catch (Exception error) {
+                call.reject(error.getMessage(), "keep_alive_failed", error);
+            }
+        });
+    }
+
+    @PluginMethod
     public void startPtt(PluginCall call) {
         ioExecutor.execute(() -> {
             try {
@@ -2144,6 +2165,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("ptt", pttObj);
         obj.put("running", controller.isRunning());
         obj.put("foregroundServiceRunning", TinyAsrForegroundService.isServiceRunning());
+        obj.put("continueWhenAppClosed", controller.isKeepAliveOnAppClosed());
         obj.put("simulatedOnly", true);
         obj.put("engine", TinyAsrModelSpec.ENGINE_ID);
         obj.put("modelId", TinyAsrModelSpec.MODEL_ID);
