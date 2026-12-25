@@ -32,7 +32,7 @@ import {
   setVoiceLiveDispatchOptIn,
   useVoiceLivePrefs,
 } from "@/features/iot/public/useTinyAsrLiveBridge";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { usePreferencesStore } from "@/features/iot";
 import {
   ensureAndroidMicrophonePermission,
   invalidateAndroidMicrophonePermission,
@@ -563,8 +563,9 @@ export function VoiceCommandsAndroidSection() {
           {enginesLoaded && <p>مدل در حافظه آماده است؛ ضبط با یک فشار آغاز می‌شود.</p>}
           {vadChunksSkipped > 0 && (
             <p>
-              تکه‌های سکوت ردشده توسط VAD: <span dir="ltr">{vadChunksSkipped.toLocaleString("en-US")}</span>{" "}
-              (صرفه‌جویی باتری در سکوت)
+              تکه‌های سکوت ردشده توسط VAD:{" "}
+              <span dir="ltr">{vadChunksSkipped.toLocaleString("en-US")}</span> (صرفه‌جویی باتری در
+              سکوت)
             </p>
           )}
         </div>

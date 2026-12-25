@@ -25,7 +25,7 @@ import {
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Select } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Segment, SegmentRule } from "@/features/iot";
+import { type Segment, type SegmentRule, useLivePinSnapshot, useTrackedPins } from "@/features/iot";
 import {
   analogInputRawToDisplayValue,
   clampAdcResolution,
@@ -260,7 +260,6 @@ export default function BoardWorkflowEditor({
 }) {
   const segments = useIoTStore((state) => state.segments);
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
-  const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
   const updateSegmentRule = useIoTStore((state) => state.updateSegmentRule);
   const showToast = useIoTStore((state) => state.showToast);
   const manualSaveMode = useIoTStore((state) => state.manualSaveMode);
@@ -342,6 +341,8 @@ export default function BoardWorkflowEditor({
     () => segments.filter((segment) => isReadOnlyInputSegment(segment)),
     [segments],
   );
+  const inputPins = useTrackedPins(inputSegments.map((segment) => segment.pin));
+  const { pinsAnalogValue } = useLivePinSnapshot(inputPins);
 
   const outputSegments = useMemo(
     () =>

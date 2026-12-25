@@ -15,6 +15,7 @@ import {
   V2_SYNC_REQ_FRAME,
 } from "@/features/iot/services/mqtt/wireV2";
 import { logicalOutput, logicalOutputSnapshot } from "@/features/iot/utils/outputPolarity";
+import { getSegmentByPin } from "@/features/iot/utils/segmentPinIndex";
 import {
   recordAnalogInputTelemetry,
   recordAnalogInputTelemetryValue,
@@ -798,7 +799,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
         if (frame.kind === "pin_update") {
           deviceTelemetryTracker.recordPin("esp32_ws", frame.pinId, frame.state);
           const snapshot = useIoTStore.getState();
-          const segment = snapshot.segments.find((s) => s.pin === frame.pinId);
+          const segment = getSegmentByPin(snapshot.segments, frame.pinId);
           const logical = logicalOutput(
             segment,
             frame.state,
@@ -1052,7 +1053,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           }
 
           const snapshot = useIoTStore.getState();
-          const segment = snapshot.segments.find((s) => s.pin === pinKey);
+          const segment = getSegmentByPin(snapshot.segments, pinKey);
           const logical = logicalOutput(
             segment,
             pinBool,

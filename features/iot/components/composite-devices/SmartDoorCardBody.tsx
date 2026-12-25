@@ -4,7 +4,7 @@ import { DoorClosed, DoorOpen, Lock, LockOpen } from "@/components/ui/dashboard-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useOptionalDashboardActions } from "@/features/dashboard";
 import type { Segment, SmartDoorCompositeDevice } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useLivePinSnapshot, useTrackedPins } from "@/features/iot/hooks/useLivePinSnapshot";
 import { evaluateSmartDoorState } from "@/features/iot/utils/compositeDevices";
 
 const DOOR_PULSE_DURATION_MS = 650;
@@ -16,7 +16,13 @@ interface SmartDoorCardBodyProps {
 
 function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
   const dashboard = useOptionalDashboardActions();
-  const pinsState = useIoTStore((state) => state.pinsState);
+  const sensorSegment = segmentsById.get(device.smartDoor.sensorSegmentId);
+  const controlSegment = segmentsById.get(device.smartDoor.controlSegmentId);
+  const lockSegment = device.smartDoor.lockSegmentId
+    ? segmentsById.get(device.smartDoor.lockSegmentId)
+    : undefined;
+  const trackedPins = useTrackedPins([sensorSegment?.pin, controlSegment?.pin, lockSegment?.pin]);
+  const { pinsState } = useLivePinSnapshot(trackedPins);
   const [isPulsing, setIsPulsing] = useState(false);
   const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -28,13 +34,6 @@ function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
       }
     };
   }, []);
-
-  const sensorSegment = segmentsById.get(device.smartDoor.sensorSegmentId);
-  const controlSegment = segmentsById.get(device.smartDoor.controlSegmentId);
-
-  const lockSegment = device.smartDoor.lockSegmentId
-    ? segmentsById.get(device.smartDoor.lockSegmentId)
-    : undefined;
 
   const evaluation = useMemo(
     () =>

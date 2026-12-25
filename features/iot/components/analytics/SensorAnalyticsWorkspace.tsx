@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { resolveAnalogDisplay, type AnalogDisplay } from "@/features/iot/components/analog-display";
 import { Card, CardContent } from "@/components/ui/card";
+import { useLivePinSnapshot, useTrackedPins } from "@/features/iot/hooks/useLivePinSnapshot";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   clearSensorHistoryEntry,
@@ -99,9 +100,9 @@ function broadcastUpdate(eventName: string, value: SensorHistory | SensorThresho
 export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspaceProps = {}) {
   const panelId = useId();
   const segments = useIoTStore((state) => state.segments);
-  const pinsState = useIoTStore((state) => state.pinsState);
-  const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
-  const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
+  const allSensors = useMemo(() => segments.filter(isAnalyzableSensor), [segments]);
+  const trackedPins = useTrackedPins(allSensors.map((sensor) => sensor.pin));
+  const { pinsState, pinsAnalogValue, pinsPwmResolution } = useLivePinSnapshot(trackedPins);
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
   const isLocalConnected = useIoTStore((state) => state.isLocalWebSocketConnected);
   const isMqttOnline = useIoTStore((state) => state.isMqttDeviceOnline);
@@ -118,7 +119,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const [thresholdsOpen, setThresholdsOpen] = useState(false);
 
   const connectionOnline = isLocalConnected || isMqttOnline;
-  const allSensors = useMemo(() => segments.filter(isAnalyzableSensor), [segments]);
 
   const profilesById = useMemo(() => {
     const map: Record<string, SensorProfile> = {};

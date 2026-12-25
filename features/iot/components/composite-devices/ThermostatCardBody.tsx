@@ -20,6 +20,7 @@ import type {
   ThermostatMode,
 } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useLivePinSnapshot, useTrackedPins } from "@/features/iot/hooks/useLivePinSnapshot";
 import type { AnalogGaugeTone } from "@/features/iot/utils/analogInput";
 import { getAnalogMaxDuty } from "@/features/iot/utils/analogOutput";
 import {
@@ -58,8 +59,12 @@ function ThermostatCardBody({
   const dashboardReduced = useDashboardReducedMotion();
   const shouldAnimate = animationsEnabled && !dashboardReduced;
 
-  const pinsState = useIoTStore((state) => state.pinsState);
-  const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
+  const sensorSegment = segmentsById.get(device.thermostat.sensorSegmentId);
+  const trackedPins = useTrackedPins([
+    sensorSegment?.pin,
+    ...device.thermostat.outputs.map((binding) => segmentsById.get(binding.segmentId)?.pin),
+  ]);
+  const { pinsState, pinsAnalogValue } = useLivePinSnapshot(trackedPins);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const refreshTimerRef = useRef<number | null>(null);
@@ -73,7 +78,6 @@ function ThermostatCardBody({
     [],
   );
 
-  const sensorSegment = segmentsById.get(device.thermostat.sensorSegmentId);
   const activeTargetC = draftTargetC ?? device.thermostat.targetTempC;
 
   const effectiveDevice = useMemo<ThermostatCompositeDevice>(
