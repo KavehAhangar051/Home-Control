@@ -545,8 +545,8 @@ function AnalogRangeActionCard({
               className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
             >
               {(action.actionType ?? 0) === 1
-                ? "تأخیر (۱ تا ۶۰ ثانیه)"
-                : "مدت زمان (۱ تا ۶۰ ثانیه)"}
+                ? "تأخیر (1 تا 60 ثانیه)"
+                : "مدت زمان (1 تا 60 ثانیه)"}
             </Label>
             <Input
               id={delayId}

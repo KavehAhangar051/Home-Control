@@ -20,6 +20,7 @@ import type {
   ThermostatMode,
 } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useLivePinSnapshot, useTrackedPins } from "@/features/iot/hooks/useLivePinSnapshot";
 import type { AnalogGaugeTone } from "@/features/iot/utils/analogInput";
 import { getAnalogMaxDuty } from "@/features/iot/utils/analogOutput";
 import {
@@ -58,8 +59,12 @@ function ThermostatCardBody({
   const dashboardReduced = useDashboardReducedMotion();
   const shouldAnimate = animationsEnabled && !dashboardReduced;
 
-  const pinsState = useIoTStore((state) => state.pinsState);
-  const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
+  const sensorSegment = segmentsById.get(device.thermostat.sensorSegmentId);
+  const trackedPins = useTrackedPins([
+    sensorSegment?.pin,
+    ...device.thermostat.outputs.map((binding) => segmentsById.get(binding.segmentId)?.pin),
+  ]);
+  const { pinsState, pinsAnalogValue } = useLivePinSnapshot(trackedPins);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const refreshTimerRef = useRef<number | null>(null);
@@ -73,7 +78,6 @@ function ThermostatCardBody({
     [],
   );
 
-  const sensorSegment = segmentsById.get(device.thermostat.sensorSegmentId);
   const activeTargetC = draftTargetC ?? device.thermostat.targetTempC;
 
   const effectiveDevice = useMemo<ThermostatCompositeDevice>(
@@ -324,7 +328,7 @@ function ThermostatCardBody({
                     </button>
                   }
                 />
-                <TooltipContent dir="rtl" className="z-[150]">
+                <TooltipContent dir="rtl" className="z-150">
                   خواندن آنی سنسور دما
                 </TooltipContent>
               </Tooltip>
@@ -344,7 +348,7 @@ function ThermostatCardBody({
             </button>
 
             <div className="min-w-0 text-center">
-              <span className="block text-[10px] font-medium text-text-muted">دمای هدف</span>
+              <span className="block text-nano font-medium text-text-muted">دمای هدف</span>
               <span
                 dir="ltr"
                 className="font-mono text-base font-bold tabular-nums text-text-primary"
@@ -402,7 +406,7 @@ function ThermostatCardBody({
               type="button"
               aria-pressed={isActive}
               onClick={() => handleModeChange(item.id)}
-              className={`min-h-8 cursor-pointer touch-manipulation rounded-lg px-1.5 text-[11px] font-semibold transition-[background-color,color,transform] duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+              className={`min-h-8 cursor-pointer touch-manipulation rounded-lg px-1.5 text-micro font-semibold transition-[background-color,color,transform] duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                 isActive
                   ? "bg-accent3 text-accent3-foreground shadow-2xs"
                   : "text-text-secondary hover:text-text-primary"
@@ -433,7 +437,7 @@ function ThermostatCardBody({
                   if (!dashboard || !targetSeg.pin) return;
                   void dashboard.handleTogglePin(targetSeg.pin, "ui");
                 }}
-                className={`inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-medium transition-colors duration-150 ${
+                className={`inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-0.5 text-micro font-medium transition-colors duration-150 ${
                   isOn
                     ? "border-accent3/60 bg-accent3/15 text-text-primary"
                     : "border-border-color bg-bg-main/60 text-text-secondary hover:border-accent3/40 hover:text-text-primary"
@@ -446,7 +450,7 @@ function ThermostatCardBody({
                 <span className="truncate max-w-28" title={targetSeg.title}>
                   {targetSeg.title}
                 </span>
-                <span className="text-[10px] text-text-muted">
+                <span className="text-nano text-text-muted">
                   ({binding.role === "heating" ? "گرمایش" : "سرمایش"})
                 </span>
               </button>

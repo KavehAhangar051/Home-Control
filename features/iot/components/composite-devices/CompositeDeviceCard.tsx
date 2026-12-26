@@ -11,10 +11,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useOptionalDashboardActions } from "@/features/dashboard";
 import type { CompositeDevice, Segment } from "@/features/iot/hooks/store/types";
 import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
+import { useLivePinSnapshot, useTrackedPins } from "@/features/iot/hooks/useLivePinSnapshot";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   evaluateCompositeDeviceHealth,
   getCompositeDeviceKindMeta,
+  getCompositeDeviceMemberIds,
 } from "@/features/iot/utils/compositeDevices";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
 import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
@@ -62,7 +64,6 @@ function CompositeDeviceCard({
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const segments = useIoTStore((state) => state.segments);
   const auxNodes = useIoTStore((state) => state.auxNodes);
-  const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
   const hasReceivedMqttStatus = useIoTStore((state) => state.hasReceivedMqttStatus);
   const isMqttDeviceOnline = useIoTStore((state) => state.isMqttDeviceOnline);
   const isLocalWebSocketConnected = useIoTStore((state) => state.isLocalWebSocketConnected);
@@ -79,6 +80,11 @@ function CompositeDeviceCard({
 
     return map;
   }, [segments]);
+
+  const trackedPins = useTrackedPins(
+    getCompositeDeviceMemberIds(device).map((segmentId) => segmentsById.get(segmentId)?.pin),
+  );
+  const { pinsAnalogValue } = useLivePinSnapshot(trackedPins);
 
   const memberHealth = useMemo(
     () =>
@@ -134,7 +140,7 @@ function CompositeDeviceCard({
       <Card
         data-composite-device-id={device.id}
         data-composite-device-kind={device.kind}
-        className="@container/composite group relative flex h-full flex-col justify-between !overflow-visible !gap-0 !rounded-xl !border !border-accent3/35 !bg-card-bg !p-0 !ring-0 transition-[border-color,background-color] duration-150 ease-[var(--ease-out)] hover:!border-accent3/70 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.08)]"
+        className="@container/composite group relative flex h-full flex-col justify-between !overflow-visible !gap-0 !rounded-xl !border !border-accent3/35 !bg-card-bg !p-0 !ring-0 transition-[border-color,background-color] duration-150 ease-[var(--ease-out)] hover:!border-accent3/70 dark:shadow-[inset_0_1px_0_var(--edge-highlight)]"
       >
         {/* Header Row: Device Icon + Custom Title + Edit/Delete Controls */}
         <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-3">
@@ -152,7 +158,7 @@ function CompositeDeviceCard({
 
             <div className="min-w-0 text-start">
               <h3 className="heading-item truncate font-sans">{device.title}</h3>
-              <span className="block truncate text-[11px] font-medium text-text-muted">
+              <span className="block truncate text-micro font-medium text-text-muted">
                 {meta.shortLabel}
               </span>
             </div>
@@ -173,7 +179,7 @@ function CompositeDeviceCard({
                     </button>
                   }
                 />
-                <TooltipContent dir="rtl" className="z-[150]">
+                <TooltipContent dir="rtl" className="z-150">
                   ویرایش تجهیز ترکیبی
                 </TooltipContent>
               </Tooltip>

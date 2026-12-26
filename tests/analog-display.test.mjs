@@ -92,10 +92,7 @@ describe("analog display model", () => {
     assert.equal(resolveZoneColor(ladder, 55), "var(--accent3)");
     assert.equal(resolveZoneColor(ladder, 80), "var(--accent3)");
     assert.equal(resolveZoneColor(ladder, null), "var(--accent3)");
-    assert.equal(
-      resolveZoneColor([{ to: 100, color: "var(--warning)" }], 40),
-      "var(--warning)",
-    );
+    assert.equal(resolveZoneColor([{ to: 100, color: "var(--warning)" }], 40), "var(--warning)");
   });
 
   it("drives an LM35 display from the segment's own gauge parameters", () => {
@@ -111,7 +108,8 @@ describe("analog display model", () => {
     assert.equal(display.tickCount, 40);
     assert.equal(display.title, "Salon");
     assert.equal(display.format(25.7), display.format(25.7));
-    assert.match(display.format(25.7), /۲۵٫۷/);
+    // Latin digits are the app-wide rule (lib/localeFormat.ts pins fa-IR to numberingSystem latn).
+    assert.match(display.format(25.7), /25\.7/);
     assert.equal(display.format(null), "—");
     assert.equal(display.toDisplay(undefined), null);
     assert.ok(Math.abs(display.toDisplay(340) - 25.74) < 0.1);
@@ -183,7 +181,10 @@ describe("analog display model", () => {
 
   it("leaves an empty time bucket null so charts cannot invent a zero", () => {
     const buckets = buildAnalogAverageBuckets(
-      [{ at: 0, value: 20 }, { at: 10, value: 24 }],
+      [
+        { at: 0, value: 20 },
+        { at: 10, value: 24 },
+      ],
       0,
       900,
       4,

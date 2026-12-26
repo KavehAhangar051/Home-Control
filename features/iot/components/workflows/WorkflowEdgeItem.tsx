@@ -127,7 +127,9 @@ export const WorkflowEdgeItem = React.memo(function WorkflowEdgeItem({
         stroke={`url(#${gradientId})`}
         strokeWidth={isSelected || isRelatedToSelection ? 7 : 5}
         strokeLinecap="round"
-        strokeOpacity={isDimmedBySelection ? 0.025 : isSelected || isRelatedToSelection ? 0.24 : 0.05}
+        strokeOpacity={
+          isDimmedBySelection ? 0.025 : isSelected || isRelatedToSelection ? 0.24 : 0.05
+        }
         className="pointer-events-none transition-opacity duration-150 group-hover/edge:stroke-destructive group-hover/edge:opacity-25"
       />
 
@@ -136,7 +138,9 @@ export const WorkflowEdgeItem = React.memo(function WorkflowEdgeItem({
         fill="none"
         stroke={`url(#${gradientId})`}
         strokeWidth={isSelected ? 3.2 : isRelatedToSelection ? 2.7 : 2}
-        strokeOpacity={isDimmedBySelection ? 0.16 : isSelected ? 1 : isRelatedToSelection ? 0.92 : 0.72}
+        strokeOpacity={
+          isDimmedBySelection ? 0.16 : isSelected ? 1 : isRelatedToSelection ? 0.92 : 0.72
+        }
         strokeLinecap="round"
         className={`pointer-events-none transition-opacity duration-150 ${
           isSelected ? "" : "group-hover/edge:opacity-0"

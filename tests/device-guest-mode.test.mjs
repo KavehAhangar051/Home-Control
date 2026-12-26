@@ -26,6 +26,7 @@ test("creates an ephemeral device guest without an account credential or server 
   assert.equal(session.user.permissions.deviceAccess.mode, "all");
   assert.equal(session.user.permissions.canControlOutputs, true);
   assert.equal(session.user.permissions.canExecuteMacros, true);
-  assert.equal(session.user.permissions.canUseVoiceCommands, false);
+  // On-device voice runs without an account, which is why the guest carries it (see device-guest-offline).
+  assert.equal(session.user.permissions.canUseVoiceCommands, true);
   assert.equal(session.user.permissions.canEditHardwareConfig, true);
 });

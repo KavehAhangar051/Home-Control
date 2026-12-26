@@ -122,6 +122,41 @@ describe("Phase 6: offline model manager and simulation plugin contract", () => 
       await rm(root, { recursive: true, force: true });
     }
   });
+  it("preloads models async, keeps them warm, and buffers PTT while loading", async () => {
+    const { root, files } = await generateSources();
+
+    try {
+      const controller = files.get("TinyAsrSimulationController.java");
+      const plugin = files.get("TinyAsrSimulationPlugin.java");
+
+      // Single-flight background warm-up on its own thread.
+      assert.match(controller, /TinyAsrModelLoad/);
+      assert.match(controller, /public void preloadModelsAsync\(\)/);
+      assert.match(controller, /modelLoadExecutor\.execute\(this::loadSharedModels\)/);
+
+      // Release no longer tears the shared engines down: the next press stays warm.
+      assert.doesNotMatch(controller, /asrEngine\.closeModels\(\)/);
+      assert.doesNotMatch(controller, /standaloneVad\.close\(\)/);
+      assert.match(controller, /Shared engines stay warm for the next press/);
+
+      // Capture-now buffering while the loader is still warming.
+      assert.match(controller, /pttBuffering = true/);
+      assert.match(controller, /startBufferedPttSession/);
+      assert.match(controller, /MODEL_STATE_READY/);
+
+      // Plugin preloads at load and exposes an explicit preloadModels method.
+      assert.match(plugin, /controller\.preloadModelsAsync\(\)/);
+      assert.match(plugin, /public void preloadModels\(PluginCall call\)/);
+
+      // Wake buzz lives in the controller so it survives WebView destruction.
+      assert.match(controller, /private void vibrateSoftWake\(\)/);
+      assert.match(controller, /public synchronized void setWakeHapticEnabled\(boolean enabled\)/);
+      assert.match(controller, /setWakeDetectedListener[\s\S]{0,200}vibrateSoftWake\(\);/);
+      assert.match(plugin, /public void setWakeHapticEnabled\(PluginCall call\)/);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
   it("adapts WakeDetectedCallback to WakeDetectedListener instead of passing it directly", async () => {
     const { root, files } = await generateSources();
 

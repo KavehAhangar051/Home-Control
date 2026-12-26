@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { HousePlug, PanelLeftClose, PanelRightClose } from "@/components/ui/hugeicons-groups/shell";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { Toggle } from "@/components/ui/toggle";
+import { preloadVoiceQuickButton } from "@/features/dashboard/components/layout/preloadWorkspaceSection";
 import { useBridgeAuthUser } from "@/features/iot";
 import { canBridgeUserUseVoice } from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
@@ -20,6 +22,12 @@ export default function VerticalHeader(props: MasterHeaderProps) {
   const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canUseVoice = canBridgeUserUseVoice(bridgeUser);
+
+  useEffect(() => {
+    if (isAndroidNative && canUseVoice) {
+      preloadVoiceQuickButton();
+    }
+  }, [isAndroidNative, canUseVoice]);
 
   return (
     <div

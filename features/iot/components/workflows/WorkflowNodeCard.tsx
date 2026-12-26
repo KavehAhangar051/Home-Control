@@ -268,7 +268,7 @@ const WorkflowNodeResizeGrip = React.memo(function WorkflowNodeResizeGrip({
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute bottom-[8px] left-[8px] size-3.5 rounded-bl-[10px] border-b-2 border-l-2 transition-colors sm:bottom-[6px] sm:left-[6px] ${
+        className={`pointer-events-none absolute bottom-2 left-2 size-3.5 rounded-bl-[10px] border-b-2 border-l-2 transition-colors sm:bottom-1.5 sm:left-1.5 ${
           isSelected ? "border-accent3" : "border-text-muted/45 group-hover/resize:border-accent3"
         }`}
       />

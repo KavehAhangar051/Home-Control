@@ -245,12 +245,12 @@ const CanvasSegmentHeader = React.memo(function CanvasSegmentHeader({
       }}
       className={
         compactView
-          ? `absolute inset-x-1 top-1 z-30 flex h-7 items-center justify-between gap-2 rounded-lg border border-border-color/80 bg-card-bg-solid px-1 text-[11px] shadow-xs transition-opacity ${
+          ? `absolute inset-x-1 top-1 z-30 flex h-7 items-center justify-between gap-2 rounded-lg border border-border-color/80 bg-card-bg-solid px-1 text-micro shadow-xs transition-opacity ${
               isSelected
                 ? "opacity-100"
                 : "pointer-events-none opacity-0 group-hover/canvas-segment-node:pointer-events-auto group-hover/canvas-segment-node:opacity-100 group-focus-within/canvas-segment-node:pointer-events-auto group-focus-within/canvas-segment-node:opacity-100"
             }`
-          : `flex h-8 shrink-0 items-center justify-between gap-2 rounded-t-2xl border-b border-border-color/60 bg-secondary/65 px-2.5 text-[11px] ${
+          : `flex h-8 shrink-0 items-center justify-between gap-2 rounded-t-2xl border-b border-border-color/60 bg-secondary/65 px-2.5 text-micro ${
               isLocked ? "cursor-default" : "md:cursor-grab md:active:cursor-grabbing"
             }`
       }
@@ -424,9 +424,7 @@ export default React.memo(function CanvasSegmentNode({
   const customEdges = hasCustomEdgeShapes(shapeConfig);
   const shapeGeometry = useMemo(
     () =>
-      customEdges
-        ? buildSegmentShapeSvgGeometry(rect.width, rect.height, 16, shapeConfig)
-        : null,
+      customEdges ? buildSegmentShapeSvgGeometry(rect.width, rect.height, 16, shapeConfig) : null,
     [customEdges, rect.height, rect.width, shapeConfig],
   );
   const surfaceBorderClass = customEdges
@@ -449,7 +447,8 @@ export default React.memo(function CanvasSegmentNode({
 
   const nodeStyle = useMemo<React.CSSProperties>(() => {
     const base = getCanvasNodeDomStyle(rect, shapeConfig.rotationDeg);
-    const hasSkew = Math.abs(shapeConfig.skewXDeg) >= 0.01 || Math.abs(shapeConfig.skewYDeg) >= 0.01;
+    const hasSkew =
+      Math.abs(shapeConfig.skewXDeg) >= 0.01 || Math.abs(shapeConfig.skewYDeg) >= 0.01;
     const hasRotate = Math.abs(shapeConfig.rotationDeg) >= 0.01;
 
     return {
@@ -652,7 +651,6 @@ export default React.memo(function CanvasSegmentNode({
             onStartRotate={onStartRotate}
           />
         )}
-
       </m.div>
     </div>
   );

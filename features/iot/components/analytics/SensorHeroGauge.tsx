@@ -9,6 +9,7 @@ import type { AnalogDisplay } from "@/features/iot/components/analog-display/res
 import { getSegmentIcon } from "@/features/iot/utils/icons";
 import { cn } from "@/lib/utils";
 import type { SensorFreshness } from "./sensorAnalytics";
+import { createPersianDateTimeFormat } from "@/lib/localeFormat";
 import {
   type DigitalAnalyticsSummary,
   formatDurationCompact,
@@ -55,7 +56,7 @@ const FRESHNESS_TONE: Record<SensorFreshness["state"], string> = {
   empty: "border-border-color bg-bg-main text-text-muted",
 };
 
-const TIME_FORMATTER = new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" });
+const TIME_FORMATTER = createPersianDateTimeFormat({ hour: "2-digit", minute: "2-digit" });
 
 /**
  * Detail reading surface driven strictly by the segment's saved configuration and
@@ -102,11 +103,11 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <h2 className="heading-panel truncate">{label}</h2>
-            <span className="shrink-0 rounded-md bg-bg-main px-1.5 py-0.5 text-[10px] font-medium text-text-secondary">
+            <span className="shrink-0 rounded-md bg-bg-main px-1.5 py-0.5 text-nano font-medium text-text-secondary">
               {profile.kindLabel}
             </span>
           </div>
-          <p className="truncate text-[11px] text-text-muted">
+          <p className="truncate text-micro text-text-muted">
             {group} ·{" "}
             <bdi dir="ltr" className="font-sans tabular-nums">
               GPIO {pin}
@@ -117,7 +118,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
 
       <span
         className={cn(
-          "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+          "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-micro font-semibold",
           FRESHNESS_TONE[freshness.state],
         )}
       >
@@ -183,7 +184,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
 
           <div className="grid grid-cols-2 gap-4 @sm/sensor-gauge:grid-cols-4">
             <div>
-              <p className="text-[11px] text-text-muted">وضعیت</p>
+              <p className="text-micro text-text-muted">وضعیت</p>
               <p
                 className={cn(
                   "mt-0.5 text-lg font-bold",
@@ -198,19 +199,19 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-text-muted">فعال‌سازی</p>
+              <p className="text-micro text-text-muted">فعال‌سازی</p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">
                 {formatSensorNumber(digitalSummary?.activationCount ?? 0, 0)}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-text-muted">زمان فعال</p>
+              <p className="text-micro text-text-muted">زمان فعال</p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">
                 {formatDurationCompact(digitalSummary?.activeDurationMs ?? 0)}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-text-muted">آخرین رخداد</p>
+              <p className="text-micro text-text-muted">آخرین رخداد</p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary" dir="ltr">
                 {lastActivation}
               </p>
@@ -230,26 +231,26 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
   const metaGrid = (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs @sm/sensor-gauge:grid-cols-3">
       <div>
-        <dt className="text-[11px] text-text-muted">بازه</dt>
+        <dt className="text-micro text-text-muted">بازه</dt>
         <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
           {display.spanText}
         </dd>
       </div>
       <div>
-        <dt className="text-[11px] text-text-muted">دقت ADC</dt>
+        <dt className="text-micro text-text-muted">دقت ADC</dt>
         <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
           {profile.resolution}-bit
         </dd>
       </div>
       <div>
-        <dt className="text-[11px] text-text-muted">نمونه‌برداری</dt>
+        <dt className="text-micro text-text-muted">نمونه‌برداری</dt>
         <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
           {sampleSec}s
         </dd>
       </div>
       {voltageValue !== null && (
         <div>
-          <dt className="text-[11px] text-text-muted">ولتاژ</dt>
+          <dt className="text-micro text-text-muted">ولتاژ</dt>
           <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
             {voltageValue} V
           </dd>
@@ -257,7 +258,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
       )}
       {rawAdcValue !== null && (
         <div>
-          <dt className="text-[11px] text-text-muted">ADC خام</dt>
+          <dt className="text-micro text-text-muted">ADC خام</dt>
           <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
             {Math.round(rawAdcValue)} / {profile.maxAdc}
           </dd>
@@ -265,7 +266,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
       )}
       {profile.highThreshold !== null && (
         <div>
-          <dt className="text-[11px] text-text-muted">آستانه سخت‌افزار</dt>
+          <dt className="text-micro text-text-muted">آستانه سخت‌افزار</dt>
           <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
             {formatSensorNumber(profile.lowThreshold ?? 0, profile.decimals)}–
             {formatSensorNumber(profile.highThreshold, profile.decimals)}
@@ -274,11 +275,11 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
       )}
       {thresholdState !== "unset" && (
         <div>
-          <dt className="text-[11px] text-text-muted">هشدار</dt>
+          <dt className="text-micro text-text-muted">هشدار</dt>
           <dd className="mt-0.5">
             <span
               className={cn(
-                "inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium",
+                "inline-flex rounded-full px-2 py-0.5 text-micro font-medium",
                 thresholdAlarm
                   ? "bg-warning/15 font-semibold text-warning"
                   : "bg-bg-main text-text-secondary",
@@ -313,7 +314,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
             <span className="text-base font-medium text-text-secondary">{display.unit}</span>
           </div>
           {!hasReading && (
-            <span className="text-[11px] font-medium text-text-muted">خوانش تازه‌ای نرسیده</span>
+            <span className="text-micro font-medium text-text-muted">خوانش تازه‌ای نرسیده</span>
           )}
         </div>
 
@@ -324,7 +325,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
             thickness={14}
             animationsEnabled={animate}
           />
-          <div className="flex justify-between font-sans text-[10px] tabular-nums text-text-muted">
+          <div className="flex justify-between font-sans text-nano tabular-nums text-text-muted">
             <span>{formatSensorNumber(display.min, display.decimals)}</span>
             <span>{formatSensorNumber(display.max, display.decimals)}</span>
           </div>
@@ -361,7 +362,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
             <span className="ms-1.5 text-sm font-medium text-text-secondary">{display.unit}</span>
           </p>
           {!hasReading && (
-            <p className="text-[11px] font-medium text-text-muted">
+            <p className="text-micro font-medium text-text-muted">
               هنوز خوانشی برای این سنسور ثبت نشده است.
             </p>
           )}

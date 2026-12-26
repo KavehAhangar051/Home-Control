@@ -21,6 +21,9 @@ import {
 } from "@/components/MasterHeader/VoiceCommandButton/utils";
 import { useDashboardActions } from "@/features/dashboard";
 import type { Macro } from "@/features/iot";
+import { yieldToMain } from "@/lib/asyncScheduler";
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
+import { readKvSync } from "@/lib/localDb/indexedKv";
 import {
   canBridgeUserControlPin,
   canBridgeUserExecuteMacro,
@@ -31,7 +34,11 @@ import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 import {
   getTinyAsrSimulationStatus,
   type SimulatedProposal,
+  setTinyAsrBackgroundCommandRoutes,
   setTinyAsrContextBiasPhrases,
+  setTinyAsrKeepAliveOnAppClosed,
+  setTinyAsrWakeHapticEnabled,
+  subscribeTinyAsrCommandProposal,
   subscribeTinyAsrSimulationStatus,
   subscribeTinyAsrWakeDetected,
   type TinyAsrSimulationStatus,
@@ -44,14 +51,46 @@ import {
   type VoiceCommandProposal as SafetyVoiceProposal,
   type VoiceSafetyState,
 } from "../services/voiceSafetyGate";
+import { getLocalWs } from "../services/localWs/client";
+import {
+  buildBackgroundActionSpec,
+  buildBackgroundVoiceRoutes,
+  normalizeBackgroundWsHost,
+} from "../utils/backgroundVoiceRoutes";
 import { buildHomeContextBiasPhrases } from "../utils/voiceBiasBuilder";
 import { triggerVoiceFeedback } from "../utils/voiceFeedback";
 import { useBridgeAuthUser } from "./useBridgeAuthUser";
 import { useIoTStore } from "./useIoTStore";
+import { usePreferencesStore } from "./usePreferencesStore";
 
 const FEEDBACK_ENABLED_KEY = "hc_voice_feedback_enabled";
 const LIVE_DISPATCH_OPT_IN_KEY = "hc_voice_live_dispatch_opt_in";
 const MAX_PROCESSED_KEYS = 1000;
+const MAX_BACKGROUND_SNAPSHOT_TTL_MS = 8 * 60 * 60 * 1000;
+const BACKGROUND_ROUTE_SYNC_INTERVAL_MS = 5 * 60 * 1000;
+
+function resolveBackgroundWsHost(): string | null {
+  try {
+    const socketUrl = getLocalWs()?.url;
+
+    if (socketUrl) {
+      const parsed = new URL(socketUrl);
+      const host = normalizeBackgroundWsHost(parsed.hostname);
+
+      if (host) {
+        return host;
+      }
+    }
+  } catch {
+    // Invalid socket URL falls through to the last remembered LAN host.
+  }
+
+  try {
+    return normalizeBackgroundWsHost(readKvSync(STORAGE_KEYS.LOCAL_WS_HOST));
+  } catch {
+    return null;
+  }
+}
 
 export interface VoiceLivePrefsSnapshot {
   feedbackEnabled: boolean;
@@ -174,9 +213,13 @@ export function useVoiceLiveOutcome(): VoiceLiveOutcomeRecord | null {
 function recordOutcome(record: VoiceLiveOutcomeRecord): void {
   lastOutcomeSnapshot = record;
 
-  for (const listener of outcomeListeners) {
-    listener();
-  }
+  // Publish the record on a microtask: the command path never blocks on downstream
+  // React listener scheduling, and the per-proposal callback returns immediately.
+  queueMicrotask(() => {
+    for (const listener of outcomeListeners) {
+      listener();
+    }
+  });
 }
 
 const SAFETY_REASON_LABELS = new Map<string, string>([
@@ -264,6 +307,7 @@ export function useTinyAsrLiveBridge(): void {
   const compositeDevices = useIoTStore((s) => s.compositeDevices);
   const macros = useIoTStore((s) => s.macros);
   const voiceCommands = useIoTStore((s) => s.voiceCommands);
+  const continueWhenAppClosed = usePreferencesStore((s) => s.alwaysOnContinueWhenAppClosed);
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
   const showToast = useIoTStore((s) => s.showToast);
 
@@ -365,6 +409,79 @@ export function useTinyAsrLiveBridge(): void {
     return () => clearTimeout(timer);
   }, [biasPhrases, canUseVoice, isAndroid]);
 
+  // Keep the native wake buzz in step with the feedback preference so waking the
+  // assistant still vibrates when the WebView is backgrounded or destroyed.
+  useEffect(() => {
+    if (!isAndroid || !canUseVoice) {
+      return;
+    }
+
+    void setTinyAsrWakeHapticEnabled(prefs.feedbackEnabled).catch(() => undefined);
+  }, [prefs.feedbackEnabled, canUseVoice, isAndroid]);
+
+  // Mirror the keep-alive preference into native storage so the foreground service
+  // knows whether to survive task removal even after the WebView is gone.
+  useEffect(() => {
+    if (!isAndroid || !canUseVoice) {
+      return;
+    }
+
+    void setTinyAsrKeepAliveOnAppClosed(continueWhenAppClosed).catch(() => undefined);
+  }, [continueWhenAppClosed, canUseVoice, isAndroid]);
+
+  const backgroundRoutes = useMemo(
+    () =>
+      buildBackgroundVoiceRoutes({
+        authorizedSegments,
+        compositeDevices,
+        safeGroupNames,
+      }),
+    [authorizedSegments, compositeDevices, safeGroupNames],
+  );
+
+  // Bounded offline snapshot for simple digital commands after the WebView is destroyed.
+  // Empty host/routes or a disabled opt-in clears it; the native side also caps expiry at 8h.
+  useEffect(() => {
+    if (!isAndroid) {
+      return;
+    }
+
+    const sync = () => {
+      const enabled = canUseVoice && continueWhenAppClosed && prefs.liveDispatchOptIn;
+      const host = enabled ? resolveBackgroundWsHost() : null;
+      const now = Date.now();
+      const hasSessionExpiry =
+        typeof bridgeUser?.expiresAt === "number" &&
+        Number.isFinite(bridgeUser.expiresAt) &&
+        bridgeUser.expiresAt > 0;
+      const expiresAtMs = hasSessionExpiry
+        ? Math.min(now + MAX_BACKGROUND_SNAPSHOT_TTL_MS, bridgeUser.expiresAt as number)
+        : now + MAX_BACKGROUND_SNAPSHOT_TTL_MS;
+
+      if (!host || backgroundRoutes.length === 0 || (hasSessionExpiry && expiresAtMs <= now)) {
+        void setTinyAsrBackgroundCommandRoutes({
+          host: "",
+          expiresAtMs: 0,
+          phrases: [],
+          actions: [],
+        }).catch(() => undefined);
+        return;
+      }
+
+      void setTinyAsrBackgroundCommandRoutes({
+        host,
+        expiresAtMs,
+        phrases: backgroundRoutes.map((route) => route.phrase),
+        actions: backgroundRoutes.map((route) => buildBackgroundActionSpec(route.actions)),
+      }).catch(() => undefined);
+    };
+
+    sync();
+    const timer = setInterval(sync, BACKGROUND_ROUTE_SYNC_INTERVAL_MS);
+
+    return () => clearInterval(timer);
+  }, [backgroundRoutes, bridgeUser, canUseVoice, continueWhenAppClosed, isAndroid, prefs.liveDispatchOptIn]);
+
   useEffect(() => {
     if (!isAndroid) {
       return;
@@ -391,10 +508,6 @@ export function useTinyAsrLiveBridge(): void {
     };
 
     const seedFromStatus = (status: TinyAsrSimulationStatus) => {
-      for (const proposal of status.simulatedProposals ?? []) {
-        rememberKey(`${proposal.timestampNs}:${proposal.commandText}`);
-      }
-
       if (status.wakeEventCount !== undefined) {
         lastWakeEventIdRef.current = Math.max(
           lastWakeEventIdRef.current ?? 0,
@@ -433,6 +546,11 @@ export function useTinyAsrLiveBridge(): void {
 
         return;
       }
+
+      // Everything past this point (probe + safety gate + dispatch + feedback) runs on
+      // the cooperative scheduler: the native status callback returns immediately and
+      // no heavy matching work ever blocks the detection event.
+      await yieldToMain();
 
       const singleActions: Array<{ pin: string; state: boolean }> = [];
       const batchActions: Array<{ targetPin: string; actionOn: boolean }> = [];
@@ -675,6 +793,23 @@ export function useTinyAsrLiveBridge(): void {
       })
       .catch(() => undefined);
 
+    const handleIncomingProposal = (proposal: SimulatedProposal) => {
+      if (cancelled) {
+        return;
+      }
+
+      const key = `${proposal.timestampNs}:${proposal.commandText}`;
+
+      if (processedKeysRef.current.has(key)) {
+        return;
+      }
+
+      rememberKey(key);
+      void processProposal(proposal);
+    };
+
+    let unsubscribeProposal: (() => Promise<void>) | null = null;
+
     void subscribeTinyAsrSimulationStatus((status) => {
       if (cancelled) {
         return;
@@ -682,23 +817,24 @@ export function useTinyAsrLiveBridge(): void {
 
       const phrase = status.wakeWord?.phrase ?? "";
       setWakePhrase((prev) => (prev === phrase ? prev : phrase));
-
-      for (const proposal of status.simulatedProposals ?? []) {
-        const key = `${proposal.timestampNs}:${proposal.commandText}`;
-
-        if (processedKeysRef.current.has(key)) {
-          continue;
-        }
-
-        rememberKey(key);
-        void processProposal(proposal);
-      }
     })
       .then((remove) => {
         if (cancelled) {
           void remove?.();
         } else {
           unsubscribe = remove;
+        }
+      })
+      .catch(() => undefined);
+
+    void subscribeTinyAsrCommandProposal((proposal) => {
+      handleIncomingProposal(proposal);
+    })
+      .then((remove) => {
+        if (cancelled) {
+          void remove?.();
+        } else {
+          unsubscribeProposal = remove;
         }
       })
       .catch(() => undefined);
@@ -713,13 +849,18 @@ export function useTinyAsrLiveBridge(): void {
 
       const lastId = lastWakeEventIdRef.current;
 
-      if (lastId !== null && event.wakeEventId <= lastId) {
+      // Only an exact replay is a duplicate. A lower id means the native
+      // orchestrator restarted and its counter reset to zero; the previous
+      // `<=` check dropped every wake after such a restart until the new
+      // counter climbed past the old baseline, silencing wake haptics.
+      if (lastId !== null && event.wakeEventId === lastId) {
         return;
       }
 
       lastWakeEventIdRef.current = event.wakeEventId;
       const feedbackEnabled = latestRef.current?.prefs.feedbackEnabled ?? true;
-      void triggerVoiceFeedback("wake", feedbackEnabled).catch(() => undefined);
+      // Native controller already buzzed; play the tone only (no double haptic).
+      void triggerVoiceFeedback("wake", feedbackEnabled, { haptic: false }).catch(() => undefined);
     })
       .then((remove) => {
         if (cancelled) {
@@ -739,6 +880,10 @@ export function useTinyAsrLiveBridge(): void {
 
       if (unsubscribeWake) {
         void unsubscribeWake();
+      }
+
+      if (unsubscribeProposal) {
+        void unsubscribeProposal();
       }
     };
     // The subscription is installed once for the Android host; live values are read

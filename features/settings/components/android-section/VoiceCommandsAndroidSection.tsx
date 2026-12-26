@@ -32,7 +32,11 @@ import {
   setVoiceLiveDispatchOptIn,
   useVoiceLivePrefs,
 } from "@/features/iot/public/useTinyAsrLiveBridge";
-import { requestAndroidPermission } from "@/lib/capacitor/android-permissions";
+import { usePreferencesStore } from "@/features/iot";
+import {
+  ensureAndroidMicrophonePermission,
+  invalidateAndroidMicrophonePermission,
+} from "@/lib/capacitor/android-permissions";
 import {
   cancelTinyAsrPtt,
   deleteTinyAsrModel,
@@ -44,6 +48,7 @@ import {
   saveTinyAsrWakeWordConfig,
   setActiveTinyAsrModel,
   setTinyAsrComputePreset,
+  setTinyAsrKeepAliveOnAppClosed,
   startTinyAsrPtt,
   startTinyAsrSimulation,
   stopTinyAsrPtt,
@@ -55,6 +60,7 @@ import { cn } from "@/lib/utils";
 import { PlatformHeading, PlatformIcon, UpdateNotice } from "../PlatformSettingsUI";
 import { VoiceCommandList } from "./VoiceCommandList";
 import SettingsSwitchRow from "../SettingsSwitchRow";
+import { formatPersianNumber } from "@/lib/localeFormat";
 
 type PresetId = "AUTO" | "FASTEST" | "BALANCED" | "LOW_POWER";
 
@@ -151,8 +157,8 @@ const FRIENDLY_ERRORS = {
   model_import_cancelled: "انتخاب فایل لغو شد.",
   model_path_invalid: "مسیر فایل درست نیست. دوباره فایل را انتخاب کن.",
   empty: "یک عبارت برای بیدارباش بنویس.",
-  too_short: "عبارت بیدارباش خیلی کوتاه است. دست‌کم ۲ حرف بنویس.",
-  too_long: "عبارت بیدارباش خیلی بلند است. حداکثر ۶۴ حرف بنویس.",
+  too_short: "عبارت بیدارباش خیلی کوتاه است. دست‌کم 2 حرف بنویس.",
+  too_long: "عبارت بیدارباش خیلی بلند است. حداکثر 64 حرف بنویس.",
   wake_timeout_cancelled: "زمان کافی برای گفتن فرمان نبود؛ لغو شد.",
   early_wake_empty_final: "متنی شنیده نشد و فرمانی ثبت نشد.",
   negation_rejected: "چون جمله منفی بود (مثل «نکن»)، اجرا نشد.",
@@ -220,7 +226,7 @@ function friendlyMessage(code: string): string {
 }
 
 function formatPercent(value: number): string {
-  return `${Math.round(value * 100).toLocaleString("fa-IR")}٪`;
+  return `${formatPersianNumber(Math.round(value * 100))}٪`;
 }
 
 export function VoiceCommandsAndroidSection() {
@@ -237,6 +243,8 @@ export function VoiceCommandsAndroidSection() {
   const [formInitialized, setFormInitialized] = useState(false);
   const [pendingLiveConfirm, setPendingLiveConfirm] = useState(false);
   const voiceLivePrefs = useVoiceLivePrefs();
+  const continueWhenAppClosed = usePreferencesStore((s) => s.alwaysOnContinueWhenAppClosed);
+  const setVoicePreference = usePreferencesStore((s) => s.setVoicePreference);
 
   const syncForm = useCallback(
     (next: TinyAsrSimulationStatus) => {
@@ -292,6 +300,14 @@ export function VoiceCommandsAndroidSection() {
     };
   }, [syncForm]);
 
+  useEffect(() => {
+    if (!isAndroidTinyAsrAvailable()) {
+      return;
+    }
+
+    void setTinyAsrKeepAliveOnAppClosed(continueWhenAppClosed).catch(() => undefined);
+  }, [continueWhenAppClosed]);
+
   if (!isAndroidTinyAsrAvailable()) {
     return null;
   }
@@ -300,6 +316,9 @@ export function VoiceCommandsAndroidSection() {
   const pttRecording = status?.ptt?.recording === true;
   const lockedBusy = busy || running || pttRecording;
   const modelsReady = Boolean(status?.asrModel.installed && status?.vadModel.installed);
+  const enginesLoaded = status?.modelsReady === true;
+  const enginesLoading = status?.modelsLoading === true;
+  const vadChunksSkipped = status?.vadChunksSkipped ?? 0;
   // A model error recorded before the user picked a model is stale once that model
   // is installed; never keep showing it (the native side clears it too).
   const lastErrorStale =
@@ -345,6 +364,10 @@ export function VoiceCommandsAndroidSection() {
         return;
       }
 
+      if (readErrorCode(err) === "record_audio_permission_denied") {
+        invalidateAndroidMicrophonePermission();
+      }
+
       setErrorText(friendlyMessage(readErrorCode(err)));
     } finally {
       setBusy(false);
@@ -352,7 +375,7 @@ export function VoiceCommandsAndroidSection() {
   };
 
   const ensureMicPermission = async (): Promise<boolean> => {
-    const result = await requestAndroidPermission("microphone");
+    const result = await ensureAndroidMicrophonePermission();
 
     if (result !== "granted") {
       setErrorText(FRIENDLY_ERRORS.record_audio_permission_denied);
@@ -457,7 +480,7 @@ export function VoiceCommandsAndroidSection() {
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium",
+                "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-micro font-medium",
                 currentState.badgeClass,
               )}
             >
@@ -471,7 +494,7 @@ export function VoiceCommandsAndroidSection() {
             </span>
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium",
+                "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-micro font-medium",
                 voiceLivePrefs.liveDispatchOptIn
                   ? "border-warning/35 bg-warning-soft text-warning"
                   : "border-info/35 bg-info-soft text-info",
@@ -503,6 +526,14 @@ export function VoiceCommandsAndroidSection() {
         </Button>
       </div>
 
+      <SettingsSwitchRow
+        label="ادامهٔ شنود پس از بستن برنامه"
+        description="اگر روشن باشد، با بستن برنامه از برنامه‌های اخیر سرویس شنود قطع نمی‌شود و در پس‌زمینه ادامه می‌دهد."
+        pressed={continueWhenAppClosed}
+        onPressedChange={(next) => setVoicePreference("alwaysOnContinueWhenAppClosed", next)}
+        icon={ShieldCheck}
+      />
+
       {(status?.lastPartialTranscript || status?.lastFinalTranscript) && (
         <div className="space-y-2 rounded-xl border border-border-color bg-bg-main p-3 text-sm">
           {status.lastPartialTranscript && (
@@ -526,6 +557,20 @@ export function VoiceCommandsAndroidSection() {
         </div>
       )}
 
+      {status && (enginesLoaded || enginesLoading || vadChunksSkipped > 0) && (
+        <div className="space-y-1 rounded-xl border border-border-color bg-bg-main p-3 text-sm text-text-secondary">
+          {enginesLoading && <p>مدل در حال بارگذاری در پس‌زمینه است…</p>}
+          {enginesLoaded && <p>مدل در حافظه آماده است؛ ضبط با یک فشار آغاز می‌شود.</p>}
+          {vadChunksSkipped > 0 && (
+            <p>
+              تکه‌های سکوت ردشده توسط VAD:{" "}
+              <span dir="ltr">{vadChunksSkipped.toLocaleString("en-US")}</span> (صرفه‌جویی باتری در
+              سکوت)
+            </p>
+          )}
+        </div>
+      )}
+
       {(errorText || notice || showLastError || showPttError) && (
         <div className="space-y-2">
           {errorText && <UpdateNotice tone="error">{errorText}</UpdateNotice>}
@@ -533,7 +578,7 @@ export function VoiceCommandsAndroidSection() {
             <UpdateNotice tone="error">
               {friendlyMessage(status.lastErrorCode)}
               {status.lastErrorMessage && (
-                <span className="mt-1 block text-[11px] text-text-secondary" dir="auto">
+                <span className="mt-1 block text-micro text-text-secondary" dir="auto">
                   {status.lastErrorMessage}
                 </span>
               )}
@@ -609,7 +654,7 @@ export function VoiceCommandsAndroidSection() {
             formatValueText={(value) => `${Math.round(value * 100)} درصد`}
             aria-label="حساسیت عبارت بیدارباش"
           />
-          <div className="flex justify-between gap-2 text-[11px] text-text-muted">
+          <div className="flex justify-between gap-2 text-micro text-text-muted">
             <span>سخت‌گیر (کمتر اشتباه می‌کند)</span>
             <span>حساس (راحت‌تر بیدار می‌شود)</span>
           </div>
@@ -907,7 +952,7 @@ export function VoiceCommandsAndroidSection() {
                     >
                       {opt.label}
                     </span>
-                    <span className="block text-[11px] leading-5 text-text-secondary">
+                    <span className="block text-micro leading-5 text-text-secondary">
                       {opt.description}
                     </span>
                   </span>
@@ -1032,13 +1077,16 @@ export function VoiceCommandsAndroidSection() {
         {showDebug && status && (
           <dl
             id="voice-debug-panel"
-            className="mt-2 grid min-w-0 grid-cols-1 gap-x-3 gap-y-2 rounded-xl border border-border-color bg-card-bg-solid p-3 text-[11px] leading-5 text-text-muted @sm/settings-card:grid-cols-2"
+            className="mt-2 grid min-w-0 grid-cols-1 gap-x-3 gap-y-2 rounded-xl border border-border-color bg-card-bg-solid p-3 text-micro leading-5 text-text-muted @sm/settings-card:grid-cols-2"
           >
             <div>نام‌های خانه برای دقت بیشتر: {status?.biasPhraseCount ?? 0}</div>
             <div>پردازنده: {status.computeProfile?.socTier ?? "—"}</div>
             <div>نخ‌های پردازش: {status.computeProfile?.alwaysOnThreads ?? "—"}</div>
             <div>beam: {status.computeProfile?.alwaysOnBeam ?? "—"}</div>
             <div>بخش‌های پردازش‌شده: {status.framesProcessed}</div>
+            <div>بخش‌های حذف‌شده: {status.framesDropped ?? 0}</div>
+            <div>تأخیر بیدارشدن: {status.lastWakeLatencyMs ?? "—"} ms</div>
+            <div>تأخیر فرمان: {status.lastCommandLatencyMs ?? "—"} ms</div>
             <div>بیدارشدن زودهنگام: {status.earlyWakeCount ?? 0}</div>
             <div>فقط بیدارباش: {status.wakeOnlyCount}</div>
             <div>اشتباه‌های فیلترشده: {status.falseWakeFilteredCount}</div>
@@ -1050,6 +1098,10 @@ export function VoiceCommandsAndroidSection() {
               {status.engineVersion && status.engineVersion > 0 ? `v${status.engineVersion}` : "—"}
             </div>
             <div>دلیل رد فرمان: {status.lastRejectReason || "—"}</div>
+            <div>
+              آخرین فرمان ردشده:{" "}
+              {status.recentRejections?.slice(-1)[0]?.finalTranscript || "—"}
+            </div>
             <div>
               مدل فعال:{" "}
               {selectedModel ? modelLabel(selectedModel) : (status.activeModelId ?? status.modelId)}

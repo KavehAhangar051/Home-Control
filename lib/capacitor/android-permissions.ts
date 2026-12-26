@@ -113,6 +113,27 @@ export async function requestAndroidPermission(
   }
 }
 
+// A granted microphone permission stays granted until the user revokes it in
+// system settings. Cache it so a push-to-talk press does not cross the bridge
+// for permission on every press; native errors invalidate the cache.
+let microphonePermissionGranted = false;
+
+export function invalidateAndroidMicrophonePermission(): void {
+  microphonePermissionGranted = false;
+}
+
+export async function ensureAndroidMicrophonePermission(): Promise<AndroidPermissionStatus> {
+  if (microphonePermissionGranted) return "granted";
+
+  const status = await requestAndroidPermission("microphone");
+
+  if (status === "granted") {
+    microphonePermissionGranted = true;
+  }
+
+  return status;
+}
+
 export async function showAndroidNotification(title: string, body: string): Promise<void> {
   if (!isAndroidNativeRuntime()) return;
 

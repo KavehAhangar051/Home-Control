@@ -16,7 +16,7 @@ const fontAsset = (fontPath) => path.join(workspaceRoot, "public", fontPath.repl
 
 const EXPECTED_WEIGHTS = {
   kalameh: [300, 400, 500, 600, 700, 900],
-  pinar: [300, 400, 500, 600, 700, 800, 900],
+  pinar: [300, 400, 500, 600, 700],
   shabnam: [100, 300, 400, 500, 700],
   vazir: [100, 300, 400, 500, 700],
 };
@@ -100,8 +100,8 @@ describe("dashboard font registry", () => {
     );
     assert.deepEqual(
       latinFiles.map((file) => file.weight),
-      [300, 400, 500, 600, 700, 800, 900],
-      "the Latin companion must cover every weight",
+      [300, 400, 500, 600, 700],
+      "the Latin companion must cover every weight the interface uses (400-700) plus the family's light end; 800 and 900 are never asked for",
     );
     assert.match(pinar.cssFamily, /"Pinar FD"/);
     assert.match(pinar.cssFamily, /"Pinar"/);

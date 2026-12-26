@@ -136,7 +136,7 @@ export function UsersManagementUserEditor({
                   setResetPasswordValue(event.target.value);
                   setResetPasswordError("");
                 }}
-                placeholder="حداقل ۸ کاراکتر و یک عدد"
+                placeholder="حداقل 8 کاراکتر و یک عدد"
                 className="w-full sm:max-w-xs"
               />
               <Button

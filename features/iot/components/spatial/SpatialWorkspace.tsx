@@ -385,7 +385,7 @@ export default function SpatialWorkspace({
         dir="rtl"
         className="pointer-events-none absolute start-3 top-3 z-20 overflow-hidden rounded-xl border border-border-color bg-card-bg-solid shadow-sm"
       >
-        <p className="px-2 py-1 text-[10px] text-text-secondary">نمای کلی وضعیت</p>
+        <p className="px-2 py-1 text-nano text-text-secondary">نمای کلی وضعیت</p>
         <DualSpatialCanvas
           nodes={overviewNodes}
           reducedMotion={reducedMotion}

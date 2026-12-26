@@ -32,7 +32,10 @@ export const publishDeleteBusCode = (codeId: number): boolean =>
   publishMqttCommand(buildDeleteBusCodeFrame(codeId), `DELETE_BUS_CODE id=${codeId}`);
 
 export const publishSendBusCode = (busId: number, codeId: number): boolean =>
-  publishMqttCommand(buildSendBusCodeFrame(busId, codeId), `SEND_BUS_CODE bus=${busId} code=${codeId}`);
+  publishMqttCommand(
+    buildSendBusCodeFrame(busId, codeId),
+    `SEND_BUS_CODE bus=${busId} code=${codeId}`,
+  );
 
 export const publishBusSendRaw = (
   busId: number,
