@@ -368,6 +368,8 @@ public final class AlwaysOnOrchestrator {
     private String lastWakeEvaluatedPartial = "";
     private long lastWakeLatencyMs = -1L;
     private long lastCommandLatencyMs = -1L;
+    private long wakeLatencySamples = 0L;
+    private long commandLatencySamples = 0L;
     private static final int MAX_RECENT_REJECTIONS = 16;
     private final List<RejectedCommand> recentRejectedCommands = new ArrayList<>();
     private StatusListener statusListener = null;
@@ -524,6 +526,7 @@ public final class AlwaysOnOrchestrator {
         wakeEventCount++;
         if (captureStartedAtNs >= 0L && timestampNs >= captureStartedAtNs) {
             lastWakeLatencyMs = (timestampNs - captureStartedAtNs) / 1_000_000L;
+            wakeLatencySamples++;
         }
         WakeDetectedListener listener = this.wakeDetectedListener;
         if (listener != null) {
@@ -576,6 +579,8 @@ public final class AlwaysOnOrchestrator {
         lastErrorCode = "";
         lastWakeLatencyMs = -1L;
         lastCommandLatencyMs = -1L;
+        wakeLatencySamples = 0L;
+        commandLatencySamples = 0L;
         recentRejectedCommands.clear();
         lastLoudFrameNs = -1L;
         followUpDeadlineNs = -1L;
@@ -886,6 +891,7 @@ public final class AlwaysOnOrchestrator {
     private void finalizeCapture(long endSequenceNumber, long timestampNs) {
         if (captureStartedAtNs >= 0L && timestampNs >= captureStartedAtNs) {
             lastCommandLatencyMs = (timestampNs - captureStartedAtNs) / 1_000_000L;
+            commandLatencySamples++;
         }
         state = VoicePipelineState.FINALIZING;
         CapturePurpose completedPurpose = capturePurpose;
@@ -1133,6 +1139,14 @@ public final class AlwaysOnOrchestrator {
 
     public synchronized long lastCommandLatencyMs() {
         return lastCommandLatencyMs;
+    }
+
+    public synchronized long wakeLatencySamples() {
+        return wakeLatencySamples;
+    }
+
+    public synchronized long commandLatencySamples() {
+        return commandLatencySamples;
     }
 
     public synchronized List<RejectedCommand> recentRejectedCommands() {

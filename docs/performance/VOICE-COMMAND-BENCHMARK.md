@@ -13,8 +13,24 @@ Open Settings → Voice commands → Technical details. Record:
 - `computeProfile.alwaysOnBeam`, `alwaysOnThreads`, `socTier`.
 - `lastRejectReason` and the latest entry in `recentRejections` (memory-only, bounded to 16).
 
-`recentRejections` keeps the final transcript and guard reason of rejected commands. It is not
-written to disk and is cleared when listening starts.
+`recentRejections` keeps the final transcript and guard reason of rejected commands in memory
+only (bounded to 16) and is cleared when listening starts.
+
+## In-app baseline tool
+
+Settings → Voice commands → «اندازه‌گیری و بهبود دقت» can collect a baseline without a
+stopwatch:
+
+1. Tap «شروع اندازه‌گیری».
+2. Keep the phone in always-on standby for 30–60 minutes and say at least 30 commands.
+3. Tap «پایان اندازه‌گیری» and record the shown duration, wake/command p50 and p95, dropped
+   frames, skipped VAD chunks and executed/rejected counts.
+
+Partial transcript status events send only changing fields. The TypeScript layer merges them
+into the last full status, which cuts repeated model/file checks and payload size.
+
+The optional «ثبت نمونه‌های اصلاح دقت» switch stores up to 30 short rejected transcripts on
+this phone only (no upload) so real device names and aliases can be reviewed later.
 
 ## Standby battery run
 

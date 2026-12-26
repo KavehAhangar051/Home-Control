@@ -92,6 +92,8 @@ export interface BackgroundCommandRoutesPayload {
 }
 
 export interface TinyAsrSimulationStatus {
+  /** True when static sections are omitted; subscribers receive a merged status instead. */
+  partial?: boolean;
   running: boolean;
   foregroundServiceRunning?: boolean;
   continueWhenAppClosed?: boolean;
@@ -107,6 +109,8 @@ export interface TinyAsrSimulationStatus {
   vadChunksSkipped?: number;
   lastWakeLatencyMs?: number;
   lastCommandLatencyMs?: number;
+  wakeLatencySamples?: number;
+  commandLatencySamples?: number;
   recentRejections?: RejectedCommandInfo[];
   lastErrorCode: string;
   lastErrorMessage?: string;
@@ -181,6 +185,48 @@ interface TinyAsrSimulationPluginInterface {
 }
 
 let cachedPlugin: TinyAsrSimulationPluginInterface | null = null;
+let cachedFullStatus: TinyAsrSimulationStatus | null = null;
+let pendingFullStatus: Promise<TinyAsrSimulationStatus | null> | null = null;
+
+function rememberStatus<T extends TinyAsrSimulationStatus>(status: T): T {
+  if (status.partial !== true) {
+    cachedFullStatus = status;
+  }
+
+  return status;
+}
+
+function mergePartialStatus(incoming: TinyAsrSimulationStatus): TinyAsrSimulationStatus | null {
+  if (!cachedFullStatus) {
+    return null;
+  }
+
+  return { ...cachedFullStatus, ...incoming, partial: false };
+}
+
+/** One shared full-status read for bursts of partial events: native full status inspects model files. */
+function loadFullStatus(
+  plugin: TinyAsrSimulationPluginInterface,
+): Promise<TinyAsrSimulationStatus | null> {
+  if (!pendingFullStatus) {
+    pendingFullStatus = plugin
+      .getStatus()
+      .then((full) => {
+        // A full status event may have arrived while this read was in flight; keep it.
+        if (full.partial !== true && !cachedFullStatus) {
+          cachedFullStatus = full;
+        }
+
+        return cachedFullStatus;
+      })
+      .catch(() => null)
+      .finally(() => {
+        pendingFullStatus = null;
+      });
+  }
+
+  return pendingFullStatus;
+}
 
 export function isAndroidTinyAsrAvailable(): boolean {
   return isAndroidNativePlatform();
@@ -205,7 +251,7 @@ export async function getTinyAsrSimulationStatus(): Promise<TinyAsrSimulationSta
     return null;
   }
 
-  return plugin.getStatus();
+  return rememberStatus(await plugin.getStatus());
 }
 
 export async function saveTinyAsrWakeWordConfig(options: {
@@ -219,7 +265,7 @@ export async function saveTinyAsrWakeWordConfig(options: {
     return null;
   }
 
-  return plugin.setWakeWordConfig(options);
+  return rememberStatus(await plugin.setWakeWordConfig(options));
 }
 
 export async function importTinyAsrModelFile(
@@ -231,7 +277,7 @@ export async function importTinyAsrModelFile(
     return null;
   }
 
-  return plugin.importAsrModel(modelId ? { modelId } : {});
+  return rememberStatus(await plugin.importAsrModel(modelId ? { modelId } : {}));
 }
 
 export async function importTinyAsrVadFile(
@@ -243,7 +289,7 @@ export async function importTinyAsrVadFile(
     return null;
   }
 
-  return plugin.importVadModel(expectedSha256 ? { expectedSha256 } : {});
+  return rememberStatus(await plugin.importVadModel(expectedSha256 ? { expectedSha256 } : {}));
 }
 
 export async function startTinyAsrSimulation(): Promise<TinyAsrSimulationStatus | null> {
@@ -253,7 +299,7 @@ export async function startTinyAsrSimulation(): Promise<TinyAsrSimulationStatus 
     return null;
   }
 
-  return plugin.startSimulation();
+  return rememberStatus(await plugin.startSimulation());
 }
 
 export async function stopTinyAsrSimulation(): Promise<TinyAsrSimulationStatus | null> {
@@ -263,7 +309,7 @@ export async function stopTinyAsrSimulation(): Promise<TinyAsrSimulationStatus |
     return null;
   }
 
-  return plugin.stopSimulation();
+  return rememberStatus(await plugin.stopSimulation());
 }
 
 /**
@@ -277,7 +323,7 @@ export async function preloadTinyAsrModels(): Promise<TinyAsrSimulationStatus | 
     return null;
   }
 
-  return plugin.preloadModels();
+  return rememberStatus(await plugin.preloadModels());
 }
 
 /** Syncs the wake-haptic preference into the native controller, which buzzes on
@@ -291,7 +337,7 @@ export async function setTinyAsrWakeHapticEnabled(
     return null;
   }
 
-  return plugin.setWakeHapticEnabled({ enabled });
+  return rememberStatus(await plugin.setWakeHapticEnabled({ enabled }));
 }
 
 export async function setTinyAsrKeepAliveOnAppClosed(
@@ -303,7 +349,7 @@ export async function setTinyAsrKeepAliveOnAppClosed(
     return null;
   }
 
-  return plugin.setKeepAliveOnAppClosed({ enabled });
+  return rememberStatus(await plugin.setKeepAliveOnAppClosed({ enabled }));
 }
 
 /**
@@ -319,7 +365,7 @@ export async function setTinyAsrBackgroundCommandRoutes(
     return null;
   }
 
-  return plugin.setBackgroundCommandRoutes(payload);
+  return rememberStatus(await plugin.setBackgroundCommandRoutes(payload));
 }
 
 export async function startTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> {
@@ -329,7 +375,7 @@ export async function startTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null>
     return null;
   }
 
-  return plugin.startPtt();
+  return rememberStatus(await plugin.startPtt());
 }
 
 export async function stopTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> {
@@ -339,7 +385,7 @@ export async function stopTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> 
     return null;
   }
 
-  return plugin.stopPtt();
+  return rememberStatus(await plugin.stopPtt());
 }
 
 export async function cancelTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> {
@@ -349,7 +395,7 @@ export async function cancelTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null
     return null;
   }
 
-  return plugin.cancelPtt();
+  return rememberStatus(await plugin.cancelPtt());
 }
 
 export async function setTinyAsrContextBiasPhrases(
@@ -362,7 +408,9 @@ export async function setTinyAsrContextBiasPhrases(
     return null;
   }
 
-  return plugin.setContextBiasPhrases(weight === undefined ? { phrases } : { phrases, weight });
+  return rememberStatus(
+    await plugin.setContextBiasPhrases(weight === undefined ? { phrases } : { phrases, weight }),
+  );
 }
 
 export async function setTinyAsrComputePreset(
@@ -374,7 +422,7 @@ export async function setTinyAsrComputePreset(
     return null;
   }
 
-  return plugin.setComputePreset({ preset });
+  return rememberStatus(await plugin.setComputePreset({ preset }));
 }
 
 export async function setActiveTinyAsrModel(
@@ -386,7 +434,7 @@ export async function setActiveTinyAsrModel(
     return null;
   }
 
-  return plugin.setActiveAsrModel({ modelId });
+  return rememberStatus(await plugin.setActiveAsrModel({ modelId }));
 }
 
 export async function deleteTinyAsrModel(modelId: string): Promise<TinyAsrSimulationStatus | null> {
@@ -396,7 +444,7 @@ export async function deleteTinyAsrModel(modelId: string): Promise<TinyAsrSimula
     return null;
   }
 
-  return plugin.deleteAsrModel({ modelId });
+  return rememberStatus(await plugin.deleteAsrModel({ modelId }));
 }
 
 export async function subscribeTinyAsrSimulationStatus(
@@ -408,8 +456,47 @@ export async function subscribeTinyAsrSimulationStatus(
     return null;
   }
 
-  const handle = await plugin.addListener("statusChanged", onStatus);
-  return () => handle.remove();
+  let disposed = false;
+
+  const handle = await plugin.addListener("statusChanged", (incoming) => {
+    if (disposed || !incoming) {
+      return;
+    }
+
+    if (incoming.partial !== true) {
+      cachedFullStatus = incoming;
+      onStatus(incoming);
+
+      return;
+    }
+
+    const merged = mergePartialStatus(incoming);
+
+    if (merged) {
+      onStatus(merged);
+
+      return;
+    }
+
+    // No full status yet: fetch one so a partial event never exposes missing static sections.
+    void loadFullStatus(plugin).then((full) => {
+      if (disposed || !full) {
+        return;
+      }
+
+      const next = mergePartialStatus(incoming);
+
+      if (next) {
+        onStatus(next);
+      }
+    });
+  });
+
+  return () => {
+    disposed = true;
+
+    return handle.remove();
+  };
 }
 
 /**

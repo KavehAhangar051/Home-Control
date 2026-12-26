@@ -94,6 +94,11 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
     assert.match(manager, /obj\.put\("lastCommandLatencyMs", controller\.lastCommandLatencyMs\(\)\);/);
     assert.match(manager, /obj\.put\("recentRejections", rejections\);/);
     assert.match(types, /lastWakeLatencyMs\?: number;/);
+    assert.match(types, /wakeLatencySamples\?: number;/);
+    assert.match(types, /commandLatencySamples\?: number;/);
+    assert.match(orchestrator, /wakeLatencySamples\+\+/);
+    assert.match(orchestrator, /commandLatencySamples\+\+/);
+    assert.match(manager, /private JSObject buildStatusObject\(boolean includeStatic\)/);
     assert.match(types, /recentRejections\?: RejectedCommandInfo\[\]/);
     assert.equal(bridge.includes("status.simulatedProposals"), false);
   });
@@ -118,5 +123,51 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
     assert.match(tsBridge, /subscribeTinyAsrSimulationStatus/);
     assert.match(panel, /subscribeTinyAsrSimulationStatus/);
     assert.equal(panel.includes("setInterval("), false);
+  });
+
+  it("sends dynamic-only partial status and merges it in the TS layer", async () => {
+    const manager = await readFile(
+      new URL("../scripts/native/tinyasr-model-manager.mjs", import.meta.url),
+      "utf8",
+    );
+    const types = await readFile(
+      new URL("../lib/capacitor/tinyasr-simulation.ts", import.meta.url),
+      "utf8",
+    );
+    assert.match(manager, /buildStatusObject\(boolean includeStatic\)/);
+    assert.match(manager, /obj\.put\("partial", !includeStatic\);/);
+    assert.match(manager, /notifyListeners\("statusChanged", buildStatusObject\(!partial\), false\)/);
+    assert.match(types, /partial\?: boolean;/);
+    assert.match(types, /function mergePartialStatus/);
+    assert.match(types, /incoming\.partial !== true/);
+    assert.match(types, /partial: false \}/);
+  });
+
+  it("keeps baseline and accuracy diagnostics local and opt-in", async () => {
+    const diagnostics = await readFile(
+      new URL("../features/iot/hooks/useVoiceDiagnostics.ts", import.meta.url),
+      "utf8",
+    );
+    const bridge = await readFile(
+      new URL("../features/iot/hooks/useTinyAsrLiveBridge.ts", import.meta.url),
+      "utf8",
+    );
+    const panel = await readFile(
+      new URL(
+        "../features/settings/components/android-section/VoiceCommandsAndroidSection.tsx",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    assert.match(diagnostics, /const OPT_IN_KEY = "hc_voice_diagnostics_opt_in"/);
+    assert.match(diagnostics, /const MAX_SAMPLES = 30;/);
+    assert.match(diagnostics, /if \(!current\.optIn\)/);
+    assert.match(diagnostics, /export function startVoiceBaseline/);
+    assert.equal(diagnostics.includes("fetch("), false);
+    assert.equal(diagnostics.includes("setInterval("), false);
+    assert.match(bridge, /recordVoiceDiagnosticsStatus\(status\)/);
+    assert.match(bridge, /recordVoiceAccuracySample\(record\.commandText/);
+    assert.match(panel, /useVoiceDiagnostics\(\)/);
+    assert.match(panel, /شروع اندازه‌گیری/);
   });
 });

@@ -58,6 +58,11 @@ import {
 } from "../utils/backgroundVoiceRoutes";
 import { buildHomeContextBiasPhrases } from "../utils/voiceBiasBuilder";
 import { triggerVoiceFeedback } from "../utils/voiceFeedback";
+import {
+  recordVoiceAccuracySample,
+  recordVoiceDiagnosticsStatus,
+  recordVoiceOutcomeForDiagnostics,
+} from "./useVoiceDiagnostics";
 import { useBridgeAuthUser } from "./useBridgeAuthUser";
 import { useIoTStore } from "./useIoTStore";
 import { usePreferencesStore } from "./usePreferencesStore";
@@ -211,6 +216,12 @@ export function useVoiceLiveOutcome(): VoiceLiveOutcomeRecord | null {
 
 function recordOutcome(record: VoiceLiveOutcomeRecord): void {
   lastOutcomeSnapshot = record;
+
+  if (record.outcome === "rejected") {
+    recordVoiceAccuracySample(record.commandText, record.reasonCode ?? "rejected", "bridge");
+  }
+
+  recordVoiceOutcomeForDiagnostics(record.outcome);
 
   // Publish the record on a microtask: the command path never blocks on downstream
   // React listener scheduling, and the per-proposal callback returns immediately.
@@ -799,6 +810,7 @@ export function useTinyAsrLiveBridge(): void {
       .then((initial) => {
         if (!cancelled && initial) {
           seedFromStatus(initial);
+          recordVoiceDiagnosticsStatus(initial);
         }
       })
       .catch(() => undefined);
@@ -827,6 +839,7 @@ export function useTinyAsrLiveBridge(): void {
 
       const phrase = status.wakeWord?.phrase ?? "";
       setWakePhrase((prev) => (prev === phrase ? prev : phrase));
+      recordVoiceDiagnosticsStatus(status);
     })
       .then((remove) => {
         if (cancelled) {

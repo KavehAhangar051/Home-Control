@@ -1,7 +1,7 @@
 /**
  * Builds the small, exact-match command snapshot used by Android when the WebView is gone.
- * Only ordinary digital outputs (and all-digital safe groups) are included; analog outputs,
- * push buttons, composite members and macros stay on the live WebView path.
+ * Only ordinary digital outputs, bounded push-button pulses and all-digital safe groups are
+ * included; analog outputs, composite members and macros stay on the live WebView path.
  */
 
 export interface BackgroundVoiceSegmentLike {
@@ -33,6 +33,8 @@ export interface BackgroundVoiceCompositeLike {
 export interface BackgroundVoiceAction {
   pin: number;
   state: boolean;
+  /** Optional bounded pulse duration in seconds (used for push buttons). */
+  timerSec?: number;
 }
 
 export interface BackgroundVoiceRoute {
@@ -48,6 +50,7 @@ export interface BackgroundVoiceRouteInput {
 
 export const MAX_BACKGROUND_ROUTES = 128;
 export const MAX_BACKGROUND_ROUTE_ACTIONS = 16;
+export const BACKGROUND_PULSE_SECONDS = 1;
 const MAX_PHRASE_LENGTH = 80;
 
 const STRIPPED_MARKS = /[\u0640\u0670\u064B-\u065F\u06D6-\u06ED\u200B\u200D\u200E\u200F\uFEFF]/g;
@@ -219,6 +222,43 @@ function safeDigitalPin(segment: BackgroundVoiceSegmentLike, blockedIds: Readonl
   return pin;
 }
 
+function safeOutput(
+  segment: BackgroundVoiceSegmentLike,
+  blockedIds: ReadonlySet<string>,
+): { pin: number; push: boolean } | null {
+  const pinText = segment.pin?.trim() ?? "";
+
+  if (!/^(0|[1-9]\d{0,2})$/.test(pinText)) {
+    return null;
+  }
+
+  const pin = Number(pinText);
+
+  if (!Number.isInteger(pin) || pin < 0 || pin > 127) {
+    return null;
+  }
+
+  if (segment.type !== "gpio_toggle") {
+    return null;
+  }
+
+  if (!segment.title?.trim()) {
+    return null;
+  }
+
+  if (segment.id && blockedIds.has(segment.id)) {
+    return null;
+  }
+
+  return { pin, push: segment.mode === "push" };
+}
+
+function phrasesForPush(title: string): string[] {
+  const name = title.trim();
+
+  return [`${name} بزن`, `${name} رو بزن`, `بزن ${name}`];
+}
+
 function phrasesForTarget(title: string): { on: string[]; off: string[] } {
   const name = title.trim();
 
@@ -248,22 +288,62 @@ export function buildBackgroundVoiceRoutes(input: BackgroundVoiceRouteInput): Ba
   const blockedIds = compositeMemberIds(input.compositeDevices);
   const safeByPin = new Map<number, BackgroundVoiceSegmentLike>();
 
+  const outputsByPin = new Map<
+    number,
+    { segment: BackgroundVoiceSegmentLike; push: boolean; seenPush: boolean; seenDigital: boolean }
+  >();
+
   for (const segment of input.authorizedSegments) {
-    if (safeDigitalPin(segment, blockedIds) === null) {
+    const output = safeOutput(segment, blockedIds);
+
+    if (output === null) {
       continue;
     }
 
-    const pin = Number(segment.pin.trim());
+    const existing = outputsByPin.get(output.pin);
 
-    if (!safeByPin.has(pin)) {
-      safeByPin.set(pin, segment);
+    if (!existing) {
+      outputsByPin.set(output.pin, {
+        segment,
+        push: output.push,
+        seenPush: output.push,
+        seenDigital: !output.push,
+      });
+      continue;
+    }
+
+    // A pin shared by a push and a normal output is ambiguous: drop both.
+    if (output.push) {
+      existing.seenPush = true;
+    } else {
+      existing.seenDigital = true;
+    }
+
+    if (existing.seenPush && existing.seenDigital) {
+      existing.push = false;
+      existing.segment = { ...existing.segment, type: "ambiguous" };
     }
   }
 
   const entries: BackgroundVoiceRoute[] = [];
 
-  for (const [pin, segment] of safeByPin) {
-    const phrases = phrasesForTarget(segment.title ?? "");
+  for (const [pin, entry] of outputsByPin) {
+    if (entry.segment.type === "ambiguous") {
+      continue;
+    }
+
+    if (entry.push) {
+      for (const phrase of phrasesForPush(entry.segment.title ?? "")) {
+        entries.push({
+          phrase,
+          actions: [{ pin, state: true, timerSec: BACKGROUND_PULSE_SECONDS }],
+        });
+      }
+
+      continue;
+    }
+
+    const phrases = phrasesForTarget(entry.segment.title ?? "");
 
     for (const phrase of phrases.on) {
       entries.push({ phrase, actions: [{ pin, state: true }] });
@@ -323,7 +403,12 @@ export function buildBackgroundVoiceRoutes(input: BackgroundVoiceRouteInput): Ba
       continue;
     }
 
-    const key = entry.actions.map((action) => `${action.pin}=${action.state ? 1 : 0}`).join(",");
+    const key = entry.actions
+      .map(
+        (action) =>
+          `${action.pin}=${action.state ? 1 : 0}@${action.timerSec ? action.timerSec : 0}`,
+      )
+      .join(",");
     const existing = seen.get(phrase);
 
     if (!existing) {
@@ -338,5 +423,10 @@ export function buildBackgroundVoiceRoutes(input: BackgroundVoiceRouteInput): Ba
 }
 
 export function buildBackgroundActionSpec(actions: readonly BackgroundVoiceAction[]): string {
-  return actions.map((action) => `${action.pin}:${action.state ? 1 : 0}`).join(",");
+  return actions
+    .map(
+      (action) =>
+        `${action.pin}:${action.state ? 1 : 0}${action.timerSec ? `:${action.timerSec}` : ""}`,
+    )
+    .join(",");
 }
