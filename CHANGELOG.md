@@ -3,12 +3,13 @@
 - Adopt Capgo Updater v9's unified `updaterEvent` listener for download progress.
 - Align the shipped OTA surface with the Capacitor 9 native runtime and its supported plugin versions.
 
-## Native 1.18.2 — Use current Android SDK command-line tools for API 37
+## Native 1.18.3 — Use the published Android API 37.0 platform package
 
 - Align Capacitor Core, Android and CLI on 9.2.1; upgrade App, Bluetooth LE and Capgo Updater to compatible 9.x releases.
 - Keep Push Notifications on its compatible 9.x release and retain the Capgo v9 `updaterEvent` listener.
 - Require Node.js 24 and Android SDK / Build Tools 37 in native Android validation and release builds.
 - Install Android SDK Command-line Tools 22.0 before requesting API 37 to avoid stale runner package indexes.
+- Install API 37 using Google's exact package ID `platforms;android-37.0` and verify the `android-37.0` SDK directory.
 - Add regression coverage for package, Bun lockfile and native preparation compatibility.
 - Keep generated TinyASR Java metadata and the Rust crate pinned to the same upstream commit.
 
