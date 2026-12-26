@@ -40,7 +40,7 @@
       "devDependencies": {
         "@babel/runtime": "^7.29.17",
         "@biomejs/biome": "^2.6.11",
-        "@capacitor/android": "8.7.1",
+        "@capacitor/android": "9.2.0",
         "@capacitor/cli": "9.2.0",
         "@codspeed/tinybench-plugin": "^6.1.1",
         "@oxlint/plugins": "1.99.0",
@@ -97,7 +97,7 @@
       },
       "devDependencies": {
         "@biomejs/biome": "^2.6.11",
-        "@capacitor/android": "9.2.0",
+        "@capacitor/android": "8.7.1",
         "@capacitor/cli": "8.7.1",
         "@codspeed/tinybench-plugin": "^6.1.1",
         "@oxlint/plugins": "1.98.0",
@@ -877,6 +877,8 @@
     "concat-stream/readable-stream": ["readable-stream@3.6.2", "", { "dependencies": { "inherits": "^2.0.3", "string_decoder": "^1.1.1", "util-deprecate": "^1.0.1" } }, "sha512-9u/sniCrY3D5WdsERHzHE4G2YCXqoG5FTHUiCC4SIbr6XcLZBY05ya9EKjYek9O5xOAwjGq+1JdGBAS7Q9ScoA=="],
 
     "echarts/tslib": ["tslib@2.3.0", "", {}, "sha512-N82ooyxVNm6h1riLCoyS9e3fuJ3AMG2zIZs2Gd1ATcSFjSA23Q0fzjjZeh0jbJvWVDZ0cJT8yaNNaaXHzueNjg=="],
+
+    "home-control-dashboard/@capacitor/android": ["@capacitor/android@8.7.1", "", { "peerDependencies": { "@capacitor/core": "^8.7.0" } }, "sha512-SAEjhi2IbjTKpGKi/D2NPJViJnqtPsdo23kTotOHH4kLbxlrt5tyDyaItmsvodhLbbWScrx6dvIRHsIl7rpvwA=="],
 
     "home-control-dashboard/@capacitor/app": ["@capacitor/app@8.1.2", "", { "peerDependencies": { "@capacitor/core": ">=8.0.0" } }, "sha512-uKBlsrXH0IdvUn69e/KKYbZ32A06pcrUdG8LWuZ/6y33YMXZXLEEdNSwl+jKS/SrsTWqnePs8EqSWaiQM3mUGA=="],
 
