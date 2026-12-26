@@ -167,20 +167,9 @@ const BRUSH_FILLER_OPACITY = 0; // selected-range wash — evil-brush draws none
 
 export type StrokeVariant = "solid" | "dashed" | "animated-dashed";
 export type LineAnimationType =
-  | "none"
-  | "left-to-right"
-  | "right-to-left"
-  | "center-out"
-  | "edges-in";
+  "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
 export type CurveType =
-  | "linear"
-  | "smooth"
-  | "bump"
-  | "monotone"
-  | "monotoneX"
-  | "monotoneY"
-  | "natural"
-  | "step";
+  "linear" | "smooth" | "bump" | "monotone" | "monotoneX" | "monotoneY" | "natural" | "step";
 // DotVariant, TooltipVariant, TooltipRoundness, LegendVariant, and ChartConfig
 // now live in the shared @/registry/ui/echarts/* modules and are imported +
 // re-exported at the top of this file.

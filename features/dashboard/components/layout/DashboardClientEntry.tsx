@@ -17,6 +17,29 @@ export default function DashboardClientEntry() {
   useEffect(() => {
     let cancelled = false;
 
+    const warmSegmentIconPack = async () => {
+      const { preloadSegmentIconPack } = await import("@/features/iot/public/preloadSegmentIconPack");
+
+      if (!cancelled) preloadSegmentIconPack(usePreferencesStore.getState().dashboardIconStyle);
+    };
+
+    void warmSegmentIconPack().catch(() => undefined);
+
+    const unsubscribeIconPack = usePreferencesStore.subscribe((state, previousState) => {
+      if (state.dashboardIconStyle !== previousState.dashboardIconStyle) {
+        void warmSegmentIconPack().catch(() => undefined);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribeIconPack();
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
     void hydrateLocalStorageVault().then(async (summary) => {
       if (cancelled) return;
 

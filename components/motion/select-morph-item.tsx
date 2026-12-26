@@ -121,9 +121,9 @@ export function MorphSelectItem({
             instant={activeSnapshot === "instant"}
           />
         ) : null}
-        <span className="relative z-[1] min-w-0 flex-1 truncate">{children}</span>
+        <span className="relative z-1 min-w-0 flex-1 truncate">{children}</span>
         {selected ? (
-          <Check aria-hidden="true" className="relative z-[1] size-3.5 shrink-0 text-accent3" />
+          <Check aria-hidden="true" className="relative z-1 size-3.5 shrink-0 text-accent3" />
         ) : null}
       </button>
     </m.div>
@@ -139,7 +139,7 @@ export function MorphSelectGroup({ label, children }: MorphSelectGroupProps) {
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0">
       {label ? (
-        <legend className="px-3 py-1 text-[11px] font-semibold text-text-muted">{label}</legend>
+        <legend className="px-3 py-1 text-micro font-semibold text-text-muted">{label}</legend>
       ) : null}
       {children}
     </fieldset>

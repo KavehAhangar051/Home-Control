@@ -152,7 +152,7 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
       <div
         {...trackProps}
         className={cn(
-          "relative h-2 w-full touch-none rounded-full bg-secondary",
+          "relative h-2 w-full touch-pan-y rounded-full bg-secondary",
           TOUCH_GESTURE_CLASS,
           options.disabled ? undefined : "cursor-grab active:cursor-grabbing",
         )}
@@ -234,7 +234,7 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
         <button
           type="button"
           {...sliderProps}
-          className="absolute -inset-y-5 -inset-x-3 cursor-inherit touch-none rounded-full outline-none ring-accent3/30 focus-visible:ring-4"
+          className="absolute -inset-y-5 -inset-x-3 cursor-[inherit] touch-pan-y rounded-full outline-none ring-accent3/30 focus-visible:ring-4"
         />
       </div>
     </div>

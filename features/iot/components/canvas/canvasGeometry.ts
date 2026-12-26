@@ -165,10 +165,14 @@ export function clampCanvasNodeSize(
   height: number,
   snapEnabled = false,
 ): CanvasDimensions {
-  const minWidth = kind === "group" ? (subMode === "groups" ? 256 : 208) : subMode === "segments" ? 96 : 160;
-  const maxWidth = kind === "group" ? (subMode === "groups" ? 960 : 480) : subMode === "segments" ? 640 : 512;
-  const minHeight = kind === "group" ? (subMode === "groups" ? 192 : 128) : subMode === "segments" ? 96 : 112;
-  const maxHeight = kind === "group" ? (subMode === "groups" ? 864 : 336) : subMode === "segments" ? 640 : 416;
+  const minWidth =
+    kind === "group" ? (subMode === "groups" ? 256 : 208) : subMode === "segments" ? 96 : 160;
+  const maxWidth =
+    kind === "group" ? (subMode === "groups" ? 960 : 480) : subMode === "segments" ? 640 : 512;
+  const minHeight =
+    kind === "group" ? (subMode === "groups" ? 192 : 128) : subMode === "segments" ? 96 : 112;
+  const maxHeight =
+    kind === "group" ? (subMode === "groups" ? 864 : 336) : subMode === "segments" ? 640 : 416;
 
   const rawWidth = Math.min(maxWidth, Math.max(minWidth, width));
   const rawHeight = Math.min(maxHeight, Math.max(minHeight, height));

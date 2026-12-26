@@ -12,7 +12,17 @@ import {
 async function generateSources() {
   const root = await mkdtemp(path.join(os.tmpdir(), "compute-profile-"));
   const srcDir = path.join(root, "src");
-  const testDir = path.join(root, "nested", "app", "src", "test", "java", "com", "homecontrol", "dashboard");
+  const testDir = path.join(
+    root,
+    "nested",
+    "app",
+    "src",
+    "test",
+    "java",
+    "com",
+    "homecontrol",
+    "dashboard",
+  );
   await prepareDeviceComputeProfile(srcDir, "com.homecontrol.dashboard");
   await prepareDeviceComputeProfileUnitTests(testDir, "com.homecontrol.dashboard");
   const files = new Map();
@@ -80,7 +90,10 @@ describe("Phase 10B: dynamic DeviceComputeProfile contract", () => {
     );
     const runLoopStart = controller.indexOf("private void runLoop() {");
     assert.notEqual(runLoopStart, -1);
-    const loopBody = controller.slice(runLoopStart, controller.indexOf("while (!stopRequested.get())", runLoopStart));
+    const loopBody = controller.slice(
+      runLoopStart,
+      controller.indexOf("while (!stopRequested.get())", runLoopStart),
+    );
     const pinIndex = loopBody.indexOf("engineForPin.pinToBigCores()");
     assert.notEqual(pinIndex, -1, "pinToBigCores must be called inside runLoop");
     assert.ok(loopBody.indexOf("if (pendingPinBigCores)") < pinIndex);
@@ -90,7 +103,7 @@ describe("Phase 10B: dynamic DeviceComputeProfile contract", () => {
     const { root, unitTest } = await generateSources();
     try {
       for (const name of [
-        "midrangeSnapdragon680SelectsGreedyBeamAndPinnedBigCores",
+        "midrangeSnapdragon680SelectsBalancedPttBeamAndPinnedBigCores",
         "flagshipWithDotProdAndI8mmGetsHigherBalancedPttBeam",
         "thermalAndPowerSaveOverrideFastestPreset",
         "legacyArm32AndLowRamStayConservative",

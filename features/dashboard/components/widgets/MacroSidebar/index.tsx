@@ -115,7 +115,7 @@ const MacroMenuRow = React.memo(function MacroMenuRow({
           >
             {macro.title}
           </span>
-          <span className="block text-[11px] tabular-nums text-text-muted">
+          <span className="block text-micro tabular-nums text-text-muted">
             <bdi dir="ltr" className="tabular-nums">
               {macro.actions.length}
             </bdi>{" "}
@@ -319,7 +319,7 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
                 onClick={() => executeMacro(singleMacro)}
                 aria-label={`اجرای دکمه سفارشی ${singleMacro.title}`}
                 className={cn(
-                  "group inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border bg-card-bg-solid @max-xs/macro-sidebar:gap-1.5 text-[13px] font-semibold text-text-primary shadow-xs transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main [-webkit-tap-highlight-color:transparent] active:scale-[0.96] motion-reduce:transition-none",
+                  "group inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border bg-card-bg-solid @max-xs/macro-sidebar:gap-1.5 text-ui font-semibold text-text-primary shadow-xs transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main [-webkit-tap-highlight-color:transparent] active:scale-[0.96] motion-reduce:transition-none",
                   triggerPadding,
                   isRunning
                     ? "border-accent3/60 bg-accent3/12"
@@ -393,7 +393,7 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
               aria-haspopup="menu"
               aria-label="انتخاب و اجرای دکمه‌های سفارشی"
               className={cn(
-                "group inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border bg-card-bg-solid @max-xs/macro-sidebar:gap-1.5 text-[13px] font-semibold text-text-primary shadow-xs transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main [-webkit-tap-highlight-color:transparent] active:scale-[0.96] motion-reduce:transition-none",
+                "group inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border bg-card-bg-solid @max-xs/macro-sidebar:gap-1.5 text-ui font-semibold text-text-primary shadow-xs transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main [-webkit-tap-highlight-color:transparent] active:scale-[0.96] motion-reduce:transition-none",
                 triggerPadding,
                 isOpen || hasRecentExecution
                   ? "border-accent3/60 bg-accent3/10"
@@ -425,7 +425,7 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
 
               <span className="whitespace-nowrap">ماکروها</span>
 
-              <span className="font-mono text-[11px] font-medium tabular-nums text-text-muted">
+              <span className="font-mono text-micro font-medium tabular-nums text-text-muted">
                 {visibleMacros.length}
               </span>
 
@@ -469,10 +469,10 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
               {({ gate }) => (
                 <div inert={gate.inert} style={gate.style} className="p-1">
                   <div className="flex items-center justify-between border-b border-border-color/70 px-2.5 pt-1 pb-2">
-                    <span className="text-[11px] font-semibold text-text-secondary">
+                    <span className="text-micro font-semibold text-text-secondary">
                       اجرای سریع ماکرو
                     </span>
-                    <span className="font-mono text-[10px] tabular-nums text-text-muted">
+                    <span className="font-mono text-nano tabular-nums text-text-muted">
                       {visibleMacros.length} مورد
                     </span>
                   </div>
@@ -496,7 +496,7 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
                         type="button"
                         role="menuitem"
                         onClick={handleManageMacros}
-                        className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-sidebar-hover hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.98] focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                        className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-micro font-semibold text-text-secondary transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-sidebar-hover hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.98] focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                       >
                         <Settings2 aria-hidden="true" className="size-3.5 shrink-0" />
                         <span>مدیریت دکمه‌های سفارشی</span>

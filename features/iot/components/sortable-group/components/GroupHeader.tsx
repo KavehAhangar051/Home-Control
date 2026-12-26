@@ -144,7 +144,7 @@ function GroupHeader({
                     render={
                       <span
                         dir="ltr"
-                        className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-accent4/40 bg-accent4-transparent px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-text-primary shrink-0"
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-accent4/40 bg-accent4-transparent px-1.5 py-0.5 font-mono text-nano font-medium tabular-nums text-text-primary shrink-0"
                       >
                         <span
                           className={`size-1.5 shrink-0 rounded-full ${

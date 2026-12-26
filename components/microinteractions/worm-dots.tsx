@@ -148,7 +148,7 @@ export function WormDots({
           ))}
         </div>
         <p
-          className="justify-self-end font-mono text-[11px] whitespace-nowrap text-text-muted tabular-nums"
+          className="justify-self-end font-mono text-micro whitespace-nowrap text-text-muted tabular-nums"
           aria-hidden="true"
           data-counter
         >

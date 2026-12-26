@@ -1,14 +1,17 @@
 "use client";
 
 import { AnimatePresence, m, type Variants } from "motion/react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { ChevronLeft } from "@/components/ui/hugeicons-groups/shell";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
-import { preloadWorkspaceSection } from "@/features/dashboard/components/layout/preloadWorkspaceSection";
+import {
+  preloadVoiceQuickButton,
+  preloadWorkspaceSection,
+} from "@/features/dashboard/components/layout/preloadWorkspaceSection";
 import {
   AUTOMATIONS_TABS,
   EASY_SETUP_TABS,
@@ -135,6 +138,12 @@ export default function VerticalControls({
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const canUseVoice = canBridgeUserUseVoice(bridgeUser);
+
+  useEffect(() => {
+    if (isAndroidNative && canUseVoice) {
+      preloadVoiceQuickButton();
+    }
+  }, [isAndroidNative, canUseVoice]);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const activeEasySetupTab = useIoTStore((s) => s.activeEasySetupTab);
@@ -264,7 +273,7 @@ export default function VerticalControls({
           isDisabled
             ? "cursor-not-allowed opacity-40 hover:bg-transparent hover:text-text-secondary"
             : isParentActive
-              ? "border-sidebar-border bg-sidebar-hover font-medium text-sidebar-text dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+              ? "border-sidebar-border bg-sidebar-hover font-medium text-sidebar-text dark:shadow-[inset_0_1px_0_var(--edge-highlight)]"
               : ""
         }`}
         aria-current={isParentActive && !hasChildren ? "page" : undefined}
@@ -337,7 +346,7 @@ export default function VerticalControls({
                           <m.div
                             layoutId={reduceMotion ? undefined : submenuLayoutId}
                             transition={reduceMotion ? { duration: 0 } : SPRING_LAYOUT}
-                            className="absolute inset-0 rounded-md border border-sidebar-border bg-sidebar-hover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                            className="absolute inset-0 rounded-md border border-sidebar-border bg-sidebar-hover dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)]"
                           />
                         )}
                         <SubIcon

@@ -317,11 +317,7 @@ export default function WorkflowStudio({
             className={`min-h-0 ${studio.isPanning ? "cursor-grabbing" : "cursor-default"}`}
           >
             {/* GPU-composited dot grid layer */}
-            <GraphCanvasGrid
-              ref={studio.gridLayerRef}
-              className="will-change-transform"
-              style={studio.initialGridStyle}
-            />
+            <GraphCanvasGrid ref={studio.gridLayerRef} style={studio.initialGridStyle} />
             {/* Mobile & Tablet Connecting Banner */}
             <AnimatePresence>
               {studio.connectingFromId && (

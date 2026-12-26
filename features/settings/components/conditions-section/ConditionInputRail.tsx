@@ -212,20 +212,20 @@ export function ConditionInputRail({
         {
           reqHold: 3,
           code: "H·3s",
-          title: "نگه‌داشتن ۳ ثانیه",
-          sub: "فشار پیوسته به‌مدت ۳ ثانیه",
+          title: "نگه‌داشتن 3 ثانیه",
+          sub: "فشار پیوسته به‌مدت 3 ثانیه",
         },
         {
           reqHold: 5,
           code: "H·5s",
-          title: "نگه‌داشتن ۵ ثانیه",
-          sub: "فشار پیوسته به‌مدت ۵ ثانیه",
+          title: "نگه‌داشتن 5 ثانیه",
+          sub: "فشار پیوسته به‌مدت 5 ثانیه",
         },
         {
           reqHold: 10,
           code: "H·10s",
-          title: "نگه‌داشتن ۱۰ ثانیه",
-          sub: "فشار طولانی ۱۰ ثانیه‌ای",
+          title: "نگه‌داشتن 10 ثانیه",
+          sub: "فشار طولانی 10 ثانیه‌ای",
         },
         {
           reqHold: -DEFAULT_HOLD_REPEAT_INTERVAL_MS,
@@ -252,14 +252,14 @@ export function ConditionInputRail({
       delay: 3,
       code: "T·ON",
       title: "تایمر تأخیر (Delay)",
-      sub: "صبر پیش از فعال‌سازی خروجی (پیش‌فرض ۳ ثانیه)",
+      sub: "صبر پیش از فعال‌سازی خروجی (پیش‌فرض 3 ثانیه)",
     },
     {
       actionType: 2,
       delay: 10,
       code: "T·PULSE",
       title: "تایمر مدت‌دار (Duration)",
-      sub: "اجرا به مدت مشخص سپس برگشت (پیش‌فرض ۱۰ ثانیه)",
+      sub: "اجرا به مدت مشخص سپس برگشت (پیش‌فرض 10 ثانیه)",
     },
     {
       actionType: 3,
@@ -267,7 +267,7 @@ export function ConditionInputRail({
       periodicIntervalSec: 1,
       code: "T·LOOP",
       title: "تایمر دوره‌ای (Periodic)",
-      sub: "تکرار هر ۱ ثانیه به مدت ۱۰ ثانیه روی میکرو",
+      sub: "تکرار هر 1 ثانیه به مدت 10 ثانیه روی میکرو",
     },
   ];
   const filteredTimers = timerEntries.filter((t) =>
@@ -609,7 +609,7 @@ export function ConditionInputRail({
             {matchesBlocksQuery([activeSegment.title, activeSegment.pin, "ورودی پایه"]) && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between px-1 text-xs font-bold text-text-muted">
-                  <span>۱. قطعه ورودی پایه</span>
+                  <span>1. قطعه ورودی پایه</span>
                   <span dir="ltr" className="font-mono">
                     {activeIsAnalog ? "AI" : "DI (HIGH / LOW)"}
                   </span>
@@ -632,8 +632,8 @@ export function ConditionInputRail({
                     </span>
                     <span className="block text-xs text-text-muted md:text-xs">
                       {activeIsAnalog
-                        ? "۱ پورت خروجی سیگنال آنالوگ"
-                        : "۲ پورت خروجی: فعال (HIGH) و غیرفعال (LOW)"}
+                        ? "1 پورت خروجی سیگنال آنالوگ"
+                        : "2 پورت خروجی: فعال (HIGH) و غیرفعال (LOW)"}
                     </span>
                   </span>
                 </button>
@@ -644,8 +644,8 @@ export function ConditionInputRail({
             <div className="space-y-1.5">
               <div className="px-1 text-xs font-bold text-text-muted">
                 {activeIsAnalog
-                  ? "۲. گره بازه آستانه آنالوگ (اختیاری / الزامی برای خروجی)"
-                  : "۲. گره حالت محرک دیجیتال (اختیاری)"}
+                  ? "2. گره بازه آستانه آنالوگ (اختیاری / الزامی برای خروجی)"
+                  : "2. گره حالت محرک دیجیتال (اختیاری)"}
               </div>
 
               {activeIsAnalog ? (
@@ -711,7 +711,7 @@ export function ConditionInputRail({
             {/* Step 3: Optional Timer Nodes */}
             {filteredTimers.length > 0 && (
               <div className="space-y-1.5">
-                <div className="px-1 text-xs font-bold text-text-muted">۳. گره تایمر (اختیاری)</div>
+                <div className="px-1 text-xs font-bold text-text-muted">3. گره تایمر (اختیاری)</div>
                 <div className="space-y-1">
                   {filteredTimers.map((t) => (
                     <button
@@ -762,7 +762,7 @@ export function ConditionInputRail({
             {filteredGuards.length > 0 && (
               <div className="space-y-1.5">
                 <div className="px-1 text-xs font-bold text-text-muted">
-                  ۴. شرط کمکی اجرا (اختیاری)
+                  4. شرط کمکی اجرا (اختیاری)
                 </div>
                 <div className="space-y-1">
                   {filteredGuards.map((g) => (
@@ -809,7 +809,7 @@ export function ConditionInputRail({
             {/* Step 5: Reference Output Segments & HTTP */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between px-1 text-xs font-bold text-text-muted">
-                <span>۵. قطعه مرجع و عملیات خروجی</span>
+                <span>5. قطعه مرجع و عملیات خروجی</span>
                 <span className="font-mono tabular-nums">{filteredOutputs.length}</span>
               </div>
 

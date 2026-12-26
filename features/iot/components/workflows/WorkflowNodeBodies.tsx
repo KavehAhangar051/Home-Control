@@ -318,7 +318,7 @@ export function SegmentNodeBody({
         </div>
       ) : isReadOnlyIn ? (
         <div className="min-h-0 overflow-y-auto rounded-lg border border-border-color bg-bg-main px-2 py-1 text-xs text-text-secondary">
-          <span>سطح سیگنال: {isPinOn ? "فعال (۱)" : "غیرفعال (۰)"}</span>
+          <span>سطح سیگنال: {isPinOn ? "فعال (1)" : "غیرفعال (0)"}</span>
           {linkedSegment.type === "input" && (
             <Select
               size="xs"
@@ -340,8 +340,8 @@ export function SegmentNodeBody({
               className="text-xs font-semibold"
             >
               <option value="signal">سیگنال مستقیم</option>
-              <option value="active">شرط: ورودی فعال (۱)</option>
-              <option value="inactive">شرط: ورودی غیرفعال (۰)</option>
+              <option value="active">شرط: ورودی فعال (1)</option>
+              <option value="inactive">شرط: ورودی غیرفعال (0)</option>
             </Select>
           )}
           {linkedSegment.type === "input" && node.digitalInputExpectedState !== undefined && (

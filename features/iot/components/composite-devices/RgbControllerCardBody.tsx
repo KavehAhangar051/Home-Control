@@ -6,7 +6,7 @@ import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { useOptionalDashboardActions } from "@/features/dashboard";
 import type { RgbControllerCompositeDevice, Segment } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useLivePinSnapshot, useTrackedPins } from "@/features/iot/hooks/useLivePinSnapshot";
 import {
   analogDutyToPercent,
   clampPwmResolution,
@@ -33,20 +33,18 @@ interface RgbControllerCardBodyProps {
 
 function RgbControllerCardBody({ device, segmentsById }: RgbControllerCardBodyProps) {
   const dashboard = useOptionalDashboardActions();
-  const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
-  const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
+  const redSeg = segmentsById.get(device.rgbController.redSegmentId);
+  const greenSeg = segmentsById.get(device.rgbController.greenSegmentId);
+  const blueSeg = segmentsById.get(device.rgbController.blueSegmentId);
+  const whiteSeg = device.rgbController.whiteSegmentId
+    ? segmentsById.get(device.rgbController.whiteSegmentId)
+    : undefined;
+  const trackedPins = useTrackedPins([redSeg?.pin, greenSeg?.pin, blueSeg?.pin, whiteSeg?.pin]);
+  const { pinsAnalogValue, pinsPwmResolution } = useLivePinSnapshot(trackedPins);
 
   const [showChannels, setShowChannels] = useState(false);
   const [draftBrightness, setDraftBrightness] = useState<number | null>(null);
   const lastThrottleAtRef = useRef(0);
-
-  const redSeg = segmentsById.get(device.rgbController.redSegmentId);
-  const greenSeg = segmentsById.get(device.rgbController.greenSegmentId);
-  const blueSeg = segmentsById.get(device.rgbController.blueSegmentId);
-
-  const whiteSeg = device.rgbController.whiteSegmentId
-    ? segmentsById.get(device.rgbController.whiteSegmentId)
-    : undefined;
 
   const redRes = clampPwmResolution(
     (redSeg?.pin ? pinsPwmResolution[redSeg.pin] : undefined) ?? redSeg?.pwmResolution,
@@ -300,7 +298,7 @@ function RgbControllerCardBody({ device, segmentsById }: RgbControllerCardBodyPr
             </span>
             <span
               dir="ltr"
-              className="block truncate font-mono text-[11px] font-medium tabular-nums text-text-muted"
+              className="block truncate font-mono text-micro font-medium tabular-nums text-text-muted"
             >
               {isAnyOn ? `${liveColor.hex} · ${effectiveBrightness}%` : "0%"}
             </span>

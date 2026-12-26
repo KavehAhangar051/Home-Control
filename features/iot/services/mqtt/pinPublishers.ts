@@ -2,9 +2,7 @@ import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
 import { MAX_ANALOG_OUTPUT_VALUE } from "@/features/iot/utils/analogOutput";
 import { getIoTStoreSnapshot } from "../storeBridge";
 import { publishMqttCommand } from "./client";
-import {
-  MAX_BATCH_ACTIONS,
-} from "./protocol";
+import { MAX_BATCH_ACTIONS } from "./protocol";
 import { encodeV2BatchSet, encodeV2PinSet, encodeV2PwmSet } from "./wireV2";
 
 const clearSynchronizedTimer = (pinId: string) => {

@@ -15,6 +15,7 @@ import {
   V2_SYNC_REQ_FRAME,
 } from "@/features/iot/services/mqtt/wireV2";
 import { logicalOutput, logicalOutputSnapshot } from "@/features/iot/utils/outputPolarity";
+import { getSegmentByPin } from "@/features/iot/utils/segmentPinIndex";
 import {
   recordAnalogInputTelemetry,
   recordAnalogInputTelemetryValue,
@@ -592,11 +593,11 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       candidateFailures < candidates.length
         ? (deps.discoveryRetryMs ?? LOCAL_WS_DISCOVERY_RETRY_MS)
         : computeFullJitterDelayMs(
-          reconnectAttempt++,
-          LOCAL_WS_RECONNECT_BASE_MS,
-          LOCAL_WS_RECONNECT_MAX_MS,
-          randomFn,
-        );
+            reconnectAttempt++,
+            LOCAL_WS_RECONNECT_BASE_MS,
+            LOCAL_WS_RECONNECT_MAX_MS,
+            randomFn,
+          );
 
     if (candidateFailures >= candidates.length) candidateFailures = 0;
     reconnectTimer = scheduleTimeout(connect, delayMs);
@@ -685,11 +686,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
       try {
         const activeStorage =
-          deps.storage !== undefined
-            ? deps.storage
-            : globalThis.window
-              ? resolveKvStorage()
-              : null;
+          deps.storage !== undefined ? deps.storage : globalThis.window ? resolveKvStorage() : null;
 
         activeStorage?.setItem(LOCAL_WS_HOST_STORAGE_KEY, host);
       } catch (error) {
@@ -728,9 +725,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
         for (const [pin, seconds] of Object.entries(timersInput)) {
           synchronizedTimers.set(
             pin,
-            logical.states[pin] && Number.isFinite(seconds) && seconds > 0
-              ? Math.ceil(seconds)
-              : 0,
+            logical.states[pin] && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 0,
           );
         }
       }
@@ -804,7 +799,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
         if (frame.kind === "pin_update") {
           deviceTelemetryTracker.recordPin("esp32_ws", frame.pinId, frame.state);
           const snapshot = useIoTStore.getState();
-          const segment = snapshot.segments.find((s) => s.pin === frame.pinId);
+          const segment = getSegmentByPin(snapshot.segments, frame.pinId);
           const logical = logicalOutput(
             segment,
             frame.state,
@@ -1058,7 +1053,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           }
 
           const snapshot = useIoTStore.getState();
-          const segment = snapshot.segments.find((s) => s.pin === pinKey);
+          const segment = getSegmentByPin(snapshot.segments, pinKey);
           const logical = logicalOutput(
             segment,
             pinBool,
@@ -1248,39 +1243,39 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
   const unsubscribeNetwork = isNativeRuntime()
     ? subscribeNetworkChangesFn((info) => {
-      if (!isMounted) return;
+        if (!isMounted) return;
 
-      if (!info.isWifi) {
-        applyNetworkUpdate(info, true);
+        if (!info.isWifi) {
+          applyNetworkUpdate(info, true);
 
-        return;
-      }
+          return;
+        }
 
-      currentNetworkInfo = info;
-      void refreshNativeDiscovery(true);
-    })
-    : () => { };
+        currentNetworkInfo = info;
+        void refreshNativeDiscovery(true);
+      })
+    : () => {};
 
   const unsubscribeLocalIp = deps.subscribeLocalIp
     ? deps.subscribeLocalIp((nextIp) => {
-      if (!isMounted || isConnected) return;
+        if (!isMounted || isConnected) return;
 
-      const normalized = normalizeLocalWsHost(nextIp);
-      rebuildCandidates();
+        const normalized = normalizeLocalWsHost(nextIp);
+        rebuildCandidates();
 
-      if (normalized && candidates.includes(normalized) && isPageVisible) {
-        if (ws?.readyState === WS_CONNECTING && activeHost !== normalized) {
-          ws.close();
+        if (normalized && candidates.includes(normalized) && isPageVisible) {
+          if (ws?.readyState === WS_CONNECTING && activeHost !== normalized) {
+            ws.close();
+          }
+
+          if (!ws) {
+            candidateIndex = candidates.indexOf(normalized);
+            candidateFailures = 0;
+            connect();
+          }
         }
-
-        if (!ws) {
-          candidateIndex = candidates.indexOf(normalized);
-          candidateFailures = 0;
-          connect();
-        }
-      }
-    })
-    : () => { };
+      })
+    : () => {};
 
   connect();
   void refreshNativeDiscovery(false);

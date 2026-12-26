@@ -7,7 +7,6 @@ Engineering entry point for **Home-Control-Dashboard**: a Persian RTL smart-home
 1. `docs/AI-HARDWARE-ACTION-BOUNDARY.md` — physical-device and live-action safety.
 2. `.ai-architect/architecture-contract.yaml` — module boundaries and invariants.
 3. This guide — repository conventions and verification.
-4. `agents/skills/SKILLS-GUIDE.md` and the matching skill — task-specific methods.
 
 Read the safety boundary and contract before changing live hardware behavior. Prefer simulations and read-only inspection; never imply a Worker acknowledgement proves actuation. Preserve existing device protocols and user data unless a task explicitly requires a compatible migration.
 
@@ -31,7 +30,6 @@ Read the safety boundary and contract before changing live hardware behavior. Pr
 | `lib/` | Shared hooks, persistence, platform bridges, and utilities |
 | `tests/` | Node-based regression tests and contract checks |
 | `docs/` | Protocols, safety, architecture, operations, and testing guides |
-| `agents/skills/` | On-demand task skills; read only the relevant skill(s) |
 | `scripts/`, `tools/` | Build, validation, and maintenance utilities |
 | `rust/`, `assemblyscript/` | Optional/native and WebAssembly compute code |
 
@@ -41,7 +39,7 @@ Read the safety boundary and contract before changing live hardware behavior. Pr
 
 ## Verification
 
-Install from the committed Bun lockfile (`bun ci`). Use the narrowest relevant checks, then broaden as the change warrants:
+Install from the committed Bun lockfile (`bun ci`) with Bun 1.4.4 — the version pinned by `packageManager` in `package.json`, `BUN_VERSION` in `netlify.toml` and every workflow. Older Bun releases cannot read `bun.lock` (`Unknown lockfile version`). `package-lock.json` is not used and must not be re-added. Use the narrowest relevant checks, then broaden as the change warrants:
 
 ```sh
 bun run typecheck

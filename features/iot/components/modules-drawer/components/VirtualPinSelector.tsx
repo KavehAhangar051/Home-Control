@@ -87,7 +87,7 @@ export default function VirtualPinSelector({
         </div>
         <div className="space-y-1.5">
           <p className="text-base font-bold text-text-primary">هنوز برد کمکی ثبت نشده است</p>
-          <p className="mx-auto max-w-sm text-xs leading-6 text-text-secondary sm:text-[13px]">
+          <p className="mx-auto max-w-sm text-xs leading-6 text-text-secondary sm:text-ui">
             ابتدا یک برد کمکی با آدرس MAC ثبت کن تا پایه‌های آن در این فهرست قابل انتخاب شوند.
           </p>
         </div>
@@ -131,7 +131,7 @@ export default function VirtualPinSelector({
           <button
             type="button"
             onClick={onOpenAuxNodeModal}
-            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-3 text-xs font-semibold text-accent3 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-[13px]"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-3 text-xs font-semibold text-accent3 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-ui"
           >
             <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
             <span>برد جدید</span>
@@ -168,7 +168,7 @@ export default function VirtualPinSelector({
           <div className="flex items-center gap-2">
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro font-medium",
                 selectedNode.online
                   ? "bg-success/15 text-success"
                   : "bg-secondary text-text-secondary",
@@ -244,7 +244,7 @@ export default function VirtualPinSelector({
           <p
             id="virtual-remote-pin-error"
             role="alert"
-            className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]"
+            className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-ui"
           >
             <Cpu className="mt-1 size-4 shrink-0" aria-hidden="true" />
             <span>{fieldError}</span>
@@ -253,7 +253,7 @@ export default function VirtualPinSelector({
 
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-text-secondary sm:text-[13px]">
+            <span className="text-xs font-medium text-text-secondary sm:text-ui">
               پایه‌های پیشنهادی {chipMeta.shortLabel}
             </span>
             <span className="text-xs tabular-nums text-text-secondary">

@@ -2,13 +2,7 @@ import type { Segment } from "@/features/iot/hooks/store/types";
 import type { WorkflowNode } from "./workflowTypes";
 
 export type WorkflowSignalFamily =
-  | "trigger"
-  | "input"
-  | "output"
-  | "group"
-  | "logic"
-  | "timer"
-  | "unknown";
+  "trigger" | "input" | "output" | "group" | "logic" | "timer" | "unknown";
 
 export const WORKFLOW_SIGNAL_COLORS: Record<WorkflowSignalFamily, string> = {
   trigger: "#f59e0b",
@@ -59,12 +53,7 @@ export function resolveWorkflowNodeSignalFamily(
         return "input";
       }
 
-      if (
-        type.includes("output") ||
-        type === "gpio_toggle" ||
-        type === "relay" ||
-        type === "pwm"
-      ) {
+      if (type.includes("output") || type === "gpio_toggle" || type === "relay" || type === "pwm") {
         return "output";
       }
 

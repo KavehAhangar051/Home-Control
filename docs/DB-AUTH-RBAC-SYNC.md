@@ -6,7 +6,7 @@
 
 ---
 
-## ۱. مدل امنیتی و اصول غیرقابل جعل
+## 1. مدل امنیتی و اصول غیرقابل جعل
 
 1. **یک رئیس سامانه (`owner`) یکتا و غیرقابل جعل:**
    - نقش `owner` **هرگز** از ورودی درخواست `POST /users`، `PATCH /users/:id` یا هدرهای کلاینت پذیرفته نمی‌شود.
@@ -28,11 +28,11 @@
 5. **بسته‌های اشتراکی تنظیمات محلی:**
    - کاربر می‌تواند زیرمجموعهٔ قابل‌انتقالی از تم، رنگ‌ها، چیدمان گروه‌ها و قطعات، شخصی‌سازی سگمنت‌ها/گروه‌ها و طرح‌های ذخیره‌شدهٔ Trellis را با یک عنوان منتشر کند.
    - رکوردها در جدول `shared_personalizations` با مالک، عنوان یکتا به‌ازای هر مالک، زمان ایجاد/به‌روزرسانی و JSON محدودشده ذخیره می‌شوند؛ کاربران واردشدهٔ همان محیط فهرست و دریافت دارند، اما فقط مالک می‌تواند رکورد خود را حذف کند.
-   - اطلاعات پروفایل، آیکون‌ها و فایل‌های شخصی، تنظیمات گفتار، وضعیت دستگاه، اتوماسیون‌ها و پیکربندی ESP32/MQTT وارد بسته نمی‌شوند؛ حداکثر بدنه و snapshot برابر ۱۲۸ کیلوبایت است.
+   - اطلاعات پروفایل، آیکون‌ها و فایل‌های شخصی، تنظیمات گفتار، وضعیت دستگاه، اتوماسیون‌ها و پیکربندی ESP32/MQTT وارد بسته نمی‌شوند؛ حداکثر بدنه و snapshot برابر 128 کیلوبایت است.
 
 ---
 
-## ۲. تغییرات لازم در `wrangler.jsonc` و Secrets
+## 2. تغییرات لازم در `wrangler.jsonc` و Secrets
 
 در `Home-Control-DB/wrangler.jsonc`، آخرین migration فعلی `"v3"` است. باید `AuthDurableObject` با SQLite به عنوان migration `"v4"` و binding جدید اضافه شود:
 
@@ -64,7 +64,7 @@
 
 ---
 
-## ۳. به‌روزرسانی حیاتی CORS (`src/utils/cors.ts`)
+## 3. به‌روزرسانی حیاتی CORS (`src/utils/cors.ts`)
 
 کد فعلی `Home-Control-DB` فقط `GET, POST, OPTIONS` را مجاز می‌کند. داشبورد از متدهای `PUT`, `PATCH`, `DELETE` نیز استفاده می‌کند؛ در نتیجه Preflight مرورگر بدون این تغییر رد خواهد شد:
 
@@ -81,7 +81,7 @@ export const CORS_HEADERS = {
 
 ---
 
-## ۴. اسکیمای SQLite در `AuthDurableObject`
+## 4. اسکیمای SQLite در `AuthDurableObject`
 
 یک نمونهٔ واحد از `AuthDurableObject` با نام ثابت `"auth_registry"` ساخته شود (`env.AUTH_DURABLE_OBJECT.getByName("auth_registry")`).
 
@@ -166,9 +166,9 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp DESC
 
 ---
 
-## ۵. ساختار TypeScript و JSON استاندارد اشیاء
+## 5. ساختار TypeScript و JSON استاندارد اشیاء
 
-این تایپ‌ها باید ۱۰۰٪ با `features/auth/types.ts` در داشبورد یکسان باشند:
+این تایپ‌ها باید 100٪ با `features/auth/types.ts` در داشبورد یکسان باشند:
 
 ```ts
 export type UserRole = "owner" | "manager" | "member";
@@ -226,7 +226,7 @@ export interface AuthUser {
 
 ---
 
-## ۶. جدول کامل Endpointهای احراز هویت، مدیریت کاربران و شخصی‌سازی
+## 6. جدول کامل Endpointهای احراز هویت، مدیریت کاربران و شخصی‌سازی
 
 همهٔ مسیرهای محافظت‌شده هدر `Authorization: Bearer <accessToken>` را می‌خوانند. در صورت نبود توکن، نامعتبر بودن، انقضا، یا `status === "suspended"` باید وضعیت `401 Unauthorized` (یا برای کاربر مسدود در لاگین `403`) برگردانده شود تا داشبورد به صفحهٔ ورود برگردد.
 
@@ -242,7 +242,7 @@ export interface AuthUser {
 | `GET /me/preferences` | کاربر فعال | — | `200`: `{ preferences: UserPreferencesSnapshot \| null }` | `401` |
 | `PUT /me/preferences` | کاربر فعال | `UserPreferencesSnapshot` (version: `1`) | `200`: `{ ok: true }` | `400`, `401` |
 | `GET /me/shared-personalizations` | کاربر فعال | — | `200`: `{ personalizations: SharedPersonalizationSummary[] }` | `401` |
-| `POST /me/shared-personalizations` | کاربر فعال | `{ title, snapshot }` | `201`: `{ personalization: SharedPersonalizationSummary }` | `400`، `409` عنوان تکراری، `413` بیش از ۱۲۸ کیلوبایت، `401` |
+| `POST /me/shared-personalizations` | کاربر فعال | `{ title, snapshot }` | `201`: `{ personalization: SharedPersonalizationSummary }` | `400`، `409` عنوان تکراری، `413` بیش از 128 کیلوبایت، `401` |
 | `GET /me/shared-personalizations/:id` | کاربر فعال | — | `200`: `{ personalization: SharedPersonalizationRecord }` | `401`, `404` |
 | `DELETE /me/shared-personalizations/:id` | فقط مالک همان بسته | — | `200`: `{ ok: true }` | `401`, `404` (شناسه ناموجود یا متعلق به کاربر دیگر) |
 
@@ -253,7 +253,7 @@ export interface AuthUser {
 | `POST /users/:id/reset-password` | فقط `owner` | `{ newPassword }` | `200`: `{ ok: true }` (باطل‌کردن نشست‌های کاربر هدف) | `400`, `401`, `403`, `404` |
 | `GET /audit?limit=150` | فقط `owner` | — | `200`: `{ entries: AuditLogEntry[] }` | `401`, `403` |
 
-در endpointهای بستهٔ اشتراکی، Worker عنوان ۲ تا ۸۰ نویسه و نسخهٔ snapshot را بررسی می‌کند و فقط کلیدهای مجاز ظاهر/چیدمان را نگه می‌دارد. بدنهٔ POST پیش از parse به ۱۲۸ کیلوبایت محدود می‌شود؛ یکتایی عنوان در محدودهٔ هر مالک اعمال می‌شود و مالکیت حذف در Durable Object دوباره بررسی می‌شود.
+در endpointهای بستهٔ اشتراکی، Worker عنوان 2 تا 80 نویسه و نسخهٔ snapshot را بررسی می‌کند و فقط کلیدهای مجاز ظاهر/چیدمان را نگه می‌دارد. بدنهٔ POST پیش از parse به 128 کیلوبایت محدود می‌شود؛ یکتایی عنوان در محدودهٔ هر مالک اعمال می‌شود و مالکیت حذف در Durable Object دوباره بررسی می‌شود.
 
 ### قوانین اعتبارسنجی یکسان با داشبورد
 - **`username`:** `trim().toLowerCase()` و تطابق با `/^[a-z0-9._-]{3,32}$/`
@@ -262,7 +262,7 @@ export interface AuthUser {
 
 ---
 
-## ۷. اعمال کنترل دسترسی (RBAC) روی مسیرهای موجود IoT
+## 7. اعمال کنترل دسترسی (RBAC) روی مسیرهای موجود IoT
 
 پس از راه‌اندازی اولیه (`initialized === true`)، تمام مسیرهای IoT در `src/index.ts` و route handlerها باید **قبل از اجرا در سرور** اعتبارسنجی شوند:
 
@@ -304,7 +304,7 @@ export interface AuthUser {
 
 ---
 
-## ۸. راهنمای تست و استقرار روی `Home-Control-DB`
+## 8. راهنمای تست و استقرار روی `Home-Control-DB`
 
 پس از اعمال تغییرات در `Home-Control-DB`:
 1. اجرای `npx wrangler types` (یا `bun run cf-typegen`) و `npm run typecheck`.
@@ -323,21 +323,21 @@ export interface AuthUser {
 
 ---
 
-## ۹. پرامپت آماده برای هوش مصنوعی در ریپازیتوری `Home-Control-DB`
+## 9. پرامپت آماده برای هوش مصنوعی در ریپازیتوری `Home-Control-DB`
 
 می‌توانی متن زیر را همراه با فایل `docs/DB-AUTH-RBAC-SYNC.md` به هوش مصنوعی مسئول مخزن `Home-Control-DB` بدهی:
 
 > «ریپازیتوری `Home-Control-DB` را دقیقاً مطابق سند `DB-AUTH-RBAC-SYNC.md` به‌روزرسانی کن. نکات کلیدی:
-> ۱) در `wrangler.jsonc` migration `"v4"` را برای `AuthDurableObject` با SQLite و binding `AUTH_DURABLE_OBJECT` اضافه کن.
-> ۲) در `src/utils/cors.ts` متدهای `PUT, PATCH, DELETE` و هدر `X-Device-Token` را اضافه کن.
-> ۳) کلاس `AuthDurableObject` را با جداول SQLite (`workspace_meta`, `users`, `sessions`, `user_preferences`, `failed_login_attempts`, `audit_logs`), هش PBKDF2-SHA256 (`100_000` iterations, salt 16B, constant-time compare)، توکن SHA-256 و قفل Brute-Force بساز و هرگز اجازه نده کاربری جز اولین `POST /auth/bootstrap` نقش `owner` بگیرد.
-> ۴) تمام مسیرهای `/auth/*`, `/me*`, `/users*`, `/audit` را دقیقاً با ساختار JSON همین سند پیاده کن و کنترل دسترسی RBAC را در `/config`, `/config/esp`, `/pins/:pin`, `/pins/batch`, `/dashboard`, `/ws`, `/test-ws` اعمال و در `audit_logs` ثبت کن.
-> ۵) در پایان `wrangler types` و `tsc --noEmit` را اجرا و خطاها را برطرف کن.»
+> 1) در `wrangler.jsonc` migration `"v4"` را برای `AuthDurableObject` با SQLite و binding `AUTH_DURABLE_OBJECT` اضافه کن.
+> 2) در `src/utils/cors.ts` متدهای `PUT, PATCH, DELETE` و هدر `X-Device-Token` را اضافه کن.
+> 3) کلاس `AuthDurableObject` را با جداول SQLite (`workspace_meta`, `users`, `sessions`, `user_preferences`, `failed_login_attempts`, `audit_logs`), هش PBKDF2-SHA256 (`100_000` iterations, salt 16B, constant-time compare)، توکن SHA-256 و قفل Brute-Force بساز و هرگز اجازه نده کاربری جز اولین `POST /auth/bootstrap` نقش `owner` بگیرد.
+> 4) تمام مسیرهای `/auth/*`, `/me*`, `/users*`, `/audit` را دقیقاً با ساختار JSON همین سند پیاده کن و کنترل دسترسی RBAC را در `/config`, `/config/esp`, `/pins/:pin`, `/pins/batch`, `/dashboard`, `/ws`, `/test-ws` اعمال و در `audit_logs` ثبت کن.
+> 5) در پایان `wrangler types` و `tsc --noEmit` را اجرا و خطاها را برطرف کن.»
 
 
 ---
 
-## ۱۰. ورود آفلاین حساب Cloudflare روی همان دستگاه
+## 10. ورود آفلاین حساب Cloudflare روی همان دستگاه
 
 داشبورد پس از یک ورود موفق آنلاین، نسخهٔ محلیِ حداقلی از هویت همان کاربر را برای ورود آفلاین روی همان مرورگر یا نصب نگه می‌دارد:
 
@@ -355,7 +355,7 @@ export interface AuthUser {
 
 ---
 
-## ۱۱. بازیابی امن نشست ماندگار در وب و اپلیکیشن موبایل
+## 11. بازیابی امن نشست ماندگار در وب و اپلیکیشن موبایل
 
 پس از یک‌بار ورود موفق، داشبورد یک بلیت نشست رمزنگاری‌شده و ماندگار روی دستگاه نگه‌داری می‌کند تا در مراجعه‌های بعدی، باز کردن زبانه‌های جدید، بستن مرورگر و اجرای مجدد اپلیکیشن Capacitor دیگر نام کاربری و رمز عبور مطالبه نشود (تا زمان خروج دستی یا باطل‌شدن نشست):
 

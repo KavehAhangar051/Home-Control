@@ -16,6 +16,10 @@ import { prepareTinyAsrPtt, prepareTinyAsrPttUnitTests } from "./native/tinyasr-
 import { prepareDeviceComputeProfile, prepareDeviceComputeProfileUnitTests } from "./native/device-compute-profile.mjs";
 import { prepareTinyAsrModelRegistry, prepareTinyAsrModelRegistryUnitTests } from "./native/tinyasr-model-registry.mjs";
 import { prepareTinyAsrForegroundService } from "./native/tinyasr-foreground-service.mjs";
+import {
+  prepareTinyAsrBackgroundExecutor,
+  prepareTinyAsrBackgroundExecutorUnitTests,
+} from "./native/background-voice-executor.mjs";
 import { prepareNativePermissionsPlugin } from "./native/android-runtime-permissions.mjs";
 import { prepareAnimatedIconWidget } from "./native/animated-icon-widget.mjs";
 import { prepareAppIconManifestAndAssets, prepareAppIconPlugin } from "./native/app-icon.mjs";
@@ -112,6 +116,11 @@ async function prepareMainActivity() {
   );
   await prepareTinyAsrModelRegistry(path.dirname(activityPath), packageName);
   await prepareTinyAsrForegroundService(path.dirname(activityPath), packageName);
+  await prepareTinyAsrBackgroundExecutor(path.dirname(activityPath), packageName);
+  await prepareTinyAsrBackgroundExecutorUnitTests(
+    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
+    packageName,
+  );
   await prepareTinyAsrModelRegistryUnitTests(
     path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
     packageName,

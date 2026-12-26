@@ -7,10 +7,7 @@ import {
   createStateUpdateQueue,
   MQTT_TELEMETRY_BATCH_WINDOW_MS,
 } from "../features/iot/services/mqtt/init.ts";
-import {
-  PRESENCE_ONLINE_FRAME,
-  SYNC_REQUEST_FRAME,
-} from "../features/iot/services/mqtt/protocol.ts";
+import { V2_PRESENCE_ON_FRAME, V2_SYNC_REQ_FRAME } from "../features/iot/services/mqtt/wireV2.ts";
 
 describe("MQTT Resume & Reconnect Controller", () => {
   it("returns noop when MQTT client has not been initialized", () => {
@@ -39,8 +36,11 @@ describe("MQTT Resume & Reconnect Controller", () => {
     assert.equal(resume(), "synced");
     assert.equal(published.length, 2);
     assert.equal(published[0].topic, "Home/Test/Command");
-    assert.deepEqual(published[0].payload, PRESENCE_ONLINE_FRAME);
-    assert.deepEqual(published[1].payload, SYNC_REQUEST_FRAME);
+    // Presence and sync are single-byte wire v2 frames (0x85 / 0x84), not the v1 [0x04][0x01] pair.
+    assert.deepEqual(Array.from(published[0].payload), Array.from(V2_PRESENCE_ON_FRAME));
+    assert.deepEqual(Array.from(published[0].payload), [0x85]);
+    assert.deepEqual(Array.from(published[1].payload), Array.from(V2_SYNC_REQ_FRAME));
+    assert.deepEqual(Array.from(published[1].payload), [0x84]);
     assert.deepEqual(published[0].options, { qos: 2 });
 
     // Immediate second call within 3s cooldown is throttled

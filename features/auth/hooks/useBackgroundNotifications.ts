@@ -100,7 +100,7 @@ function showForegroundToast(body: string, tone: unknown): void {
   if (!message) return;
   const safeTone = tone === "success" || tone === "warning" || tone === "error" ? tone : "info";
   // The toast store is already mounted by the Dashboard runtime.
-  import("@/features/iot/hooks/useIoTStore").then(({ useIoTStore }) => {
+  import("@/features/iot/public/useIoTStore").then(({ useIoTStore }) => {
     useIoTStore.getState().showToast(message, safeTone);
   });
 }
@@ -110,7 +110,11 @@ async function syncAndroidToken(token: string): Promise<void> {
   pendingAndroidToken = token;
   if (!hasBackgroundPushOptIn()) return;
   if (!hasCloudSession()) {
-    publish({ enabled: false, platform: "android", message: "برای ثبت اعلان، ابتدا وارد حساب آنلاین شو." });
+    publish({
+      enabled: false,
+      platform: "android",
+      message: "برای ثبت اعلان، ابتدا وارد حساب آنلاین شو.",
+    });
     return;
   }
 
@@ -218,16 +222,17 @@ async function syncExistingAndroidSubscription(): Promise<void> {
       publish({
         available: true,
         platform: "android",
-        message: config.ok
-          ? "سرویس FCM روی سرور هنوز پیکربندی نشده است."
-          : config.error,
+        message: config.ok ? "سرویس FCM روی سرور هنوز پیکربندی نشده است." : config.error,
       });
       return;
     }
     const plugin = await ensureNativePlugin();
     const permission = await plugin.checkPermissions();
     if (permission.receive !== "granted") {
-      publish({ platform: "android", message: "برای دریافت اعلان، مجوز اعلان اندروید را فعال کن." });
+      publish({
+        platform: "android",
+        message: "برای دریافت اعلان، مجوز اعلان اندروید را فعال کن.",
+      });
       return;
     }
     await plugin.register();
@@ -244,7 +249,11 @@ async function syncExistingAndroidSubscription(): Promise<void> {
 function syncExistingSubscription(): void {
   if (isIosNativeRuntime()) return;
   if (!hasCloudSession()) {
-    publish({ enabled: false, busy: false, message: "برای اعلان از راه دور، وارد حساب آنلاین شو." });
+    publish({
+      enabled: false,
+      busy: false,
+      message: "برای اعلان از راه دور، وارد حساب آنلاین شو.",
+    });
     return;
   }
   if (isAndroidNativeRuntime()) {
@@ -264,7 +273,8 @@ function initializeBackgroundNotifications(): void {
     publish({
       available: false,
       platform: null,
-      message: "اعلان پس‌زمینه برای اپ Native iOS هنوز پیکربندی نشده است؛ از نسخه وب یا Android استفاده کن.",
+      message:
+        "اعلان پس‌زمینه برای اپ Native iOS هنوز پیکربندی نشده است؛ از نسخه وب یا Android استفاده کن.",
     });
   } else if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) {
     publish({ platform: "web" });
@@ -302,7 +312,11 @@ export async function enableBackgroundNotifications(): Promise<void> {
 
   try {
     if (!hasCloudSession()) {
-      publish({ enabled: false, busy: false, message: "برای اعلان از راه دور، ابتدا وارد حساب آنلاین شو." });
+      publish({
+        enabled: false,
+        busy: false,
+        message: "برای اعلان از راه دور، ابتدا وارد حساب آنلاین شو.",
+      });
       return;
     }
 
@@ -322,7 +336,12 @@ export async function enableBackgroundNotifications(): Promise<void> {
       const requested =
         permission.receive === "granted" ? permission : await plugin.requestPermissions();
       if (requested.receive !== "granted") {
-        publish({ enabled: false, busy: false, platform: "android", message: "مجوز اعلان اندروید داده نشد." });
+        publish({
+          enabled: false,
+          busy: false,
+          platform: "android",
+          message: "مجوز اعلان اندروید داده نشد.",
+        });
         return;
       }
 
@@ -362,12 +381,25 @@ export async function enableBackgroundNotifications(): Promise<void> {
       return;
     }
 
-    if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
-      publish({ available: false, enabled: false, busy: false, message: "این مرورگر از Web Push پشتیبانی نمی‌کند." });
+    if (
+      !("Notification" in window) ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window)
+    ) {
+      publish({
+        available: false,
+        enabled: false,
+        busy: false,
+        message: "این مرورگر از Web Push پشتیبانی نمی‌کند.",
+      });
       return;
     }
     if (!window.isSecureContext) {
-      publish({ enabled: false, busy: false, message: "برای فعال‌سازی اعلان مرورگر، اتصال HTTPS لازم است." });
+      publish({
+        enabled: false,
+        busy: false,
+        message: "برای فعال‌سازی اعلان مرورگر، اتصال HTTPS لازم است.",
+      });
       return;
     }
 
@@ -376,7 +408,12 @@ export async function enableBackgroundNotifications(): Promise<void> {
     const configPromise = fetchBackgroundPushConfig();
     const [permission, config] = await Promise.all([permissionPromise, configPromise]);
     if (permission !== "granted") {
-      publish({ enabled: false, busy: false, platform: "web", message: "مجوز اعلان مرورگر داده نشد." });
+      publish({
+        enabled: false,
+        busy: false,
+        platform: "web",
+        message: "مجوز اعلان مرورگر داده نشد.",
+      });
       return;
     }
     if (!config.ok || !config.data.webEnabled || !config.data.webPublicKey) {

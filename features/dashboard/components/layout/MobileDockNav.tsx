@@ -57,6 +57,7 @@ import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import {
   createRetryablePreloader,
+  preloadVoiceQuickButton,
   preloadWorkspaceSection,
   preloadWorkspaceSectionView,
   scheduleFrequentWorkspacePrefetch,
@@ -155,7 +156,7 @@ const DockSubRow = React.memo(function DockSubRow({
       className={cn(
         "flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-medium transition-[background-color,color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
         isActive
-          ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+          ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)]"
           : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
       )}
     >
@@ -226,6 +227,13 @@ function MobileDockNav() {
   );
 
   const activeSettingsTab = resolveSettingsTabId(rawSettingsTab, isAndroidNative);
+
+  useEffect(() => {
+    if (isAndroidNative && canUseVoice) {
+      preloadVoiceQuickButton();
+    }
+  }, [isAndroidNative, canUseVoice]);
+
   const [openPanel, setOpenPanel] = useState<MobileDockTabId | null>(null);
   const [recentMacroId, setRecentMacroId] = useState<string | null>(null);
   const dockRootRef = useRef<HTMLElement>(null);
@@ -513,7 +521,7 @@ function MobileDockNav() {
                   aria-pressed={isActive}
                   onClick={() => handleSelectDisplayMode(option.id)}
                   className={cn(
-                    "flex min-h-11 min-w-0 cursor-pointer touch-manipulation items-center justify-center gap-1 min-[360px]:gap-1.5 rounded-lg px-1.5 min-[360px]:px-2 text-[11px] min-[360px]:text-xs font-medium transition-[background-color,color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                    "flex min-h-11 min-w-0 cursor-pointer touch-manipulation items-center justify-center gap-1 min-[360px]:gap-1.5 rounded-lg px-1.5 min-[360px]:px-2 text-micro min-[360px]:text-xs font-medium transition-[background-color,color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                     isActive
                       ? "bg-accent3 text-accent3-foreground shadow-2xs"
                       : "text-text-secondary hover:text-text-primary",
@@ -676,7 +684,7 @@ function MobileDockNav() {
               className={cn(
                 "flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-start text-xs font-medium transition-[background-color,color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                 isActive
-                  ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                  ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)]"
                   : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
               )}
             >
@@ -749,7 +757,7 @@ function MobileDockNav() {
               className={cn(
                 "flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-start text-xs font-medium transition-[background-color,color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                 isActive
-                  ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                  ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)]"
                   : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
               )}
             >

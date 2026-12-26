@@ -7,6 +7,7 @@ import { CheckCircle, RefreshCw, XCircle } from "@/components/ui/hugeicons-group
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { AuditEventAction, AuditLogEntry, AuthUser } from "../types";
+import { createPersianDateTimeFormat } from "@/lib/localeFormat";
 
 const AUDIT_ACTION_LABELS: Record<AuditEventAction, string> = {
   "auth.bootstrap": "ثبت رئیس سامانه",
@@ -23,7 +24,7 @@ const AUDIT_ACTION_LABELS: Record<AuditEventAction, string> = {
   "access.denied": "مسدودسازی دسترسی غیرمجاز",
 };
 
-const AUDIT_DATE_FORMATTER = new Intl.DateTimeFormat("fa-IR", {
+const AUDIT_DATE_FORMATTER = createPersianDateTimeFormat({
   dateStyle: "short",
   timeStyle: "medium",
 });

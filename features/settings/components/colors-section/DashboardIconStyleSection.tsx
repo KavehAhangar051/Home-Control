@@ -11,7 +11,7 @@ function DashboardIconPreview({ style }: { style: DashboardIconStyle }) {
   return (
     <span
       aria-hidden="true"
-      className="grid size-12 shrink-0 place-items-center rounded-xl border border-border-color bg-white text-accent3"
+      className="grid size-12 shrink-0 place-items-center rounded-xl border border-border-color bg-card-bg-solid text-accent3"
     >
       <House className="size-7" iconStyleOverride={style} />
     </span>
@@ -71,12 +71,12 @@ export default function DashboardIconStyleSection() {
                     <span className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-text-primary @sm/settings-card:justify-center">
                       {option.title}
                       {option.isDefault && (
-                        <span className="rounded-md bg-accent3-transparent px-1.5 py-0.5 text-[10px] font-medium text-accent3">
+                        <span className="rounded-md bg-accent3-transparent px-1.5 py-0.5 text-nano font-medium text-accent3">
                           پیش‌فرض
                         </span>
                       )}
                     </span>
-                    <span className="text-[11px] leading-4 text-text-muted">
+                    <span className="text-micro leading-4 text-text-muted">
                       {option.description}
                     </span>
                   </span>

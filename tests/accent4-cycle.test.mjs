@@ -54,7 +54,10 @@ describe("optional fourth accent color cycle", () => {
       css,
       /:root\[data-dashboard-motion="enabled"\]\[data-accent4-cycle-supported="true"\]/,
     );
-    assert.match(css, /animation: accent4-color-cycle 30s linear infinite/);
+    assert.match(
+      css,
+      /animation: accent4-color-cycle var\(--motion-ambient-cycle, 30s\) linear infinite/,
+    );
     assert.match(css, /49\.1667%/);
     assert.match(css, /99\.1667%/);
     assert.match(css, /animation-play-state: paused !important/);

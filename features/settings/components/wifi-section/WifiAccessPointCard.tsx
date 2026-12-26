@@ -85,7 +85,7 @@ function WifiAccessPointEditor({
               نام شبکه (SSID) اکسس‌پوینت
             </Label>
             <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-text-secondary">
-              {ssidBytes}/۳۲ بایت
+              {ssidBytes}/32 بایت
             </span>
           </div>
           <Input
@@ -134,7 +134,7 @@ function WifiAccessPointEditor({
             maxLength={63}
             autoComplete="new-password"
             dir="ltr"
-            placeholder="حداقل ۸ کاراکتر"
+            placeholder="حداقل 8 کاراکتر"
             className="min-h-11 bg-card-bg-solid text-base sm:text-sm"
             aria-invalid={Boolean(errors.password) || undefined}
             aria-describedby={errors.password ? `${passwordId}-error` : `${passwordId}-help`}
@@ -150,8 +150,8 @@ function WifiAccessPointEditor({
               </p>
             ) : (
               <p id={`${passwordId}-help`} className="text-xs leading-5 text-text-secondary">
-                برای نام سفارشی، رمز ۸ تا ۶۳ بایت الزامی است.
-                <span className="ms-1 tabular-nums">({passwordBytes}/۶۳)</span>
+                برای نام سفارشی، رمز 8 تا 63 بایت الزامی است.
+                <span className="ms-1 tabular-nums">({passwordBytes}/63)</span>
               </p>
             )}
           </div>
