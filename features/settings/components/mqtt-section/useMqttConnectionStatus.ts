@@ -28,6 +28,7 @@ export function useMqttConnectionStatus() {
   );
 
   const attachedClientRef = useRef<MqttClient | null>(null);
+  const detachClientRef = useRef<(() => void) | null>(null);
   const startWatchRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -106,11 +107,13 @@ export function useMqttConnectionStatus() {
 
     const unsubscribeClientChanges = subscribeMqttClientChange(syncClientAttachment);
 
+    detachClientRef.current = detachCurrent;
     startWatchRef.current = syncClientAttachment;
     syncClientAttachment();
 
     return () => {
       disposed = true;
+      detachClientRef.current = null;
       startWatchRef.current = null;
       unsubscribeClientChanges();
       detachCurrent();
@@ -119,7 +122,7 @@ export function useMqttConnectionStatus() {
 
   const retry = useCallback(() => {
     setStatus("connecting");
-    attachedClientRef.current = null;
+    detachClientRef.current?.();
     reconnectMqtt();
     startWatchRef.current?.();
   }, []);

@@ -48,22 +48,28 @@ async function loadEngine(): Promise<SensorStatsExports | null> {
   if (!wasmUrl) return null;
 
   const { signal, cleanup } = createTimeoutSignal(SENSOR_STATS_WASM_FETCH_TIMEOUT_MS);
+  let bytes: ArrayBuffer | null = null;
 
   try {
     const response = await fetch(wasmUrl, { signal });
 
-    if (!response.ok) return null;
-    const bytes = await response.arrayBuffer();
-
+    if (response.ok) {
+      bytes = await response.arrayBuffer();
+    }
+  } catch {
+    return null;
+  } finally {
     cleanup();
+  }
 
+  if (!bytes) return null;
+
+  try {
     const { instance } = await WebAssembly.instantiate(bytes);
 
     return readSensorStatsExports(instance.exports);
   } catch {
     return null;
-  } finally {
-    cleanup();
   }
 }
 

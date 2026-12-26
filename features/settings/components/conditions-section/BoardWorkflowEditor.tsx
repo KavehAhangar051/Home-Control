@@ -342,7 +342,10 @@ export default function BoardWorkflowEditor({
     [segments],
   );
   const inputPins = useTrackedPins(inputSegments.map((segment) => segment.pin));
-  const { pinsAnalogValue } = useLivePinSnapshot(inputPins);
+  const { pinsAnalogValue } = useLivePinSnapshot(inputPins, {
+    state: false,
+    resolution: false,
+  });
 
   const outputSegments = useMemo(
     () =>

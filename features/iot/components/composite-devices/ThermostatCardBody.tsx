@@ -64,7 +64,9 @@ function ThermostatCardBody({
     sensorSegment?.pin,
     ...device.thermostat.outputs.map((binding) => segmentsById.get(binding.segmentId)?.pin),
   ]);
-  const { pinsState, pinsAnalogValue } = useLivePinSnapshot(trackedPins);
+  const { pinsState, pinsAnalogValue } = useLivePinSnapshot(trackedPins, {
+    resolution: false,
+  });
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const refreshTimerRef = useRef<number | null>(null);
