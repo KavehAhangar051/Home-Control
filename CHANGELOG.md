@@ -1,3 +1,8 @@
+## Dashboard 1.69.8 — Align the OTA runtime with Capacitor 9
+
+- Adopt Capgo Updater v9's unified `updaterEvent` listener for download progress.
+- Align the shipped OTA surface with the Capacitor 9 native runtime and its supported plugin versions.
+
 ## Native 1.18.1 — Align the native runtime with Capacitor 9
 
 - Align Capacitor Core, Android and CLI on 9.2.1; upgrade App, Bluetooth LE and Capgo Updater to compatible 9.x releases.
