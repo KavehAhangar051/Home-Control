@@ -94,7 +94,7 @@ describe("Phase 3: Rust standalone Silero VAD bridge and handoff contract", () =
     }
   });
 
-  it("voice-single-vad-inference: handoff controller enforces mutual exclusion", async () =>
+  it("voice-single-vad-inference: handoff controller enforces mutual exclusion", async () => {
     const { root, files, unitTest } = await generateSources();
 
     try {
