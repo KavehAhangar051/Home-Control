@@ -268,6 +268,15 @@ export async function saveTinyAsrWakeWordConfig(options: {
   return rememberStatus(await plugin.setWakeWordConfig(options));
 }
 
+/**
+ * ASR registry entries the settings panel is allowed to import: the pinned
+ * Persian Lombalo weights and the Shenava Rizeh v1.6 weights. The native
+ * registry also carries an upstream A/B slot and a custom TZF3 slot; both stay
+ * unreachable from the UI so a pick can never land on an unsupported model.
+ * Native model file names stay out of this bridge on purpose: Web and iOS load it.
+ */
+const IMPORTABLE_ASR_MODEL_IDS: readonly string[] = ["persian-lombalo", "shenava-rizeh-v1.6"];
+
 export async function importTinyAsrModelFile(
   modelId?: string,
 ): Promise<TinyAsrSimulationStatus | null> {
@@ -275,6 +284,10 @@ export async function importTinyAsrModelFile(
 
   if (!plugin) {
     return null;
+  }
+
+  if (modelId !== undefined && !IMPORTABLE_ASR_MODEL_IDS.includes(modelId)) {
+    throw new Error("asr_model_unsupported");
   }
 
   return rememberStatus(await plugin.importAsrModel(modelId ? { modelId } : {}));

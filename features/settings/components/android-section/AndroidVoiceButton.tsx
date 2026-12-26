@@ -366,7 +366,7 @@ export default function AndroidVoiceButton({
         >
           <div
             role="status"
-            className="max-w-[calc(100vw-2rem)] truncate rounded-lg border border-border-color bg-card-bg-solid px-3 py-1 text-micro text-text-secondary shadow-md"
+            className="line-clamp-2 w-[max-content] max-w-[calc(100vw-2rem)] whitespace-normal break-words rounded-lg border border-border-color bg-card-bg-solid px-3 py-1.5 text-center text-micro leading-4 text-text-secondary shadow-md"
           >
             {statusText}
           </div>

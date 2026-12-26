@@ -111,7 +111,10 @@ describe("TinyASR live bridge contract", () => {
     const bridge = read(BRIDGE);
 
     assert.match(bridge, /liveDispatchOptIn: true/);
-    assert.match(bridge, /readStoredPref\(LIVE_DISPATCH_OPT_IN_KEY, true\)/);
+    // Live dispatch is locked on: the stored opt-out is healed on load and the
+    // setter can never write false.
+    assert.match(bridge, /writeStoredPref\(LIVE_DISPATCH_OPT_IN_KEY, true\)/);
+    assert.match(bridge, /if \(!enabled\) \{\s*return;/);
     assert.match(bridge, /requireConfirmationForClasses: \[\]/);
     assert.match(bridge, /proposal\.commandText \|\| proposal\.finalTranscript/);
   });
@@ -176,7 +179,7 @@ describe("Android voice quick button mounting", () => {
     assert.match(section, /status\?\.modelsReady === true/);
     assert.match(section, /status\?\.modelsLoading === true/);
     assert.match(section, /status\?\.vadChunksSkipped \?\? 0/);
-    assert.match(section, /تکه‌های سکوت ردشده توسط VAD/);
+    assert.match(section, /سکوت‌ها را نادیده گرفتم/);
   });
 
   it("mounts the live bridge host only on Android with voice permission", () => {

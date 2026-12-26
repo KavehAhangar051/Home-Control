@@ -13,6 +13,8 @@ interface SettingsSwitchRowProps {
   onPressedChange: (pressed: boolean) => void;
   icon?: HugeIconComponent;
   effect?: GrainToggleEffectProps["effect"];
+  /** Locked rows stay visible (with their on state) but cannot be toggled. */
+  disabled?: boolean;
 }
 
 /** One accessible hit target; the grain indicator is visual only. */
@@ -23,9 +25,14 @@ export default function SettingsSwitchRow({
   onPressedChange,
   icon: Icon,
   effect,
+  disabled = false,
 }: SettingsSwitchRowProps) {
   const detailId = useId();
   const reduceMotion = useDashboardReducedMotion();
+
+  const surfaceClass = pressed
+    ? "border-accent3 bg-card-hover-bg"
+    : `border-border-color bg-card-bg${disabled ? "" : " hover:bg-card-hover-bg"}`;
 
   return (
     <Toggle
@@ -34,7 +41,8 @@ export default function SettingsSwitchRow({
       onPressedChange={onPressedChange}
       aria-label={label}
       aria-describedby={detailId}
-      className={`switch-toggle flex h-auto min-h-16 w-full min-w-0 items-center justify-between gap-3 whitespace-normal rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main sm:p-4 ${pressed ? "border-accent3 bg-card-hover-bg" : "border-border-color bg-card-bg hover:bg-card-hover-bg"}`}
+      disabled={disabled}
+      className={`switch-toggle flex h-auto min-h-16 w-full min-w-0 items-center justify-between gap-3 whitespace-normal rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main sm:p-4 disabled:cursor-default ${surfaceClass}`}
     >
       <span className="min-w-0 flex-1 space-y-1">
         <span

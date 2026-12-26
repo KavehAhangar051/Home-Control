@@ -100,16 +100,16 @@ export function VoiceCommandList() {
 
   return (
     <div className="min-w-0 space-y-3">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+      <div className="min-w-0 space-y-2">
         <p className="min-w-0 text-xs leading-5 text-text-secondary">
-          هر فرمان یک جمله دارد و چند کار؛ وقتی همان جمله را بگویی، کارها انجام می‌شوند.
+          یک جمله بگو و کارش را انتخاب کن.
         </p>
         <Button
           type="button"
           variant="accent"
-          size="sm"
+          size="lg"
           onClick={addCommand}
-          className="min-h-11 shrink-0"
+          className="h-auto min-h-11 w-full min-w-0 whitespace-normal"
         >
           <Plus className="size-4 shrink-0" aria-hidden="true" />
           فرمان تازه
@@ -225,14 +225,21 @@ export function VoiceCommandList() {
                     />
                   </button>
 
-                  <DeleteButton
-                    size="sm"
-                    resetAfter={0}
-                    onConfirm={() => removeCommand(command.id)}
-                    label={`حذف فرمان «${phrase || index + 1}»`}
-                    className="shrink-0"
-                    classNames={{ confirmation: "[&_button]:min-h-11 [&_button]:min-w-11" }}
-                  />
+                  <div className="relative -my-1 flex min-h-11 w-10 shrink-0 items-center justify-center">
+                    <DeleteButton
+                      size="sm"
+                      resetAfter={0}
+                      onConfirm={() => removeCommand(command.id)}
+                      label={`حذف فرمان «${phrase || index + 1}»`}
+                      className="absolute start-0 top-1/2 z-30 -translate-y-1/2"
+                      classNames={{
+                        root: "bg-card-bg-solid shadow-md ring-1 ring-border-color",
+                        tile: "after:absolute after:-inset-1.5 after:content-['']",
+                        confirmation:
+                          "bg-card-bg-solid shadow-md ring-1 ring-border/80 [&_button]:min-h-11 [&_button]:min-w-11",
+                      }}
+                    />
+                  </div>
                 </div>
 
                 {isExpanded && (
