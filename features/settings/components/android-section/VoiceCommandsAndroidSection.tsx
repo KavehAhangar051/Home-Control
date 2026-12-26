@@ -42,7 +42,7 @@ import {
   stopVoiceBaseline,
   summarizeVoiceBaseline,
   useVoiceDiagnostics,
-} from "@/features/iot/hooks/useVoiceDiagnostics";
+} from "@/features/iot/public/useVoiceDiagnostics";
 import { usePreferencesStore } from "@/features/iot";
 import {
   ensureAndroidMicrophonePermission,
@@ -1139,8 +1139,8 @@ export function VoiceCommandsAndroidSection() {
         <div className="min-w-0 space-y-2 rounded-xl border border-border-color bg-card-bg-solid p-3">
           <p className="text-xs font-semibold text-text-primary">اندازه‌گیری سرعت و باتری</p>
           <p className="text-xs leading-5 text-text-secondary">
-            شروع کن، ۳۰ تا ۶۰ دقیقه گوش‌دادن در حالت standby و ۳۰ فرمان بگو، بعد پایان را بزن.
-            اعداد فقط روی همین گوشی ذخیره می‌شوند.
+            شروع کن، ۳۰ تا ۶۰ دقیقه گوش‌دادن در حالت standby و ۳۰ فرمان بگو، بعد پایان را بزن. اعداد
+            فقط روی همین گوشی ذخیره می‌شوند.
           </p>
           <div className="flex flex-wrap gap-2">
             {!baselineActive ? (
@@ -1267,8 +1267,7 @@ export function VoiceCommandsAndroidSection() {
             </div>
             <div>دلیل رد فرمان: {status.lastRejectReason || "—"}</div>
             <div>
-              آخرین فرمان ردشده:{" "}
-              {status.recentRejections?.slice(-1)[0]?.finalTranscript || "—"}
+              آخرین فرمان ردشده: {status.recentRejections?.slice(-1)[0]?.finalTranscript || "—"}
             </div>
             <div>
               مدل فعال:{" "}
