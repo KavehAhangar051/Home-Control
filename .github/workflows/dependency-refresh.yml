@@ -582,7 +582,7 @@ jobs:
           set -euo pipefail
           bun run build
           bun run lint
-          mapfile -t cpp_files < <(git diff --name-only --diff-filter=ACMR | grep -E '\.(c|cc|cpp|h|hpp) || true)
+          mapfile -t cpp_files < <(git diff --name-only --diff-filter=ACMR | grep -E '\.(c|cc|cpp|h|hpp)$' || true)
           if (( ${#cpp_files[@]} > 0 )); then
             bun run cpp:setup
             bun run cpp:format:check -- "${cpp_files[@]}"
