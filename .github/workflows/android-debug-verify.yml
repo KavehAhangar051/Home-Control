@@ -67,7 +67,7 @@ jobs:
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
           MISSING=()
           [[ -d "$ANDROID_HOME/platform-tools" ]] || MISSING+=("platform-tools")
-          [[ -d "$ANDROID_HOME/platforms/android-37" ]] || MISSING+=("platforms;android-37")
+          [[ -d "$ANDROID_HOME/platforms/android-37.0" ]] || MISSING+=("platforms;android-37.0")
           [[ -d "$ANDROID_HOME/build-tools/37.0.0" ]] || MISSING+=("build-tools;37.0.0")
           if (( ${#MISSING[@]} > 0 )); then
             SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
