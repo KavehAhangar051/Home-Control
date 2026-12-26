@@ -1,3 +1,15 @@
+## Dashboard 1.70.0 — Predict voice commands while the user is still speaking
+
+- Match every new streaming partial against the normal command surface using a recording-only sink, so prediction never dispatches and only warms an already-connected MQTT transport.
+- Play the "accepted" haptic/tone right after the safety gate instead of waiting for the device round-trip.
+- Turn the follow-up-window contract test into a structural `armFollowUpWindow(...)` check plus contracts for repeat wake, the second endpoint tier and prediction/prewarm.
+
+## Native 1.18.7 — End commands on a stable partial and buzz on a repeat wake
+
+- Lower the command endpoints to 400 ms of audio silence and 250 ms of partial quiet, and treat dimming, dialling and sequencing verbs as complete actions.
+- Add a second endpoint tier (`COMMAND_UTTERANCE_ENDPOINT_MS = 900`) that finishes any stable two-word utterance even without a known action token.
+- Detect a repeated wake phrase inside the follow-up window on partials, emit the wake event (haptic) immediately and re-arm the command window instead of decoding it as a command.
+
 ## Dashboard 1.69.8 — Align the OTA runtime with Capacitor 9
 
 - Adopt Capgo Updater v9's unified `updaterEvent` listener for download progress.

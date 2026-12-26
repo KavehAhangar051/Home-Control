@@ -53,6 +53,57 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
     assert.equal(orch.includes("commandGuard.evaluate(lastPartialTranscript"), false);
   });
 
+  it("acknowledges a repeated wake phrase instantly instead of decoding it as a command", async () => {
+    const orch = await readFile(
+      new URL("../scripts/native/voice-orchestrator.mjs", import.meta.url),
+      "utf8",
+    );
+    assert.match(orch, /wake_detected_repeat/);
+    assert.match(orch, /WakeWordDetectionEvent repeatWake = wakeWordDetector\.evaluateTranscript\(/);
+    assert.match(orch, /repeatWake\.wakeOnly\(\)/);
+    assert.match(orch, /lastRejectReason = "wake_only_repeat";/);
+    // The repeat must re-arm the window and stay inside the same capture.
+    assert.match(orch, /emitWakeDetectedIfNeeded\(frame\.timestampNs\);\s*armFollowUpWindow\(frame\.timestampNs\);/);
+  });
+
+  it("endpoints streamed commands on a stable partial instead of the command window", async () => {
+    const orch = await readFile(
+      new URL("../scripts/native/voice-orchestrator.mjs", import.meta.url),
+      "utf8",
+    );
+    assert.match(orch, /COMMAND_SILENCE_ENDPOINT_MS = 400L;/);
+    assert.match(orch, /COMMAND_PARTIAL_QUIET_MS = 250L;/);
+    assert.match(orch, /COMMAND_UTTERANCE_ENDPOINT_MS = 900L;/);
+    assert.match(orch, /hasSpeakableCommandShape\(lastPartialTranscript\)/);
+    assert.match(orch, /stableUtteranceWithoutActionWordFinishesOnTierTwoEndpoint/);
+    // Dimming and sequencing verbs must count as complete actions.
+    for (const token of ["زیاد", "کم", "بیشتر", "کمتر", "بالا", "پایین", "تنظیم", "شروع", "توقف"]) {
+      assert.ok(
+        orch.includes(`"${token}"`),
+        `COMPLETE_COMMAND_ACTIONS must include ${token}`,
+      );
+    }
+    // Partials are never handed to the guard: only the final transcript dispatches.
+    assert.equal(orch.includes("commandGuard.evaluate(lastPartialTranscript"), false);
+  });
+
+  it("predicts commands from streaming partials and pre-warms the dispatch transport", async () => {
+    const bridge = await readFile(
+      new URL("../features/iot/hooks/useTinyAsrLiveBridge.ts", import.meta.url),
+      "utf8",
+    );
+    assert.match(bridge, /primeVoicePrediction\(status\)/);
+    assert.match(bridge, /const primeVoicePrediction = \(status: TinyAsrSimulationStatus\) => \{/);
+    assert.match(bridge, /const prewarmVoiceDispatchTransport = \(\) => \{/);
+    assert.match(bridge, /VOICE_PREDICTION_TTL_MS/);
+    assert.match(bridge, /VOICE_PREWARM_MIN_INTERVAL_MS/);
+    // Only a transport that is already in use is warmed; MQTT is never opened by voice.
+    assert.match(bridge, /const client = mod\.getMqttClient\(\);/);
+    assert.match(bridge, /if \(!client \|\| client\.connected\) \{\s*return;/);
+    // Prediction runs against the recording sink, so it can never dispatch.
+    assert.match(bridge, /executeVoiceCommand\(partial, createProbeSink\(\)\.probeContext/);
+  });
+
   it("keeps the profile beam and full wake window for one-breath wake commands", async () => {
     const orch = await readFile(
       new URL("../scripts/native/voice-orchestrator.mjs", import.meta.url),
@@ -61,10 +112,11 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
     assert.match(orch, /this\.maxWakeWindowMs = Math\.max\(1200L, maxWakeWindowMs\);/);
     assert.equal(orch.includes("Math.min(1600L, maxWakeWindowMs)"), false);
     assert.equal(/purpose == CapturePurpose\.AWAITING_CUSTOM_WAKE\s*\?\s*1\s*:\s*decodeBeam/.test(orch), false);
-    assert.equal(
-      (orch.match(/followUpDeadlineNs = timestampNs \+ \(wakeConfig\.commandWindowMs\(\) \* 1_000_000L\);/g) ?? []).length,
-      2,
+    assert.match(
+      orch,
+      /private void armFollowUpWindow\(long timestampNs\) \{\s*followUpDeadlineNs = timestampNs \+ \(wakeConfig\.commandWindowMs\(\) \* 1_000_000L\);\s*\}/,
     );
+    assert.ok((orch.match(/armFollowUpWindow\(/g) ?? []).length >= 3);
     assert.match(orch, /wakeCaptureKeepsProfileBeamAndFullWakeWindowForOneBreathCommands/);
   });
 
