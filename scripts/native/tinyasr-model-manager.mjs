@@ -391,6 +391,7 @@ public final class TinyAsrSimulationController {
     private final Context appContext;
     private final TinyAsrModelManager modelManager;
     private final FakeCommandSink fakeSink = new FakeCommandSink();
+    private final RoutingCommandSink routingSink = new RoutingCommandSink();
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicBoolean stopRequested = new AtomicBoolean(false);
 
@@ -536,6 +537,27 @@ public final class TinyAsrSimulationController {
         StatusCallback cb = statusCallback;
         if (cb != null) {
             cb.onStatusChanged(reason);
+        }
+    }
+
+    /**
+     * Feeds proposals into the existing simulated history. Only when the WebView listener is
+     * gone does an always-on proposal also go to the bounded native background executor.
+     */
+    private final class RoutingCommandSink implements VoiceCommandSink {
+        @Override
+        public boolean isSimulatedOnly() {
+            return true;
+        }
+
+        @Override
+        public void dispatch(VoiceCommandProposal proposal) {
+            fakeSink.dispatch(proposal);
+            if (proposal != null
+                    && "voice_always_on".equals(proposal.origin())
+                    && statusCallback == null) {
+                TinyAsrBackgroundExecutor.dispatch(appContext, proposal);
+            }
         }
     }
 
@@ -1051,6 +1073,7 @@ public final class TinyAsrSimulationController {
         if (running.get()) {
             return;
         }
+        TinyAsrBackgroundExecutor.restoreSnapshot(appContext);
         openPipeline(true);
         startWorker();
     }
@@ -1183,7 +1206,7 @@ public final class TinyAsrSimulationController {
                         new VadHandoffController(),
                         newAsr,
                         guard,
-                        fakeSink
+                        routingSink
                 );
                 newOrchestrator.configureWakeWord(wakeConfig);
                 newOrchestrator.setDecodeParams(profile.alwaysOnBeam(), profile.lowCpu());
@@ -1628,8 +1651,22 @@ public final class TinyAsrSimulationController {
         return pttController;
     }
 
-    public synchronized List<VoiceCommandProposal> simulatedProposals() {
-        return fakeSink.proposals();
+    public synchronized VoiceCommandProposal latestProposedCommand() {
+        return fakeSink.lastProposal();
+    }
+
+    public synchronized long lastWakeLatencyMs() {
+        return orchestrator == null ? -1L : orchestrator.lastWakeLatencyMs();
+    }
+
+    public synchronized long lastCommandLatencyMs() {
+        return orchestrator == null ? -1L : orchestrator.lastCommandLatencyMs();
+    }
+
+    public synchronized List<AlwaysOnOrchestrator.RejectedCommand> recentRejectedCommands() {
+        return orchestrator == null
+                ? Collections.<AlwaysOnOrchestrator.RejectedCommand>emptyList()
+                : orchestrator.recentRejectedCommands();
     }
 
     public synchronized AlwaysOnOrchestrator orchestrator() {
@@ -1727,11 +1764,10 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     }
 
     private void emitLatestCommandProposal() {
-        List<VoiceCommandProposal> list = controller.simulatedProposals();
-        if (list == null || list.isEmpty()) {
+        VoiceCommandProposal p = controller.latestProposedCommand();
+        if (p == null) {
             return;
         }
-        VoiceCommandProposal p = list.get(list.size() - 1);
         String key = p.timestampNs() + ":" + p.commandText();
         if (key.equals(lastEmittedProposalKey)) {
             return;
@@ -1988,6 +2024,37 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setBackgroundCommandRoutes(PluginCall call) {
+        String host = call.getString("host", "");
+        long expiresAtMs = call.getData().optLong("expiresAtMs", 0L);
+        JSArray phrases = call.getArray("phrases", new JSArray());
+        JSArray actions = call.getArray("actions", new JSArray());
+        if (phrases == null) {
+            phrases = new JSArray();
+        }
+        if (actions == null) {
+            actions = new JSArray();
+        }
+        int count = Math.min(phrases.length(), actions.length());
+        String[] phraseValues = new String[count];
+        String[] actionValues = new String[count];
+        for (int i = 0; i < count; i++) {
+            String phrase = phrases.getString(i);
+            String action = actions.getString(i);
+            phraseValues[i] = phrase == null ? "" : phrase;
+            actionValues[i] = action == null ? "" : action;
+        }
+        TinyAsrBackgroundExecutor.updateSnapshot(
+                getContext(),
+                host == null ? "" : host,
+                expiresAtMs,
+                phraseValues,
+                actionValues
+        );
+        call.resolve(buildStatusObject());
+    }
+
+    @PluginMethod
     public void setKeepAliveOnAppClosed(PluginCall call) {
         Boolean enabled = call.getBoolean("enabled", true);
         ioExecutor.execute(() -> {
@@ -2135,19 +2202,15 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         speakerPlaceholder.put("enabled", false);
 
         AlwaysOnOrchestrator orch = controller.orchestrator();
-        JSArray proposals = new JSArray();
-        List<VoiceCommandProposal> list = controller.simulatedProposals();
-        for (int i = 0; i < list.size(); i++) {
-            VoiceCommandProposal p = list.get(i);
+        JSArray rejections = new JSArray();
+        List<AlwaysOnOrchestrator.RejectedCommand> rejected = controller.recentRejectedCommands();
+        for (int i = 0; i < rejected.size(); i++) {
+            AlwaysOnOrchestrator.RejectedCommand r = rejected.get(i);
             JSObject item = new JSObject();
-            item.put("commandText", p.commandText());
-            item.put("finalTranscript", p.finalTranscript());
-            item.put("wakeMode", p.wakeMode().name());
-            item.put("origin", p.origin());
-            item.put("language", p.language());
-            item.put("confidence", p.confidence());
-            item.put("timestampNs", p.timestampNs());
-            proposals.put(item);
+            item.put("finalTranscript", r.finalTranscript());
+            item.put("reasonCode", r.reasonCode());
+            item.put("timestampNs", r.timestampNs());
+            rejections.put(item);
         }
 
         PttSessionController ptt = controller.pttController();
@@ -2166,12 +2229,18 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("running", controller.isRunning());
         obj.put("foregroundServiceRunning", TinyAsrForegroundService.isServiceRunning());
         obj.put("continueWhenAppClosed", controller.isKeepAliveOnAppClosed());
+        obj.put("backgroundRouteCount", TinyAsrBackgroundExecutor.routeCount(getContext()));
+        obj.put("backgroundDispatchCount", TinyAsrBackgroundExecutor.dispatchCount());
+        obj.put("lastBackgroundDispatchResult", TinyAsrBackgroundExecutor.lastDispatchResult());
         obj.put("simulatedOnly", true);
         obj.put("engine", TinyAsrModelSpec.ENGINE_ID);
         obj.put("modelId", TinyAsrModelSpec.MODEL_ID);
         obj.put("framesProcessed", controller.framesProcessed());
         obj.put("framesDropped", controller.framesDropped());
         obj.put("vadChunksSkipped", controller.vadChunksSkipped());
+        obj.put("lastWakeLatencyMs", controller.lastWakeLatencyMs());
+        obj.put("lastCommandLatencyMs", controller.lastCommandLatencyMs());
+        obj.put("recentRejections", rejections);
         obj.put("lastErrorCode", controller.lastErrorCode());
         obj.put("lastErrorMessage", controller.lastErrorMessage());
         obj.put("engineVersion", controller.loadedEngineVersion());
@@ -2225,7 +2294,6 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         computeObj.put("commandWindowMs", computeProfile.commandWindowMs());
         computeObj.put("benchmarkedThreads", computeProfile.benchmarkedThreads());
         obj.put("computeProfile", computeObj);
-        obj.put("simulatedProposals", proposals);
         return obj;
     }
 }

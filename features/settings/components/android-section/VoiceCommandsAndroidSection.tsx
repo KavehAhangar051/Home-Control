@@ -1084,6 +1084,9 @@ export function VoiceCommandsAndroidSection() {
             <div>نخ‌های پردازش: {status.computeProfile?.alwaysOnThreads ?? "—"}</div>
             <div>beam: {status.computeProfile?.alwaysOnBeam ?? "—"}</div>
             <div>بخش‌های پردازش‌شده: {status.framesProcessed}</div>
+            <div>بخش‌های حذف‌شده: {status.framesDropped ?? 0}</div>
+            <div>تأخیر بیدارشدن: {status.lastWakeLatencyMs ?? "—"} ms</div>
+            <div>تأخیر فرمان: {status.lastCommandLatencyMs ?? "—"} ms</div>
             <div>بیدارشدن زودهنگام: {status.earlyWakeCount ?? 0}</div>
             <div>فقط بیدارباش: {status.wakeOnlyCount}</div>
             <div>اشتباه‌های فیلترشده: {status.falseWakeFilteredCount}</div>
@@ -1095,6 +1098,10 @@ export function VoiceCommandsAndroidSection() {
               {status.engineVersion && status.engineVersion > 0 ? `v${status.engineVersion}` : "—"}
             </div>
             <div>دلیل رد فرمان: {status.lastRejectReason || "—"}</div>
+            <div>
+              آخرین فرمان ردشده:{" "}
+              {status.recentRejections?.slice(-1)[0]?.finalTranscript || "—"}
+            </div>
             <div>
               مدل فعال:{" "}
               {selectedModel ? modelLabel(selectedModel) : (status.activeModelId ?? status.modelId)}

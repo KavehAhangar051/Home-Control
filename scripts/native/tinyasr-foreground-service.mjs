@@ -214,7 +214,9 @@ public final class TinyAsrForegroundService extends Service {
     @Override
     public void onDestroy() {
         stopSelfSafely();
-        serviceExecutor.shutdownNow();
+        // Let a queued stopSimulation task finish instead of discarding it; the
+        // worker joins must never block the main thread during service teardown.
+        serviceExecutor.shutdown();
         super.onDestroy();
     }
 
@@ -474,6 +476,23 @@ public final class TinyAsrForegroundService extends Service {
         }
     }
 
+    private void stopControllerOffMainThread() {
+        if (!TinyAsrRuntimeHolder.hasInstance()) {
+            return;
+        }
+        final TinyAsrSimulationController controller = TinyAsrRuntimeHolder.get(this);
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            try {
+                serviceExecutor.execute(controller::stopSimulation);
+            } catch (RuntimeException ignored) {
+                // Executor already shut down: stop inline as a last resort.
+                controller.stopSimulation();
+            }
+        } else {
+            controller.stopSimulation();
+        }
+    }
+
     private void stopSelfSafely() {
         if (stopping && !serviceRunning) {
             return;
@@ -483,9 +502,7 @@ public final class TinyAsrForegroundService extends Service {
         try {
             unregisterRecordingCallback();
             unregisterScreenReceiver();
-            if (TinyAsrRuntimeHolder.hasInstance()) {
-                TinyAsrRuntimeHolder.get(this).stopSimulation();
-            }
+            stopControllerOffMainThread();
         } finally {
             releaseWakeLock();
             try {

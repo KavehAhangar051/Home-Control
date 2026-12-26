@@ -65,6 +65,12 @@ export interface SimulatedProposal {
   timestampNs: number;
 }
 
+export interface RejectedCommandInfo {
+  finalTranscript: string;
+  reasonCode: string;
+  timestampNs: number;
+}
+
 export interface PttStatus {
   state: "IDLE" | "RECORDING" | "FINALIZING" | "VALIDATING" | "ERROR" | string;
   recording: boolean;
@@ -78,10 +84,20 @@ export interface PttStatus {
   timedOutCount: number;
 }
 
+export interface BackgroundCommandRoutesPayload {
+  host: string;
+  expiresAtMs: number;
+  phrases: string[];
+  actions: string[];
+}
+
 export interface TinyAsrSimulationStatus {
   running: boolean;
   foregroundServiceRunning?: boolean;
   continueWhenAppClosed?: boolean;
+  backgroundRouteCount?: number;
+  backgroundDispatchCount?: number;
+  lastBackgroundDispatchResult?: string;
   ptt: PttStatus;
   simulatedOnly: boolean;
   engine: string;
@@ -89,6 +105,9 @@ export interface TinyAsrSimulationStatus {
   framesProcessed: number;
   framesDropped?: number;
   vadChunksSkipped?: number;
+  lastWakeLatencyMs?: number;
+  lastCommandLatencyMs?: number;
+  recentRejections?: RejectedCommandInfo[];
   lastErrorCode: string;
   lastErrorMessage?: string;
   engineVersion?: number;
@@ -103,7 +122,6 @@ export interface TinyAsrSimulationStatus {
   vadModel: ModelStatusInfo;
   wakeWord: WakeWordStatus;
   speakerVerification: SpeakerPlaceholderStatus;
-  simulatedProposals: SimulatedProposal[];
   computeProfile?: ComputeProfileStatus;
   activeModelId?: string;
   models?: RegisteredAsrModelInfo[];
@@ -137,6 +155,9 @@ interface TinyAsrSimulationPluginInterface {
   triggerSoftWakeHaptic?(): Promise<{ vibrated?: boolean }>;
   setWakeHapticEnabled(options: { enabled: boolean }): Promise<TinyAsrSimulationStatus>;
   setKeepAliveOnAppClosed(options: { enabled: boolean }): Promise<TinyAsrSimulationStatus>;
+  setBackgroundCommandRoutes(
+    options: BackgroundCommandRoutesPayload,
+  ): Promise<TinyAsrSimulationStatus>;
   setWakeWordConfig(options: {
     enabled: boolean;
     phrase: string;
@@ -283,6 +304,22 @@ export async function setTinyAsrKeepAliveOnAppClosed(
   }
 
   return plugin.setKeepAliveOnAppClosed({ enabled });
+}
+
+/**
+ * Sends the short-lived, exact-match command snapshot used only while the WebView is gone.
+ * An empty host or zero expiry clears it.
+ */
+export async function setTinyAsrBackgroundCommandRoutes(
+  payload: BackgroundCommandRoutesPayload,
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.setBackgroundCommandRoutes(payload);
 }
 
 export async function startTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> {
