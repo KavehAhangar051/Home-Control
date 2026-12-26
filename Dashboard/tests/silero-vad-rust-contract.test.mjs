@@ -82,6 +82,18 @@ describe("Phase 3: Rust standalone Silero VAD bridge and handoff contract", () =
     }
   });
 
+  it("runs periodic adaptive VAD probes on the configured chunk boundary", async () => {
+    const { root, files, unitTest } = await generateSources();
+
+    try {
+      const vad = files.get("StandaloneSileroVad.java");
+      assert.ok(vad.includes("chunksSinceInference + 1L >= probeIntervalForQuietChunks(quietChunksSinceSpeech)"));
+      assert.ok(unitTest.includes("public void adaptiveGateSkipsFloorLevelChunksButProbesAndOpensForLoudOnes()"));
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("voice-single-vad-inference: handoff controller enforces mutual exclusion", async () => {
     const { root, files, unitTest } = await generateSources();
 

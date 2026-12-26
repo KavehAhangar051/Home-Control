@@ -3,6 +3,13 @@
 - Adopt Capgo Updater v9's unified `updaterEvent` listener for download progress.
 - Align the shipped OTA surface with the Capacitor 9 native runtime and its supported plugin versions.
 
+## Native 1.18.6 — Fix native voice gate and route edge cases
+
+- Run the adaptive Silero VAD probe on the configured chunk boundary instead of one chunk late.
+- Reassemble split/merged Persian wake-word tokens before applying contextual colloquial folding.
+- Reject malformed trailing action separators in background command routes.
+- Make generated route-value tests independent of Android's mocked JSON implementation and ensure Always-on follow-up fixtures cross the adaptive energy gate.
+
 ## Native 1.18.5 — Handle malformed background command route values safely
 
 - Replace checked `JSONArray.getString()` reads with bounds-checked, type-safe `JSArray.opt()` extraction in the generated TinyASR simulation plugin.

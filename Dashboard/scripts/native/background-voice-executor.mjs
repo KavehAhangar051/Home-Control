@@ -301,7 +301,7 @@ public final class TinyAsrBackgroundExecutor {
         if (trimmed.isEmpty()) {
             return null;
         }
-        String[] parts = trimmed.split(",");
+        String[] parts = trimmed.split(",", -1);
         if (parts.length == 0 || parts.length > MAX_ACTIONS) {
             return null;
         }

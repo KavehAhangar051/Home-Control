@@ -403,7 +403,7 @@ public final class StandaloneSileroVad {
     private boolean shouldRunInference(float rms) {
         if (noiseRms < 0.0f
                 || gateHangoverChunks > 0
-                || chunksSinceInference >= probeIntervalForQuietChunks(quietChunksSinceSpeech)) {
+                || chunksSinceInference + 1L >= probeIntervalForQuietChunks(quietChunksSinceSpeech)) {
             return true;
         }
         float threshold = Math.max(ENERGY_GATE_MIN_RMS, noiseRms * ENERGY_GATE_RATIO);

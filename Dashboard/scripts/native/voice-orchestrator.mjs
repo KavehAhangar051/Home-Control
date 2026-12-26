@@ -1346,14 +1346,17 @@ public class AlwaysOnOrchestratorTest {
     }
 
     private static AudioFrame frame(long seq) {
+        return frame(seq, 0.2f);
+    }
+
+    private static AudioFrame frame(long seq, float sample) {
         AudioFrame f = new AudioFrame(512);
         f.sequenceNumber = seq;
         f.timestampNs = (seq + 1L) * 32_000_000L;
         f.sampleRateHz = 16000;
         f.sampleCount = 512;
-        // Speech-energy fixture: the energy pre-gate would skip all-zero frames, so
-        // scripted FakeVadBackend probabilities only take effect with real energy.
-        java.util.Arrays.fill(f.pcmFloat, 0.2f);
+        // Follow-up speech must cross the adaptive gate learned from the wake frame.
+        java.util.Arrays.fill(f.pcmFloat, sample);
         return f;
     }
 
@@ -1401,7 +1404,7 @@ public class AlwaysOnOrchestratorTest {
         h.kwsBackend.score = 0.0f;
         h.vadBackend.prob = 0.90f;
         h.asrBackend.pushJson = "[]";
-        h.orchestrator.processFrame(frame(2L));
+        h.orchestrator.processFrame(frame(2L, 0.5f));
         assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
 
         h.asrBackend.pushJson = "[{\\"type\\":\\"eou\\",\\"at\\":1.0,\\"p\\":0.95}]";

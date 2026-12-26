@@ -183,14 +183,15 @@ describe("Phase 6: offline model manager and simulation plugin contract", () => 
       const routeMethodEnd = plugin.indexOf("public void setKeepAliveOnAppClosed", routeMethodStart);
       const routeMethod = plugin.slice(routeMethodStart, routeMethodEnd);
 
-      assert.ok(plugin.includes("static String readRouteValue(JSArray values, int index)"));
-      assert.ok(plugin.includes("Object value = values.opt(index)"));
+      assert.ok(plugin.includes("static String readRouteValue(Object value)"));
       assert.ok(plugin.includes('return value instanceof String ? (String) value : "";'));
-      assert.ok(routeMethod.includes("readRouteValue(phrases, i);"));
-      assert.ok(routeMethod.includes("readRouteValue(actions, i);"));
+      assert.ok(routeMethod.includes("readRouteValue(phrases.opt(i));"));
+      assert.ok(routeMethod.includes("readRouteValue(actions.opt(i));"));
       assert.equal(routeMethod.includes("phrases.getString(i)"), false);
       assert.equal(routeMethod.includes("actions.getString(i)"), false);
       assert.ok(unitTest.includes("backgroundRouteReaderAcceptsOnlyStrings"));
+      assert.equal(unitTest.includes("new JSArray()"), false);
+      assert.equal(unitTest.includes(".put("), false);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
