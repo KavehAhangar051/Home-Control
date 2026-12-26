@@ -9,7 +9,7 @@ import {
   prepareTinyAsrEngineUnitTests,
 } from "../scripts/native/tinyasr-engine.mjs";
 
-const PINNED_COMMIT = "39021c5372df3d311c9968583c60331e03ab097b";
+const PINNED_COMMIT = "b96f6cd1c8d98f86b74098f58cad70a89b64b7c6";
 const PINNED_SHA256 = "ab1d1a7c78eab2c372800789cb4a2e45f0b74564e860d392cd15bc345f839731";
 
 async function generateSources() {

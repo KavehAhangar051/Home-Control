@@ -9,6 +9,7 @@
 - Keep Push Notifications on its compatible 9.x release and retain the Capgo v9 `updaterEvent` listener.
 - Require Node.js 24 and Android SDK / Build Tools 37 in native Android validation and release builds.
 - Add regression coverage for package, Bun lockfile and native preparation compatibility.
+- Keep generated TinyASR Java metadata and the Rust crate pinned to the same upstream commit.
 
 ## Dashboard 1.69.7 — Upgrade Three.js without splitting its type graph
 

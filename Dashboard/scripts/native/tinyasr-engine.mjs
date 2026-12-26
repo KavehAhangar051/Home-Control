@@ -9,7 +9,7 @@ const TINY_ASR_MODEL_SPEC = `package __PACKAGE__;
 
 public final class TinyAsrModelSpec {
     public static final String ENGINE_ID = "tinyasr";
-    public static final String ENGINE_COMMIT = "39021c5372df3d311c9968583c60331e03ab097b";
+    public static final String ENGINE_COMMIT = "b96f6cd1c8d98f86b74098f58cad70a89b64b7c6";
     public static final String MODEL_ID = "persian-lombalo";
     public static final String MODEL_FILE = "en-fa.tzf";
     public static final long EXPECTED_SIZE_BYTES = 34619127L;
