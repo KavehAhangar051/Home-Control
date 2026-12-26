@@ -53,7 +53,7 @@ export const MAX_BACKGROUND_ROUTE_ACTIONS = 16;
 export const BACKGROUND_PULSE_SECONDS = 1;
 const MAX_PHRASE_LENGTH = 80;
 
-const STRIPPED_MARKS = /[\u0640\u0670\u064B-\u065F\u06D6-\u06ED\u200B\u200D\u200E\u200F\uFEFF]/g;
+const STRIPPED_MARKS = /[\u0640\u0670\u064B-\u065F\u06D6-\u06ED\u200B\u200E\u200F\uFEFF]|\u200D/g;
 const LETTER_OR_DIGIT = /[A-Za-z0-9\u0621-\u063A\u0641-\u064A\u066E-\u06D3]/;
 
 /** Mirrors PersianWakePhraseMatcher.normalize in native WakeWordConfig. */
