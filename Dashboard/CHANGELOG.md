@@ -3,7 +3,7 @@
 - Adopt Capgo Updater v9's unified `updaterEvent` listener for download progress.
 - Align the shipped OTA surface with the Capacitor 9 native runtime and its supported plugin versions.
 
-## Native 1.18.3 — Use the published Android API 37.0 platform package
+## Native 1.18.4 — Preserve the Capacitor 9 MainActivity lifecycle
 
 - Align Capacitor Core, Android and CLI on 9.2.1; upgrade App, Bluetooth LE and Capgo Updater to compatible 9.x releases.
 - Keep Push Notifications on its compatible 9.x release and retain the Capgo v9 `updaterEvent` listener.
@@ -12,6 +12,9 @@
 - Install API 37 using Google's exact package ID `platforms;android-37.0` and verify the `android-37.0` SDK directory.
 - Add regression coverage for package, Bun lockfile and native preparation compatibility.
 - Keep generated TinyASR Java metadata and the Rust crate pinned to the same upstream commit.
+
+- Inject asynchronous WebView startup into the existing Capacitor `onCreate` instead of rejecting the Capacitor 9 template.
+- Preserve `EdgeToEdge.enable`, existing lifecycle code, and `onStart` overrides; add regression tests for lifecycle order and idempotence.
 
 ## Dashboard 1.69.7 — Upgrade Three.js without splitting its type graph
 
