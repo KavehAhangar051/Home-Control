@@ -1126,8 +1126,8 @@ export function VoiceCommandsAndroidSection() {
               <p className="text-xs leading-5 text-text-muted">هنوز فرمان ردشده‌ای ثبت نشده است.</p>
             ) : (
               <ul className="space-y-1 text-xs leading-5 text-text-secondary">
-                {diagnostics.samples.slice(0, 10).map((sample, index) => (
-                  <li key={`${sample.atMs}:${index}`} className="wrap-anywhere">
+                {diagnostics.samples.slice(0, 10).map((sample) => (
+                  <li key={`${sample.atMs}:${sample.reasonCode}:${sample.text}`} className="wrap-anywhere">
                     «{sample.text}» — {voiceSafetyReasonLabel(sample.reasonCode)}
                   </li>
                 ))}

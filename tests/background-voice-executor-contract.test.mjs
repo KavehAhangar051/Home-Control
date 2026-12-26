@@ -114,6 +114,7 @@ describe("background voice route builder", () => {
     assert.equal(normalizeBackgroundPhrase("  چراغ\u200cپذیرايي  "), "چراغ پذیرایی");
     assert.equal(normalizeBackgroundPhrase("پنکه ۱۲۳ روشن!"), "پنکه 123 روشن");
     assert.equal(normalizeBackgroundPhrase("\u0643ولر\u0654"), "کولر");
+    assert.equal(normalizeBackgroundPhrase("چراغ\\u200Dپذیرایی"), "چراغپذیرایی");
     assert.equal(normalizeBackgroundPhrase(""), "");
     assert.equal(normalizeBackgroundPhrase(null), "");
   });
