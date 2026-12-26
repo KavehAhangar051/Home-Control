@@ -555,17 +555,6 @@ jobs:
       - name: Install PlatformIO project environments
         run: bun run pio:setup
 
-      - name: Update only declared PlatformIO libraries
-        run: |
-          set -euo pipefail
-          bash ./tools/pio.sh pkg update -d HUB \
-            -l "bblanchon/ArduinoJson@^7.4.3" \
-            -l "h2zero/NimBLE-Arduino@^2.6.1" \
-            -l "gilmaimon/ArduinoWebsockets@^0.5.4" \
-            -l "heman/AsyncMqttClient-esphome@^2.1.0" \
-            -l "bertmelis/espMqttClient@^1.7.3"
-          bash ./tools/pio.sh pkg outdated -d HUB
-
       - name: Build Hardware UI and run C++ quality checks
         run: |
           set -euo pipefail
