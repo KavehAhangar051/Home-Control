@@ -582,8 +582,14 @@ jobs:
           set -euo pipefail
           bun run build
           bun run lint
-          mapfile -t cpp_files < <(git diff --name-only --diff-filter=ACMR | grep -E '\\.(c|cc|cpp|h|hpp)
-
+          mapfile -t cpp_files < <(git diff --name-only --diff-filter=ACMR | grep -E '\\.(c|cc|cpp|h|hpp)$' || true)
+          if (( ${#cpp_files[@]} > 0 )); then
+            bun run cpp:setup
+            bun run cpp:format:check -- "${cpp_files[@]}"
+            bun run cpp:lint -- "${cpp_files[@]}"
+          else
+            echo "No C/C++ source files changed; the full PlatformIO firmware matrix validates the updated libraries."
+          fi
       - name: Build every maintained firmware environment
         if: steps.dependencies.outputs.changed == 'true'
         run: |
