@@ -71,6 +71,13 @@ import { usePreferencesStore } from "./usePreferencesStore";
 const FEEDBACK_ENABLED_KEY = "hc_voice_feedback_enabled";
 const LIVE_DISPATCH_OPT_IN_KEY = "hc_voice_live_dispatch_opt_in";
 const MAX_PROCESSED_KEYS = 1000;
+
+/** Partial-transcript prediction freshness; older guesses are never reused. */
+const VOICE_PREDICTION_TTL_MS = 15_000;
+
+/** A cold MQTT transport costs seconds, so warm it at most this often. */
+const VOICE_PREWARM_MIN_INTERVAL_MS = 10_000;
+
 const MAX_BACKGROUND_SNAPSHOT_TTL_MS = 8 * 60 * 60 * 1000;
 const BACKGROUND_ROUTE_SYNC_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -391,6 +398,11 @@ export function useTinyAsrLiveBridge(): void {
   const processedKeysRef = useRef<Set<string>>(new Set());
   const lastWakeEventIdRef = useRef<number | null>(null);
   const hasSentBiasRef = useRef(false);
+  // Streaming prediction state: the last partial that already matched a command,
+  // plus the transport warm-up throttle. Prediction never dispatches anything.
+  const predictionRef = useRef<{ text: string; atMs: number } | null>(null);
+  const prewarmInFlightRef = useRef(false);
+  const lastPrewarmAtRef = useRef(0);
 
   if (safetyStateRef.current === null) {
     safetyStateRef.current = createVoiceSafetyState();
@@ -566,6 +578,125 @@ export function useTinyAsrLiveBridge(): void {
       setWakePhrase((prev) => (prev === phrase ? prev : phrase));
     };
 
+    /**
+     * Recording sink shared by the real match and by partial predictions: the shared
+     * matcher runs against no-op handlers, so matching never dispatches by itself.
+     */
+    const createProbeSink = () => {
+      const ctx = latestRef.current;
+      const singleActions: Array<{ pin: string; state: boolean }> = [];
+      const batchActions: Array<{ targetPin: string; actionOn: boolean }> = [];
+      const recordedMacros: Macro[] = [];
+
+      const probeContext: VoiceCommandExecutionContext = {
+        voiceCommands: ctx?.voiceCommands ?? [],
+        macros: ctx?.macros ?? [],
+        segments: ctx?.authorizedSegments ?? [],
+        safeGroupNames: ctx?.safeGroupNames ?? [],
+        handleExecuteMacro: (macro) => {
+          recordedMacros.push(macro);
+
+          return Promise.resolve({ delivered: true });
+        },
+        handleSetPinState: (pin, state) => {
+          singleActions.push({ pin, state });
+
+          return true;
+        },
+        handleBatchPinState: (batch) => {
+          batchActions.push(...batch);
+
+          return true;
+        },
+        showToast: () => undefined,
+      };
+
+      return { singleActions, batchActions, recordedMacros, probeContext };
+    };
+
+    /**
+     * Warms a command transport that is already in use so the final dispatch never pays
+     * the MQTT connect wait (up to 5s) after the command lands. A missing client means
+     * MQTT is not this device's transport, so nothing is opened.
+     */
+    const prewarmVoiceDispatchTransport = () => {
+      if (prewarmInFlightRef.current) {
+        return;
+      }
+
+      const nowMs = Date.now();
+
+      if (nowMs - lastPrewarmAtRef.current < VOICE_PREWARM_MIN_INTERVAL_MS) {
+        return;
+      }
+
+      prewarmInFlightRef.current = true;
+      lastPrewarmAtRef.current = nowMs;
+
+      void import("@/features/iot/services/mqtt/client")
+        .then((mod) => {
+          const client = mod.getMqttClient();
+
+          if (!client || client.connected) {
+            return;
+          }
+
+          return mod.waitForMqttConnection();
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          prewarmInFlightRef.current = false;
+        });
+    };
+
+    /**
+     * Character/word-streaming prediction: every new partial is matched against the same
+     * command surface, so the app already knows which segment/command the sentence is
+     * heading for while the user is still talking. Prediction never dispatches - it only
+     * arms the transport and records the guess, so the final turn fires immediately.
+     */
+    const primeVoicePrediction = (status: TinyAsrSimulationStatus) => {
+      const ctx = latestRef.current;
+      const partial = status.lastPartialTranscript?.trim() ?? "";
+
+      if (
+        predictionRef.current &&
+        Date.now() - predictionRef.current.atMs > VOICE_PREDICTION_TTL_MS
+      ) {
+        predictionRef.current = null;
+      }
+
+      if (!ctx?.canUseVoice || status.state !== "CAPTURING" || partial.length < 4) {
+        return;
+      }
+
+      const key = partial.replace(/\s+/gu, " ");
+
+      if (predictionRef.current?.text === key) {
+        return;
+      }
+
+      let probe: ReturnType<typeof executeVoiceCommand>;
+
+      try {
+        probe = executeVoiceCommand(partial, createProbeSink().probeContext, {
+          mode: "conversational",
+          silentNoMatch: true,
+          strictConversationGuard: true,
+          wakeTriggered: true,
+        });
+      } catch {
+        return;
+      }
+
+      if (!probe.matched || probe.dispatchedCount === 0) {
+        return;
+      }
+
+      predictionRef.current = { text: key, atMs: Date.now() };
+      prewarmVoiceDispatchTransport();
+    };
+
     const processProposal = async (proposal: SimulatedProposal) => {
       const ctx = latestRef.current;
 
@@ -598,32 +729,11 @@ export function useTinyAsrLiveBridge(): void {
       // so run it immediately in this callback turn instead of paying an extra
       // scheduler/timer hop (~4-10ms) before dispatch. Heavy work after dispatch
       // remains async so the native callback is not held for actuation I/O.
-      const singleActions: Array<{ pin: string; state: boolean }> = [];
-      const batchActions: Array<{ targetPin: string; actionOn: boolean }> = [];
-      const recordedMacros: Macro[] = [];
-
-      const probeContext: VoiceCommandExecutionContext = {
-        voiceCommands: ctx.voiceCommands,
-        macros: ctx.macros,
-        segments: ctx.authorizedSegments,
-        safeGroupNames: ctx.safeGroupNames,
-        handleExecuteMacro: (macro) => {
-          recordedMacros.push(macro);
-
-          return Promise.resolve({ delivered: true });
-        },
-        handleSetPinState: (pin, state) => {
-          singleActions.push({ pin, state });
-
-          return true;
-        },
-        handleBatchPinState: (batch) => {
-          batchActions.push(...batch);
-
-          return true;
-        },
-        showToast: () => undefined,
-      };
+      const sink = createProbeSink();
+      const singleActions = sink.singleActions;
+      const batchActions = sink.batchActions;
+      const recordedMacros = sink.recordedMacros;
+      const probeContext = sink.probeContext;
 
       let probe: ReturnType<typeof executeVoiceCommand>;
 
@@ -781,6 +891,11 @@ export function useTinyAsrLiveBridge(): void {
         return;
       }
 
+      // The gate already accepted the command, so acknowledge the listener now: the
+      // transport round-trip (MQTT/cloud persistence) can take seconds and used to
+      // delay every haptic and tone until it finished.
+      void triggerVoiceFeedback("accepted", ctx.prefs.feedbackEnabled).catch(() => undefined);
+
       try {
         for (const item of singleActions) {
           const ok = await ctx.actions.handleSetPinState(item.pin, item.state, "voice");
@@ -827,7 +942,6 @@ export function useTinyAsrLiveBridge(): void {
         outcome: "executed",
         atMs: Date.now(),
       });
-      void triggerVoiceFeedback("accepted", ctx.prefs.feedbackEnabled).catch(() => undefined);
       ctx.showToast(`فرمان صوتی اجرا شد: ${matchedLabel}`, "success");
     };
 
@@ -865,6 +979,7 @@ export function useTinyAsrLiveBridge(): void {
       const phrase = status.wakeWord?.phrase ?? "";
       setWakePhrase((prev) => (prev === phrase ? prev : phrase));
       recordVoiceDiagnosticsStatus(status);
+      primeVoicePrediction(status);
     })
       .then((remove) => {
         if (cancelled) {
