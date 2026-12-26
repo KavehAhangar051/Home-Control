@@ -1,0 +1,20 @@
+# ============================================================================
+# Target Overlay: ESP32 Classic (4 MB DIO Flash, 240 MHz, size-optimized)
+# ============================================================================
+CONFIG_IDF_TARGET="esp32"
+
+# --- CPU Frequency: 240 MHz (IDF v4.4 & v5.x Kconfig keys) ---
+CONFIG_ESP32_DEFAULT_CPU_FREQ_240=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+
+# --- Compiler Optimization: Size (-Os) for 4 MB Flash budget ---
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+
+# --- Flash: 4 MB DIO @ 40 MHz + 4 MB Custom Partition Table ---
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_40M=y
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions/min_spiffs.csv"
+
+# --- Arduino Loop Stack Size (matches ACHAEMENID_LOOP_TASK_STACK_SIZE=8192) ---
+CONFIG_ARDUINO_LOOP_STACK_SIZE=8192
