@@ -6,8 +6,9 @@
  * so matching never dispatches anything by itself. The resolved target is then evaluated by
  * the fail-closed voice safety gate with the current user's authorized targets. Only a
  * `live_dispatch_allowed` decision replays the recorded actions through the standard
- * dashboard actions. The default policy stays locked; live dispatch also requires the
- * explicit in-app opt-in stored under `hc_voice_live_dispatch_opt_in`.
+ * dashboard actions. Live dispatch is a product decision, not a preference: it is locked
+ * on (`hc_voice_live_dispatch_opt_in` is healed to true, and the setter ignores false) so
+ * the settings switch is rendered disabled instead of interactive.
  *
  * On every non-Android platform this module is never mounted by the host, and the hook
  * itself returns before subscribing or calling the native plugin.
@@ -114,6 +115,8 @@ export interface VoiceLiveOutcomeRecord {
 
 const DEFAULT_PREFS_SNAPSHOT: VoiceLivePrefsSnapshot = {
   feedbackEnabled: true,
+  // Live dispatch is a product decision, not a preference: it is always on and
+  // the settings panel cannot switch it off. Keep every read path consistent.
   liveDispatchOptIn: true,
 };
 
@@ -137,12 +140,27 @@ function readStoredPref(key: string, fallback: boolean): boolean {
   }
 }
 
+function writeStoredPref(key: string, value: boolean): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    window.localStorage.setItem(key, String(value));
+  } catch {
+    // Persistence is best-effort; the in-memory snapshot stays authoritative.
+  }
+}
+
 function loadPrefsSnapshot(): VoiceLivePrefsSnapshot {
   if (!prefsSnapshot) {
     prefsSnapshot = {
       feedbackEnabled: readStoredPref(FEEDBACK_ENABLED_KEY, true),
-      liveDispatchOptIn: readStoredPref(LIVE_DISPATCH_OPT_IN_KEY, true),
+      liveDispatchOptIn: true,
     };
+
+    // Heal a legacy opt-out so an old `false` can never resurface after reload.
+    writeStoredPref(LIVE_DISPATCH_OPT_IN_KEY, true);
   }
 
   return prefsSnapshot;
@@ -192,9 +210,16 @@ export function setVoiceFeedbackEnabled(enabled: boolean): void {
   writePrefsSnapshot({ ...current, feedbackEnabled: enabled });
 }
 
+/**
+ * Live dispatch is locked on. `false` is ignored so no caller can switch it off;
+ * the panel renders a disabled switch instead of an interactive one.
+ */
 export function setVoiceLiveDispatchOptIn(enabled: boolean): void {
-  const current = loadPrefsSnapshot();
-  writePrefsSnapshot({ ...current, liveDispatchOptIn: enabled });
+  if (!enabled) {
+    return;
+  }
+
+  writePrefsSnapshot({ ...loadPrefsSnapshot(), liveDispatchOptIn: true });
 }
 
 function subscribeOutcome(listener: () => void): () => void {
