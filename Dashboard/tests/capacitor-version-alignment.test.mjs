@@ -64,4 +64,6 @@ test("Native Android release builds use Node 24 and Android SDK 37", () => {
   assert.match(buildAndroid, /node-version:\s*24/);
   assert.match(buildAndroid, /platforms\/android-37/);
   assert.match(buildAndroid, /build-tools\/37\.0\.0/);
+  assert.match(otaWorkflow, /android-actions\\/setup-android@v4\\.0\\.4/);
+  assert.match(otaWorkflow, /cmdline-tools-version:\\s*15859902/);
 });
