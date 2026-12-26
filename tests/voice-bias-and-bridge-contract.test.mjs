@@ -157,6 +157,28 @@ describe("Android voice quick button mounting", () => {
     assert.match(button, /isAndroidTinyAsrAvailable\(\)/);
   });
 
+  it("holds to talk: pointer press starts, release stops, models preload on mount", () => {
+    const button = read(BUTTON);
+
+    assert.match(button, /onPointerDown=\{handlePointerDown\}/);
+    assert.match(button, /onPointerUp=\{handlePressEnd\}/);
+    assert.match(button, /onPointerCancel=\{handlePressEnd\}/);
+    assert.match(button, /setPointerCapture/);
+    assert.match(button, /preloadTinyAsrModels/);
+    assert.doesNotMatch(button, /onClick=/);
+  });
+
+  it("surfaces native preload state and VAD battery savings in settings", () => {
+    const section = read(
+      "features/settings/components/android-section/VoiceCommandsAndroidSection.tsx",
+    );
+
+    assert.match(section, /status\?\.modelsReady === true/);
+    assert.match(section, /status\?\.modelsLoading === true/);
+    assert.match(section, /status\?\.vadChunksSkipped \?\? 0/);
+    assert.match(section, /تکه‌های سکوت ردشده توسط VAD/);
+  });
+
   it("mounts the live bridge host only on Android with voice permission", () => {
     const main = read("features/dashboard/components/layout/DashboardMain.tsx");
 
@@ -209,7 +231,7 @@ describe("Path A Step 3: definitive proposal origin, FIFO dedup, mic gate", () =
   it("checks microphone permission before PTT and subtitles from the PTT partial", () => {
     const button = read(BUTTON);
 
-    assert.match(button, /requestAndroidPermission\("microphone"\)/);
+    assert.match(button, /ensureAndroidMicrophonePermission\(\)/);
     assert.match(button, /دسترسی میکروفون داده نشده است/);
     assert.match(button, /status\?\.ptt\?\.lastPartialTranscript/);
   });

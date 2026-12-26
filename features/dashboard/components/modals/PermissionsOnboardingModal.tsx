@@ -305,7 +305,7 @@ export default function PermissionsOnboardingModal() {
               : { opacity: 0, transition: TRANSITION_BACKDROP_EXIT }
           }
           transition={reduceMotion ? { duration: 0 } : TRANSITION_BACKDROP_ENTER}
-          className="fixed inset-0 z-[185] bg-black/65 backdrop-blur-[2px]"
+          className="fixed inset-0 z-185 bg-black/65 backdrop-blur-[2px]"
         >
           <PresenceGate>
             {({ gate }) => (
@@ -421,7 +421,7 @@ export default function PermissionsOnboardingModal() {
                                           role="status"
                                           aria-live="polite"
                                           aria-atomic="true"
-                                          className={`inline-flex items-center gap-1 text-[11px] font-medium ${statusMeta.toneClass}`}
+                                          className={`inline-flex items-center gap-1 text-micro font-medium ${statusMeta.toneClass}`}
                                         >
                                           {snapshot?.status === "granted" && (
                                             <Check aria-hidden="true" className="size-3 shrink-0" />
@@ -432,7 +432,7 @@ export default function PermissionsOnboardingModal() {
                                           {statusMeta.text}
                                         </span>
                                       </div>
-                                      <p className="text-[11px] leading-5 text-text-secondary @sm/permissions-modal:text-xs">
+                                      <p className="text-micro leading-5 text-text-secondary @sm/permissions-modal:text-xs">
                                         {description}
                                       </p>
                                     </div>
@@ -442,7 +442,7 @@ export default function PermissionsOnboardingModal() {
                                     <Tooltip>
                                       <TooltipTrigger
                                         render={
-                                          <span className="inline-flex shrink-0 cursor-help items-center gap-1 text-[11px] font-medium text-text-muted whitespace-nowrap">
+                                          <span className="inline-flex shrink-0 cursor-help items-center gap-1 text-micro font-medium text-text-muted whitespace-nowrap">
                                             <Lock aria-hidden="true" className="size-3.5" />
                                             ضروری
                                           </span>

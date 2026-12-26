@@ -32,6 +32,7 @@ const BANNED_TOKENS = [
 const PTT_TEST_NAMES = [
   "pttBypassesWakeWordAndDispatchesFinalCommandToFakeSink",
   "pttPartialTranscriptNeverDispatches",
+  "pttStreamsChunksWhileRecordingAndFinishOnlyFlushesTail",
   "pttCancelAbortsSessionWithZeroDispatch",
   "pttStillEnforcesSimulatedCommandGuard",
   "pttMaxDurationTimeoutAutoFinalizes",
@@ -152,7 +153,7 @@ describe("Phase 7: push-to-talk reuses the shared TinyASR runtime", () => {
     }
   });
 
-  it("ships the six PTT JUnit tests", async () => {
+  it("ships the seven PTT JUnit tests", async () => {
     const { root, unitTest } = await generate();
 
     try {

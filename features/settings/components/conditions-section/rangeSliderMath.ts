@@ -145,9 +145,7 @@ export function computeRangeTrackGeometry(params: {
   const liveVal = params.liveValue;
   const hasLive = liveVal !== undefined && Number.isFinite(liveVal);
 
-  const livePct = hasLive
-    ? valueToTrackPercent(liveVal, params.domainMin, params.domainMax)
-    : null;
+  const livePct = hasLive ? valueToTrackPercent(liveVal, params.domainMin, params.domainMax) : null;
 
   const isLiveInside = hasLive && liveVal >= lo && liveVal <= hi;
 

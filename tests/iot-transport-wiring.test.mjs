@@ -107,21 +107,24 @@ test("failed or ambiguous BLE/WS writes cause no fallback and no cloud write", a
 
 test("accepted WS batch persists afterward; control read still dispatches", async () => {
   const events = [];
+  const frames = [];
   const adapter = new LiveDeviceSyncAdapter({
     isBleConnected: () => false,
     getSegments: () => [],
     isCloudflareEnabled: () => true,
     getIsLocalWebSocketConnected: () => true,
-    getLocalWs: () => ({ readyState: 1, send: (raw) => events.push(JSON.parse(raw).command) }),
+    getLocalWs: () => ({ readyState: 1, send: (raw) => frames.push(raw) }),
     updateBatchPinsOnCloudflare: async () => {
       events.push("persist");
       return success;
     },
   });
   assert.equal(await adapter.syncBatchPins([{ targetPin: "2", actionOn: true }], "ui"), true);
-  assert.deepEqual(events, ["batch_state", "persist"]);
+  // The socket carries wire v2 frames, so the assertions read opcodes rather than JSON command names.
+  assert.deepEqual(Array.from(frames[0]), [0x83, 0x01, 2 | 0x80]);
+  assert.deepEqual(events, ["persist"]);
   assert.equal(adapter.readAnalogInput("2"), true);
-  assert.equal(events[2], "read_analog");
+  assert.deepEqual(Array.from(frames[1]), [0x87, 2]);
 });
 
 test("actual gateway rejects invalid pin, duty, timer and groups without any wire or persistence", async () => {
@@ -163,15 +166,19 @@ test("actual gateway rejects invalid pin, duty, timer and groups without any wir
     assert.equal(await adapter.syncSinglePin(pin, true, "ui"), false);
   assert.equal(await adapter.syncSinglePin("2", true, "ui", { autoOff: Infinity }), false);
   assert.equal(
-    await adapter.syncBatchPins([
-      { targetPin: "2", actionOn: true },
-      { targetPin: "2", actionOn: false },
-    ], "ui"),
+    await adapter.syncBatchPins(
+      [
+        { targetPin: "2", actionOn: true },
+        { targetPin: "2", actionOn: false },
+      ],
+      "ui",
+    ),
     false,
   );
   assert.equal(
     await adapter.syncBatchPins(
-      Array.from({ length: 256 }, (_, i) => ({ targetPin: String(i), actionOn: true })), "ui",
+      Array.from({ length: 256 }, (_, i) => ({ targetPin: String(i), actionOn: true })),
+      "ui",
     ),
     false,
   );
@@ -190,7 +197,8 @@ test("shared single-pin operation flips optimistically and ignores pending or ol
   const setState = useIoTStore.getState().setPinsState;
   const first = executeSinglePinUpdate(
     "21",
-    true, "ui",
+    true,
+    "ui",
     false,
     undefined,
     setState,
@@ -202,7 +210,8 @@ test("shared single-pin operation flips optimistically and ignores pending or ol
   assert.equal(useIoTStore.getState().pinsState["21"], true);
   const second = executeSinglePinUpdate(
     "21",
-    false, "ui",
+    false,
+    "ui",
     false,
     undefined,
     setState,
@@ -218,7 +227,8 @@ test("shared single-pin operation flips optimistically and ignores pending or ol
 
   const third = executeSinglePinUpdate(
     "21",
-    true, "ui",
+    true,
+    "ui",
     false,
     undefined,
     setState,

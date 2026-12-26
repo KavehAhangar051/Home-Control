@@ -30,27 +30,19 @@ describe("MQTT input rule frame", () => {
       [],
     );
 
-    assert.deepEqual(Array.from(frame), [
-      0x05, 5, 1,
-      2, 3, 0, 0, 0, 1, 0, 0, 0, 0, 0,
-      0,
-    ]);
+    assert.deepEqual(Array.from(frame), [0x05, 5, 1, 2, 3, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]);
   });
 
   it("canonicalizes persisted duration timer types for digital and analog rules", () => {
     const normalized = normalizeSegmentRule({
-      highActions: [
-        { reqHold: 0, targetPin: "16", actionOn: true, actionType: "2", delay: 4 },
-      ],
+      highActions: [{ reqHold: 0, targetPin: "16", actionOn: true, actionType: "2", delay: 4 }],
       lowActions: [],
       analogRanges: [
         {
           minValue: 100,
           maxValue: 900,
           hysteresis: 20,
-          onEnterActions: [
-            { targetPin: "17", actionState: true, actionType: "2", delay: 4 },
-          ],
+          onEnterActions: [{ targetPin: "17", actionState: true, actionType: "2", delay: 4 }],
           onExitActions: [],
         },
       ],
@@ -93,23 +85,10 @@ describe("MQTT input rule frame", () => {
       [],
     );
 
-    assert.deepEqual(Array.from(frame05), [
-      0x05,
-      4,
-      1,
-      12,
-      0xff,
-      0xff,
-      0xff,
-      0xff,
-      1,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-    ]);
+    assert.deepEqual(
+      Array.from(frame05),
+      [0x05, 4, 1, 12, 0xff, 0xff, 0xff, 0xff, 1, 0, 0, 0, 0, 0, 0],
+    );
 
     const frame0B = buildUpdateRuleAnalogFrame(
       4,
@@ -117,41 +96,49 @@ describe("MQTT input rule frame", () => {
       [],
     );
 
-    assert.deepEqual(Array.from(frame0B), [
-      0x0b,
-      4,
-      1,
-      18,
-      0xff,
-      0xff,
-      0xff,
-      0xff,
-      1,
-      2,
-      5,
-      0,
-      0,
-      0,
-      180,
-      0,
-      0,
-    ]);
+    assert.deepEqual(
+      Array.from(frame0B),
+      [0x0b, 4, 1, 18, 0xff, 0xff, 0xff, 0xff, 1, 2, 5, 0, 0, 0, 180, 0, 0],
+    );
   });
 
   it("encodes analog step and power-toggle metadata without changing the 0x0B action size", () => {
-    const stepFrame = buildUpdateRuleAnalogFrame(4, [{
-      reqHold: 0, targetPin: "18", actionOn: true, actionType: 1, delay: 3,
-      analogMode: "step", stepDelta: -10, stepUnit: "percent",
-    }], []);
+    const stepFrame = buildUpdateRuleAnalogFrame(
+      4,
+      [
+        {
+          reqHold: 0,
+          targetPin: "18",
+          actionOn: true,
+          actionType: 1,
+          delay: 3,
+          analogMode: "step",
+          stepDelta: -10,
+          stepUnit: "percent",
+        },
+      ],
+      [],
+    );
     assert.equal(stepFrame[0], 0x0b);
     assert.equal(stepFrame.length, 17);
     assert.equal(stepFrame[9], 0x05);
     assert.deepEqual(Array.from(stepFrame.slice(14, 16)), [0xf6, 0xff]);
 
-    const toggleFrame = buildUpdateRuleAnalogFrame(4, [{
-      reqHold: 0, targetPin: "18", actionOn: true, actionType: 0, delay: 0,
-      analogMode: "power", powerToggle: true,
-    }], []);
+    const toggleFrame = buildUpdateRuleAnalogFrame(
+      4,
+      [
+        {
+          reqHold: 0,
+          targetPin: "18",
+          actionOn: true,
+          actionType: 0,
+          delay: 0,
+          analogMode: "power",
+          powerToggle: true,
+        },
+      ],
+      [],
+    );
     assert.equal(toggleFrame[9], 0x28);
     assert.deepEqual(Array.from(toggleFrame.slice(14, 16)), [0xff, 0xff]);
   });
@@ -165,7 +152,7 @@ describe("MQTT input rule frame", () => {
 });
 
 describe("MQTT analog_input (ADC1) binary frames", () => {
-  it("encodes extended 0x02 ADD_SEGMENT frame with exact 9-byte Little-Endian ADC tail", () => {
+  it("encodes 0x89 SEG_UPSERT with the 2-bit type enum and exact 9-byte ADC tail", () => {
     const frame = buildAddSegmentFrame("seg_ldr", "analog_input", 34, true, undefined, {
       adcResolution: 12,
       adcSampleIntervalMs: 500,
@@ -175,16 +162,13 @@ describe("MQTT analog_input (ADC1) binary frames", () => {
     });
 
     const idBytes = Array.from(new TextEncoder().encode("seg_ldr"));
-    const typeBytes = Array.from(new TextEncoder().encode("analog_input"));
 
+    // [0x89][virt:1|pin:7][type:2|idLen:6][id][adc tail]
     assert.deepEqual(Array.from(frame), [
-      0x02,
+      0x89,
       34,
-      0x00,
+      (3 << 6) | idBytes.length, // analog_input collapses to the 2-bit code 3
       ...idBytes,
-      0x00,
-      ...typeBytes,
-      0x00,
       12, // res: uint8
       0xf4,
       0x01, // sint = 500 (u16LE)
@@ -220,7 +204,7 @@ describe("MQTT analog_input (ADC1) binary frames", () => {
     ]);
   });
 
-  it("encodes 0x0C UPDATE_ANALOG_INPUT_CONFIG as 10 bytes without res and 11 bytes with res", () => {
+  it("encodes 0x88 V2_ADC_CFG as 10 bytes without res and 11 bytes with res", () => {
     const frame10 = buildUpdateAnalogInputConfigFrame(34, {
       adcSampleIntervalMs: 1000,
       adcDeltaThreshold: 50,
@@ -229,7 +213,7 @@ describe("MQTT analog_input (ADC1) binary frames", () => {
     });
     assert.equal(frame10.length, 10);
     assert.deepEqual(Array.from(frame10), [
-      0x0c,
+      0x88,
       34,
       0xe8,
       0x03, // 1000
@@ -250,7 +234,7 @@ describe("MQTT analog_input (ADC1) binary frames", () => {
     });
     assert.equal(frame11.length, 11);
     assert.deepEqual(Array.from(frame11), [
-      0x0c,
+      0x88,
       35,
       0xfa,
       0x00, // 250
@@ -264,8 +248,8 @@ describe("MQTT analog_input (ADC1) binary frames", () => {
     ]);
   });
 
-  it("encodes 0x0D READ_ANALOG_INPUT as a 2-byte frame", () => {
-    assert.deepEqual(Array.from(buildReadAnalogInputFrame(39)), [0x0d, 39]);
+  it("encodes 0x87 V2_ADC_READ as a 2-byte frame", () => {
+    assert.deepEqual(Array.from(buildReadAnalogInputFrame(39)), [0x87, 39]);
   });
 });
 
@@ -347,28 +331,29 @@ describe("Rule Engine V2 binary frame (0x0E) and validators", () => {
     assert.deepEqual(Array.from(frame.slice(0, 3)), [0x0e, 34, 3]);
 
     // Record 0: 0..1000, hyst=30, pin=2, flags=0x01 (state=1 | type=0 | trig=0), delay=0, targetValue=-1 (0xFFFF), resv=0
-    assert.deepEqual(Array.from(frame.slice(3, 15)), [
-      0x00, 0x00, 0xe8, 0x03, 0x1e, 0x00, 2, 0x01, 0, 0xff, 0xff, 0,
-    ]);
+    assert.deepEqual(
+      Array.from(frame.slice(3, 15)),
+      [0x00, 0x00, 0xe8, 0x03, 0x1e, 0x00, 2, 0x01, 0, 0xff, 0xff, 0],
+    );
 
     // Record 1: 1500..2500, hyst=40, pin=18, flags = 1 | (1 << 1) | (1 << 3) = 0x0b, delay=5, targetValue=200, resv=0
-    assert.deepEqual(Array.from(frame.slice(15, 27)), [
-      0xdc, 0x05, 0xc4, 0x09, 0x28, 0x00, 18, 0x0b, 5, 200, 0x00, 0,
-    ]);
+    assert.deepEqual(
+      Array.from(frame.slice(15, 27)),
+      [0xdc, 0x05, 0xc4, 0x09, 0x28, 0x00, 18, 0x0b, 5, 200, 0x00, 0],
+    );
 
     // Record 2: 3100..4000, hyst=25, pin=5, flags = 0 | (2 << 1) | (0 << 3) = 0x04, delay=12, targetValue=-1, resv=0
-    assert.deepEqual(Array.from(frame.slice(27, 39)), [
-      0x1c, 0x0c, 0xa0, 0x0f, 0x19, 0x00, 5, 0x04, 12, 0xff, 0xff, 0,
-    ]);
+    assert.deepEqual(
+      Array.from(frame.slice(27, 39)),
+      [0x1c, 0x0c, 0xa0, 0x0f, 0x19, 0x00, 5, 0x04, 12, 0xff, 0xff, 0],
+    );
 
     const durationFrame = encodeUpdateAnalogRangeRulesV3Frame(34, [
       {
         minValue: 100,
         maxValue: 900,
         hysteresis: 20,
-        onEnterActions: [
-          { targetPin: "18", actionState: true, actionType: 2, delay: 4 },
-        ],
+        onEnterActions: [{ targetPin: "18", actionState: true, actionType: 2, delay: 4 }],
         onExitActions: [],
       },
     ]);
@@ -434,7 +419,14 @@ describe("Rule Engine V2 binary frame (0x0E) and validators", () => {
     const segments = [
       { id: "adc1", pin: "4", title: "نور", type: "analog_input", adcResolution: 10, group: "تست" },
       { id: "rel1", pin: "2", title: "رله", type: "relay", group: "تست" },
-      { id: "pwm1", pin: "18", title: "دیمر", type: "analog_output", pwmResolution: 8, group: "تست" },
+      {
+        id: "pwm1",
+        pin: "18",
+        title: "دیمر",
+        type: "analog_output",
+        pwmResolution: 8,
+        group: "تست",
+      },
     ];
 
     assert.equal(
@@ -609,4 +601,3 @@ describe("Rule Engine V2 binary frame (0x0E) and validators", () => {
     assert.equal((frameWithoutBoot[9] & 0x04) === 0, true);
   });
 });
-

@@ -51,20 +51,20 @@ const RESULT_VALID: PinValidationResult = {
 const RESULT_OUT_OF_RANGE: PinValidationResult = {
   isValid: false,
   message:
-    "شماره پایه محلی نامعتبر است (باید بین ۰ تا ۳۹ باشد؛ بازه ۴۰ تا ۱۲۷ برای پایه‌های مجازی رزرو شده است).",
+    "شماره پایه محلی نامعتبر است (باید بین 0 تا 39 باشد؛ بازه 40 تا 127 برای پایه‌های مجازی رزرو شده است).",
   isWarning: undefined,
 };
 
 const RESULT_UNAVAILABLE_S3: PinValidationResult = {
   isValid: false,
-  message: "پایه‌های ۲۲ تا ۲۵ در میکروکنترلر ESP32-S3 وجود ندارند.",
+  message: "پایه‌های 22 تا 25 در میکروکنترلر ESP32-S3 وجود ندارند.",
   isWarning: undefined,
 };
 
 const RESULT_FLASH_PSRAM_RESERVED: PinValidationResult = {
   isValid: false,
   message:
-    "پایه‌های ۲۶ تا ۳۷ در ESP32-S3 N16R8 برای حافظه فلش داخلی و Octal PSRAM رزرو شده‌اند و استفاده از آن‌ها باعث اختلال دستگاه می‌شود.",
+    "پایه‌های 26 تا 37 در ESP32-S3 N16R8 برای حافظه فلش داخلی و Octal PSRAM رزرو شده‌اند و استفاده از آن‌ها باعث اختلال دستگاه می‌شود.",
   isWarning: undefined,
 };
 
@@ -78,14 +78,14 @@ const RESULT_PWM_BOOT_STRAPPING_WARNING: PinValidationResult = {
 const RESULT_USB_NATIVE_WARNING: PinValidationResult = {
   isValid: true,
   message:
-    "توجه: پایه‌های ۱۹ و ۲۰ در ESP32-S3 به درگاه USB داخلی (D-/D+) متصل‌اند؛ در صورت استفاده از پورت USB برد برای سریال یا دیباگ، پایه دیگری انتخاب کن.",
+    "توجه: پایه‌های 19 و 20 در ESP32-S3 به درگاه USB داخلی (D-/D+) متصل‌اند؛ در صورت استفاده از پورت USB برد برای سریال یا دیباگ، پایه دیگری انتخاب کن.",
   isWarning: true,
 };
 
 const RESULT_ADC1_ONLY_ERROR: PinValidationResult = {
   isValid: false,
   message:
-    "برای ورودی آنالوگ (ADC) در ESP32-S3 فقط پایه‌های ADC1 یعنی ۱ تا ۱۰ مجاز هستند (پایه‌های ADC2 با WiFi تداخل دارند).",
+    "برای ورودی آنالوگ (ADC) در ESP32-S3 فقط پایه‌های ADC1 یعنی 1 تا 10 مجاز هستند (پایه‌های ADC2 با WiFi تداخل دارند).",
   isWarning: undefined,
 };
 

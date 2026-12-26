@@ -3,8 +3,9 @@
 import { useMemo } from "react";
 import { isOutputSegmentType, useIoTStore } from "@/features/iot";
 import { cn } from "@/lib/utils";
+import { createPersianNumberFormat } from "@/lib/localeFormat";
 
-const numberFormat = new Intl.NumberFormat("fa-IR");
+const numberFormat = createPersianNumberFormat();
 
 interface MobileStatusSummaryProps {
   className?: string;
@@ -46,7 +47,7 @@ export default function MobileStatusSummary({
       aria-label={`وضعیت خانه: ${numberFormat.format(active)} از ${numberFormat.format(total)} روشن`}
       dir="rtl"
       className={cn(
-        "inline-flex min-w-0 shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums",
+        "inline-flex min-w-0 shrink-0 items-center gap-1.5 text-micro font-medium tabular-nums",
         variant === "divider"
           ? "border-s border-sidebar-border/70 ps-2 text-text-secondary"
           : "text-sidebar-muted",

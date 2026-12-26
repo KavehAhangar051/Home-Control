@@ -280,7 +280,7 @@ export function planAddSegment(params: {
     if (!isValidRemotePin(parsedRemotePin)) {
       return {
         ok: false,
-        errorMessage: "شماره پایه روی برد کمکی (Remote GPIO) باید عددی صحیح بین ۰ تا ۳۹ باشد.",
+        errorMessage: "شماره پایه روی برد کمکی (Remote GPIO) باید عددی صحیح بین 0 تا 39 باشد.",
       };
     }
 
@@ -560,7 +560,7 @@ function validateEffectConfigField(
     effectConfig.repeatCount < 0 ||
     effectConfig.repeatCount > MAX_EFFECT_REPEAT_COUNT
   ) {
-    return `${label}: تعداد تکرار افکت باید بین ۰ تا ${MAX_EFFECT_REPEAT_COUNT} باشد.`;
+    return `${label}: تعداد تکرار افکت باید بین 0 تا ${MAX_EFFECT_REPEAT_COUNT} باشد.`;
   }
 
   if (
@@ -658,7 +658,7 @@ export function validateRuleActionList(
 
       if (!msg) return `عملیات ${i + 1}: متن پیام اعلان را وارد کن.`;
 
-      if (msg.length > 200) return `عملیات ${i + 1}: متن پیام اعلان حداکثر ۲۰۰ کاراکتر باشد.`;
+      if (msg.length > 200) return `عملیات ${i + 1}: متن پیام اعلان حداکثر 200 کاراکتر باشد.`;
 
       const notifyActionType = action.actionType ?? 0;
 
@@ -676,11 +676,11 @@ export function validateRuleActionList(
         const total = action.delay ?? 10;
 
         if (!Number.isInteger(interval) || interval < 1 || interval > 3600) {
-          return `عملیات ${i + 1}: فاصله تکرار باید بین ۱ تا ۳۶۰۰ ثانیه باشد.`;
+          return `عملیات ${i + 1}: فاصله تکرار باید بین 1 تا 3600 ثانیه باشد.`;
         }
 
         if (!Number.isInteger(total) || total < interval || total > 3600) {
-          return `عملیات ${i + 1}: مدت کل تکرار باید حداقل برابر فاصله تکرار و حداکثر ۳۶۰۰ ثانیه باشد.`;
+          return `عملیات ${i + 1}: مدت کل تکرار باید حداقل برابر فاصله تکرار و حداکثر 3600 ثانیه باشد.`;
         }
       } else if (
         notifyActionType > 0 &&
@@ -689,7 +689,7 @@ export function validateRuleActionList(
           action.delay < 1 ||
           action.delay > 60)
       ) {
-        return `عملیات ${i + 1}: زمان اعلان برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد.`;
+        return `عملیات ${i + 1}: زمان اعلان برای حالت تأخیر/مدت‌دار باید بین 1 تا 60 ثانیه باشد.`;
       }
 
       if (Array.isArray(conditions) && conditions.length > MAX_RULE_CONDITIONS_PER_ACTION) {
@@ -780,7 +780,7 @@ export function validateRuleActionList(
       action.reqHold !== 10 &&
       !isRepeat
     ) {
-      return `شرط فعال‌سازی باید دابل کلیک، نگه‌داشتن ۰، ۳، ۵ یا ۱۰ ثانیه یا تکرار پیوسته (${MIN_HOLD_REPEAT_INTERVAL_MS} تا ${MAX_HOLD_REPEAT_INTERVAL_MS} میلی‌ثانیه) باشد.`;
+      return `شرط فعال‌سازی باید دابل کلیک، نگه‌داشتن 0، 3، 5 یا 10 ثانیه یا تکرار پیوسته (${MIN_HOLD_REPEAT_INTERVAL_MS} تا ${MAX_HOLD_REPEAT_INTERVAL_MS} میلی‌ثانیه) باشد.`;
     }
 
     if (isRepeat && actionType !== 0) {
@@ -802,11 +802,11 @@ export function validateRuleActionList(
       const total = action.delay ?? 10;
 
       if (!Number.isInteger(interval) || interval < 1 || interval > 3600) {
-        return `عملیات ${i + 1}: فاصله تکرار تایمر دوره‌ای باید بین ۱ تا ۳۶۰۰ ثانیه باشد.`;
+        return `عملیات ${i + 1}: فاصله تکرار تایمر دوره‌ای باید بین 1 تا 3600 ثانیه باشد.`;
       }
 
       if (!Number.isInteger(total) || total < interval || total > 3600) {
-        return `عملیات ${i + 1}: مدت کل تایمر دوره‌ای باید حداقل برابر فاصله تکرار و حداکثر ۳۶۰۰ ثانیه باشد.`;
+        return `عملیات ${i + 1}: مدت کل تایمر دوره‌ای باید حداقل برابر فاصله تکرار و حداکثر 3600 ثانیه باشد.`;
       }
     } else if (
       action.delay !== undefined &&
@@ -816,12 +816,12 @@ export function validateRuleActionList(
         (actionType > 0 && action.delay < 1))
     ) {
       return actionType > 0
-        ? "زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد."
-        : "تأخیر عملیات باید بین ۰ تا ۶۰ ثانیه باشد.";
+        ? "زمان عملیات برای حالت تأخیر/مدت‌دار باید بین 1 تا 60 ثانیه باشد."
+        : "تأخیر عملیات باید بین 0 تا 60 ثانیه باشد.";
     }
 
     if (actionType > 0 && actionType !== 3 && action.delay === undefined) {
-      return "زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد.";
+      return "زمان عملیات برای حالت تأخیر/مدت‌دار باید بین 1 تا 60 ثانیه باشد.";
     }
 
     if (
@@ -830,7 +830,7 @@ export function validateRuleActionList(
         action.targetValue < 0 ||
         action.targetValue > MAX_ANALOG_OUTPUT_VALUE)
     ) {
-      return "مقدار دقیق PWM باید عددی صحیح بین ۰ تا ۴۰۹۵ باشد.";
+      return "مقدار دقیق PWM باید عددی صحیح بین 0 تا 4095 باشد.";
     }
 
     if (analogMode === "step") {
@@ -906,7 +906,7 @@ export function validateAnalogRangeRuleList(
       range.maxValue > maxAdcValue ||
       range.minValue > range.maxValue
     ) {
-      return `بازه ${indexLabel}: حداقل و حداکثر باید بین ۰ تا ${maxAdcValue} باشد و حداقل از حداکثر بیشتر نباشد.`;
+      return `بازه ${indexLabel}: حداقل و حداکثر باید بین 0 تا ${maxAdcValue} باشد و حداقل از حداکثر بیشتر نباشد.`;
     }
 
     if (
@@ -914,7 +914,7 @@ export function validateAnalogRangeRuleList(
       range.hysteresis < 0 ||
       range.hysteresis > maxHysteresis
     ) {
-      return `بازه ${indexLabel}: مقدار هیسترزیس باید بین ۰ تا ${maxHysteresis} باشد.`;
+      return `بازه ${indexLabel}: مقدار هیسترزیس باید بین 0 تا ${maxHysteresis} باشد.`;
     }
 
     const hasTimeGuard = hasEnabledTimeRangeCondition(range.conditions);
@@ -964,7 +964,7 @@ export function validateAnalogRangeRuleList(
           }
 
           if (msg.length > 200) {
-            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: متن پیام اعلان حداکثر ۲۰۰ کاراکتر باشد.`;
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: متن پیام اعلان حداکثر 200 کاراکتر باشد.`;
           }
 
           const notifyActionType = action.actionType ?? 0;
@@ -983,11 +983,11 @@ export function validateAnalogRangeRuleList(
             const total = action.delay ?? 10;
 
             if (!Number.isInteger(interval) || interval < 1 || interval > 3600) {
-              return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: فاصله تکرار باید بین ۱ تا ۳۶۰۰ ثانیه باشد.`;
+              return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: فاصله تکرار باید بین 1 تا 3600 ثانیه باشد.`;
             }
 
             if (!Number.isInteger(total) || total < interval || total > 3600) {
-              return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: مدت کل تکرار باید حداقل برابر فاصله تکرار و حداکثر ۳۶۰۰ ثانیه باشد.`;
+              return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: مدت کل تکرار باید حداقل برابر فاصله تکرار و حداکثر 3600 ثانیه باشد.`;
             }
           }
 
@@ -1094,11 +1094,11 @@ export function validateAnalogRangeRuleList(
           const total = action.delay ?? 10;
 
           if (!Number.isInteger(interval) || interval < 1 || interval > 3600) {
-            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: فاصله تکرار تایمر دوره‌ای باید بین ۱ تا ۳۶۰۰ ثانیه باشد.`;
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: فاصله تکرار تایمر دوره‌ای باید بین 1 تا 3600 ثانیه باشد.`;
           }
 
           if (!Number.isInteger(total) || total < interval || total > 3600) {
-            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: مدت کل تایمر دوره‌ای باید حداقل برابر فاصله تکرار و حداکثر ۳۶۰۰ ثانیه باشد.`;
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: مدت کل تایمر دوره‌ای باید حداقل برابر فاصله تکرار و حداکثر 3600 ثانیه باشد.`;
           }
         } else if (
           !Number.isInteger(delay) ||
@@ -1107,8 +1107,8 @@ export function validateAnalogRangeRuleList(
           (actionType > 0 && delay < 1)
         ) {
           return actionType > 0
-            ? `${formatRangeActionLabel(indexLabel, actionIndex, label)}: زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد.`
-            : `${formatRangeActionLabel(indexLabel, actionIndex, label)}: تأخیر باید بین ۰ تا ۶۰ ثانیه باشد.`;
+            ? `${formatRangeActionLabel(indexLabel, actionIndex, label)}: زمان عملیات برای حالت تأخیر/مدت‌دار باید بین 1 تا 60 ثانیه باشد.`
+            : `${formatRangeActionLabel(indexLabel, actionIndex, label)}: تأخیر باید بین 0 تا 60 ثانیه باشد.`;
         }
 
         if (hasPwmValue) {
@@ -1121,7 +1121,7 @@ export function validateAnalogRangeRuleList(
             action.targetValue! < 0 ||
             action.targetValue! > targetMax
           ) {
-            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: مقدار دقیق PWM باید بین ۰ تا ${targetMax} باشد.`;
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: مقدار دقیق PWM باید بین 0 تا ${targetMax} باشد.`;
           }
         }
       }
@@ -1184,7 +1184,7 @@ export function validateAnalogRangeRuleList(
           prop.outMax < 0 ||
           prop.outMax > maxBound
         ) {
-          return `${propLabel}: حداقل و حداکثر خروجی باید بین ۰ تا ${maxBound} باشد.`;
+          return `${propLabel}: حداقل و حداکثر خروجی باید بین 0 تا ${maxBound} باشد.`;
         }
       }
     }

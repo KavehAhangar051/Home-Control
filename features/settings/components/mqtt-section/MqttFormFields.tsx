@@ -243,7 +243,7 @@ export function MqttFormFields({
               </p>
             ) : warnings.insecureTcpPort ? (
               <p id="mqtt-broker-port-help" className="text-xs leading-5 text-warning">
-                پورت ۱۸۸۳ رمزنگاری‌نشده است؛ برای اتصال امن از پورت ۸۸۸۳ با TLS استفاده کن.
+                پورت 1883 رمزنگاری‌نشده است؛ برای اتصال امن از پورت 8883 با TLS استفاده کن.
               </p>
             ) : null}
           </div>

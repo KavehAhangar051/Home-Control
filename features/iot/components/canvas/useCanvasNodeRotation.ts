@@ -98,9 +98,9 @@ export function useCanvasNodeRotation({
         applyCanvasNodeRotationToDom(nodeElement, nextAngle);
 
         if (skewSuffix) {
-          const rotatePart = Math.abs(nextAngle) >= 0.01 ? " rotate(var(--canvas-node-rotate))" : "";
-          nodeElement.style.transform =
-            `translate(var(--canvas-node-x), var(--canvas-node-y))${rotatePart} ${skewSuffix}`;
+          const rotatePart =
+            Math.abs(nextAngle) >= 0.01 ? " rotate(var(--canvas-node-rotate))" : "";
+          nodeElement.style.transform = `translate(var(--canvas-node-x), var(--canvas-node-y))${rotatePart} ${skewSuffix}`;
           nodeElement.style.transformOrigin = "center center";
         }
 

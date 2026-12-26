@@ -25,7 +25,7 @@ type TabsListVariant = keyof typeof TABS_LIST_VARIANT_CLASSES;
 
 function tabsListVariants({ variant = "default" }: { variant?: TabsListVariant } = {}) {
   return cn(
-    "group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-horizontal/tabs:min-h-8 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none",
+    "group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-0.75 text-muted-foreground group-data-horizontal/tabs:min-h-8 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none pointer-coarse:group-data-horizontal/tabs:min-h-11",
     TABS_LIST_VARIANT_CLASSES[variant],
   );
 }

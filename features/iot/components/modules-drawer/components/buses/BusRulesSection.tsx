@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "@/components/ui/dashboard-direct-icons";
-import { Radio } from "lucide-react";
+import { Radio } from "@/components/ui/hugeicons-groups/controls";
 import type React from "react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,12 @@ import {
 } from "@/features/iot/services/mqtt/busPublishers";
 import { toAsciiDigits } from "@/lib/persianText";
 
-const CONDITION_OP_OPTIONS: readonly { value: string; label: string; needsValue: boolean; needsMax: boolean }[] = [
+const CONDITION_OP_OPTIONS: readonly {
+  value: string;
+  label: string;
+  needsValue: boolean;
+  needsMax: boolean;
+}[] = [
   { value: "0", label: "روشن باشد", needsValue: false, needsMax: false },
   { value: "1", label: "خاموش باشد", needsValue: false, needsMax: false },
   { value: "2", label: "بزرگ‌تر از (>)", needsValue: true, needsMax: false },
@@ -68,7 +73,9 @@ export default function BusRulesSection({
   const txCodes = codes.filter((c) => c.direction === 1);
 
   const [label, setLabel] = useState("");
-  const [triggerSource, setTriggerSource] = useState<TriggerSource>(rxCodes.length > 0 ? "bus_rx" : "pin");
+  const [triggerSource, setTriggerSource] = useState<TriggerSource>(
+    rxCodes.length > 0 ? "bus_rx" : "pin",
+  );
   const [rxCodeId, setRxCodeId] = useState<string>(rxCodes[0] ? String(rxCodes[0].codeId) : "");
   const [triggerPin, setTriggerPin] = useState<string>(segments[0] ? String(segments[0].pin) : "0");
   const [triggerMode, setTriggerMode] = useState<"any" | "high" | "low">("high");
@@ -90,8 +97,7 @@ export default function BusRulesSection({
     }
   }, [rxCodes.length, triggerSource]);
 
-  const effectiveRxCode =
-    rxCodes.find((c) => String(c.codeId) === rxCodeId) ?? rxCodes[0] ?? null;
+  const effectiveRxCode = rxCodes.find((c) => String(c.codeId) === rxCodeId) ?? rxCodes[0] ?? null;
 
   const effectiveTxCode =
     txCodes.find((c) => String(c.codeId) === targetTxCodeId) ?? txCodes[0] ?? null;
@@ -162,12 +168,13 @@ export default function BusRulesSection({
   return (
     <Card className="p-fluid-md space-y-fluid-md">
       <div className="space-y-1">
-        <h3 className="flex items-center gap-1.5 text-sm font-bold text-text-primary">
+        <h3 className="heading-group flex items-center gap-1.5">
           <Radio className="size-4" aria-hidden="true" />
-          ۳. قوانین ورودی و خروجی باس (چندشرطی AND/OR)
+          3. قوانین ورودی و خروجی باس (چندشرطی AND/OR)
         </h3>
         <p className="text-xs leading-5 text-text-secondary">
-          هم از «کد دریافتی باس (RX)» و هم از «پین/دکمه/سنسور آنالوگ» می‌توانید به ارسال کد باس، کنترل خروجی دیجیتال یا PWM متصل شوید (تا ۴ شرط ترکیبی).
+          هم از «کد دریافتی باس (RX)» و هم از «پین/دکمه/سنسور آنالوگ» می‌توانید به ارسال کد باس،
+          کنترل خروجی دیجیتال یا PWM متصل شوید (تا 4 شرط ترکیبی).
         </p>
       </div>
 
@@ -366,7 +373,7 @@ export default function BusRulesSection({
                 size="sm"
                 disabled={conditions.length >= 4}
                 onClick={addCondition}
-                className="h-8 gap-1 text-[11px]"
+                className="h-8 gap-1 text-micro"
               >
                 <Plus className="size-3" aria-hidden="true" />
                 افزودن شرط
@@ -379,9 +386,14 @@ export default function BusRulesSection({
               CONDITION_OP_OPTIONS.find((o) => o.value === String(cond.op)) ??
               CONDITION_OP_OPTIONS[0];
 
+            // Condition rows are positional and fully controlled: the rule model has no
+            // per-condition id, and deriving one from the editable op/pin would remount the
+            // row (and drop focus) on every keystroke.
+            const rowKey = `cond-${idx}`;
+
             return (
               <div
-                key={`cond-${idx}`}
+                key={rowKey}
                 className="grid grid-cols-2 items-center gap-2 @xl/workspace:grid-cols-5"
               >
                 <Input
@@ -476,7 +488,7 @@ export default function BusRulesSection({
                 <div className="font-semibold text-text-primary">
                   #{rule.ruleId} — {rule.label}
                 </div>
-                <div className="font-mono text-[11px] text-text-secondary" dir="ltr">
+                <div className="font-mono text-micro text-text-secondary" dir="ltr">
                   {rule.busId === BUS_ID_PIN_TRIGGER
                     ? `PIN(${rule.codeId}:${rule.triggerMode ?? "any"})`
                     : `RX(bus=${rule.busId}, code=${rule.codeId})`}

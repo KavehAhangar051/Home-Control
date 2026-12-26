@@ -59,7 +59,7 @@ export default function AndroidPlatformSection() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-text-primary">موارد بیشتر</span>
-                <span className="block text-[11px] leading-5 text-text-secondary">
+                <span className="block text-micro leading-5 text-text-secondary">
                   آیکون برنامه، ویجت، دسترسی‌ها و مشخصات گوشی
                 </span>
               </span>

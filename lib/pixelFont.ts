@@ -7,6 +7,10 @@
  * the FontFace API — no external font host is contacted.
  */
 
+import { createTimeoutSignal } from "@/lib/resilience";
+
+const PIXEL_FONT_FETCH_TIMEOUT_MS = 10_000;
+
 export const PIXEL_FONT_FAMILY = "dashboard-pixel";
 const PIXEL_FONT_PATH = "/Fonts/Pixel/PressStart2P.woff2";
 
@@ -45,19 +49,25 @@ async function readPixelFontBytes(url: string): Promise<ArrayBuffer> {
 
   if (cached) return cached.arrayBuffer();
 
-  const response = await fetch(url);
+  const { signal, cleanup } = createTimeoutSignal(PIXEL_FONT_FETCH_TIMEOUT_MS);
 
-  if (!response.ok) throw new Error(`Unable to load pixel font asset: ${url}`);
+  try {
+    const response = await fetch(url, { signal });
 
-  const bytes = await response.arrayBuffer();
+    if (!response.ok) throw new Error(`Unable to load pixel font asset: ${url}`);
 
-  if (cache) {
-    await cache
-      .put(url, new Response(bytes.slice(0), { headers: { "content-type": "font/woff2" } }))
-      .catch(() => undefined);
+    const bytes = await response.arrayBuffer();
+
+    if (cache) {
+      await cache
+        .put(url, new Response(bytes.slice(0), { headers: { "content-type": "font/woff2" } }))
+        .catch(() => undefined);
+    }
+
+    return bytes;
+  } finally {
+    cleanup();
   }
-
-  return bytes;
 }
 
 /**

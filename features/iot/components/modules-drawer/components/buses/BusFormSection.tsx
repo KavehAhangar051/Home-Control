@@ -125,9 +125,10 @@ export default function BusFormSection({
   return (
     <Card className="p-fluid-md space-y-fluid-md">
       <div className="space-y-1">
-        <h3 className="text-sm font-bold text-text-primary">۱. تعریف باس سخت‌افزاری</h3>
+        <h3 className="heading-group">1. تعریف باس سخت‌افزاری</h3>
         <p className="text-xs leading-5 text-text-secondary">
-          باس را بدون وابستگی به ماژول خاص تعریف کنید؛ سپس می‌توانید هر فرمان یا الگوی دریافتی را به آن متصل کنید.
+          باس را بدون وابستگی به ماژول خاص تعریف کنید؛ سپس می‌توانید هر فرمان یا الگوی دریافتی را به
+          آن متصل کنید.
         </p>
       </div>
 
@@ -243,12 +244,15 @@ export default function BusFormSection({
                 <div className="font-semibold text-text-primary">
                   #{bus.busId} — {bus.label}
                 </div>
-                <div className="font-mono text-[11px] text-text-secondary" dir="ltr">
-                  {bus.kind === 0 ? "UART" : bus.kind === 1 ? "I2C" : bus.kind === 3 ? "IR" : "SPI"} | {bus.param} | pins:{" "}
-                  {bus.pins.filter((p) => p >= 0).join(", ")}
+                <div className="font-mono text-micro text-text-secondary" dir="ltr">
+                  {bus.kind === 0 ? "UART" : bus.kind === 1 ? "I2C" : bus.kind === 3 ? "IR" : "SPI"}{" "}
+                  | {bus.param} | pins: {bus.pins.filter((p) => p >= 0).join(", ")}
                 </div>
               </div>
-              <DeleteButton onClick={() => onDelete(bus.busId)} aria-label={`حذف باس ${bus.label}`} />
+              <DeleteButton
+                onClick={() => onDelete(bus.busId)}
+                aria-label={`حذف باس ${bus.label}`}
+              />
             </div>
           ))}
         </div>

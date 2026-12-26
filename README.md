@@ -4,7 +4,7 @@ A Persian RTL smart-home dashboard for web (PWA / static export) and Capacitor m
 
 > The dashboard is a client application; device firmware, brokers, and external services are separate systems. Live deployment: [kavehahangar051.github.io/Home-Control-Dashboard](https://kavehahangar051.github.io/Home-Control-Dashboard/).
 >
-> **SI/AI coding agents:** start with [`agents/README.md`](agents/README.md), then follow [`AGENTS.md`](AGENTS.md).
+> **SI/AI coding agents:** start with [`AGENTS.md`](AGENTS.md).
 
 ## Core capabilities
 
@@ -35,7 +35,6 @@ Built with **Next.js (App Router)**, **React 19**, **TypeScript**, **Tailwind CS
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Module boundaries, runtime data flow, and task entry points |
 | [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md) | Concise current architecture and ownership boundaries |
 | [`AGENTS.md`](AGENTS.md) | Engineering conventions, safety priority, and agent workflow |
-| [`agents/README.md`](agents/README.md) | Start-here guide for SI/AI coding agents |
 | [`docs/AGENT-INSTRUCTIONS.md`](docs/AGENT-INSTRUCTIONS.md) | Which agent-facing file is canonical and how adapters relate |
 | [`DESIGN.md`](DESIGN.md) | Persian RTL, visual-system rules, and Android signing policy |
 | [`docs/AI-HARDWARE-ACTION-BOUNDARY.md`](docs/AI-HARDWARE-ACTION-BOUNDARY.md) | Physical-device safety and confirmation boundaries |
@@ -101,7 +100,7 @@ For Android/iOS native preparation and sync (`bun run android:prepare`, `bun run
 
 1. Read [`docs/AI-HARDWARE-ACTION-BOUNDARY.md`](docs/AI-HARDWARE-ACTION-BOUNDARY.md) before any device, protocol, relay, lock, HVAC, or live-action change.
 2. Follow [`AGENTS.md`](AGENTS.md) and [`.ai-architect/architecture-contract.yaml`](.ai-architect/architecture-contract.yaml).
-3. Use [`agents/README.md`](agents/README.md) for the full agent workflow, boundaries, and reporting format.
+3. Use [`AGENTS.md`](AGENTS.md) for the full agent workflow, boundaries, and reporting format.
 4. Do not use live devices, brokers, or production credentials in tests or previews. Report exact check results and any skipped checks.
 
 ## Releases and mobile updater

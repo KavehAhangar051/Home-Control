@@ -12,18 +12,13 @@ import {
   normalizeLm35Unit,
 } from "@/features/iot/utils/analogInput";
 import { isJsonNumber } from "@/lib/json";
+import { createPersianNumberFormat } from "@/lib/localeFormat";
 import type { SensorHistoryPoint } from "./sensorAnalytics";
 
 export type SensorCategory = "analog" | "digital";
 
 export type SensorKind =
-  | "lm35"
-  | "ldr"
-  | "analog_raw"
-  | "resistor"
-  | "pir"
-  | "digital_sensor"
-  | "digital_switch";
+  "lm35" | "ldr" | "analog_raw" | "resistor" | "pir" | "digital_sensor" | "digital_switch";
 
 export interface SensorZoneRange {
   min: number;
@@ -150,10 +145,10 @@ export function countTimelineGaps(
 }
 
 const VALUE_FORMATTERS: readonly Intl.NumberFormat[] = [
-  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 }),
-  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }),
-  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }),
-  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 3 }),
+  createPersianNumberFormat({ maximumFractionDigits: 0 }),
+  createPersianNumberFormat({ maximumFractionDigits: 1 }),
+  createPersianNumberFormat({ maximumFractionDigits: 2 }),
+  createPersianNumberFormat({ maximumFractionDigits: 3 }),
 ];
 
 /** Returns true for non-virtual analog or digital input segments eligible for analytics. */
@@ -549,7 +544,7 @@ export function buildDigitalEventBuckets(
 
 /** Formats milliseconds into a compact Persian duration string. */
 export function formatDurationCompact(ms: number): string {
-  if (!Number.isFinite(ms) || ms <= 0) return "۰ ثانیه";
+  if (!Number.isFinite(ms) || ms <= 0) return "0 ثانیه";
 
   const totalSec = Math.round(ms / 1000);
   if (totalSec < 60) return `${formatSensorNumber(totalSec, 0)} ثانیه`;

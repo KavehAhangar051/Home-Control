@@ -230,7 +230,9 @@ function getAuthSyncChannel(): BroadcastChannel | null {
         const state = useAuthStore.getState();
 
         if (state.session?.deviceGuest) {
-          void endDeviceGuestSession(false).then(() => useAuthStore.getState().initializeAuthStatus());
+          void endDeviceGuestSession(false).then(() =>
+            useAuthStore.getState().initializeAuthStatus(),
+          );
         } else {
           endSession(null, false);
         }
@@ -240,7 +242,9 @@ function getAuthSyncChannel(): BroadcastChannel | null {
 
       if (parsed.output.type === "auth-guest-exit") {
         if (useAuthStore.getState().session?.deviceGuest) {
-          void endDeviceGuestSession(false).then(() => useAuthStore.getState().initializeAuthStatus());
+          void endDeviceGuestSession(false).then(() =>
+            useAuthStore.getState().initializeAuthStatus(),
+          );
         }
 
         return;
@@ -250,7 +254,9 @@ function getAuthSyncChannel(): BroadcastChannel | null {
         const state = useAuthStore.getState();
 
         if (state.session?.deviceGuest) {
-          void endDeviceGuestSession(false).then(() => useAuthStore.getState().initializeAuthStatus());
+          void endDeviceGuestSession(false).then(() =>
+            useAuthStore.getState().initializeAuthStatus(),
+          );
         } else if (!state.session && !state.isSubmitting) {
           void state.initializeAuthStatus();
         }
@@ -263,9 +269,7 @@ function getAuthSyncChannel(): BroadcastChannel | null {
   }
 }
 
-function postAuthSyncMessage(
-  type: "auth-logout" | "auth-signed-in" | "auth-guest-exit",
-): void {
+function postAuthSyncMessage(type: "auth-logout" | "auth-signed-in" | "auth-guest-exit"): void {
   try {
     const payload: AuthSyncBroadcastPayload = {
       type,

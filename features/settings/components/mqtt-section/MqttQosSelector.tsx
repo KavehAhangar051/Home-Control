@@ -79,7 +79,7 @@ export function MqttQosSelector({ qos, setQos }: MqttQosSelectorProps) {
                 <span className="flex max-w-full flex-wrap items-center justify-center gap-x-1 gap-y-0.5">
                   <span className="text-xs font-semibold text-text-primary">{option.title}</span>
                   {option.recommended && (
-                    <span className="text-[10px] font-semibold text-accent3 sm:text-[11px]">
+                    <span className="text-nano font-semibold text-accent3 sm:text-micro">
                       پیشنهادی
                     </span>
                   )}

@@ -40,7 +40,7 @@ Feature entry points (`features/*/index.ts`) and explicit `public/` modules are 
 - `lib/` — reusable hooks, local DB, audio, notifications, Capacitor and versioning.
 - `tests/` — focused Node tests and architectural/release contracts.
 - `scripts/`, `tools/` — build, format, docs, release and lint helpers.
-- `agents/skills/` — task procedures; `docs/` — maintained specs and operational guides.
+- `docs/` — maintained specs, protocols and operational guides.
 
 ## Invariants and entry points
 

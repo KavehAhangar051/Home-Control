@@ -145,7 +145,7 @@ export function ActionConditionsEditor({
     <div
       className={
         isInline
-          ? "min-w-0 space-y-2 text-[11px] sm:text-xs"
+          ? "min-w-0 space-y-2 text-micro sm:text-xs"
           : "min-w-0 space-y-2.5 rounded-xl border border-border-color/80 bg-bg-primary/60 p-2.5 text-xs sm:p-3"
       }
     >
@@ -239,7 +239,7 @@ export function ActionConditionsEditor({
       )}
 
       {conditions.length === 0 ? (
-        <p className="text-[10px] leading-4 text-text-secondary sm:text-[11px]">
+        <p className="text-nano leading-4 text-text-secondary sm:text-micro">
           شرطی تعریف نشده است؛ عملیات بدون محدودیت اجرا می‌شود.
         </p>
       ) : (
@@ -353,7 +353,7 @@ export function ActionConditionsEditor({
                 <div className="space-y-1">
                   <Label
                     htmlFor={paramId}
-                    className="text-[10px] font-medium leading-snug text-text-secondary sm:text-[11px]"
+                    className="text-nano font-medium leading-snug text-text-secondary sm:text-micro"
                   >
                     نوع شرط
                   </Label>
@@ -372,7 +372,7 @@ export function ActionConditionsEditor({
 
                       handleUpdateCondition(idx, { ...rebuilt, enabled: cond.enabled });
                     }}
-                    className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+                    className="min-h-10 bg-bg-primary text-ui sm:text-sm"
                   >
                     {parameterOptions.map((meta) => (
                       <option key={meta.id} value={meta.id}>
@@ -388,7 +388,7 @@ export function ActionConditionsEditor({
                       <div className="space-y-1">
                         <Label
                           htmlFor={startId}
-                          className="text-[10px] font-medium leading-snug text-text-secondary sm:text-[11px]"
+                          className="text-nano font-medium leading-snug text-text-secondary sm:text-micro"
                         >
                           از ساعت
                         </Label>
@@ -406,7 +406,7 @@ export function ActionConditionsEditor({
                       <div className="space-y-1">
                         <Label
                           htmlFor={endId}
-                          className="text-[10px] font-medium leading-snug text-text-secondary sm:text-[11px]"
+                          className="text-nano font-medium leading-snug text-text-secondary sm:text-micro"
                         >
                           تا ساعت
                         </Label>
@@ -424,7 +424,7 @@ export function ActionConditionsEditor({
                       <div className="space-y-1">
                         <Label
                           htmlFor={timeModeId}
-                          className="text-[10px] font-medium leading-snug text-text-secondary sm:text-[11px]"
+                          className="text-nano font-medium leading-snug text-text-secondary sm:text-micro"
                         >
                           وضعیت بازه
                         </Label>
@@ -437,7 +437,7 @@ export function ActionConditionsEditor({
                               timeMode: e.target.value === "outside" ? "outside" : "inside",
                             })
                           }
-                          className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+                          className="min-h-10 bg-bg-primary text-ui sm:text-sm"
                         >
                           <option value="inside">داخل بازه زمانی</option>
                           <option value="outside">خارج از بازه زمانی</option>
@@ -448,7 +448,7 @@ export function ActionConditionsEditor({
                     <div className="space-y-1">
                       <Label
                         htmlFor={timeZoneId}
-                        className="text-[10px] font-medium leading-snug text-text-secondary sm:text-[11px]"
+                        className="text-nano font-medium leading-snug text-text-secondary sm:text-micro"
                       >
                         منطقه زمانی (IANA)
                       </Label>
@@ -515,7 +515,7 @@ export function ActionConditionsEditor({
                     <div className="space-y-1">
                       <Label
                         htmlFor={sourceId}
-                        className="text-[10px] font-medium leading-snug text-text-secondary sm:text-[11px]"
+                        className="text-nano font-medium leading-snug text-text-secondary sm:text-micro"
                       >
                         قطعه مرجع شرط
                       </Label>
@@ -525,7 +525,7 @@ export function ActionConditionsEditor({
                         onChange={(e) =>
                           handleUpdateCondition(idx, { ...cond, sourcePin: e.target.value })
                         }
-                        className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+                        className="min-h-10 bg-bg-primary text-ui sm:text-sm"
                       >
                         <option value="">
                           {matchingSegments.length === 0
@@ -580,7 +580,7 @@ export function ActionConditionsEditor({
                         <div className="space-y-1">
                           <Label
                             htmlFor={`${condId}-hold`}
-                            className="text-[10px] font-medium leading-snug text-text-secondary sm:text-[11px]"
+                            className="text-nano font-medium leading-snug text-text-secondary sm:text-micro"
                           >
                             الگوی رخداد روی قطعه مرجع
                           </Label>
@@ -602,7 +602,7 @@ export function ActionConditionsEditor({
                                 eventHoldTime: Number.isFinite(parsed) ? parsed : 0,
                               });
                             }}
-                            className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+                            className="min-h-10 bg-bg-primary text-ui sm:text-sm"
                           >
                             {selectedSegment &&
                             isDigitalSensorInput(
@@ -614,9 +614,9 @@ export function ActionConditionsEditor({
                               <>
                                 <option value={0}>تک‌کلیک (لحظه‌ای)</option>
                                 <option value={RULE_TRIGGER_DOUBLE_CLICK}>دو کلیک سریع</option>
-                                <option value={3}>نگه‌داشتن ۳ ثانیه</option>
-                                <option value={5}>نگه‌داشتن ۵ ثانیه</option>
-                                <option value={10}>نگه‌داشتن ۱۰ ثانیه</option>
+                                <option value={3}>نگه‌داشتن 3 ثانیه</option>
+                                <option value={5}>نگه‌داشتن 5 ثانیه</option>
+                                <option value={10}>نگه‌داشتن 10 ثانیه</option>
                               </>
                             )}
                           </Select>
@@ -625,9 +625,9 @@ export function ActionConditionsEditor({
                         <div className="space-y-1">
                           <Label
                             htmlFor={`${condId}-window`}
-                            className="text-[10px] font-medium leading-snug text-text-secondary sm:text-[11px]"
+                            className="text-nano font-medium leading-snug text-text-secondary sm:text-micro"
                           >
-                            در بازه زمانی قبل (۱ تا {MAX_RULE_EVENT_WINDOW_SEC} ثانیه)
+                            در بازه زمانی قبل (1 تا {MAX_RULE_EVENT_WINDOW_SEC} ثانیه)
                           </Label>
                           <Input
                             id={`${condId}-window`}
@@ -657,7 +657,7 @@ export function ActionConditionsEditor({
                           <div className="space-y-1">
                             <Label
                               htmlFor={opId}
-                              className="text-[10px] font-medium leading-snug text-text-secondary sm:text-[11px]"
+                              className="text-nano font-medium leading-snug text-text-secondary sm:text-micro"
                             >
                               عملگر مقایسه
                             </Label>
@@ -688,7 +688,7 @@ export function ActionConditionsEditor({
                                 if (!nextOperator) return;
                                 handleUpdateCondition(idx, { ...cond, operator: nextOperator });
                               }}
-                              className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+                              className="min-h-10 bg-bg-primary text-ui sm:text-sm"
                             >
                               {(cond.parameter === "analog_output"
                                 ? MACRO_ANALOG_OUTPUT_OPERATOR_LABELS
@@ -705,7 +705,7 @@ export function ActionConditionsEditor({
                             <div className="space-y-1">
                               <Label
                                 htmlFor={unitId}
-                                className="text-[10px] font-medium leading-snug text-text-secondary sm:text-[11px]"
+                                className="text-nano font-medium leading-snug text-text-secondary sm:text-micro"
                               >
                                 واحد مقدار
                               </Label>
@@ -757,10 +757,10 @@ export function ActionConditionsEditor({
                                     );
                                   handleUpdateCondition(idx, nextCondition);
                                 }}
-                                className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+                                className="min-h-10 bg-bg-primary text-ui sm:text-sm"
                               >
-                                <option value="percent">درصد (۰ تا ۱۰۰٪)</option>
-                                <option value="raw">مقدار خام (۰ تا {rawMaxLimit})</option>
+                                <option value="percent">درصد (0 تا 100٪)</option>
+                                <option value="raw">مقدار خام (0 تا {rawMaxLimit})</option>
                                 {canUseInterpretedUnit && (
                                   <option value="interpreted">
                                     {selectedInterpretation.model === "lm35"
@@ -783,7 +783,7 @@ export function ActionConditionsEditor({
                             <div className="space-y-1">
                               <Label
                                 htmlFor={valId}
-                                className="text-[10px] font-medium leading-snug text-text-secondary sm:text-[11px]"
+                                className="text-nano font-medium leading-snug text-text-secondary sm:text-micro"
                               >
                                 {isRangeOperator(cond.operator) ? "حداقل مقدار" : "مقدار آستانه"}
                               </Label>
@@ -820,7 +820,7 @@ export function ActionConditionsEditor({
                               <div className="space-y-1">
                                 <Label
                                   htmlFor={maxValId}
-                                  className="text-[10px] font-medium leading-snug text-text-secondary sm:text-[11px]"
+                                  className="text-nano font-medium leading-snug text-text-secondary sm:text-micro"
                                 >
                                   حداکثر مقدار
                                 </Label>
@@ -864,7 +864,7 @@ export function ActionConditionsEditor({
                   <div className="space-y-1">
                     <Label
                       htmlFor={msgId}
-                      className="text-[10px] font-medium leading-snug text-text-secondary sm:text-[11px]"
+                      className="text-nano font-medium leading-snug text-text-secondary sm:text-micro"
                     >
                       پیام خطای دلخواه در صورت برقرار نبودن شرط (اختیاری)
                     </Label>

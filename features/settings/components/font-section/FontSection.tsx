@@ -130,7 +130,7 @@ export default function FontSection() {
                   {font.sampleText}
                 </span>
 
-                <span className="flex w-full min-w-0 items-center justify-between gap-2 text-[11px] leading-4 text-text-muted">
+                <span className="flex w-full min-w-0 items-center justify-between gap-2 text-micro leading-4 text-text-muted">
                   <span className="min-w-0 flex-1 break-words">{font.description}</span>
                   {isPending && (
                     <LoaderCircle

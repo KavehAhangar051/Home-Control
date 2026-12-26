@@ -106,17 +106,22 @@ export async function playSoftWakeHaptic(): Promise<void> {
 export async function triggerVoiceFeedback(
   kind: VoiceFeedbackKind,
   enabled: boolean,
+  options?: { haptic?: boolean },
 ): Promise<void> {
   if (!enabled || typeof window === "undefined") {
     return;
   }
 
+  // Always-on wake is already acknowledged by the native controller buzz, so the
+  // bridge passes { haptic: false } there to avoid a double pulse (tone remains).
   const haptic =
-    kind === "wake"
-      ? playSoftWakeHaptic()
-      : kind === "accepted"
-        ? vibrate([20, 40, 25])
-        : vibrate(60);
+    options?.haptic === false
+      ? Promise.resolve()
+      : kind === "wake"
+        ? playSoftWakeHaptic()
+        : kind === "accepted"
+          ? vibrate([20, 40, 25])
+          : vibrate(60);
 
   const tones =
     kind === "wake"

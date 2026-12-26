@@ -84,7 +84,7 @@ export function RangeSlider({ showTicks = true, className, ...options }: RangeSl
       {...trackProps}
       dir="ltr"
       className={cn(
-        "relative flex h-10 w-full touch-none items-center overflow-hidden rounded-lg bg-secondary border border-border-color/60",
+        "relative flex h-10 w-full touch-pan-y items-center overflow-hidden rounded-lg bg-secondary border border-border-color/60",
         TOUCH_GESTURE_CLASS,
         options.disabled ? "pointer-events-none opacity-50" : "cursor-grab active:cursor-grabbing",
         className,
@@ -122,7 +122,7 @@ export function RangeSlider({ showTicks = true, className, ...options }: RangeSl
         {...sliderProps}
         animate={reduce ? undefined : { scaleX: dragging ? 1.12 : 1, scaleY: dragging ? 1.35 : 1 }}
         transition={SPRING_BOUNCY}
-        className="absolute left-0 top-1/2 h-6 w-1 rounded-full bg-accent3 outline-none ring-inset ring-accent3/30 focus-visible:ring-4"
+        className="absolute left-0 top-1/2 h-6 w-1 touch-pan-y rounded-full bg-accent3 outline-none ring-inset ring-accent3/30 focus-visible:ring-4"
         style={{
           x: thumbX,
           y: "-50%",

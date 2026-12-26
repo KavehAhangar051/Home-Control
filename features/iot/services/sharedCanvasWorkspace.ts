@@ -1,7 +1,5 @@
 import type { SharedCanvasWorkspace } from "@/features/auth/public/AuthTypes";
-import {
-  clampCanvasNodeSize,
-} from "@/features/iot/components/canvas/canvasGeometry";
+import { clampCanvasNodeSize } from "@/features/iot/components/canvas/canvasGeometry";
 import {
   isJsonBoolean,
   isJsonFiniteNumber,
@@ -68,9 +66,7 @@ function parseCanvasNodes(
 }
 
 /** Validates the portable, presentation-only portion of a shared free-canvas layout. */
-export function normalizeSharedCanvasWorkspace(
-  value: DecodedJson,
-): SharedCanvasWorkspace | null {
+export function normalizeSharedCanvasWorkspace(value: DecodedJson): SharedCanvasWorkspace | null {
   if (!isJsonRecord(value) || !isJsonRecord(value.settings)) return null;
 
   const settings: JsonRecord = value.settings;
@@ -84,9 +80,7 @@ export function normalizeSharedCanvasWorkspace(
     settings: {
       subMode,
       snapToGrid: isJsonBoolean(settings.snapToGrid) ? settings.snapToGrid : true,
-      cascadeGroupDrag: isJsonBoolean(settings.cascadeGroupDrag)
-        ? settings.cascadeGroupDrag
-        : true,
+      cascadeGroupDrag: isJsonBoolean(settings.cascadeGroupDrag) ? settings.cascadeGroupDrag : true,
       compactView: isJsonBoolean(settings.compactView) ? settings.compactView : false,
     },
     nodes: {

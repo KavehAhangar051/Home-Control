@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "@/components/ui/dashboard-direct-icons";
-import { Radio, Send } from "lucide-react";
+import { Radio, Send } from "@/components/ui/hugeicons-groups/controls";
 import type React from "react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,12 @@ interface BusCodesSectionProps {
   onSaveCode: (code: BusCodeItem, bytes: Uint8Array) => void;
   onDeleteCode: (codeId: number) => void;
   onSendCode: (busId: number, codeId: number) => void;
-  onSendRaw: (busId: number, targetAddr: number, encoding: BusCodeEncoding, bytes: Uint8Array) => void;
+  onSendRaw: (
+    busId: number,
+    targetAddr: number,
+    encoding: BusCodeEncoding,
+    bytes: Uint8Array,
+  ) => void;
   onError: (msg: string) => void;
 }
 
@@ -133,9 +138,10 @@ export default function BusCodesSection({
   return (
     <Card className="p-fluid-md space-y-fluid-md">
       <div className="space-y-1">
-        <h3 className="text-sm font-bold text-text-primary">۲. کدهای ارسال و دریافت (متغیر‌طول)</h3>
+        <h3 className="heading-group">2. کدهای ارسال و دریافت (متغیر‌طول)</h3>
         <p className="text-xs leading-5 text-text-secondary">
-          فرمان‌های کوتاه تنها چند بایت فضا می‌گیرند؛ فرمان‌های طولانی‌تر (مثل AT/SMS یا فریم‌های HEX) تا سقف ۲۵۶ بایت پشتیبانی می‌شوند.
+          فرمان‌های کوتاه تنها چند بایت فضا می‌گیرند؛ فرمان‌های طولانی‌تر (مثل AT/SMS یا فریم‌های HEX) تا
+          سقف 256 بایت پشتیبانی می‌شوند.
         </p>
       </div>
 
@@ -174,7 +180,7 @@ export default function BusCodesSection({
                 dir="rtl"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder="مثال: پخش ترک ۱ / زنگ ورودی"
+                placeholder="مثال: پخش ترک 1 / زنگ ورودی"
                 className="h-10 rounded-xl"
               />
             </div>
@@ -210,7 +216,7 @@ export default function BusCodesSection({
                 <option value="0">بایت خام (HEX)</option>
                 <option value="2">رجیستر I2C (HEX)</option>
                 <option value="3">انتقال SPI (HEX)</option>
-                <option value="4">IR NEC (۴ بایت HEX)</option>
+                <option value="4">IR NEC (4 بایت HEX)</option>
                 <option value="5">IR Raw (پالس uS به HEX)</option>
               </Select>
             </div>
@@ -300,7 +306,7 @@ export default function BusCodesSection({
               <Label htmlFor={`${formId}-payload`} className="text-xs font-semibold">
                 محتوای بسته ({encoding === 1 ? "ASCII" : "HEX"})
               </Label>
-              <span className="font-mono text-[11px] text-text-secondary" dir="ltr">
+              <span className="font-mono text-micro text-text-secondary" dir="ltr">
                 {previewBytes.ok ? `${previewBytes.bytes.length} B` : "نامعتبر"}
               </span>
             </div>
@@ -369,7 +375,7 @@ export default function BusCodesSection({
                       ({code.direction === 1 ? "TX" : "RX"} | باس #{code.busId} | {byteLen} B)
                     </span>
                   </div>
-                  <div className="truncate font-mono text-[11px] text-text-secondary" dir="ltr">
+                  <div className="truncate font-mono text-micro text-text-secondary" dir="ltr">
                     {code.payloadText || "(خالی)"}
                   </div>
                 </div>
@@ -380,13 +386,16 @@ export default function BusCodesSection({
                       variant="outline"
                       size="sm"
                       onClick={() => onSendCode(code.busId, code.codeId)}
-                      className="h-8 gap-1 px-2.5 text-[11px]"
+                      className="h-8 gap-1 px-2.5 text-micro"
                     >
                       <Send className="size-3" aria-hidden="true" />
                       ارسال
                     </Button>
                   )}
-                  <DeleteButton onClick={() => onDeleteCode(code.codeId)} aria-label={`حذف کد ${code.label}`} />
+                  <DeleteButton
+                    onClick={() => onDeleteCode(code.codeId)}
+                    aria-label={`حذف کد ${code.label}`}
+                  />
                 </div>
               </div>
             );
