@@ -33,10 +33,16 @@
     "features/settings/services/daily-icons/dailyIconStorage.ts",
     "lib/audio/playlist.ts",
     "lib/capacitor/animated-icon-widget.ts",
-    "lib/capacitor/daily-icon-shortcuts.ts"
+    "lib/capacitor/daily-icon-shortcuts.ts",
+    "benchmarks/dual-renderer.bench.mjs",
+    "benchmarks/iot-safety.bench.mjs",
+    "components/dissolve/toast-viewport.tsx",
+    "components/motion/chromatic-text-reveal.tsx",
+    "components/motion/dock.tsx",
+    "features/iot/components/styles/index.ts",
+    "lib/iot/safety-boundary/envelope.ts"
   ],
   "ignoreBinaries": [
-    "cap",
     "rustup"
   ],
   "ignoreDependencies": [
@@ -88,7 +94,11 @@
     ]
   },
   "rules": {
-    "cycles": "error"
+    "cycles": "error",
+    "files": "error",
+    "dependencies": "error",
+    "exports": "warn",
+    "types": "warn"
   },
   "include": [
     "nsExports",
