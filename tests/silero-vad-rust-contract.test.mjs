@@ -9,7 +9,7 @@ import {
   prepareSileroVadRustUnitTests,
 } from "../scripts/native/silero-vad-rust.mjs";
 
-const PINNED_TINYASR_COMMIT = "b96f6cd1c8d98f86b74098f58cad70a89b64b7c6";
+const PINNED_TINYASR_COMMIT = "39021c5372df3d311c9968583c60331e03ab097b";
 
 async function generateSources() {
   const root = await mkdtemp(path.join(os.tmpdir(), "silero-vad-rust-"));
