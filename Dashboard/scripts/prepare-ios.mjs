@@ -60,11 +60,15 @@ async function prepareIosProject() {
   const capacitorVersion = packageJson.dependencies?.["@capacitor/core"];
   const updaterVersion = packageJson.dependencies?.["@capgo/capacitor-updater"];
   const appPluginVersion = packageJson.dependencies?.["@capacitor/app"];
+  const bluetoothPluginVersion = packageJson.dependencies?.["@capacitor-community/bluetooth-le"];
+  const pushPluginVersion = packageJson.dependencies?.["@capacitor/push-notifications"];
 
   for (const [name, version] of [
     ["@capacitor/core", capacitorVersion],
     ["@capgo/capacitor-updater", updaterVersion],
     ["@capacitor/app", appPluginVersion],
+    ["@capacitor-community/bluetooth-le", bluetoothPluginVersion],
+    ["@capacitor/push-notifications", pushPluginVersion],
   ]) {
     if (typeof version !== "string" || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
       throw new Error(name + " must use an exact version in package.json.");
@@ -74,9 +78,11 @@ async function prepareIosProject() {
   const coreMajor = Number(capacitorVersion.split(".", 1)[0]);
   if (
     coreMajor !== Number(updaterVersion.split(".", 1)[0]) ||
-    coreMajor !== Number(appPluginVersion.split(".", 1)[0])
+    coreMajor !== Number(appPluginVersion.split(".", 1)[0]) ||
+    coreMajor !== Number(bluetoothPluginVersion.split(".", 1)[0]) ||
+    coreMajor !== Number(pushPluginVersion.split(".", 1)[0])
   ) {
-    throw new Error("Capacitor, App and Capgo Updater major versions must match.");
+    throw new Error("Capacitor, App, Bluetooth LE, Capgo Updater and Push Notifications major versions must match.");
   }
 
   console.info("[iOS] Installing Capacitor CLI and iOS platform " + capacitorVersion + ".");
