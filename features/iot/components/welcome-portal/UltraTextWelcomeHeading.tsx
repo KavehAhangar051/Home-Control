@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { OrthographicCamera, Scene } from "three";
+import type { Object3D, OrthographicCamera, Scene } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import type { DomText } from "ultra-text";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -430,23 +430,30 @@ export function UltraTextWelcomeHeading() {
         const sourceStyleAtCapture = getSourceStyleSignature(source);
         const sourceBoundsAtCapture = source.getBoundingClientRect();
 
-        const createdText = await ultraText.DomText.create(activeRenderer, source, {
-          anchor: "bottom-left",
-          atlasMode: "auto",
-          castShadow: false,
-          colorGlyphs: "none",
-          extraGlyphs: TITLE_EXTRA_GLYPHS,
-          motion: getTextMotion(reduceMotionRef.current),
-          onChange: () => {
-            if (text) scheduleRender();
+        // ultra-text 1.7.0 supports Three.js r188 at runtime, but its emitted Three.js
+        // declarations are built against r187. Keep this compatibility cast at the
+        // integration boundary instead of allowing two Three.js type graphs to leak.
+        const createdText = await ultraText.DomText.create(
+          activeRenderer as unknown as Parameters<typeof ultraText.DomText.create>[0],
+          source,
+          {
+            anchor: "bottom-left",
+            atlasMode: "auto",
+            castShadow: false,
+            colorGlyphs: "none",
+            extraGlyphs: TITLE_EXTRA_GLYPHS,
+            motion: getTextMotion(reduceMotionRef.current),
+            onChange: () => {
+              if (text) scheduleRender();
+            },
+            onError: () => fallBackToHtml(),
+            observe: true,
+            pixelsPerUnit: 1,
+            signal: abortController.signal,
+            textBackend: "auto",
+            tone: false,
           },
-          onError: () => fallBackToHtml(),
-          observe: true,
-          pixelsPerUnit: 1,
-          signal: abortController.signal,
-          textBackend: "auto",
-          tone: false,
-        });
+        );
 
         if (!isActive()) {
           createdText.dispose();
@@ -462,7 +469,7 @@ export function UltraTextWelcomeHeading() {
           return;
         }
 
-        scene.add(createdText);
+        scene.add(createdText as unknown as Object3D);
 
         const latestBounds = source.getBoundingClientRect();
 

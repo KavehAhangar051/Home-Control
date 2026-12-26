@@ -1,3 +1,10 @@
+## Dashboard 1.69.7 — Upgrade Three.js without splitting its type graph
+
+- Upgrade Three.js and its TypeScript declarations together to r188; no dependency downgrade.
+- Upgrade Ultra Text to 1.7.0, whose official compatibility matrix includes Three.js r188.
+- Isolate Ultra Text's r187-emitted declaration boundary with narrow casts while keeping the dashboard scene and renderer typed against r188.
+- Update the Bun lockfile with registry-published integrity hashes, including the matching Rapier type dependency, and strengthen the compatibility regression test.
+
 ## Dashboard 1.69.6 — Align Three.js with Ultra Text
 
 - Keep `three` and `@types/three` on the r187 line required by `ultra-text@1.6.0`. The r188/r187 split created incompatible WebGPU renderer and DOM text type graphs during the Android web-asset build.
