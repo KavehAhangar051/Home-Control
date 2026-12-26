@@ -593,6 +593,12 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Set up current Android SDK Command-line Tools
+        uses: android-actions/setup-android@v4.0.4
+        with:
+          cmdline-tools-version: 15859902
+          packages: 'platform-tools'
+
       - name: Ensure Android SDK packages
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
