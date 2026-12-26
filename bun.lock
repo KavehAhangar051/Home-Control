@@ -69,7 +69,7 @@
         "@capacitor-community/bluetooth-le": "8.4.0",
         "@capacitor/app": "8.1.2",
         "@capacitor/core": "8.7.1",
-        "@capacitor/push-notifications": "8.1.3",
+        "@capacitor/push-notifications": "9.0.3",
         "@capgo/capacitor-updater": "8.54.6",
         "@danfessler/trellis": "^0.3.0",
         "@danfessler/trellis-react": "^0.3.0",
@@ -166,7 +166,7 @@
 
     "@capacitor/core": ["@capacitor/core@8.7.1", "", { "dependencies": { "tslib": "^2.1.0" } }, "sha512-ysrJo4CG4ympkKotvSWLR1y/mDdJArUcIApVQcULGHWAc06fWwXK66kSFght9q/6Nmcdfr8yTzVn/tu2U9iMZQ=="],
 
-    "@capacitor/push-notifications": ["@capacitor/push-notifications@8.1.3", "", { "peerDependencies": { "@capacitor/core": ">=8.0.0" } }, "sha512-UlOCTS3uiw8ZUJ1rkFKJgoqPADipHDNn0lq5mNRwtXALVxQXIeIoRd3iqpzC+962R2LpCRJRkCTjPX2OHK3tBA=="],
+    "@capacitor/push-notifications": ["@capacitor/push-notifications@9.0.3", "", { "peerDependencies": { "@capacitor/core": ">=9.0.0" } }, "sha512-ekG9QkIi4nigyMdmUGbmJWe4s7ANuupI2+RLnDd8qT5bM5mteB/Y31kAb9+Nj51BlU5mBbAn4hIVrcNTQ5vgXw=="],
 
     "@capgo/capacitor-updater": ["@capgo/capacitor-updater@8.54.7", "", { "peerDependencies": { "@capacitor/core": "^8.0.0" } }, "sha512-qQOKIlZCStXTef/cKbbAptXGXckFALQjZi1sHBURRMdxNKSSRPeXsmclelqcYlmcpIIieW41HoOqMg5wwtnhew=="],
 
