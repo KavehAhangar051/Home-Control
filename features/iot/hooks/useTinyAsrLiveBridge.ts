@@ -22,6 +22,8 @@ import {
 import { useDashboardActions } from "@/features/dashboard";
 import type { Macro } from "@/features/iot";
 import { yieldToMain } from "@/lib/asyncScheduler";
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
+import { readKvSync } from "@/lib/localDb/indexedKv";
 import {
   canBridgeUserControlPin,
   canBridgeUserExecuteMacro,
@@ -32,6 +34,7 @@ import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 import {
   getTinyAsrSimulationStatus,
   type SimulatedProposal,
+  setTinyAsrBackgroundCommandRoutes,
   setTinyAsrContextBiasPhrases,
   setTinyAsrKeepAliveOnAppClosed,
   setTinyAsrWakeHapticEnabled,
@@ -48,6 +51,12 @@ import {
   type VoiceCommandProposal as SafetyVoiceProposal,
   type VoiceSafetyState,
 } from "../services/voiceSafetyGate";
+import { getLocalWs } from "../services/localWs/client";
+import {
+  buildBackgroundActionSpec,
+  buildBackgroundVoiceRoutes,
+  normalizeBackgroundWsHost,
+} from "../utils/backgroundVoiceRoutes";
 import { buildHomeContextBiasPhrases } from "../utils/voiceBiasBuilder";
 import { triggerVoiceFeedback } from "../utils/voiceFeedback";
 import { useBridgeAuthUser } from "./useBridgeAuthUser";
@@ -57,6 +66,31 @@ import { usePreferencesStore } from "./usePreferencesStore";
 const FEEDBACK_ENABLED_KEY = "hc_voice_feedback_enabled";
 const LIVE_DISPATCH_OPT_IN_KEY = "hc_voice_live_dispatch_opt_in";
 const MAX_PROCESSED_KEYS = 1000;
+const MAX_BACKGROUND_SNAPSHOT_TTL_MS = 8 * 60 * 60 * 1000;
+const BACKGROUND_ROUTE_SYNC_INTERVAL_MS = 5 * 60 * 1000;
+
+function resolveBackgroundWsHost(): string | null {
+  try {
+    const socketUrl = getLocalWs()?.url;
+
+    if (socketUrl) {
+      const parsed = new URL(socketUrl);
+      const host = normalizeBackgroundWsHost(parsed.hostname);
+
+      if (host) {
+        return host;
+      }
+    }
+  } catch {
+    // Invalid socket URL falls through to the last remembered LAN host.
+  }
+
+  try {
+    return normalizeBackgroundWsHost(readKvSync(STORAGE_KEYS.LOCAL_WS_HOST));
+  } catch {
+    return null;
+  }
+}
 
 export interface VoiceLivePrefsSnapshot {
   feedbackEnabled: boolean;
@@ -394,6 +428,59 @@ export function useTinyAsrLiveBridge(): void {
 
     void setTinyAsrKeepAliveOnAppClosed(continueWhenAppClosed).catch(() => undefined);
   }, [continueWhenAppClosed, canUseVoice, isAndroid]);
+
+  const backgroundRoutes = useMemo(
+    () =>
+      buildBackgroundVoiceRoutes({
+        authorizedSegments,
+        compositeDevices,
+        safeGroupNames,
+      }),
+    [authorizedSegments, compositeDevices, safeGroupNames],
+  );
+
+  // Bounded offline snapshot for simple digital commands after the WebView is destroyed.
+  // Empty host/routes or a disabled opt-in clears it; the native side also caps expiry at 8h.
+  useEffect(() => {
+    if (!isAndroid) {
+      return;
+    }
+
+    const sync = () => {
+      const enabled = canUseVoice && continueWhenAppClosed && prefs.liveDispatchOptIn;
+      const host = enabled ? resolveBackgroundWsHost() : null;
+      const now = Date.now();
+      const hasSessionExpiry =
+        typeof bridgeUser?.expiresAt === "number" &&
+        Number.isFinite(bridgeUser.expiresAt) &&
+        bridgeUser.expiresAt > 0;
+      const expiresAtMs = hasSessionExpiry
+        ? Math.min(now + MAX_BACKGROUND_SNAPSHOT_TTL_MS, bridgeUser.expiresAt as number)
+        : now + MAX_BACKGROUND_SNAPSHOT_TTL_MS;
+
+      if (!host || backgroundRoutes.length === 0 || (hasSessionExpiry && expiresAtMs <= now)) {
+        void setTinyAsrBackgroundCommandRoutes({
+          host: "",
+          expiresAtMs: 0,
+          phrases: [],
+          actions: [],
+        }).catch(() => undefined);
+        return;
+      }
+
+      void setTinyAsrBackgroundCommandRoutes({
+        host,
+        expiresAtMs,
+        phrases: backgroundRoutes.map((route) => route.phrase),
+        actions: backgroundRoutes.map((route) => buildBackgroundActionSpec(route.actions)),
+      }).catch(() => undefined);
+    };
+
+    sync();
+    const timer = setInterval(sync, BACKGROUND_ROUTE_SYNC_INTERVAL_MS);
+
+    return () => clearInterval(timer);
+  }, [backgroundRoutes, bridgeUser, canUseVoice, continueWhenAppClosed, isAndroid, prefs.liveDispatchOptIn]);
 
   useEffect(() => {
     if (!isAndroid) {
