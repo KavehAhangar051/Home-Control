@@ -391,6 +391,7 @@ public final class TinyAsrSimulationController {
     private final Context appContext;
     private final TinyAsrModelManager modelManager;
     private final FakeCommandSink fakeSink = new FakeCommandSink();
+    private final RoutingCommandSink routingSink = new RoutingCommandSink();
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicBoolean stopRequested = new AtomicBoolean(false);
 
@@ -536,6 +537,27 @@ public final class TinyAsrSimulationController {
         StatusCallback cb = statusCallback;
         if (cb != null) {
             cb.onStatusChanged(reason);
+        }
+    }
+
+    /**
+     * Feeds proposals into the existing simulated history. Only when the WebView listener is
+     * gone does an always-on proposal also go to the bounded native background executor.
+     */
+    private final class RoutingCommandSink implements VoiceCommandSink {
+        @Override
+        public boolean isSimulatedOnly() {
+            return true;
+        }
+
+        @Override
+        public void dispatch(VoiceCommandProposal proposal) {
+            fakeSink.dispatch(proposal);
+            if (proposal != null
+                    && "voice_always_on".equals(proposal.origin())
+                    && statusCallback == null) {
+                TinyAsrBackgroundExecutor.dispatch(appContext, proposal);
+            }
         }
     }
 
@@ -1183,7 +1205,7 @@ public final class TinyAsrSimulationController {
                         new VadHandoffController(),
                         newAsr,
                         guard,
-                        fakeSink
+                        routingSink
                 );
                 newOrchestrator.configureWakeWord(wakeConfig);
                 newOrchestrator.setDecodeParams(profile.alwaysOnBeam(), profile.lowCpu());
@@ -1995,6 +2017,36 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setBackgroundCommandRoutes(PluginCall call) {
+        String host = call.getString("host", "");
+        long expiresAtMs = call.getData().optLong("expiresAtMs", 0L);
+        JSArray phrases = call.getArray("phrases", new JSArray());
+        JSArray actions = call.getArray("actions", new JSArray());
+        if (phrases == null) {
+            phrases = new JSArray();
+        }
+        if (actions == null) {
+            actions = new JSArray();
+        }
+        int count = Math.min(phrases.length(), actions.length());
+        String[] phraseValues = new String[count];
+        String[] actionValues = new String[count];
+        for (int i = 0; i < count; i++) {
+            String phrase = phrases.getString(i);
+            String action = actions.getString(i);
+            phraseValues[i] = phrase == null ? "" : phrase;
+            actionValues[i] = action == null ? "" : action;
+        }
+        TinyAsrBackgroundExecutor.updateSnapshot(
+                host == null ? "" : host,
+                expiresAtMs,
+                phraseValues,
+                actionValues
+        );
+        call.resolve(buildStatusObject());
+    }
+
+    @PluginMethod
     public void setKeepAliveOnAppClosed(PluginCall call) {
         Boolean enabled = call.getBoolean("enabled", true);
         ioExecutor.execute(() -> {
@@ -2176,6 +2228,9 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("running", controller.isRunning());
         obj.put("foregroundServiceRunning", TinyAsrForegroundService.isServiceRunning());
         obj.put("continueWhenAppClosed", controller.isKeepAliveOnAppClosed());
+        obj.put("backgroundRouteCount", TinyAsrBackgroundExecutor.routeCount());
+        obj.put("backgroundDispatchCount", TinyAsrBackgroundExecutor.dispatchCount());
+        obj.put("lastBackgroundDispatchResult", TinyAsrBackgroundExecutor.lastDispatchResult());
         obj.put("simulatedOnly", true);
         obj.put("engine", TinyAsrModelSpec.ENGINE_ID);
         obj.put("modelId", TinyAsrModelSpec.MODEL_ID);
