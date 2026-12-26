@@ -303,8 +303,9 @@ export default function OtaSection() {
 
     try {
       const CapacitorUpdater = getCapacitorUpdater();
-      progressListener = await CapacitorUpdater.addListener("download", (event) => {
-        setProgress(Math.max(0, Math.min(100, Math.round(event.percent))));
+      progressListener = await CapacitorUpdater.addListener("updaterEvent", (event) => {
+        if (event.type !== "download") return;
+        setProgress(Math.max(0, Math.min(100, Math.round(event.data.percent))));
       });
 
       const download = release.manifest
