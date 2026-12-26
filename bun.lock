@@ -2558,9 +2558,6 @@
       {},
       "sha512-7xgomUX6ADmcYzFik0HzAxh/73YlKR9bmFzf51CZwR+b6YtzU2m0u49hQCqV6SvlqIqsaxovfwdvbnsw3b/zpg=="
     ],
-    "home-control-dashboard": [
-      "home-control-dashboard@workspace:Dashboard"
-    ],
     "https-proxy-agent": [
       "https-proxy-agent@5.0.1",
       "",

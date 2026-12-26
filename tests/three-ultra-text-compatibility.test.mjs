@@ -16,6 +16,7 @@ test("Three.js runtime and declarations stay within Ultra Text's supported r187 
   assert.equal(packageJson.dependencies["ultra-text"], "1.6.0");
 
   assert.deepEqual(Object.keys(lock.workspaces), [""]);
+  assert.equal(lock.packages["home-control-dashboard"], undefined);
   assert.equal(lock.workspaces[""].dependencies.three, expectedRange);
   assert.equal(lock.workspaces[""].dependencies["@types/three"], expectedRange);
 
