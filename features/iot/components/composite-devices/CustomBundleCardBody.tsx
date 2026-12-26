@@ -6,7 +6,7 @@ import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { useOptionalDashboardActions } from "@/features/dashboard";
 import type { CustomBundleCompositeDevice, Segment } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useLivePinSnapshot, useTrackedPins } from "@/features/iot/hooks/useLivePinSnapshot";
 import {
   analogInputRawToDisplayValue,
   getAnalogInputDisplayRange,
@@ -36,9 +36,10 @@ function CustomBundleCardBody({
   animationsEnabled,
 }: CustomBundleCardBodyProps) {
   const dashboard = useOptionalDashboardActions();
-  const pinsState = useIoTStore((state) => state.pinsState);
-  const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
-  const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
+  const trackedPins = useTrackedPins(
+    device.customBundle.memberSegmentIds.map((segmentId) => segmentsById.get(segmentId)?.pin),
+  );
+  const { pinsState, pinsAnalogValue, pinsPwmResolution } = useLivePinSnapshot(trackedPins);
 
   const handleToggle = useCallback(
     (pin: string) => {

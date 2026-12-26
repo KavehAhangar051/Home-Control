@@ -9,7 +9,10 @@
  */
 
 import type { DailyIconAssignment } from "@/features/iot";
+import { createTimeoutSignal } from "@/lib/resilience";
 import { getDailyIconPresetUrl } from "../../components/daily-icons/dailyIconAssets";
+
+const DAILY_ICON_FETCH_TIMEOUT_MS = 10_000;
 
 const DATABASE_NAME = "home-control-daily-icons";
 const DATABASE_VERSION = 1;
@@ -54,11 +57,17 @@ export async function getDailyIconBlob(
     const url = getDailyIconPresetUrl(assignment.assetId);
 
     if (!url) throw new Error("تصویر پیش‌فرض پیدا نشد.");
-    const response = await fetch(url, { cache: "force-cache" });
+    const { signal, cleanup } = createTimeoutSignal(DAILY_ICON_FETCH_TIMEOUT_MS);
 
-    if (!response.ok) throw new Error("بارگذاری تصویر پیش‌فرض ناموفق بود.");
+    try {
+      const response = await fetch(url, { cache: "force-cache", signal });
 
-    return response.blob();
+      if (!response.ok) throw new Error("بارگذاری تصویر پیش‌فرض ناموفق بود.");
+
+      return await response.blob();
+    } finally {
+      cleanup();
+    }
   }
 
   if (!profileId) throw new Error("شناسه پروفایل آماده نیست.");

@@ -1,6 +1,9 @@
 import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 import { isJsonNumber, type JsonValue } from "@/lib/json";
+import { createTimeoutSignal } from "@/lib/resilience";
+
+const DASHBOARD_FONT_FETCH_TIMEOUT_MS = 15_000;
 
 export type DashboardFontId = "dana" | "kalameh" | "pinar" | "shabnam" | "vazir";
 
@@ -220,19 +223,25 @@ async function readDashboardFontBytes(url: string, contentType: string): Promise
 
   if (cached) return cached.arrayBuffer();
 
-  const response = await fetch(url);
+  const { signal, cleanup } = createTimeoutSignal(DASHBOARD_FONT_FETCH_TIMEOUT_MS);
 
-  if (!response.ok) throw new Error(`Unable to load dashboard font asset: ${url}`);
+  try {
+    const response = await fetch(url, { signal });
 
-  const bytes = await response.arrayBuffer();
+    if (!response.ok) throw new Error(`Unable to load dashboard font asset: ${url}`);
 
-  if (cache) {
-    await cache
-      .put(url, new Response(bytes.slice(0), { headers: { "content-type": contentType } }))
-      .catch(() => undefined);
+    const bytes = await response.arrayBuffer();
+
+    if (cache) {
+      await cache
+        .put(url, new Response(bytes.slice(0), { headers: { "content-type": contentType } }))
+        .catch(() => undefined);
+    }
+
+    return bytes;
+  } finally {
+    cleanup();
   }
-
-  return bytes;
 }
 
 async function registerDashboardFontFaces(option: DashboardFontOption): Promise<boolean> {

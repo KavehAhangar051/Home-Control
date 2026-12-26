@@ -142,7 +142,7 @@ export function ConditionBlockInspector({
   const shouldAnimateMotion = animationsEnabled && !reduceMotion;
   const segments = useIoTStore((s) => s.segments);
   const pinsPwmResolution = useIoTStore((s) => s.pinsPwmResolution);
-  const pinsAnalogValue = useIoTStore((s) => s.pinsAnalogValue);
+  const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);
 
   useAndroidBackHandler(
     ANDROID_BACK_PRIORITY.DRAWER,
@@ -185,10 +185,7 @@ export function ConditionBlockInspector({
 
   const resolution = clampAdcResolution(pinsPwmResolution[segment.pin] ?? segment.adcResolution);
   const maxAdcValue = getAdcMaxValue(resolution);
-  const liveRaw = clampAdcValue(
-    pinsAnalogValue[segment.pin] ?? segment.analogValue ?? 0,
-    resolution,
-  );
+  const liveRaw = clampAdcValue(liveAnalogValue ?? segment.analogValue ?? 0, resolution);
   const interpretation = normalizeAnalogInputInterpretation(
     segment.analogInterpretation,
     segment.analogInputSource ?? "sensor",

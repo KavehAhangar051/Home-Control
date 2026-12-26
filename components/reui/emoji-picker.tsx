@@ -1,5 +1,9 @@
 "use client";
 
+import { createTimeoutSignal } from "@/lib/resilience";
+
+const EMOJI_PICKER_FETCH_TIMEOUT_MS = 15_000;
+
 // Title: Emoji Picker
 // Description: Shadcn emoji picker with search, shortcodes, skin tones, frequently used and custom emoji, a category bar, a virtualized grid and 28 data languages.
 import {
@@ -502,15 +506,21 @@ async function fetchEmojiPickerData(options: EmojiPickerDataOptions): Promise<Em
   const base = (options.url ?? EMOJI_PICKER_DATA_URL).replace(/\/+$/, "");
 
   const json = async (path: string): Promise<JsonValue> => {
-    const response = await fetch(`${base}/${path}`);
+    const { signal, cleanup } = createTimeoutSignal(EMOJI_PICKER_FETCH_TIMEOUT_MS);
 
-    if (!response.ok) throw new Error(`${response.status} for ${path}`);
+    try {
+      const response = await fetch(`${base}/${path}`, { signal });
 
-    const payload: unknown = await response.json();
+      if (!response.ok) throw new Error(`${response.status} for ${path}`);
 
-    if (!isJsonValue(payload)) throw new Error(`Invalid JSON payload for ${path}`);
+      const payload: unknown = await response.json();
 
-    return payload;
+      if (!isJsonValue(payload)) throw new Error(`Invalid JSON payload for ${path}`);
+
+      return payload;
+    } finally {
+      cleanup();
+    }
   };
 
   /* Only the emoji themselves are required; names and codes degrade. */
