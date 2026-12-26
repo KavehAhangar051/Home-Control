@@ -475,7 +475,7 @@ export const GaugeTooltip = ({
         createPortal(
           <div
             ref={box}
-            className="pointer-events-none fixed top-0 left-0 z-[150]"
+            className="pointer-events-none fixed top-0 left-0 z-150"
           >
             <div
               role="tooltip"

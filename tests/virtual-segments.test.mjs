@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildEspCfgV2Text, buildEspConfig } from "../features/iot/hooks/achaemenidState/core/buildEspConfig.ts";
+import {
+  buildEspCfgV2Text,
+  buildEspConfig,
+} from "../features/iot/hooks/achaemenidState/core/buildEspConfig.ts";
 import {
   createHardwareSegmentId,
   planAddSegment,
@@ -112,24 +115,14 @@ describe("MQTT binary frames for Auxiliary ESP Nodes & Virtual Segments", () => 
       mac: "AA:BB:CC:DD:EE:01",
     });
     assert.equal(withMac.length, 9);
-    assert.deepEqual(Array.from(withMac), [
-      0x10,
-      1,
-      0x01,
-      0xaa,
-      0xbb,
-      0xcc,
-      0xdd,
-      0xee,
-      0x01,
-    ]);
+    assert.deepEqual(Array.from(withMac), [0x10, 1, 0x01, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x01]);
 
     const withoutMac = buildDeleteAuxNodeFrame(3, { cascadeSegments: false });
     assert.equal(withoutMac.length, 3);
     assert.deepEqual(Array.from(withoutMac), [0x10, 3, 0x00]);
   });
 
-  it("encodes 0x11 ADD_VIRTUAL_SEGMENT for digital, PWM (5B trailing), and ADC (9B trailing)", () => {
+  it("encodes 0x89 SEG_UPSERT for a virtual digital segment, PWM (5B tail) and ADC (9B tail)", () => {
     const digital = buildAddVirtualSegmentFrame({
       virtualPin: 40,
       nodeId: 1,
@@ -139,16 +132,15 @@ describe("MQTT binary frames for Auxiliary ESP Nodes & Virtual Segments", () => 
       initState: false,
     });
     const enc = new TextEncoder();
+    const idBytes = Array.from(enc.encode("vpin_40"));
+    // [0x89][virt:1|pin:7][type:2|idLen:6][id][nodeId][remotePin] — digital carries no metadata tail.
     assert.deepEqual(Array.from(digital), [
-      0x11,
-      40,
+      0x89,
+      40 | 0x80,
+      (0 << 6) | idBytes.length,
+      ...idBytes,
       1,
       2,
-      0,
-      ...enc.encode("vpin_40"),
-      0x00,
-      ...enc.encode("gpio_toggle"),
-      0x00,
     ]);
 
     const pwm = buildAddVirtualSegmentFrame({
@@ -194,8 +186,10 @@ describe("MQTT binary frames for Auxiliary ESP Nodes & Virtual Segments", () => 
     assert.equal(del127[del127.length - 1], 127);
 
     const del128 = buildDeleteSegmentFrame("vpin_128", 128);
-    // Out-of-range pin 128 must NOT be appended as fallback byte; frame ends with 0x00 terminator
-    assert.equal(del128[del128.length - 1], 0x00);
+    // Pin 128 is outside the 7-bit field, so the frame falls back to the by-id form instead of truncating.
+    assert.equal(del128[0], 0x8a);
+    assert.equal(del128[1], 0xff);
+    assert.equal(new TextDecoder().decode(del128.slice(3)), "vpin_128");
 
     const ruleFrame = buildUpdateRuleFrame(40, [
       { reqHold: 0, targetPin: "41", actionOn: true, actionType: 0, delay: 0 },
@@ -317,10 +311,7 @@ describe("Auxiliary ESP Node & Virtual Segment lifecycle planners", () => {
     assert.equal(removed.restoredPlaceholder?.isVirtual, true);
     assert.equal(removed.restoredPlaceholder?.nodeId, 1);
     assert.equal(removed.nextSegments.length, 4);
-    assert.equal(
-      removed.nextSegments.filter((s) => s.type === "placeholder").length,
-      4,
-    );
+    assert.equal(removed.nextSegments.filter((s) => s.type === "placeholder").length, 4);
   });
 
   it("enforces deterministic IDs, 16-node cap, pinCapacity cap, and 48 total segments cap", () => {
@@ -395,8 +386,26 @@ describe("Auxiliary ESP Node & Virtual Segment lifecycle planners", () => {
       groupsOrder: ["باغچه"],
       groupConfigs: { باغچه: { maxCols: 2 } },
       segments: [
-        { id: "vpin_40", type: "gpio_toggle", pin: "40", title: "A", group: "باغچه", isVirtual: true, nodeId: 1, remotePin: 0 },
-        { id: "vpin_41", type: "gpio_toggle", pin: "41", title: "B", group: "باغچه", isVirtual: true, nodeId: 1, remotePin: 2 },
+        {
+          id: "vpin_40",
+          type: "gpio_toggle",
+          pin: "40",
+          title: "A",
+          group: "باغچه",
+          isVirtual: true,
+          nodeId: 1,
+          remotePin: 0,
+        },
+        {
+          id: "vpin_41",
+          type: "gpio_toggle",
+          pin: "41",
+          title: "B",
+          group: "باغچه",
+          isVirtual: true,
+          nodeId: 1,
+          remotePin: 2,
+        },
       ],
       createId: () => "ph_edit",
     });
@@ -411,8 +420,8 @@ describe("state_sync / aux_node_ack parsing, Cloudflare round-trip, and ESP_CFG_
     const syncWithAux = parseMqttStateMessage(
       enc({
         type: "state_sync",
-        states: { "2": 1, "40": 0 },
-        virtual: { "40": { node: 1, rpin: 2 } },
+        states: { 2: 1, 40: 0 },
+        virtual: { 40: { node: 1, rpin: 2 } },
         nodes: [
           {
             id: 1,
@@ -428,7 +437,7 @@ describe("state_sync / aux_node_ack parsing, Cloudflare round-trip, and ESP_CFG_
 
     assert.equal(syncWithAux?.kind, "state_sync");
     if (syncWithAux?.kind === "state_sync") {
-      assert.deepEqual(syncWithAux.virtual, { "40": { node: 1, rpin: 2 } });
+      assert.deepEqual(syncWithAux.virtual, { 40: { node: 1, rpin: 2 } });
       assert.equal(syncWithAux.nodes?.length, 1);
       assert.equal(syncWithAux.nodes?.[0].online, true);
       assert.equal(syncWithAux.nodes?.[0].chip, 1);
@@ -454,7 +463,7 @@ describe("state_sync / aux_node_ack parsing, Cloudflare round-trip, and ESP_CFG_
     const legacy = parseMqttStateMessage(
       enc({
         type: "state_sync",
-        states: { "2": 1 },
+        states: { 2: 1 },
       }),
     );
     assert.equal(legacy?.kind, "state_sync");
@@ -478,7 +487,14 @@ describe("state_sync / aux_node_ack parsing, Cloudflare round-trip, and ESP_CFG_
       groupsCols: 2,
       groupConfigs: {},
       segments: [
-        { id: "gpio_2", type: "gpio_toggle", pin: "2", title: "لامپ حال", group: "پذیرایی", state: true },
+        {
+          id: "gpio_2",
+          type: "gpio_toggle",
+          pin: "2",
+          title: "لامپ حال",
+          group: "پذیرایی",
+          state: true,
+        },
         {
           id: "vpin_40",
           type: "gpio_toggle",

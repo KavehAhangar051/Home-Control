@@ -2,6 +2,7 @@ import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { deviceTelemetryTracker } from "@/lib/iot/safety-boundary/device-telemetry-tracker";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 import { logicalOutput, logicalOutputSnapshot } from "../../utils/outputPolarity";
+import { getSegmentByPin } from "../../utils/segmentPinIndex";
 import {
   recordAnalogInputTelemetry,
   recordAnalogInputTelemetryValue,
@@ -22,11 +23,7 @@ import {
   parseMqttStateMessage,
   parseMqttStatusMessage,
 } from "./messageParser";
-import {
-  V2_PRESENCE_OFF_FRAME,
-  V2_PRESENCE_ON_FRAME,
-  V2_SYNC_REQ_FRAME,
-} from "./wireV2";
+import { V2_PRESENCE_OFF_FRAME, V2_PRESENCE_ON_FRAME, V2_SYNC_REQ_FRAME } from "./wireV2";
 
 let initPromise: Promise<void> | null = null;
 let connectionGeneration = 0;
@@ -537,7 +534,7 @@ export function createMqttMessageHandler(
       );
 
       const snapshot = deps.getSnapshot();
-      const segment = snapshot.segments?.find((s) => s.pin === parsedState.pinId);
+      const segment = getSegmentByPin(snapshot.segments, parsedState.pinId);
       const logical = logicalOutput(
         segment,
         parsedState.state,

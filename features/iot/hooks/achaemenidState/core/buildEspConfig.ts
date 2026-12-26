@@ -99,9 +99,9 @@ export function buildEspConfig(params: EspConfigBuildSource): EspConfig {
     wifi:
       params.wifiNetworksConfigured || accessPoint
         ? {
-          networks: params.wifiNetworksConfigured ? params.wifiNetworks : undefined,
-          access_point: accessPoint || undefined,
-        }
+            networks: params.wifiNetworksConfigured ? params.wifiNetworks : undefined,
+            access_point: accessPoint || undefined,
+          }
         : undefined,
     mqtt: params.mqttConfig || undefined,
     worker_url: getCloudflareWorkerUrl(),
@@ -319,9 +319,9 @@ export async function persistStoreConfigToCloudflare(
 
       const localResult: AckResult = persisted
         ? {
-          success: true,
-          message: "تنظیمات فقط روی همین دستگاه ذخیره شد؛ با Cloudflare همگام نشده است.",
-        }
+            success: true,
+            message: "تنظیمات فقط روی همین دستگاه ذخیره شد؛ با Cloudflare همگام نشده است.",
+          }
         : { success: false, message: "ذخیره تنظیمات محلی در حافظه دستگاه ناموفق بود." };
 
       if (myGeneration === persistGeneration) {

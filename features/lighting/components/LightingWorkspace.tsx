@@ -27,7 +27,6 @@ function FlasherStudioContainer({ lightingSegments }: { lightingSegments: Segmen
 
 export default function LightingWorkspace() {
   const segments = useIoTStore((s) => s.segments);
-  const pinsState = useIoTStore((s) => s.pinsState);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const activeLightingTab = useIoTStore((s) => s.activeLightingTab);
   const setActiveLightingTab = useIoTStore((s) => s.setActiveLightingTab);
@@ -42,6 +41,16 @@ export default function LightingWorkspace() {
     () => segments.filter((segment) => isLightingOutputSegment(segment)),
     [segments],
   );
+  // Primitive selector: re-render only when the number of active lighting pins changes.
+  const activeCount = useIoTStore((s) => {
+    let count = 0;
+
+    for (let i = 0; i < lightingSegments.length; i++) {
+      if (s.pinsState[lightingSegments[i].pin]) count += 1;
+    }
+
+    return count;
+  });
 
   // Only emit live per-tick preview frames while the user is actively viewing the Flasher Studio tab.
   useEffect(() => {
@@ -76,7 +85,6 @@ export default function LightingWorkspace() {
     return null;
   }
 
-  const activeCount = lightingSegments.filter((seg) => Boolean(pinsState[seg.pin])).length;
   const analogCount = lightingSegments.filter(isAnalogOutputSegment).length;
   const digitalCount = lightingSegments.length - analogCount;
 

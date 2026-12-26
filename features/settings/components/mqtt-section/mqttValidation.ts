@@ -56,7 +56,7 @@ export const MQTT_BROKER_PRESETS: readonly MqttBrokerPreset[] = [
   {
     id: "hivemq",
     label: "HiveMQ عمومی",
-    summary: "ابری عمومی · پورت ۸۸۸۴",
+    summary: "ابری عمومی · پورت 8884",
     brokerWsUrl: "wss://broker.hivemq.com:8884/mqtt",
     brokerHost: "broker.hivemq.com",
     brokerPort: 8883,
@@ -180,7 +180,7 @@ function validateMqttConnectionFields(fields: {
   }
 
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    errors.brokerPort = "پورت TCP باید عددی بین ۱ تا ۶۵۵۳۵ باشد (برای mqtty برابر ۸۸۸۳).";
+    errors.brokerPort = "پورت TCP باید عددی بین 1 تا 65535 باشد (برای mqtty برابر 8883).";
   }
 
   return errors;

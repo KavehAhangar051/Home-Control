@@ -352,7 +352,7 @@ export default function AuxNodeModal() {
               : { opacity: 0, transition: TRANSITION_BACKDROP_EXIT }
           }
           transition={reduceMotion ? { duration: 0 } : TRANSITION_BACKDROP_ENTER}
-          className="fixed inset-0 z-[120] overflow-y-auto overscroll-contain bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-120 overflow-y-auto overscroll-contain bg-black/60 backdrop-blur-xs"
         >
           <PresenceGate>
             {({ gate }) => (
@@ -586,7 +586,7 @@ export default function AuxNodeModal() {
                               htmlFor={capacityId}
                               className="text-sm font-semibold text-text-primary"
                             >
-                              تعداد پایه‌های قابل استفاده (۱ تا {MAX_AUX_PIN_CAPACITY})
+                              تعداد پایه‌های قابل استفاده (1 تا {MAX_AUX_PIN_CAPACITY})
                             </Label>
                           </div>
                           <Input

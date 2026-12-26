@@ -32,15 +32,15 @@ function MobileDockNavPlaceholder() {
       aria-hidden="true"
       className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-2 min-[360px]:px-3 pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <div className="relative flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 overflow-hidden rounded-[24px] min-[360px]:rounded-[26px] border border-border-color bg-card-bg-solid px-1 min-[360px]:px-2 py-1.5 shadow-2xl md:bg-card-bg-solid/95 md:backdrop-blur-xl">
+      <div className="relative flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 overflow-hidden rounded-3xl min-[360px]:rounded-[26px] border border-border-color bg-card-bg-solid px-1 min-[360px]:px-2 py-1.5 shadow-2xl md:bg-card-bg-solid/95 md:backdrop-blur-xl">
         {MOBILE_DOCK_PLACEHOLDER_ITEMS.map((item) => (
           <div
             key={item}
-            className="h-10 w-9 min-[360px]:size-11 shrink-0 rounded-[16px] min-[360px]:rounded-[18px] bg-sidebar-hover/55"
+            className="h-10 w-9 min-[360px]:size-11 shrink-0 rounded-2xl min-[360px]:rounded-[18px] bg-sidebar-hover/55"
           />
         ))}
         <div className="mx-0.5 min-[360px]:mx-1 h-6 w-px shrink-0 bg-border-color/70" />
-        <div className="h-10 w-9 min-[360px]:size-11 shrink-0 rounded-[16px] min-[360px]:rounded-[18px] bg-sidebar-hover/55" />
+        <div className="h-10 w-9 min-[360px]:size-11 shrink-0 rounded-2xl min-[360px]:rounded-[18px] bg-sidebar-hover/55" />
       </div>
     </nav>
   );

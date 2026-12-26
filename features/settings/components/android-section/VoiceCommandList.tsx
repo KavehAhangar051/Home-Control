@@ -9,8 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { type AutomationAction, type Macro, type Segment, useIoTStore } from "@/features/iot";
-import ActionBuilder from "@/features/iot/components/AutomationsDrawer/components/AutomationForm/ActionBuilder";
-import type { VoiceCommand } from "@/features/iot/hooks/store/types";
+import ActionBuilder from "@/features/iot/public/AutomationActionBuilder";
+import type { VoiceCommand } from "@/features/iot/public/storeTypes";
 
 type MatchingMode = NonNullable<VoiceCommand["matchingMode"]>;
 
@@ -172,7 +172,7 @@ export function VoiceCommandList() {
                   >
                     <span
                       aria-hidden="true"
-                      className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md border border-border-color bg-bg-main font-mono text-[11px] font-bold tabular-nums text-text-muted"
+                      className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md border border-border-color bg-bg-main font-mono text-micro font-bold tabular-nums text-text-muted"
                     >
                       {index + 1}
                     </span>
@@ -187,14 +187,14 @@ export function VoiceCommandList() {
                           {phrase || "بدون جمله"}
                         </span>
                         {isDuplicate && (
-                          <span className="rounded-md border border-warning/40 bg-warning-soft px-1.5 py-0.5 text-[10px] font-bold text-warning">
+                          <span className="rounded-md border border-warning/40 bg-warning-soft px-1.5 py-0.5 text-nano font-bold text-warning">
                             تکراری
                           </span>
                         )}
                       </span>
                       <span className="flex min-w-0 flex-wrap items-center gap-1">
                         {summary.length === 0 ? (
-                          <span className="text-[11px] font-medium text-text-muted">
+                          <span className="text-micro font-medium text-text-muted">
                             کاری انتخاب نشده
                           </span>
                         ) : (
@@ -202,13 +202,13 @@ export function VoiceCommandList() {
                             {summary.slice(0, 2).map((entry) => (
                               <span
                                 key={entry.key}
-                                className="max-w-44 truncate rounded-md border border-border-color bg-bg-main px-1.5 py-0.5 text-[11px] font-medium text-text-secondary"
+                                className="max-w-44 truncate rounded-md border border-border-color bg-bg-main px-1.5 py-0.5 text-micro font-medium text-text-secondary"
                               >
                                 {entry.label}
                               </span>
                             ))}
                             {summary.length > 2 && (
-                              <span className="text-[11px] font-medium text-text-muted">
+                              <span className="text-micro font-medium text-text-muted">
                                 +{summary.length - 2}
                               </span>
                             )}
@@ -266,7 +266,7 @@ export function VoiceCommandList() {
                       {isDuplicate && (
                         <p
                           id={`${panelId}-phrase-error`}
-                          className="text-[11px] leading-5 text-warning"
+                          className="text-micro leading-5 text-warning"
                         >
                           این جمله پیش‌تر برای فرمان دیگری ثبت شده است؛ فرمان اول اجرا می‌شود.
                         </p>
@@ -308,7 +308,7 @@ export function VoiceCommandList() {
                               >
                                 {mode.label}
                               </span>
-                              <span className="mt-0.5 block text-[11px] leading-4 text-text-muted">
+                              <span className="mt-0.5 block text-micro leading-4 text-text-muted">
                                 {mode.hint}
                               </span>
                             </button>

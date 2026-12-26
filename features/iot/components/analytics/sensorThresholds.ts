@@ -8,12 +8,7 @@ export type SensorThresholdMap = Record<string, SensorThreshold>;
 export type SensorThresholdState = "normal" | "below" | "above" | "unset";
 
 type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | readonly JsonValue[]
-  | { readonly [key: string]: JsonValue };
+  string | number | boolean | null | readonly JsonValue[] | { readonly [key: string]: JsonValue };
 
 type SensorThresholdInput = JsonValue | SensorThreshold | SensorThresholdMap;
 

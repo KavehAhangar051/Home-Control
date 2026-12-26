@@ -127,10 +127,10 @@ describe("AudioContextManager idle power suspension", () => {
 
     try {
       globalThis.window = {
-        AudioContext: class {
-          constructor() {
-            return fakeCtx;
-          }
+        // A constructor that returns an object is what `new` hands back, so a plain function
+        // stub behaves identically without tripping noConstructorReturn.
+        AudioContext: function AudioContextStub() {
+          return fakeCtx;
         },
       };
       globalThis.setTimeout = (fn, delay) => {

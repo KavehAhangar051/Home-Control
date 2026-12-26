@@ -101,7 +101,7 @@ export default function CompositeMemberHealthBar({
       onPointerDown={STOP_POINTER_DOWN}
       role={health.unhealthyCount > 0 ? "status" : undefined}
       className={cn(
-        "mx-3 mb-2 rounded-xl border px-2.5 py-1.5 text-start text-[11px]",
+        "mx-3 mb-2 rounded-xl border px-2.5 py-1.5 text-start text-micro",
         surfaceClass,
       )}
     >
@@ -135,7 +135,7 @@ export default function CompositeMemberHealthBar({
           <button
             type="button"
             onClick={onEditDevice}
-            className="min-h-7 shrink-0 cursor-pointer rounded-lg border border-border-color bg-card-bg-solid px-2 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+            className="min-h-7 shrink-0 cursor-pointer rounded-lg border border-border-color bg-card-bg-solid px-2 text-micro font-semibold text-text-primary transition-colors hover:border-accent3/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
           >
             تنظیم مجدد
           </button>
@@ -148,13 +148,13 @@ export default function CompositeMemberHealthBar({
           aria-label="اعضای دارای خطا یا قطع ارتباط"
           className={cn(
             "mt-1.5 space-y-1 border-t border-border-color/40 pt-1.5",
-            compact && "text-[10px]",
+            compact && "text-nano",
           )}
         >
           {faultyMembers.map((member) => (
             <li
               key={member.roleKey}
-              className="flex items-center justify-between gap-2 text-[11px] leading-4"
+              className="flex items-center justify-between gap-2 text-micro leading-4"
             >
               <span className="min-w-0 truncate font-medium text-text-primary">
                 {member.roleLabel}
@@ -185,7 +185,7 @@ export default function CompositeMemberHealthBar({
             {health.members.map((member) => (
               <li
                 key={member.roleKey}
-                className="flex items-start justify-between gap-2 rounded-lg bg-card-bg-solid/70 px-2 py-1 text-[11px] leading-4"
+                className="flex items-start justify-between gap-2 rounded-lg bg-card-bg-solid/70 px-2 py-1 text-micro leading-4"
               >
                 <div className="min-w-0">
                   <span className="block truncate font-medium text-text-primary">
@@ -195,7 +195,7 @@ export default function CompositeMemberHealthBar({
                       : ""}
                   </span>
                   {!compact && (
-                    <span className="block truncate text-[10px] text-text-muted">
+                    <span className="block truncate text-nano text-text-muted">
                       {member.detail}
                     </span>
                   )}

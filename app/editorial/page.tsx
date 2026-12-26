@@ -14,10 +14,8 @@ import {
   BoltIcon,
   BulbIcon,
   CheckIcon,
-  GaugeIcon,
   HomeIcon,
   LockIcon,
-  PlugIcon,
   ShieldIcon,
   ThermostatIcon,
   WifiIcon,
@@ -102,17 +100,14 @@ const bento = [
 
 const principles = [
   {
-    icon: HomeIcon,
     title: "One surface",
     body: "Every light, lock, and sensor reports to a single, calm view. No tab-hopping, no noise.",
   },
   {
-    icon: GaugeIcon,
     title: "Read at a glance",
     body: "State is primary. The interface shows what changed, not a wall of controls.",
   },
   {
-    icon: PlugIcon,
     title: "Yours to extend",
     body: "Open device protocols and a typed API. Add a node, and it appears where it belongs.",
   },
@@ -176,9 +171,6 @@ export default function EditorialPage() {
 
       {/* Hero */}
       <header className="ed-hero ed-container" id="top">
-        <ScrollReveal index={0}>
-          <p className="ed-eyebrow">SMART HOME OS · BUILD 1.54</p>
-        </ScrollReveal>
         <ScrollReveal index={1}>
           <h1 className="ed-h1">A calmer way to run the home.</h1>
         </ScrollReveal>
@@ -233,9 +225,6 @@ export default function EditorialPage() {
       {/* Bento system */}
       <section className="ed-section ed-container" id="system">
         <div className="ed-section__head">
-          <ScrollReveal index={0}>
-            <p className="ed-eyebrow">THE COMMAND SURFACE</p>
-          </ScrollReveal>
           <ScrollReveal index={1}>
             <h2 className="ed-h2">Everything the home is doing, on one grid.</h2>
           </ScrollReveal>
@@ -274,28 +263,18 @@ export default function EditorialPage() {
       {/* Principles + pull quote */}
       <section className="ed-section ed-container" id="principles">
         <div className="ed-section__head">
-          <ScrollReveal index={0}>
-            <p className="ed-eyebrow">DESIGN PRINCIPLES</p>
-          </ScrollReveal>
           <ScrollReveal index={1}>
             <h2 className="ed-h2">Built to disappear.</h2>
           </ScrollReveal>
         </div>
 
         <div className="ed-principles">
-          {principles.map((p, i) => {
-            const Icon = p.icon;
-
-            return (
-              <ScrollReveal key={p.title} index={i} className="ed-principle">
-                <span className="ed-principle__icon">
-                  <Icon size={20} />
-                </span>
-                <h3 className="ed-principle__title">{p.title}</h3>
-                <p className="ed-principle__body">{p.body}</p>
-              </ScrollReveal>
-            );
-          })}
+          {principles.map((principle, index) => (
+            <ScrollReveal key={principle.title} index={index} className="ed-principle">
+              <h3 className="ed-principle__title">{principle.title}</h3>
+              <p className="ed-principle__body">{principle.body}</p>
+            </ScrollReveal>
+          ))}
         </div>
 
         <ScrollReveal index={1} className="ed-prose">
@@ -310,9 +289,6 @@ export default function EditorialPage() {
       {/* Shortcuts */}
       <section className="ed-section ed-container">
         <div className="ed-section__head">
-          <ScrollReveal index={0}>
-            <p className="ed-eyebrow">KEYBOARD</p>
-          </ScrollReveal>
           <ScrollReveal index={1}>
             <h2 className="ed-h2">Hands on the keyboard.</h2>
           </ScrollReveal>
@@ -337,9 +313,6 @@ export default function EditorialPage() {
       {/* FAQ */}
       <section className="ed-section ed-container" id="faq">
         <div className="ed-section__head">
-          <ScrollReveal index={0}>
-            <p className="ed-eyebrow">QUESTIONS</p>
-          </ScrollReveal>
           <ScrollReveal index={1}>
             <h2 className="ed-h2">What people ask.</h2>
           </ScrollReveal>

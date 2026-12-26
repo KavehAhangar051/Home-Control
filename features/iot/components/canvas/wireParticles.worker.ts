@@ -1,6 +1,9 @@
 /// <reference lib="webworker" />
 
 import { dashboardFrames } from "@/lib/dashboardFrames";
+import { createTimeoutSignal } from "@/lib/resilience";
+
+const CANVAS_WASM_FETCH_TIMEOUT_MS = 15_000;
 import {
   samplePackedWireParticleGeometryInto,
   WIRE_PARTICLE_DURATION_MS,
@@ -148,16 +151,23 @@ function readCanvasWasmExports(exports: WebAssembly.Exports): CanvasWasmExports 
 }
 
 async function loadCanvasWasm(url: string): Promise<CanvasWasmExports | null> {
+  const { signal, cleanup } = createTimeoutSignal(CANVAS_WASM_FETCH_TIMEOUT_MS);
+
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, { signal });
 
     if (!response.ok) return null;
     const bytes = await response.arrayBuffer();
+
+    cleanup();
+
     const result = await WebAssembly.instantiate(bytes, {});
 
     return readCanvasWasmExports(result.instance.exports);
   } catch {
     return null;
+  } finally {
+    cleanup();
   }
 }
 

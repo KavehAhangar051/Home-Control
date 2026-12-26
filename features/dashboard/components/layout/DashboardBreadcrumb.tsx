@@ -200,9 +200,7 @@ export default function DashboardBreadcrumb() {
             <div className="flex min-w-0 flex-col justify-center gap-0.5">
               <span className="heading-group truncate">{activeTitle}</span>
               {activeSubtitle ? (
-                <p className="truncate text-[11px] leading-4 text-sidebar-muted">
-                  {activeSubtitle}
-                </p>
+                <p className="truncate text-micro leading-4 text-sidebar-muted">{activeSubtitle}</p>
               ) : showMobileStatus ? (
                 <MobileStatusSummary variant="bare" />
               ) : null}

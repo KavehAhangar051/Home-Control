@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { capturePointer, releasePointer } from "@/lib/touch";
+import { capturePointer, releasePointer, resolveSliderGestureDirection } from "@/lib/touch";
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const round6 = (v: number) => Math.round(v * 1_000_000) / 1_000_000;
@@ -50,6 +50,17 @@ export interface SliderOptions {
  * Shared value + input plumbing for slider designs: controlled/uncontrolled
  * value, step snapping, pointer-capture drag along a track and arrow-key
  * control. Visuals and motion live in the component; this only owns the number.
+ *
+ * Pointer discipline:
+ * - `pointerdown` only records a gesture — it never touches the value.
+ * - A touch stays undecided until one axis clearly wins (see
+ *   `resolveSliderGestureDirection` in `@/lib/touch`): a vertical pull —
+ *   ties included — abandons the gesture so the page can scroll, and a
+ *   horizontal pull engages the drag (capture + live commits). Mouse and
+ *   pen drags engage on sideways intent alone; they cannot scroll the page.
+ * - A genuine tap commits once, on release, at the tapped position. A
+ *   scroll-abandoned gesture is cleared, so its release never tap-commits.
+ * - `pointercancel` / lost-capture abort silently — no commit, no value change.
  */
 export function useSlider({
   value,
@@ -68,6 +79,18 @@ export function useSlider({
   const draggingRef = useRef(false);
   const activePointerIdRef = useRef<number | null>(null);
   const dragRectRef = useRef<{ left: number; width: number } | null>(null);
+
+  const gestureRef = useRef<{
+    id: number;
+    pointerType: string;
+    startX: number;
+    startY: number;
+    engaged: boolean;
+  } | null>(null);
+
+  const pendingClientXRef = useRef<number | null>(null);
+
+  const moveFrameRef = useRef<number | null>(null);
   const [internal, setInternal] = useState(defaultValue);
   const [dragging, setDragging] = useState(false);
   const [dragValue, setDragValue] = useState<number | null>(null);
@@ -76,11 +99,13 @@ export function useSlider({
   const lo = min;
   const hi = max > min ? max : min;
   const stride = step > 0 ? step : 1;
+
   const current = clamp(
     dragging && dragValue !== null ? dragValue : controlled ? value : internal,
     lo,
     hi,
   );
+
   const latestValueRef = useRef(current);
 
   // A controlled value may be a delayed device update. Do not let it replace the
@@ -97,6 +122,7 @@ export function useSlider({
       latestValueRef.current = clean;
 
       if (draggingRef.current) setDragValue(clean);
+
       if (!controlled) setInternal(clean);
       onValueChange?.(clean);
 
@@ -118,34 +144,6 @@ export function useSlider({
     [commit, lo, hi],
   );
 
-  const onPointerDown = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      if (disabled || event.button !== 0 || draggingRef.current) return;
-
-      draggingRef.current = true;
-      activePointerIdRef.current = event.pointerId;
-      const measured = trackRef.current?.getBoundingClientRect();
-      dragRectRef.current =
-        measured && measured.width > 0 ? { left: measured.left, width: measured.width } : null;
-      setDragValue(latestValueRef.current);
-      setDragging(true);
-      capturePointer(event.currentTarget, event.pointerId);
-      sliderEl.current?.focus({ preventScroll: true });
-      commitFromX(event.clientX);
-    },
-    [disabled, commitFromX],
-  );
-
-  const pendingClientXRef = useRef<number | null>(null);
-  const moveFrameRef = useRef<number | null>(null);
-
-  const cancelPendingPointerMove = useCallback(() => {
-    if (moveFrameRef.current !== null) cancelAnimationFrame(moveFrameRef.current);
-
-    moveFrameRef.current = null;
-    pendingClientXRef.current = null;
-  }, []);
-
   const queuePointerMove = useCallback(
     (clientX: number) => {
       pendingClientXRef.current = clientX;
@@ -165,6 +163,13 @@ export function useSlider({
     [disabled, commitFromX],
   );
 
+  const cancelPendingPointerMove = useCallback(() => {
+    if (moveFrameRef.current !== null) cancelAnimationFrame(moveFrameRef.current);
+
+    moveFrameRef.current = null;
+    pendingClientXRef.current = null;
+  }, []);
+
   const flushPointerMove = useCallback(
     (clientX: number) => {
       cancelPendingPointerMove();
@@ -173,60 +178,135 @@ export function useSlider({
     [cancelPendingPointerMove, commitFromX],
   );
 
+  /** Tear the gesture down without touching the value or announcing a commit. */
+
+  const resetGesture = useCallback(
+    (event: PointerEvent<HTMLDivElement>, pointerId: number | null) => {
+      if (gestureRef.current?.engaged && pointerId !== null) {
+        releasePointer(event.currentTarget, pointerId);
+      }
+
+      cancelPendingPointerMove();
+      gestureRef.current = null;
+      activePointerIdRef.current = null;
+      draggingRef.current = false;
+      dragRectRef.current = null;
+      setDragging(false);
+      setDragValue(null);
+    },
+    [cancelPendingPointerMove],
+  );
+
+  const onPointerDown = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (disabled || event.button !== 0 || gestureRef.current !== null) return;
+
+      gestureRef.current = {
+        id: event.pointerId,
+        pointerType: event.pointerType,
+        startX: event.clientX,
+        startY: event.clientY,
+        engaged: false,
+      };
+      activePointerIdRef.current = event.pointerId;
+      const measured = trackRef.current?.getBoundingClientRect();
+      dragRectRef.current =
+        measured && measured.width > 0 ? { left: measured.left, width: measured.width } : null;
+      sliderEl.current?.focus({ preventScroll: true });
+    },
+    [disabled],
+  );
+
   const onPointerMove = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
-      if (!draggingRef.current || activePointerIdRef.current !== event.pointerId || disabled) {
-        return;
+      const gesture = gestureRef.current;
+
+      if (!gesture || activePointerIdRef.current !== event.pointerId || disabled) return;
+
+      const dx = event.clientX - gesture.startX;
+      const dy = event.clientY - gesture.startY;
+
+      if (!gesture.engaged) {
+        // Direction lock: until the gesture proves itself horizontal, the
+        // value is untouched and no pointer is captured, so a scroll that
+        // starts on the track (touch-action: pan-y) belongs to the page.
+        const direction = resolveSliderGestureDirection(gesture.pointerType, dx, dy);
+
+        if (direction === "scroll") {
+          resetGesture(event, event.pointerId);
+
+          return;
+        }
+
+        if (direction === "undecided") return;
+
+        gesture.engaged = true;
+        draggingRef.current = true;
+        setDragging(true);
+        setDragValue(latestValueRef.current);
+        capturePointer(event.currentTarget, event.pointerId);
       }
 
       queuePointerMove(event.clientX);
     },
-    [disabled, queuePointerMove],
-  );
-
-  const endDrag = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      if (!draggingRef.current || activePointerIdRef.current !== event.pointerId) return;
-
-      activePointerIdRef.current = null;
-      draggingRef.current = false;
-      dragRectRef.current = null;
-      releasePointer(event.currentTarget, event.pointerId);
-      setDragging(false);
-      onValueCommit?.(latestValueRef.current);
-    },
-    [onValueCommit],
+    [disabled, queuePointerMove, resetGesture],
   );
 
   const onPointerUp = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
-      if (draggingRef.current && activePointerIdRef.current === event.pointerId) {
+      const gesture = gestureRef.current;
+
+      if (!gesture || activePointerIdRef.current !== event.pointerId) return;
+
+      const engaged = gesture.engaged;
+      const pointerId = event.pointerId;
+      gestureRef.current = null;
+      activePointerIdRef.current = null;
+      draggingRef.current = false;
+      dragRectRef.current = null;
+
+      if (engaged) {
         flushPointerMove(event.clientX);
+      } else {
+        // A genuine tap: commit at the pressed position, only on release.
+        commitFromX(event.clientX);
       }
 
-      endDrag(event);
+      releasePointer(event.currentTarget, pointerId);
+      setDragging(false);
+      setDragValue(null);
+      onValueCommit?.(latestValueRef.current);
     },
-    [flushPointerMove, endDrag],
+    [commitFromX, flushPointerMove, onValueCommit],
   );
 
   const onPointerCancel = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
-      if (activePointerIdRef.current !== event.pointerId) return;
+      if (!gestureRef.current || activePointerIdRef.current !== event.pointerId) return;
 
-      cancelPendingPointerMove();
-      endDrag(event);
+      resetGesture(event, event.pointerId);
     },
-    [cancelPendingPointerMove, endDrag],
+    [resetGesture],
+  );
+
+  const onLostPointerCapture = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (!gestureRef.current || activePointerIdRef.current !== event.pointerId) return;
+
+      resetGesture(event, event.pointerId);
+    },
+    [resetGesture],
   );
 
   useEffect(() => {
     if (!dragging) return;
 
     const handleWindowBlur = () => {
-      if (!draggingRef.current) return;
+      if (!gestureRef.current) return;
 
       cancelPendingPointerMove();
       const pointerId = activePointerIdRef.current;
+      gestureRef.current = null;
       activePointerIdRef.current = null;
       draggingRef.current = false;
       dragRectRef.current = null;
@@ -236,6 +316,7 @@ export function useSlider({
       }
 
       setDragging(false);
+      setDragValue(null);
       onValueCommit?.(latestValueRef.current);
     };
 
@@ -286,6 +367,7 @@ export function useSlider({
       if (next !== undefined) {
         event.preventDefault();
         const committed = commit(next);
+
         if (committed !== previous) onValueCommit?.(committed);
       }
     },
@@ -303,9 +385,9 @@ export function useSlider({
       onPointerMove,
       onPointerUp,
       onPointerCancel,
-      onLostPointerCapture: onPointerCancel,
+      onLostPointerCapture: onLostPointerCapture,
     }),
-    [onPointerDown, onPointerMove, onPointerUp, onPointerCancel],
+    [onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture],
   );
 
   const valueText = formatValueText?.(current);

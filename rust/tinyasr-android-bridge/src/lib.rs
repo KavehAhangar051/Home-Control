@@ -294,6 +294,8 @@ type ModelsHandle = Mutex<Arc<Models>>;
 pub struct SessionBox {
     session: Session<'static>,
     _models: Arc<Models>,
+    /// Reused PCM copy buffer: avoids a fresh Vec allocation on every 32ms frame.
+    scratch: Vec<f32>,
 }
 
 type SessionHandle = Mutex<SessionBox>;
@@ -385,6 +387,7 @@ fn open_session_with_bias(
     Ok(SessionBox {
         session,
         _models: arc,
+        scratch: Vec::new(),
     })
 }
 
@@ -577,7 +580,7 @@ fn models_query<T>(env: &mut JNIEnv, handle: jlong, default: T, f: impl FnOnce(&
 fn with_session<T>(
     env: &mut JNIEnv,
     handle: jlong,
-    f: impl FnOnce(&mut SessionBox) -> T,
+    f: impl FnOnce(&mut JNIEnv, &mut SessionBox) -> T,
 ) -> Option<T> {
     if handle == 0 {
         throw_illegal_state(env, "TinyASR session handle is closed");
@@ -588,7 +591,7 @@ fn with_session<T>(
         // SAFETY: the handle comes from nativeSessionNew and is freed only by nativeSessionFree.
         let cell = unsafe { &*ptr };
         let mut guard = cell.lock().map_err(|_| "TinyASR session mutex poisoned")?;
-        Ok::<T, &'static str>(f(&mut *guard))
+        Ok::<T, &'static str>(f(env, &mut *guard))
     }));
     match result {
         Ok(Ok(v)) => Some(v),
@@ -839,19 +842,20 @@ pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrEngineBridge_native
             return std::ptr::null_mut();
         }
     };
-    let mut samples = vec![0.0f32; n];
-    if n > 0 {
-        if let Err(err) = env.get_float_array_region(&pcm, 0, &mut samples) {
-            throw_illegal_argument(&mut env, &err.to_string());
-            return std::ptr::null_mut();
+    let json = with_session(&mut env, session_handle, |env, sb| {
+        sb.scratch.clear();
+        sb.scratch.resize(n, 0.0f32);
+        if n > 0 {
+            if let Err(err) = env.get_float_array_region(&pcm, 0, &mut sb.scratch) {
+                throw_java(env, "java/lang/IllegalArgumentException", &err.to_string());
+                return None;
+            }
         }
-    }
-    let json = with_session(&mut env, session_handle, |sb| {
-        events_to_json(&sb.session.push(&samples))
+        Some(events_to_json(&sb.session.push(&sb.scratch)))
     });
     match json {
-        Some(j) => to_jstring(&mut env, j),
-        None => std::ptr::null_mut(),
+        Some(Some(j)) => to_jstring(&mut env, j),
+        _ => std::ptr::null_mut(),
     }
 }
 
@@ -861,7 +865,7 @@ pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrEngineBridge_native
     _class: JClass<'local>,
     session_handle: jlong,
 ) -> jstring {
-    let json = with_session(&mut env, session_handle, |sb| {
+    let json = with_session(&mut env, session_handle, |_env, sb| {
         events_to_json(&sb.session.finish())
     });
     match json {
@@ -876,7 +880,7 @@ pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrEngineBridge_native
     _class: JClass<'local>,
     session_handle: jlong,
 ) -> jstring {
-    let lang = with_session(&mut env, session_handle, |sb| sb.session.lang().to_string());
+    let lang = with_session(&mut env, session_handle, |_env, sb| sb.session.lang().to_string());
     match lang {
         Some(l) => to_jstring(&mut env, l),
         None => std::ptr::null_mut(),

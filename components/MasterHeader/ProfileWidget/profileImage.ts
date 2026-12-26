@@ -47,7 +47,7 @@ export async function prepareProfileImage(file: File): Promise<string> {
   }
 
   if (file.size > MAX_SOURCE_IMAGE_BYTES) {
-    throw new Error("حجم تصویر انتخاب‌شده نباید بیشتر از ۸ مگابایت باشد.");
+    throw new Error("حجم تصویر انتخاب‌شده نباید بیشتر از 8 مگابایت باشد.");
   }
 
   let bitmap: ImageBitmap | null = null;

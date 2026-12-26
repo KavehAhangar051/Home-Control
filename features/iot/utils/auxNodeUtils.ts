@@ -287,7 +287,7 @@ export type MacValidationResult =
   { ok: true; formatted: string; bytes: Uint8Array } | { ok: false; error: string };
 
 const MAC_INVALID_ERROR =
-  "آدرس MAC نامعتبر است (باید دقیقاً ۱۲ کاراکتر هگزادسیمال باشد، مثل AA:BB:CC:DD:EE:FF).";
+  "آدرس MAC نامعتبر است (باید دقیقاً 12 کاراکتر هگزادسیمال باشد، مثل AA:BB:CC:DD:EE:FF).";
 
 /**
  * Validates and normalizes an IEEE 802 MAC address.
@@ -672,7 +672,7 @@ export function planCreateAuxNode(params: {
   ) {
     return {
       ok: false,
-      errorMessage: `ظرفیت پایه برد کمکی باید عددی صحیح بین ۱ تا ${MAX_AUX_PIN_CAPACITY} باشد.`,
+      errorMessage: `ظرفیت پایه برد کمکی باید عددی صحیح بین 1 تا ${MAX_AUX_PIN_CAPACITY} باشد.`,
     };
   }
 
@@ -800,7 +800,7 @@ export function planUpdateAuxNode(params: {
   ) {
     return {
       ok: false,
-      errorMessage: `ظرفیت پایه برد کمکی باید عددی صحیح بین ۱ تا ${MAX_AUX_PIN_CAPACITY} باشد.`,
+      errorMessage: `ظرفیت پایه برد کمکی باید عددی صحیح بین 1 تا ${MAX_AUX_PIN_CAPACITY} باشد.`,
     };
   }
 

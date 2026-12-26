@@ -346,9 +346,9 @@ export function ConditionActionItem({
               <>
                 <option value={0}>یک‌بار فشردن (لحظه‌ای)</option>
                 <option value={-1}>دو بار فشردن سریع</option>
-                <option value={3}>نگه‌داشتن به‌مدت ۳ ثانیه</option>
-                <option value={5}>نگه‌داشتن به‌مدت ۵ ثانیه</option>
-                <option value={10}>نگه‌داشتن به‌مدت ۱۰ ثانیه</option>
+                <option value={3}>نگه‌داشتن به‌مدت 3 ثانیه</option>
+                <option value={5}>نگه‌داشتن به‌مدت 5 ثانیه</option>
+                <option value={10}>نگه‌داشتن به‌مدت 10 ثانیه</option>
                 <option value="repeat">تکرار پیوسته حین نگه‌داشتن (میلی‌ثانیه)</option>
               </>
             )}
@@ -399,7 +399,7 @@ export function ConditionActionItem({
               />
               <p className="text-xs leading-relaxed text-text-muted">
                 تا زمانی که کلید نگه داشته شود، هر {repeatIntervalMs} میلی‌ثانیه یک‌بار بدون تداخل با
-                نگه‌داشتن‌های ۳/۵/۱۰ ثانیه اجرا می‌شود.
+                نگه‌داشتن‌های 3/5/10 ثانیه اجرا می‌شود.
               </p>
             </div>
           )}

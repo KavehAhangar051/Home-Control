@@ -106,7 +106,7 @@ const LiveLampPill = memo(function LiveLampPill({
       {isAnalog && (
         <span
           dir="ltr"
-          className="font-mono text-[11px] font-semibold tabular-nums text-text-secondary"
+          className="font-mono text-micro font-semibold tabular-nums text-text-secondary"
         >
           {livePercent}%
         </span>
@@ -240,7 +240,7 @@ export default function FlasherStudioPanel({
               )}
             </div>
             {!isRunning && selectedSegments.length === 0 && (
-              <p className="text-[11px] text-text-muted @sm/flasher-studio:self-end">
+              <p className="text-micro text-text-muted @sm/flasher-studio:self-end">
                 حداقل یک تجهیز را انتخاب کنید
               </p>
             )}
@@ -332,14 +332,14 @@ export default function FlasherStudioPanel({
                     </span>
                     <span
                       dir="ltr"
-                      className="block font-mono text-[11px] tabular-nums text-text-muted"
+                      className="block font-mono text-micro tabular-nums text-text-muted"
                     >
                       {formatSegmentPinLabel(seg)}
                     </span>
                   </span>
                 </span>
 
-                <span className="shrink-0 rounded-md border border-border-color bg-card-bg-solid px-2 py-0.5 text-[10px] font-medium text-text-secondary">
+                <span className="shrink-0 rounded-md border border-border-color bg-card-bg-solid px-2 py-0.5 text-nano font-medium text-text-secondary">
                   {isAnalog ? "دیمر آنالوگ" : "دیجیتال"}
                 </span>
               </Checkbox>
@@ -377,7 +377,7 @@ export default function FlasherStudioPanel({
                   <span className="text-xs font-bold text-text-primary">{effect.title}</span>
                   <span
                     className={cn(
-                      "rounded-md px-1.5 py-0.5 text-[10px] font-medium",
+                      "rounded-md px-1.5 py-0.5 text-nano font-medium",
                       isSelected
                         ? "bg-accent3 text-accent3-foreground"
                         : "bg-secondary text-text-secondary",
@@ -386,7 +386,7 @@ export default function FlasherStudioPanel({
                     {effect.badge}
                   </span>
                 </div>
-                <p className="text-[11px] leading-relaxed text-text-secondary">
+                <p className="text-micro leading-relaxed text-text-secondary">
                   {effect.description}
                 </p>
               </button>

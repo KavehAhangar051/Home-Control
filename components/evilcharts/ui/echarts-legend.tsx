@@ -1,6 +1,10 @@
 "use client";
 
-import { getColorsCount, indicatorBackground, type ChartConfig } from "@/components/evilcharts/ui/echarts-chart";
+import {
+  getColorsCount,
+  indicatorBackground,
+  type ChartConfig,
+} from "@/components/evilcharts/ui/echarts-chart";
 import type { CSSProperties } from "react";
 
 // ─────────────────────────────────────────────────────────────────────────────

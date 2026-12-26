@@ -62,7 +62,7 @@ export default function HwModuleChannelGroupsPanel({
                 <span className="font-mono text-xs font-semibold text-accent3" dir="ltr">
                   CH {ch} · vPin {seg.pin}
                 </span>
-                <span className="text-[11px] text-text-secondary">
+                <span className="text-micro text-text-secondary">
                   گروه پایه: {resolveSegmentGroup(seg.group)}
                 </span>
               </div>
@@ -75,7 +75,7 @@ export default function HwModuleChannelGroupsPanel({
               />
 
               <div className="space-y-1.5">
-                <span className="block text-[11px] font-medium text-text-secondary">
+                <span className="block text-micro font-medium text-text-secondary">
                   نمایش هم‌زمان در گروه‌های دیگر:
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -102,14 +102,14 @@ export default function HwModuleChannelGroupsPanel({
                         variant="outline"
                         size="sm"
                         onClick={() => handleAssignCustom(seg)}
-                        className="h-7 px-2 text-[11px]"
+                        className="h-7 px-2 text-micro"
                       >
                         + افزودن به «{trimmedCustom}»
                       </Button>
                     )}
 
                   {extraGroupCandidates.length === 0 && trimmedCustom === "" && (
-                    <span className="text-[11px] text-text-secondary">
+                    <span className="text-micro text-text-secondary">
                       گروه دیگری وجود ندارد؛ نام گروه جدید را در کادر بالا بنویس.
                     </span>
                   )}

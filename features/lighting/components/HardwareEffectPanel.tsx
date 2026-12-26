@@ -217,7 +217,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
                 </span>
                 <span
                   dir="ltr"
-                  className="shrink-0 font-mono text-[11px] tabular-nums text-text-muted"
+                  className="shrink-0 font-mono text-micro tabular-nums text-text-muted"
                 >
                   {formatSegmentPinLabel(seg)} · {isAnalogOutputSegment(seg) ? "PWM" : "GPIO"}
                 </span>
@@ -238,7 +238,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
         <div className="grid min-w-0 grid-cols-1 gap-fluid-sm @md/hardware-effect:grid-cols-2">
           <div>
             <Label htmlFor="hw-effect-duration" className="block text-xs font-semibold mb-1.5">
-              مدت اجرا (ثانیه) — ۰ یعنی بدون تایمر
+              مدت اجرا (ثانیه) — 0 یعنی بدون تایمر
             </Label>
             <Input
               id="hw-effect-duration"
@@ -254,7 +254,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
               className="min-h-11 w-full min-w-0 rounded-lg bg-card-bg-solid p-2 text-left text-base font-mono tabular-nums @sm/hardware-effect:text-xs"
             />
           </div>
-          <p className="self-end text-[11px] leading-5 text-text-muted">
+          <p className="self-end text-micro leading-5 text-text-muted">
             افکت را می‌توان به کلیدها و ورودی‌های آنالوگ متصل کرد؛ به بخش «تنظیمات کلید ← شرط‌ها» برو.
           </p>
         </div>

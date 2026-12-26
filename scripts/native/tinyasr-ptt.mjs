@@ -42,6 +42,13 @@ public final class PttSessionController {
     private String activeLanguage = TinyAsrModelSpec.DEFAULT_LANGUAGE;
     private String[] contextBiasPhrases = new String[0];
     private float contextBiasWeight = 0.0f;
+    // Coalesce 32ms capture frames into the engine's native chunk before crossing
+    // JNI/JSON. No audio is dropped; the trailing partial chunk flushes on finish.
+    private float[] pendingSamples = new float[4096];
+    private int pendingCount = 0;
+    private AudioFrame pushScratch = null;
+    private long lastFrameSequence = -1L;
+    private long lastFrameTimestampNs = -1L;
 
     public PttSessionController(
             TinyAsrEngine asrEngine,
@@ -94,6 +101,9 @@ public final class PttSessionController {
         lastErrorCode = "";
         lastRejectReason = "";
         lastPartialTranscript = "";
+        pendingCount = 0;
+        lastFrameSequence = -1L;
+        lastFrameTimestampNs = -1L;
         if (!asrEngine.isModelsLoaded()) {
             state = PttState.ERROR;
             lastErrorCode = "tinyasr_models_not_loaded";
@@ -126,8 +136,24 @@ public final class PttSessionController {
             return null;
         }
         try {
-            TinyAsrSessionSnapshot snap = asrEngine.pushFrame(frame);
-            lastPartialTranscript = snap.partialTranscript();
+            lastFrameSequence = frame.sequenceNumber;
+            lastFrameTimestampNs = frame.timestampNs;
+            int sourceCount = Math.min(frame.sampleCount, frame.pcmFloat.length);
+            int targetSamples = Math.min(pendingSamples.length, Math.max(512, (asrEngine.chunkMs() * 16)));
+            int offset = 0;
+            while (offset < sourceCount) {
+                int copy = Math.min(sourceCount - offset, pendingSamples.length - pendingCount);
+                if (copy <= 0) {
+                    pushPending(targetSamples);
+                    copy = Math.min(sourceCount - offset, pendingSamples.length - pendingCount);
+                }
+                System.arraycopy(frame.pcmFloat, offset, pendingSamples, pendingCount, copy);
+                pendingCount += copy;
+                offset += copy;
+                if (pendingCount >= targetSamples) {
+                    pushPending(targetSamples);
+                }
+            }
             long maxNs = maxDurationMs * 1_000_000L;
             if (startedAtNs >= 0L && frame.timestampNs >= startedAtNs && (frame.timestampNs - startedAtNs) >= maxNs) {
                 timedOutCount++;
@@ -139,7 +165,35 @@ public final class PttSessionController {
             state = PttState.ERROR;
             lastErrorCode = error.errorCode();
             lastPartialTranscript = "";
+            pendingCount = 0;
             throw error;
+        }
+    }
+
+    private void pushPending(int sampleCount) {
+        if (sampleCount <= 0 || pendingCount < sampleCount) {
+            return;
+        }
+        if (pushScratch == null || pushScratch.pcmFloat.length < sampleCount) {
+            pushScratch = new AudioFrame(sampleCount);
+        }
+        System.arraycopy(pendingSamples, 0, pushScratch.pcmFloat, 0, sampleCount);
+        pushScratch.sequenceNumber = lastFrameSequence;
+        pushScratch.timestampNs = lastFrameTimestampNs;
+        pushScratch.sampleRateHz = 16000;
+        pushScratch.sampleCount = sampleCount;
+        TinyAsrSessionSnapshot snap = asrEngine.pushFrame(pushScratch);
+        lastPartialTranscript = snap.partialTranscript();
+        int remaining = pendingCount - sampleCount;
+        if (remaining > 0) {
+            System.arraycopy(pendingSamples, sampleCount, pendingSamples, 0, remaining);
+        }
+        pendingCount = remaining;
+    }
+
+    private void flushPending() {
+        if (pendingCount > 0) {
+            pushPending(pendingCount);
         }
     }
 
@@ -151,6 +205,7 @@ public final class PttSessionController {
         startedAtNs = -1L;
         TinyAsrSessionSnapshot finalSnap;
         try {
+            flushPending();
             finalSnap = asrEngine.finishSession();
         } catch (RuntimeException error) {
             asrEngine.cancelSession();
@@ -159,6 +214,7 @@ public final class PttSessionController {
                     ? ((TinyAsrUnavailableException) error).errorCode()
                     : "ptt_finish_failed";
             lastPartialTranscript = "";
+            pendingCount = 0;
             return null;
         }
 
@@ -197,6 +253,7 @@ public final class PttSessionController {
     public synchronized void cancel() {
         asrEngine.cancelSession();
         startedAtNs = -1L;
+        pendingCount = 0;
         lastPartialTranscript = "";
         if (state == PttState.RECORDING || state == PttState.FINALIZING || state == PttState.VALIDATING) {
             cancelledCount++;
@@ -289,6 +346,7 @@ public class PttSessionControllerTest {
 
         int loadCalls = 0;
         int startCalls = 0;
+        int pushCalls = 0;
         int finishCalls = 0;
         int freeCalls = 0;
         String pushJson = "[]";
@@ -326,6 +384,7 @@ public class PttSessionControllerTest {
 
         @Override
         public String pushSession(long sessionHandle, float[] pcm, int sampleCount) {
+            pushCalls++;
             return pushJson;
         }
 
@@ -420,7 +479,9 @@ public class PttSessionControllerTest {
 
         ptt.start(1_000_000_000L);
         backend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"کولر روشن\\",\\"start\\":0.0,\\"end\\":0.5}],\\"tail\\":[]}]";
-        ptt.processFrame(makeFrame(0L, 1_100_000_000L));
+        for (int i = 0; i < 5; i++) {
+            ptt.processFrame(makeFrame(i, 1_100_000_000L + i * 32_000_000L));
+        }
         assertEquals("کولر روشن", ptt.lastPartialTranscript());
         assertEquals(0, sink.count());
 
@@ -428,6 +489,30 @@ public class PttSessionControllerTest {
         assertNull(ptt.finish(1_500_000_000L));
         assertEquals(0, sink.count());
         assertEquals("empty_command", ptt.lastRejectReason());
+    }
+
+    @Test
+    public void pttStreamsChunksWhileRecordingAndFinishOnlyFlushesTail() {
+        FakeAsrBackend backend = new FakeAsrBackend();
+        TinyAsrEngine engine = loadFakeEngine(backend);
+        FakeCommandSink sink = new FakeCommandSink();
+        PttSessionController ptt = new PttSessionController(engine, new SimulatedCommandGuard(2500L), sink);
+
+        ptt.start(1_000_000_000L);
+        // Five 32ms frames fill one 160ms engine chunk while the finger is still down.
+        for (int i = 0; i < 5; i++) {
+            ptt.processFrame(makeFrame(i, 1_100_000_000L + i * 32_000_000L));
+        }
+        assertEquals(1, backend.pushCalls);
+        // One more frame stays buffered until release; finish flushes only that 32ms tail.
+        ptt.processFrame(makeFrame(5, 1_260_000_000L));
+        assertEquals(1, backend.pushCalls);
+        assertEquals(0, backend.finishCalls);
+
+        backend.finishJson = "[]";
+        ptt.finish(1_500_000_000L);
+        assertEquals(2, backend.pushCalls);
+        assertEquals(1, backend.finishCalls);
     }
 
     @Test
@@ -487,7 +572,7 @@ public class PttSessionControllerTest {
         SimulatedCommandGuard guard = new SimulatedCommandGuard(2500L);
         HybridWakeWordDetector detector = new HybridWakeWordDetector(Collections.<DedicatedKwsBackend>emptyList());
         AlwaysOnOrchestrator orchestrator = new AlwaysOnOrchestrator(
-                new PreRollRingBuffer(12, 512),
+                new PreRollRingBuffer(32, 512),
                 detector,
                 vad,
                 handoff,

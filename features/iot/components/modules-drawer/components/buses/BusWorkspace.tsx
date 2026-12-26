@@ -97,7 +97,7 @@ export default function BusWorkspace() {
     (busId: number, codeId: number) => {
       const sent = publishSendBusCode(busId, codeId);
       showToast(
-        sent ? `فرمان ارسال کد #${codeId} (بسته ۳ بایتی) ارسال شد.` : "ارتباط MQTT برقرار نیست.",
+        sent ? `فرمان ارسال کد #${codeId} (بسته 3 بایتی) ارسال شد.` : "ارتباط MQTT برقرار نیست.",
         sent ? "success" : "error",
       );
     },
@@ -108,7 +108,9 @@ export default function BusWorkspace() {
     (busId: number, targetAddr: number, encoding: BusCodeEncoding, bytes: Uint8Array) => {
       const sent = publishBusSendRaw(busId, targetAddr, encoding, bytes);
       showToast(
-        sent ? `بسته خام (${bytes.length} بایت) برای باس #${busId} ارسال شد.` : "ارتباط MQTT برقرار نیست.",
+        sent
+          ? `بسته خام (${bytes.length} بایت) برای باس #${busId} ارسال شد.`
+          : "ارتباط MQTT برقرار نیست.",
         sent ? "success" : "error",
       );
     },
@@ -172,7 +174,15 @@ export default function BusWorkspace() {
         anySent ? "success" : "info",
       );
     },
-    [nextBusId, nextCodeIds, nextRuleId, showToast, upsertBusLocal, upsertCodeLocal, upsertRuleLocal],
+    [
+      nextBusId,
+      nextCodeIds,
+      nextRuleId,
+      showToast,
+      upsertBusLocal,
+      upsertCodeLocal,
+      upsertRuleLocal,
+    ],
   );
 
   const handleRequestSync = useCallback(() => {

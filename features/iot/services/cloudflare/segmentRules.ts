@@ -391,7 +391,9 @@ function normalizeRuleAction(action: RawRuleActionInput): RuleAction {
   const normalizedActionType = normalizeRuleActionType(action.actionType);
 
   const normalizedSource =
-    action.actionType === normalizedActionType ? action : { ...action, actionType: normalizedActionType };
+    action.actionType === normalizedActionType
+      ? action
+      : { ...action, actionType: normalizedActionType };
 
   applySharedActionMetadata(
     normalizedAction,

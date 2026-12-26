@@ -34,6 +34,7 @@ import {
   formatSensorNumber,
 } from "./sensorKind";
 import type { SensorThreshold } from "./sensorThresholds";
+import { createPersianDateTimeFormat } from "@/lib/localeFormat";
 import type { DashboardChartColors } from "./useDashboardChartColors";
 
 export interface SensorTrendCardProps {
@@ -56,12 +57,12 @@ export interface SensorTrendCardProps {
   onClear: () => void;
 }
 
-const TIME_FORMATTER = new Intl.DateTimeFormat("fa-IR", {
+const TIME_FORMATTER = createPersianDateTimeFormat({
   hour: "2-digit",
   minute: "2-digit",
 });
 
-const LOG_TIME_FORMATTER = new Intl.DateTimeFormat("fa-IR", {
+const LOG_TIME_FORMATTER = createPersianDateTimeFormat({
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",
@@ -270,11 +271,11 @@ export const SensorTrendCard = memo(function SensorTrendCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="heading-panel">نمودار روند</h2>
-            <span className="rounded-full bg-bg-main px-2 py-0.5 text-[11px] font-medium tabular-nums text-text-secondary">
-              {statistics ? `${formatSensorNumber(statistics.count, 0)} نمونه` : "۰ نمونه"}
+            <span className="rounded-full bg-bg-main px-2 py-0.5 text-micro font-medium tabular-nums text-text-secondary">
+              {statistics ? `${formatSensorNumber(statistics.count, 0)} نمونه` : "0 نمونه"}
             </span>
             {gapCount > 0 && (
-              <span className="rounded-full border border-warning/35 bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning">
+              <span className="rounded-full border border-warning/35 bg-warning/10 px-2 py-0.5 text-nano font-medium text-warning">
                 {formatSensorNumber(gapCount, 0)} وقفه
               </span>
             )}
@@ -289,7 +290,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
           </p>
         </div>
 
-        <fieldset className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-border-color bg-bg-main p-0.5 text-[11px]">
+        <fieldset className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-border-color bg-bg-main p-0.5 text-micro">
           <legend className="sr-only">نمای نمودار</legend>
           {isDigital ? (
             <>
@@ -367,7 +368,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
       </header>
 
       {!isDigital && thresholdLines.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2 px-4 text-[11px]">
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 px-4 text-micro">
           {thresholdLines.map((line) => (
             <span
               key={`${line.kind}-${line.value}`}
@@ -527,19 +528,19 @@ export const SensorTrendCard = memo(function SensorTrendCard({
       {isDigital ? (
         <dl className="grid grid-cols-1 divide-y divide-border-color border-t border-border-color text-center @md/sensor-trend:grid-cols-3 @md/sensor-trend:divide-x @md/sensor-trend:divide-y-0">
           <div className="min-w-0 px-3 py-2.5">
-            <dt className="truncate text-[11px] text-text-muted">فعال‌سازی</dt>
+            <dt className="truncate text-micro text-text-muted">فعال‌سازی</dt>
             <dd className="mt-0.5 truncate text-sm font-semibold tabular-nums text-text-primary">
               {formatSensorNumber(digitalSummary?.activationCount ?? 0, 0)}
             </dd>
           </div>
           <div className="min-w-0 px-3 py-2.5">
-            <dt className="truncate text-[11px] text-text-muted">زمان فعال</dt>
+            <dt className="truncate text-micro text-text-muted">زمان فعال</dt>
             <dd className="mt-0.5 truncate text-sm font-semibold tabular-nums text-text-primary">
               {formatDurationCompact(digitalSummary?.activeDurationMs ?? 0)}
             </dd>
           </div>
           <div className="min-w-0 px-3 py-2.5">
-            <dt className="truncate text-[11px] text-text-muted">تغییر وضعیت</dt>
+            <dt className="truncate text-micro text-text-muted">تغییر وضعیت</dt>
             <dd className="mt-0.5 truncate text-sm font-semibold tabular-nums text-text-primary">
               {formatSensorNumber(digitalSummary?.transitionCount ?? 0, 0)}
             </dd>
@@ -548,7 +549,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
       ) : (
         <dl className="grid grid-cols-1 divide-y divide-border-color border-t border-border-color text-center [direction:ltr] @md/sensor-trend:grid-cols-3 @md/sensor-trend:divide-x @md/sensor-trend:divide-y-0">
           <div className="min-w-0 px-3 py-2.5">
-            <dt className="truncate text-[11px] text-text-muted">کمینه</dt>
+            <dt className="truncate text-micro text-text-muted">کمینه</dt>
             <dd
               className="mt-0.5 truncate text-sm font-semibold tabular-nums text-text-primary"
               dir="ltr"
@@ -559,7 +560,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
             </dd>
           </div>
           <div className="min-w-0 px-3 py-2.5">
-            <dt className="truncate text-[11px] text-text-muted">میانگین</dt>
+            <dt className="truncate text-micro text-text-muted">میانگین</dt>
             <dd
               className="mt-0.5 truncate text-sm font-semibold tabular-nums text-text-primary"
               dir="ltr"
@@ -570,7 +571,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
             </dd>
           </div>
           <div className="min-w-0 px-3 py-2.5">
-            <dt className="truncate text-[11px] text-text-muted">بیشینه</dt>
+            <dt className="truncate text-micro text-text-muted">بیشینه</dt>
             <dd
               className="mt-0.5 truncate text-sm font-semibold tabular-nums text-text-primary"
               dir="ltr"
@@ -605,7 +606,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
           >
             <table className="w-full text-start text-xs tabular-nums">
               <thead>
-                <tr className="border-b border-border-color text-[11px] text-text-muted">
+                <tr className="border-b border-border-color text-micro text-text-muted">
                   <th className="py-1.5 text-start font-medium">زمان</th>
                   <th className="py-1.5 text-start font-medium">{isDigital ? "وضعیت" : "مقدار"}</th>
                   <th className="py-1.5 text-end font-medium">{isDigital ? "رویداد" : "تغییر"}</th>
@@ -644,7 +645,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
                       ) : (
                         <span className="inline-flex items-center gap-1.5">
                           {row.hasGapBefore && (
-                            <span className="rounded bg-warning/15 px-1 text-[10px] text-warning">
+                            <span className="rounded bg-warning/15 px-1 text-nano text-warning">
                               وقفه
                             </span>
                           )}

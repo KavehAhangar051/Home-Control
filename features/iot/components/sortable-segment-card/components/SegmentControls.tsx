@@ -112,11 +112,11 @@ export default function SegmentControls({
               render={
                 <ToggleGroupItem
                   value="switch"
-                  className={`min-h-11 min-w-11 cursor-pointer font-sans font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground ${inlineAutoOff ? "h-[4.5rem] min-w-0 flex-1 flex-col items-start justify-center gap-1 rounded-xl border px-3 text-start" : "px-2.5 text-[10px]"}`}
+                  className={`min-h-11 min-w-11 cursor-pointer font-sans font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground ${inlineAutoOff ? "h-[4.5rem] min-w-0 flex-1 flex-col items-start justify-center gap-1 rounded-xl border px-3 text-start" : "px-2.5 text-nano"}`}
                 >
                   <span>سوئیچ</span>
                   {inlineAutoOff && (
-                    <span className="text-[10px] font-normal opacity-75">ماندگار تا خاموش‌کردن</span>
+                    <span className="text-nano font-normal opacity-75">ماندگار تا خاموش‌کردن</span>
                   )}
                 </ToggleGroupItem>
               }
@@ -130,13 +130,11 @@ export default function SegmentControls({
                 render={
                   <ToggleGroupItem
                     value="push"
-                    className={`min-h-11 min-w-11 cursor-pointer font-sans font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground ${inlineAutoOff ? "h-[4.5rem] min-w-0 flex-1 flex-col items-start justify-center gap-1 rounded-xl border px-3 text-start" : "px-2.5 text-[10px]"}`}
+                    className={`min-h-11 min-w-11 cursor-pointer font-sans font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground ${inlineAutoOff ? "h-[4.5rem] min-w-0 flex-1 flex-col items-start justify-center gap-1 rounded-xl border px-3 text-start" : "px-2.5 text-nano"}`}
                   >
                     <span>شستی</span>
                     {inlineAutoOff && (
-                      <span className="text-[10px] font-normal opacity-75">
-                        فعال فقط هنگام فشردن
-                      </span>
+                      <span className="text-nano font-normal opacity-75">فعال فقط هنگام فشردن</span>
                     )}
                   </ToggleGroupItem>
                 }
@@ -210,10 +208,10 @@ export default function SegmentControls({
           />
           <div
             dir="ltr"
-            className="mt-2 flex justify-between px-1 text-[11px] tabular-nums text-text-muted"
+            className="mt-2 flex justify-between px-1 text-micro tabular-nums text-text-muted"
           >
-            <span>۰ ثانیه</span>
-            <span>۱۰ دقیقه</span>
+            <span>0 ثانیه</span>
+            <span>10 دقیقه</span>
           </div>
         </div>
       ) : (
@@ -271,11 +269,11 @@ export default function SegmentControls({
                       <polyline points="12 6 12 12 16 14" />
                     </m.svg>
                     {countdown !== null && countdown !== undefined ? (
-                      <span className="text-[10px] font-bold text-accent3 tabular-nums" dir="ltr">
+                      <span className="text-nano font-bold text-accent3 tabular-nums" dir="ltr">
                         {countdown}s
                       </span>
                     ) : autoOffValue > 0 ? (
-                      <span className="text-[9.5px] font-bold text-accent3 tabular-nums">
+                      <span className="text-nano font-bold text-accent3 tabular-nums">
                         {autoOffValue}s
                       </span>
                     ) : null}
@@ -301,26 +299,26 @@ export default function SegmentControls({
                 : { opacity: 0, y: -4, scale: 0.96, transition: TRANSITION_EXIT_QUICK }
             }
             transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
-            className="absolute top-[calc(100%+8px)] end-0 w-64 max-w-[calc(100vw-1.5rem)] origin-top-left [backface-visibility:hidden] bg-card-bg-solid border border-border-color rounded-xl shadow-xl z-[120] cursor-default text-start"
+            className="absolute top-[calc(100%+8px)] end-0 w-64 max-w-[calc(100vw-1.5rem)] origin-top-left [backface-visibility:hidden] bg-card-bg-solid border border-border-color rounded-xl shadow-xl z-120 cursor-default text-start"
           >
             <PresenceGate>
               {({ gate }) => (
                 <div inert={gate.inert} style={gate.style} className="p-3">
                   <div className="flex justify-between items-center mb-2.5">
-                    <span className="text-[11px] font-bold text-text-primary tabular-nums">
+                    <span className="text-micro font-bold text-text-primary tabular-nums">
                       تایمر: {formatTime(autoOffValue)}
                     </span>
                     {autoOffValue > 0 && (
                       <button
                         type="button"
                         onClick={() => onUpdateSegmentAutoOff(segment.id, 0)}
-                        className="text-[10px] font-bold text-destructive bg-secondary px-2 py-0.5 rounded-md md:hover:bg-destructive md:hover:text-destructive-foreground transition-colors cursor-pointer"
+                        className="text-nano font-bold text-destructive bg-secondary px-2 py-0.5 rounded-md md:hover:bg-destructive md:hover:text-destructive-foreground transition-colors cursor-pointer"
                       >
                         غیرفعال
                       </button>
                     )}
                   </div>
-                  <span className="block text-[11px] text-text-secondary mb-2">
+                  <span className="block text-micro text-text-secondary mb-2">
                     زمان خاموشی خودکار (ثانیه)
                   </span>
                   <DashboardSlider
@@ -352,10 +350,10 @@ export default function SegmentControls({
                   />
                   <div
                     dir="ltr"
-                    className="flex justify-between text-[10px] text-text-muted mt-1.5 px-0.5 tabular-nums"
+                    className="flex justify-between text-nano text-text-muted mt-1.5 px-0.5 tabular-nums"
                   >
                     <span>غیرفعال</span>
-                    <span>۱۰ دقیقه</span>
+                    <span>10 دقیقه</span>
                   </div>
                 </div>
               )}

@@ -65,6 +65,12 @@ export interface SimulatedProposal {
   timestampNs: number;
 }
 
+export interface RejectedCommandInfo {
+  finalTranscript: string;
+  reasonCode: string;
+  timestampNs: number;
+}
+
 export interface PttStatus {
   state: "IDLE" | "RECORDING" | "FINALIZING" | "VALIDATING" | "ERROR" | string;
   recording: boolean;
@@ -78,14 +84,30 @@ export interface PttStatus {
   timedOutCount: number;
 }
 
+export interface BackgroundCommandRoutesPayload {
+  host: string;
+  expiresAtMs: number;
+  phrases: string[];
+  actions: string[];
+}
+
 export interface TinyAsrSimulationStatus {
   running: boolean;
   foregroundServiceRunning?: boolean;
+  continueWhenAppClosed?: boolean;
+  backgroundRouteCount?: number;
+  backgroundDispatchCount?: number;
+  lastBackgroundDispatchResult?: string;
   ptt: PttStatus;
   simulatedOnly: boolean;
   engine: string;
   modelId: string;
   framesProcessed: number;
+  framesDropped?: number;
+  vadChunksSkipped?: number;
+  lastWakeLatencyMs?: number;
+  lastCommandLatencyMs?: number;
+  recentRejections?: RejectedCommandInfo[];
   lastErrorCode: string;
   lastErrorMessage?: string;
   engineVersion?: number;
@@ -100,11 +122,12 @@ export interface TinyAsrSimulationStatus {
   vadModel: ModelStatusInfo;
   wakeWord: WakeWordStatus;
   speakerVerification: SpeakerPlaceholderStatus;
-  simulatedProposals: SimulatedProposal[];
   computeProfile?: ComputeProfileStatus;
   activeModelId?: string;
   models?: RegisteredAsrModelInfo[];
   earlyWakeCount?: number;
+  modelsReady?: boolean;
+  modelsLoading?: boolean;
   fastNoiseCancelCount?: number;
   wakeEventCount?: number;
 }
@@ -125,7 +148,16 @@ interface TinyAsrSimulationPluginInterface {
     eventName: "wakeDetected",
     listenerFunc: (event: WakeDetectedEvent) => void,
   ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    eventName: "commandProposal",
+    listenerFunc: (proposal: SimulatedProposal) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
   triggerSoftWakeHaptic?(): Promise<{ vibrated?: boolean }>;
+  setWakeHapticEnabled(options: { enabled: boolean }): Promise<TinyAsrSimulationStatus>;
+  setKeepAliveOnAppClosed(options: { enabled: boolean }): Promise<TinyAsrSimulationStatus>;
+  setBackgroundCommandRoutes(
+    options: BackgroundCommandRoutesPayload,
+  ): Promise<TinyAsrSimulationStatus>;
   setWakeWordConfig(options: {
     enabled: boolean;
     phrase: string;
@@ -135,6 +167,7 @@ interface TinyAsrSimulationPluginInterface {
   importVadModel(options?: { expectedSha256?: string }): Promise<TinyAsrSimulationStatus>;
   startSimulation(): Promise<TinyAsrSimulationStatus>;
   stopSimulation(): Promise<TinyAsrSimulationStatus>;
+  preloadModels(): Promise<TinyAsrSimulationStatus>;
   startPtt(): Promise<TinyAsrSimulationStatus>;
   stopPtt(): Promise<TinyAsrSimulationStatus>;
   cancelPtt(): Promise<TinyAsrSimulationStatus>;
@@ -233,6 +266,62 @@ export async function stopTinyAsrSimulation(): Promise<TinyAsrSimulationStatus |
   return plugin.stopSimulation();
 }
 
+/**
+ * Kicks off the background model warm-up (disk read, hash verify, native load) so a
+ * later PTT press never waits on it. Fire-and-forget: safe to call on every mount.
+ */
+export async function preloadTinyAsrModels(): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.preloadModels();
+}
+
+/** Syncs the wake-haptic preference into the native controller, which buzzes on
+ * wake even when no JS listener (or WebView) is alive. Fire-and-forget safe. */
+export async function setTinyAsrWakeHapticEnabled(
+  enabled: boolean,
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.setWakeHapticEnabled({ enabled });
+}
+
+export async function setTinyAsrKeepAliveOnAppClosed(
+  enabled: boolean,
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.setKeepAliveOnAppClosed({ enabled });
+}
+
+/**
+ * Sends the short-lived, exact-match command snapshot used only while the WebView is gone.
+ * An empty host or zero expiry clears it.
+ */
+export async function setTinyAsrBackgroundCommandRoutes(
+  payload: BackgroundCommandRoutesPayload,
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.setBackgroundCommandRoutes(payload);
+}
+
 export async function startTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> {
   const plugin = getPlugin();
 
@@ -320,6 +409,25 @@ export async function subscribeTinyAsrSimulationStatus(
   }
 
   const handle = await plugin.addListener("statusChanged", onStatus);
+  return () => handle.remove();
+}
+
+/**
+ * Subscribes to the lightweight native command-proposal event. It is emitted right
+ * after dispatch, before the full status payload, so the dashboard command path does
+ * not wait for status serialization. Duplicates are filtered by proposal key.
+ */
+export async function subscribeTinyAsrCommandProposal(
+  onProposal: (proposal: SimulatedProposal) => void,
+): Promise<(() => Promise<void>) | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  const handle = await plugin.addListener("commandProposal", onProposal);
+
   return () => handle.remove();
 }
 

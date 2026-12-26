@@ -1,6 +1,13 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Info, type LucideIcon, X, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+  X,
+  XCircle,
+} from "@/components/ui/dashboard-direct-icons";
+import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { AnimatePresence, m } from "motion/react";
 import type { CSSProperties, FocusEvent, KeyboardEvent, MouseEvent } from "react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/reui/alert";
@@ -19,7 +26,10 @@ export type ToastAnnouncement = {
 
 type AlertVariant = "default" | "destructive" | "info" | "success" | "warning" | "invert";
 
-const TONE_PRESENTATION: Record<ToastTone, { Icon: LucideIcon; alertVariant: AlertVariant }> = {
+const TONE_PRESENTATION: Record<
+  ToastTone,
+  { Icon: HugeIconComponent; alertVariant: AlertVariant }
+> = {
   default: { Icon: Info, alertVariant: "default" },
   neutral: { Icon: Info, alertVariant: "default" },
   info: { Icon: Info, alertVariant: "info" },

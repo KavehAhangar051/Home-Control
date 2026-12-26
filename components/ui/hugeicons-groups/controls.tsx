@@ -7,6 +7,7 @@ import { ComputerTerminal01 } from "@/components/animate-ui/icons/hugeicons/comp
 import { Info as InfoIcon } from "@/components/animate-ui/icons/hugeicons/info";
 import { Location01 } from "@/components/animate-ui/icons/hugeicons/location-01";
 import { PencilEdit02 } from "@/components/animate-ui/icons/hugeicons/pencil-edit-02";
+import { PlaneTakeoff } from "@/components/animate-ui/icons/hugeicons/plane-takeoff";
 import { Power as PowerIcon } from "@/components/animate-ui/icons/hugeicons/power";
 import { Radio as RadioIcon } from "@/components/animate-ui/icons/hugeicons/radio";
 import { Save as SaveIcon } from "@/components/animate-ui/icons/hugeicons/save";
@@ -23,6 +24,7 @@ export const Activity = /*#__PURE__*/ createHugeIcon(Activity01, "Activity");
 export const Check = /*#__PURE__*/ createHugeIcon(CheckIcon, "Check");
 export const Edit2 = /*#__PURE__*/ createHugeIcon(PencilEdit02, "Edit2");
 export const Power = /*#__PURE__*/ createHugeIcon(PowerIcon, "Power");
+export const Send = /*#__PURE__*/ createHugeIcon(PlaneTakeoff, "Send");
 export const Radio = /*#__PURE__*/ createHugeIcon(RadioIcon, "Radio");
 export const ShieldCheck = /*#__PURE__*/ createHugeIcon(ShieldCheckIcon, "ShieldCheck");
 export const Square = /*#__PURE__*/ createHugeIcon(SquareX, "Square");

@@ -255,7 +255,7 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
     >
       <header className="border-b border-border-color pb-fluid-sm">
         <div className="flex min-w-0 items-center gap-fluid-sm">
-          <div className="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.08)] md:flex">
+          <div className="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3 dark:shadow-[inset_0_1px_0_var(--edge-highlight)] md:flex">
             <Icon className="size-6" aria-hidden="true" />
           </div>
           <div className="min-w-0">

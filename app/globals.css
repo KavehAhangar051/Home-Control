@@ -258,7 +258,24 @@
   --shadow-border-hover: 0px 0px 0px 1px oklch(0 0 0 / 0.08), 0px 1px 2px -1px oklch(0 0 0 / 0.06);
 }
 
+/* Edge highlight: the 1px top-inner light line that makes a raised control read as raised.
+   Three authored steps replace the hand-rolled alphas that drifted between 5% and 15%. */
+:root {
+  --edge-highlight-soft: rgba(255, 255, 255, 0.06);
+  --edge-highlight: rgba(255, 255, 255, 0.09);
+  --edge-highlight-strong: rgba(255, 255, 255, 0.15);
+}
+
 @theme {
+  /* Dense type roles below the xs step. `inherit` keeps the utility from
+     resetting line-height, so each caller keeps the leading it already sets. */
+  --text-nano: 0.625rem; /* 10px — tags inside chips, canvas badges */
+  --text-nano--line-height: inherit;
+  --text-micro: 0.6875rem; /* 11px — dense metadata, secondary labels */
+  --text-micro--line-height: inherit;
+  --text-ui: 0.8125rem; /* 13px — control text and secondary copy above the xs step */
+  --text-ui--line-height: inherit;
+
   --container-xs: 20rem;
   --container-sm: 24rem;
   --container-md: 28rem;
@@ -712,6 +729,35 @@
     scrollbar-width: thin;
     scrollbar-color: var(--accent3-medium) transparent;
   }
+
+  /* Browser surfaces come from the palette; the platform default never ships.
+     Containers that hide or restyle their own bar still win (utility layer). */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent3-medium) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: var(--accent3-medium);
+    background-clip: content-box;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    *::-webkit-scrollbar-thumb:hover {
+      background-color: var(--accent3);
+    }
+  }
 }
 
 /* Reusable Tailwind v4 Design System Utilities */
@@ -792,11 +838,11 @@
 }
 
 @utility heading-panel {
-  @apply text-[clamp(0.95rem,0.75rem_+_0.9vw,1.25rem)] font-semibold leading-[1.3] text-text-primary;
+  @apply text-[clamp(0.95rem,0.75rem_+_0.9vw,1.25rem)] font-semibold leading-[1.3] text-balance text-text-primary;
 }
 
 @utility heading-item {
-  @apply text-[clamp(0.875rem,0.8rem_+_0.35vw,1rem)] font-semibold leading-[1.35] text-text-primary;
+  @apply text-[clamp(0.875rem,0.8rem_+_0.35vw,1rem)] font-semibold leading-[1.35] text-balance text-text-primary;
 }
 
 @utility heading-group {
@@ -1020,7 +1066,8 @@ html[data-dashboard-motion="reduced"] *::after {
 html[data-dashboard-motion="reduced"]
   :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]),
 html[data-dashboard-motion="reduced"]
-  :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]) * {
+  :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"])
+  * {
   /* biome-ignore lint/complexity/noImportantStyles: Reset interactive scale feedback, including nested icon scales; disabling transitions alone still permits a one-frame transform jump. */
   scale: 1 !important;
   /* The reset above is instantaneous by design; declaring it keeps the snap
@@ -1055,7 +1102,8 @@ html[data-dashboard-motion="reduced"] [data-pressed]::before {
   html:not([data-dashboard-motion])
     :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]),
   html:not([data-dashboard-motion])
-    :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]) * {
+    :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"])
+    * {
     /* biome-ignore lint/complexity/noImportantStyles: Reset interactive scale feedback when only the OS reduced-motion preference applies. */
     scale: 1 !important;
   }
@@ -1440,14 +1488,6 @@ html {
   display: grid;
   gap: 1.75rem;
 }
-.ed-eyebrow {
-  margin: 0;
-  font-family: var(--ed-font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ed-muted);
-}
 .ed-h1 {
   margin: 0;
   font-family: var(--ed-font-serif);
@@ -1636,37 +1676,29 @@ html {
   font-size: 1.05rem;
   line-height: 1.6;
   max-width: 46ch;
+  text-wrap: pretty;
 }
 
 /* ---------- Principles ---------- */
+/* A hairline column of statements, not a card grid: the principles read as one
+   argument, and equal-weight icon cards would put a template between the copy
+   and the reader. */
 .ed-principles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.25rem;
+  grid-template-columns: 1fr;
   margin-top: 2.5rem;
+  max-width: 52ch;
+  border-top: 1px solid var(--ed-border);
 }
 .ed-principle {
-  padding: 1.75rem;
-  border: 1px solid var(--ed-border);
-  border-radius: var(--ed-radius);
-  background: var(--ed-surface);
-}
-.ed-principle__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 8px;
-  background: var(--ed-surface-alt);
-  color: var(--ed-ink);
-  border: 1px solid var(--ed-border);
+  padding: 1.5rem 0;
+  border-bottom: 1px solid var(--ed-border);
 }
 .ed-principle__title {
   font-size: 1.1rem;
   font-weight: 600;
   color: var(--ed-ink);
-  margin: 0.9rem 0 0.4rem;
+  margin: 0 0 0.4rem;
 }
 .ed-principle__body {
   color: var(--ed-muted);
@@ -1788,6 +1820,7 @@ html {
   line-height: 1.65;
   margin: 0 0 1.4rem;
   max-width: 54ch;
+  text-wrap: pretty;
 }
 
 /* ---------- Faux-OS window mock ---------- */

@@ -7,6 +7,8 @@ import { getIoTStoreSnapshot } from "../storeBridge";
 
 let client: MqttClient | null = null;
 
+const clientChangeListeners = new Set<(nextClient: MqttClient | null) => void>();
+
 export type StateChangeCallback = (pinId: string, state: boolean) => void;
 
 export const stateCallbacks: StateChangeCallback[] = [];
@@ -75,7 +77,27 @@ export const getMqttSettings = (deps: MqttSettingsDeps = {}): MqttResolvedSettin
 export const getMqttClient = () => client;
 
 export const setMqttClient = (newClient: MqttClient | null) => {
+  if (client === newClient) return;
+
   client = newClient;
+
+  for (const listener of [...clientChangeListeners]) {
+    listener(newClient);
+  }
+};
+
+/**
+ * Notifies subscribers when the singleton MQTT client instance is attached or cleared.
+ * Settings views use this instead of polling for a newly created client.
+ */
+export const subscribeMqttClientChange = (
+  listener: (nextClient: MqttClient | null) => void,
+): (() => void) => {
+  clientChangeListeners.add(listener);
+
+  return () => {
+    clientChangeListeners.delete(listener);
+  };
 };
 
 const MQTT_CONNECT_TIMEOUT_MS = 5000;
