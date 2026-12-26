@@ -525,7 +525,21 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.platformio/packages
+            ~/.platformio/platforms
+            ~/.platformio/cache
+            HUB/.pio
+            AuxNodes/esp8266_01/.pio
+          key: ${{ runner.os }}-platformio-${{ hashFiles('HUB/platformio.ini', 'AuxNodes/esp8266_01/platformio.ini') }}
+          restore-keys: |
+            ${{ runner.os }}-platformio-
+
       - name: Upgrade all stable Hardware UI dependencies
+        id: dependencies
         run: |
           set -euo pipefail
           bun update --latest
@@ -551,11 +565,18 @@ jobs:
           NODE
 
           bun install --frozen-lockfile
+          if [[ -n "$(git status --porcelain -- package.json bun.lock HUB/platformio.ini)" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install PlatformIO project environments
+        if: steps.dependencies.outputs.changed == 'true'
         run: bun run pio:setup
 
       - name: Build Hardware UI and run C++ quality checks
+        if: steps.dependencies.outputs.changed == 'true'
         run: |
           set -euo pipefail
           bun run build
@@ -565,6 +586,7 @@ jobs:
           bun run cpp:lint
 
       - name: Build every maintained firmware environment
+        if: steps.dependencies.outputs.changed == 'true'
         run: |
           set -euo pipefail
           bash ./tools/pio.sh run -d HUB -e esp32dev
@@ -574,6 +596,7 @@ jobs:
           bash ./tools/pio.sh run -d AuxNodes/esp8266_01 -e esp8266_01
 
       - name: Commit and push Hardware dependency refresh
+        if: steps.dependencies.outputs.changed == 'true'
         run: |
           set -euo pipefail
           if [[ -z "$(git status --porcelain)" ]]; then
@@ -593,7 +616,7 @@ jobs:
     needs: refresh-dashboard
     if: needs.refresh-dashboard.outputs.updated == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 120
     permissions:
       contents: read
       actions: write
