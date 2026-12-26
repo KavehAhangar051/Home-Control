@@ -365,8 +365,36 @@ public final class AlwaysOnOrchestrator {
     private long lastPartialChangeAtNs = -1L;
     private long lastLoudFrameNs = -1L;
     private String lastWakeEvaluatedPartial = "";
+    private long lastWakeLatencyMs = -1L;
+    private long lastCommandLatencyMs = -1L;
+    private static final int MAX_RECENT_REJECTIONS = 16;
+    private final List<RejectedCommand> recentRejectedCommands = new ArrayList<>();
     private StatusListener statusListener = null;
     private WakeDetectedListener wakeDetectedListener = null;
+
+    public static final class RejectedCommand {
+        private final String finalTranscript;
+        private final String reasonCode;
+        private final long timestampNs;
+
+        RejectedCommand(String finalTranscript, String reasonCode, long timestampNs) {
+            this.finalTranscript = finalTranscript == null ? "" : finalTranscript;
+            this.reasonCode = reasonCode == null ? "" : reasonCode;
+            this.timestampNs = timestampNs;
+        }
+
+        public String finalTranscript() {
+            return finalTranscript;
+        }
+
+        public String reasonCode() {
+            return reasonCode;
+        }
+
+        public long timestampNs() {
+            return timestampNs;
+        }
+    }
 
     public interface StatusListener {
         void onStatusChanged(String reason);
@@ -394,6 +422,14 @@ public final class AlwaysOnOrchestrator {
     // or the multi-second command window.
     public static final long COMMAND_SILENCE_ENDPOINT_MS = 700L;
     public static final long COMMAND_PARTIAL_QUIET_MS = 400L;
+
+    // Early endpoint is allowed only after an action word, so a mid-command pause
+    // on a bare device name does not cut the sentence in half.
+    private static final String[] COMPLETE_COMMAND_ACTIONS = new String[] {
+            "روشن", "روشنش", "روشنشو", "خاموش", "خاموشش", "خاموششو",
+            "فعال", "فعالش", "غیرفعال", "غیرفعالش", "وصل", "قطع",
+            "باز", "بازش", "بسته", "ببند", "ببندش", "بزن", "اجرا"
+    };
 
     public AlwaysOnOrchestrator(
             PreRollRingBuffer preRollRing,
@@ -475,10 +511,29 @@ public final class AlwaysOnOrchestrator {
 
     private void emitWakeDetected(long timestampNs) {
         wakeEventCount++;
+        if (captureStartedAtNs >= 0L && timestampNs >= captureStartedAtNs) {
+            lastWakeLatencyMs = (timestampNs - captureStartedAtNs) / 1_000_000L;
+        }
         WakeDetectedListener listener = this.wakeDetectedListener;
         if (listener != null) {
             listener.onWakeDetected(wakeEventCount, timestampNs);
         }
+    }
+
+    private static boolean hasCompleteCommandAction(String transcript) {
+        String normalized = PersianWakePhraseMatcher.normalize(transcript);
+        if (normalized.isEmpty()) {
+            return false;
+        }
+        String[] tokens = normalized.split(" ");
+        for (int i = 0; i < tokens.length; i++) {
+            for (int j = 0; j < COMPLETE_COMMAND_ACTIONS.length; j++) {
+                if (tokens[i].equals(COMPLETE_COMMAND_ACTIONS[j])) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public synchronized void setDecodeParams(int beam, boolean lowCpu) {
@@ -489,6 +544,9 @@ public final class AlwaysOnOrchestrator {
     public synchronized void start() {
         state = VoicePipelineState.STARTING;
         lastErrorCode = "";
+        lastWakeLatencyMs = -1L;
+        lastCommandLatencyMs = -1L;
+        recentRejectedCommands.clear();
         lastLoudFrameNs = -1L;
         followUpDeadlineNs = -1L;
         capturePurpose = CapturePurpose.NONE;
@@ -704,9 +762,9 @@ public final class AlwaysOnOrchestrator {
             if (earlyWake != null) {
                 earlyWakeTriggered = true;
                 earlyWakeCount++;
+                emitWakeDetectedIfNeeded(frame.timestampNs);
                 capturePurpose = CapturePurpose.COMMAND_AFTER_WAKE;
                 captureStartedAtNs = frame.timestampNs;
-                emitWakeDetectedIfNeeded(frame.timestampNs);
                 notifyStatus("wake_detected_early");
             }
         }
@@ -752,7 +810,8 @@ public final class AlwaysOnOrchestrator {
                 && lastPartialChangeAtNs >= 0L
                 && (frame.timestampNs - lastPartialChangeAtNs) >= COMMAND_PARTIAL_QUIET_MS * 1_000_000L
                 && lastLoudFrameNs >= 0L
-                && (frame.timestampNs - lastLoudFrameNs) >= COMMAND_SILENCE_ENDPOINT_MS * 1_000_000L) {
+                && (frame.timestampNs - lastLoudFrameNs) >= COMMAND_SILENCE_ENDPOINT_MS * 1_000_000L
+                && hasCompleteCommandAction(lastPartialTranscript)) {
             finalizeCapture(frame.sequenceNumber, frame.timestampNs);
             return;
         }
@@ -778,6 +837,9 @@ public final class AlwaysOnOrchestrator {
     }
 
     private void finalizeCapture(long endSequenceNumber, long timestampNs) {
+        if (captureStartedAtNs >= 0L && timestampNs >= captureStartedAtNs) {
+            lastCommandLatencyMs = (timestampNs - captureStartedAtNs) / 1_000_000L;
+        }
         state = VoicePipelineState.FINALIZING;
         CapturePurpose completedPurpose = capturePurpose;
         capturePurpose = CapturePurpose.NONE;
@@ -907,6 +969,7 @@ public final class AlwaysOnOrchestrator {
         if (!guard.isAccepted()) {
             rejectedCommandCount++;
             lastRejectReason = guard.reasonCode();
+            recordRejectedCommand(finalText, guard.reasonCode(), timestampNs);
             return;
         }
         lastRejectReason = "";
@@ -923,6 +986,20 @@ public final class AlwaysOnOrchestrator {
         ));
         simulatedDispatchCount++;
         notifyStatus("simulated_dispatch");
+    }
+
+    private void recordRejectedCommand(String finalText, String reasonCode, long timestampNs) {
+        String text = finalText == null ? "" : finalText.trim();
+        if (text.isEmpty() || reasonCode == null || reasonCode.isEmpty()) {
+            return;
+        }
+        if (text.length() > 160) {
+            text = text.substring(0, 160);
+        }
+        if (recentRejectedCommands.size() >= MAX_RECENT_REJECTIONS) {
+            recentRejectedCommands.remove(0);
+        }
+        recentRejectedCommands.add(new RejectedCommand(text, reasonCode, timestampNs));
     }
 
     private void returnToStandbyOrContinuous(long timestampNs) {
@@ -1001,6 +1078,18 @@ public final class AlwaysOnOrchestrator {
 
     public synchronized boolean isAwaitingFollowUpCommand() {
         return followUpDeadlineNs >= 0L;
+    }
+
+    public synchronized long lastWakeLatencyMs() {
+        return lastWakeLatencyMs;
+    }
+
+    public synchronized long lastCommandLatencyMs() {
+        return lastCommandLatencyMs;
+    }
+
+    public synchronized List<RejectedCommand> recentRejectedCommands() {
+        return new ArrayList<>(recentRejectedCommands);
     }
 }
 `;
@@ -1207,6 +1296,15 @@ public class AlwaysOnOrchestratorTest {
         return f;
     }
 
+    private static AudioFrame silentFrame(long seq) {
+        AudioFrame f = new AudioFrame(512);
+        f.sequenceNumber = seq;
+        f.timestampNs = (seq + 1L) * 32_000_000L;
+        f.sampleRateHz = 16000;
+        f.sampleCount = 512;
+        return f;
+    }
+
     @Test
     public void dedicatedKwsWakeOnlyNeverDispatchesAndArmsFollowUp() {
         Harness h = new Harness(true);
@@ -1289,6 +1387,8 @@ public class AlwaysOnOrchestratorTest {
         assertEquals("لامپ اتاق روشن", h.sink.lastProposal().commandText());
         assertEquals(WakeWordMode.CUSTOM_PHRASE_VAD_GATED_ASR, h.sink.lastProposal().wakeMode());
         assertEquals("voice_always_on", h.sink.lastProposal().origin());
+        assertTrue(h.orchestrator.lastWakeLatencyMs() >= 0L);
+        assertTrue(h.orchestrator.lastCommandLatencyMs() >= 0L);
     }
 
     @Test
@@ -1386,6 +1486,53 @@ public class AlwaysOnOrchestratorTest {
         h.orchestrator.processFrame(frame(56L));
         assertEquals(1, h.sink.count());
         assertEquals("چراغ روشن", h.sink.lastProposal().commandText());
+    }
+
+    @Test
+    public void earlyEndpointWaitsForAnActionWordOnMidCommandPauses() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(false, "هی خانه", null, 0.65f, 1200L, 6000L, 12)
+        );
+        h.orchestrator.start();
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+        h.asrBackend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"چراغ\\",\\"start\\":0.0,\\"end\\":0.2},{\\"text\\":\\"اتاق\\",\\"start\\":0.2,\\"end\\":0.4},{\\"text\\":\\"روشن\\",\\"start\\":0.4,\\"end\\":0.8}]}]";
+
+        // Partial without an action word stays open even after 700ms of silence.
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"چراغ اتاق\\",\\"start\\":0.0,\\"end\\":0.4}],\\"tail\\":[]}]";
+        h.orchestrator.processFrame(silentFrame(0L));
+        for (long seq = 1L; seq <= 24L; seq++) {
+            h.orchestrator.processFrame(silentFrame(seq));
+        }
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+        assertEquals(0, h.asrBackend.finishCalls);
+
+        // Once the action word arrives, a stable quiet partial finalizes normally.
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"چراغ اتاق روشن\\",\\"start\\":0.0,\\"end\\":0.8}],\\"tail\\":[]}]";
+        h.orchestrator.processFrame(silentFrame(25L));
+        for (long seq = 26L; seq <= 40L; seq++) {
+            h.orchestrator.processFrame(silentFrame(seq));
+        }
+        assertEquals(1, h.sink.count());
+        assertEquals("چراغ اتاق روشن", h.sink.lastProposal().commandText());
+    }
+
+    @Test
+    public void rejectedCommandsAreRecordedAndBounded() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(false, "هی خانه", null, 0.65f, 1200L, 6000L, 12)
+        );
+        h.orchestrator.start();
+        h.asrBackend.pushJson = "[{\\"type\\":\\"eou\\",\\"at\\":0.5,\\"p\\":0.95}]";
+        h.asrBackend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"چراغ\\",\\"start\\":0.0,\\"end\\":0.2},{\\"text\\":\\"را\\",\\"start\\":0.2,\\"end\\":0.3},{\\"text\\":\\"روشن\\",\\"start\\":0.3,\\"end\\":0.5},{\\"text\\":\\"نکن\\",\\"start\\":0.5,\\"end\\":0.7}]}]";
+        h.orchestrator.processFrame(frame(0L));
+
+        assertEquals(0, h.sink.count());
+        assertEquals(1, h.orchestrator.recentRejectedCommands().size());
+        assertEquals("negation_rejected", h.orchestrator.recentRejectedCommands().get(0).reasonCode());
+        assertEquals("چراغ را روشن نکن", h.orchestrator.recentRejectedCommands().get(0).finalTranscript());
+        assertTrue(h.orchestrator.lastCommandLatencyMs() >= 0L);
     }
 
     @Test

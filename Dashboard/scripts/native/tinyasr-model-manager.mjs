@@ -1073,6 +1073,7 @@ public final class TinyAsrSimulationController {
         if (running.get()) {
             return;
         }
+        TinyAsrBackgroundExecutor.restoreSnapshot(appContext);
         openPipeline(true);
         startWorker();
     }
@@ -1650,16 +1651,22 @@ public final class TinyAsrSimulationController {
         return pttController;
     }
 
-    public synchronized List<VoiceCommandProposal> simulatedProposals() {
-        return fakeSink.proposals();
-    }
-
-    public synchronized List<VoiceCommandProposal> recentSimulatedProposals(int maxEntries) {
-        return fakeSink.recentProposals(maxEntries);
-    }
-
     public synchronized VoiceCommandProposal latestProposedCommand() {
         return fakeSink.lastProposal();
+    }
+
+    public synchronized long lastWakeLatencyMs() {
+        return orchestrator == null ? -1L : orchestrator.lastWakeLatencyMs();
+    }
+
+    public synchronized long lastCommandLatencyMs() {
+        return orchestrator == null ? -1L : orchestrator.lastCommandLatencyMs();
+    }
+
+    public synchronized List<AlwaysOnOrchestrator.RejectedCommand> recentRejectedCommands() {
+        return orchestrator == null
+                ? Collections.<AlwaysOnOrchestrator.RejectedCommand>emptyList()
+                : orchestrator.recentRejectedCommands();
     }
 
     public synchronized AlwaysOnOrchestrator orchestrator() {
@@ -2038,6 +2045,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
             actionValues[i] = action == null ? "" : action;
         }
         TinyAsrBackgroundExecutor.updateSnapshot(
+                getContext(),
                 host == null ? "" : host,
                 expiresAtMs,
                 phraseValues,
@@ -2165,9 +2173,6 @@ public final class TinyAsrSimulationPlugin extends Plugin {
 
     private JSObject buildStatusObject() {
         JSObject obj = new JSObject();
-        // Status is emitted up to ~8x per second; serializing the entire 200-item
-        // proposal history every time wastes CPU and battery. Keep only recent entries.
-        final int maxStatusProposals = 16;
         TinyAsrModelManager.ModelsStatus models = controller.modelManager().status();
         TinyAsrModelDescriptor activeModel = controller.activeModelDescriptor();
         TinyAsrModelManager.InstalledModelInfo activeInfo =
@@ -2197,19 +2202,15 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         speakerPlaceholder.put("enabled", false);
 
         AlwaysOnOrchestrator orch = controller.orchestrator();
-        JSArray proposals = new JSArray();
-        List<VoiceCommandProposal> list = controller.recentSimulatedProposals(maxStatusProposals);
-        for (int i = 0; i < list.size(); i++) {
-            VoiceCommandProposal p = list.get(i);
+        JSArray rejections = new JSArray();
+        List<AlwaysOnOrchestrator.RejectedCommand> rejected = controller.recentRejectedCommands();
+        for (int i = 0; i < rejected.size(); i++) {
+            AlwaysOnOrchestrator.RejectedCommand r = rejected.get(i);
             JSObject item = new JSObject();
-            item.put("commandText", p.commandText());
-            item.put("finalTranscript", p.finalTranscript());
-            item.put("wakeMode", p.wakeMode().name());
-            item.put("origin", p.origin());
-            item.put("language", p.language());
-            item.put("confidence", p.confidence());
-            item.put("timestampNs", p.timestampNs());
-            proposals.put(item);
+            item.put("finalTranscript", r.finalTranscript());
+            item.put("reasonCode", r.reasonCode());
+            item.put("timestampNs", r.timestampNs());
+            rejections.put(item);
         }
 
         PttSessionController ptt = controller.pttController();
@@ -2228,7 +2229,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("running", controller.isRunning());
         obj.put("foregroundServiceRunning", TinyAsrForegroundService.isServiceRunning());
         obj.put("continueWhenAppClosed", controller.isKeepAliveOnAppClosed());
-        obj.put("backgroundRouteCount", TinyAsrBackgroundExecutor.routeCount());
+        obj.put("backgroundRouteCount", TinyAsrBackgroundExecutor.routeCount(getContext()));
         obj.put("backgroundDispatchCount", TinyAsrBackgroundExecutor.dispatchCount());
         obj.put("lastBackgroundDispatchResult", TinyAsrBackgroundExecutor.lastDispatchResult());
         obj.put("simulatedOnly", true);
@@ -2237,6 +2238,9 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("framesProcessed", controller.framesProcessed());
         obj.put("framesDropped", controller.framesDropped());
         obj.put("vadChunksSkipped", controller.vadChunksSkipped());
+        obj.put("lastWakeLatencyMs", controller.lastWakeLatencyMs());
+        obj.put("lastCommandLatencyMs", controller.lastCommandLatencyMs());
+        obj.put("recentRejections", rejections);
         obj.put("lastErrorCode", controller.lastErrorCode());
         obj.put("lastErrorMessage", controller.lastErrorMessage());
         obj.put("engineVersion", controller.loadedEngineVersion());
@@ -2290,7 +2294,6 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         computeObj.put("commandWindowMs", computeProfile.commandWindowMs());
         computeObj.put("benchmarkedThreads", computeProfile.benchmarkedThreads());
         obj.put("computeProfile", computeObj);
-        obj.put("simulatedProposals", proposals);
         return obj;
     }
 }

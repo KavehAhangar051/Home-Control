@@ -55,6 +55,11 @@ describe("background voice executor generator", () => {
       assert.match(executor, /0x94/);
       assert.match(executor, /TinyAsrForegroundService\.CHANNEL_ID/);
       assert.match(executor, /isAllowedHost/);
+      assert.match(executor, /MAX_SEND_RETRIES = 2/);
+      assert.match(executor, /SharedPreferences/);
+      assert.match(executor, /ensureSnapshotRestored\(Context context\)/);
+      assert.match(executor, /persistSnapshot\(context, next\)/);
+      assert.match(executor, /joinLines/);
       assert.doesNotMatch(executor, /org\.json/);
       assert.doesNotMatch(executor, /fromJson|parseJson|HttpURLConnection/);
       assert.doesNotMatch(executor, /ClosedVoiceDispatch|AlwaysOnVoiceService|Sherpa|Vosk/);
@@ -63,6 +68,7 @@ describe("background voice executor generator", () => {
       assert.match(unitTest, /public void validatesActionSpecsAndBounds\(\)/);
       assert.match(unitTest, /public void matchesOnlyExactNormalizedPhrases\(\)/);
       assert.match(unitTest, /public void rejectsAmbiguousPhrasesAndExpiredSnapshots\(\)/);
+      assert.match(unitTest, /public void persistsAndRestoresSnapshotLinesWithinTtl\(\)/);
     } finally {
       await rm(sourceDir, { recursive: true, force: true });
       await rm(testDir, { recursive: true, force: true });
@@ -86,6 +92,8 @@ describe("background voice executor generator", () => {
     assert.match(modelManager, /"voice_always_on"\.equals\(proposal\.origin\(\)\)\s*&& statusCallback == null/);
     assert.match(modelManager, /public void setBackgroundCommandRoutes\(PluginCall call\)/);
     assert.match(modelManager, /TinyAsrBackgroundExecutor\.updateSnapshot\(/);
+    assert.match(modelManager, /TinyAsrBackgroundExecutor\.routeCount\(getContext\(\)\)/);
+    assert.match(modelManager, /TinyAsrBackgroundExecutor\.restoreSnapshot\(appContext\)/);
     assert.match(modelManager, /backgroundRouteCount/);
     assert.match(modelManager, /backgroundDispatchCount/);
 
