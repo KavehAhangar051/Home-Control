@@ -13,12 +13,10 @@ For release decisions, also read [`VERSIONING.md`](../VERSIONING.md). For struct
 | Path | Purpose | Canonical? |
 | --- | --- | --- |
 | `AGENTS.md` | Repository-wide engineering, safety, verification, Git, and release policy | Yes |
-| `agents/README.md` | Start-here guide for SI/AI coding agents; redirects to canonical policy | No |
 | `CLAUDE.md` | Small adapter that redirects compatible assistants to `AGENTS.md` | No |
 | `.github/copilot-instructions.md` | GitHub Copilot adapter/instructions | No |
 | `.agents/plugins/` | Installed agent plugin configuration | No |
 | `.claude/` (parent workspace root) | Claude Code agentic configuration: path-scoped rules, commands, specialized agents, hooks, and shared settings; adapts to `AGENTS.md` | No |
-| `agents/skills/` | Optional task-specific playbooks; consult only when specialised guidance is needed | No |
 | `docs/AGENT-INSTRUCTIONS.md` | Human-readable map of these paths | No |
 
 If an adapter conflicts with `AGENTS.md`, follow `AGENTS.md`. An adapter should point to the canonical policy rather than duplicate it.
@@ -26,8 +24,6 @@ If an adapter conflicts with `AGENTS.md`, follow `AGENTS.md`. An adapter should 
 ## Prompt template contract
 
 Reusable agent prompts must not override canonical policy. Each prompt must state its role, objective, context, inputs, constraints, process, output format, and quality checks. Branch, Git, hardware, and verification permissions must be explicit; missing or conflicting inputs must produce a short clarifying question or a blocked/needs-context status rather than invented facts.
-
-The subagent skill's [Prompt Quality and Evaluation guide](../agents/skills/subagent-driven-development/PROMPT-QUALITY.md) is the maintained example. It contains the audit, short and long prompt forms, three manual evaluation cases, and a pass/fail checklist.
 
 ## Parent repository context
 

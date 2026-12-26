@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { resolveAnalogDisplay, type AnalogDisplay } from "@/features/iot/components/analog-display";
 import { Card, CardContent } from "@/components/ui/card";
+import { useLivePinSnapshot, useTrackedPins } from "@/features/iot/hooks/useLivePinSnapshot";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   clearSensorHistoryEntry,
@@ -74,9 +75,9 @@ const EMPTY_ANALYTICS_SUMMARY: SensorAnalyticsComputeResult =
   });
 
 const RANGE_OPTIONS = [
-  { id: "1h", label: "۱ ساعت", seconds: 60 * 60 },
-  { id: "6h", label: "۶ ساعت", seconds: 6 * 60 * 60 },
-  { id: "24h", label: "۲۴ ساعت", seconds: 24 * 60 * 60 },
+  { id: "1h", label: "1 ساعت", seconds: 60 * 60 },
+  { id: "6h", label: "6 ساعت", seconds: 6 * 60 * 60 },
+  { id: "24h", label: "24 ساعت", seconds: 24 * 60 * 60 },
 ] as const;
 
 type RangeId = (typeof RANGE_OPTIONS)[number]["id"];
@@ -99,9 +100,9 @@ function broadcastUpdate(eventName: string, value: SensorHistory | SensorThresho
 export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspaceProps = {}) {
   const panelId = useId();
   const segments = useIoTStore((state) => state.segments);
-  const pinsState = useIoTStore((state) => state.pinsState);
-  const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
-  const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
+  const allSensors = useMemo(() => segments.filter(isAnalyzableSensor), [segments]);
+  const trackedPins = useTrackedPins(allSensors.map((sensor) => sensor.pin));
+  const { pinsState, pinsAnalogValue, pinsPwmResolution } = useLivePinSnapshot(trackedPins);
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
   const isLocalConnected = useIoTStore((state) => state.isLocalWebSocketConnected);
   const isMqttOnline = useIoTStore((state) => state.isMqttDeviceOnline);
@@ -118,7 +119,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const [thresholdsOpen, setThresholdsOpen] = useState(false);
 
   const connectionOnline = isLocalConnected || isMqttOnline;
-  const allSensors = useMemo(() => segments.filter(isAnalyzableSensor), [segments]);
 
   const profilesById = useMemo(() => {
     const map: Record<string, SensorProfile> = {};
@@ -616,7 +616,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <span>آستانه هشدار</span>
-                  <span className="truncate text-[11px] font-normal tabular-nums text-text-muted">
+                  <span className="truncate text-micro font-normal tabular-nums text-text-muted">
                     <bdi dir="ltr">
                       {selectedThreshold?.min != null
                         ? formatSensorNumber(selectedThreshold.min, selectedProfile.decimals)

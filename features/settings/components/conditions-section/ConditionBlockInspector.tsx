@@ -142,7 +142,7 @@ export function ConditionBlockInspector({
   const shouldAnimateMotion = animationsEnabled && !reduceMotion;
   const segments = useIoTStore((s) => s.segments);
   const pinsPwmResolution = useIoTStore((s) => s.pinsPwmResolution);
-  const pinsAnalogValue = useIoTStore((s) => s.pinsAnalogValue);
+  const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);
 
   useAndroidBackHandler(
     ANDROID_BACK_PRIORITY.DRAWER,
@@ -185,10 +185,7 @@ export function ConditionBlockInspector({
 
   const resolution = clampAdcResolution(pinsPwmResolution[segment.pin] ?? segment.adcResolution);
   const maxAdcValue = getAdcMaxValue(resolution);
-  const liveRaw = clampAdcValue(
-    pinsAnalogValue[segment.pin] ?? segment.analogValue ?? 0,
-    resolution,
-  );
+  const liveRaw = clampAdcValue(liveAnalogValue ?? segment.analogValue ?? 0, resolution);
   const interpretation = normalizeAnalogInputInterpretation(
     segment.analogInterpretation,
     segment.analogInputSource ?? "sensor",
@@ -294,9 +291,9 @@ export function ConditionBlockInspector({
                 <>
                   <option value={0}>یک‌بار فشردن (لحظه‌ای)</option>
                   <option value={RULE_TRIGGER_DOUBLE_CLICK}>دو کلیک سریع</option>
-                  <option value={3}>نگه‌داشتن به‌مدت ۳ ثانیه</option>
-                  <option value={5}>نگه‌داشتن به‌مدت ۵ ثانیه</option>
-                  <option value={10}>نگه‌داشتن به‌مدت ۱۰ ثانیه</option>
+                  <option value={3}>نگه‌داشتن به‌مدت 3 ثانیه</option>
+                  <option value={5}>نگه‌داشتن به‌مدت 5 ثانیه</option>
+                  <option value={10}>نگه‌داشتن به‌مدت 10 ثانیه</option>
                   <option value="repeat">تکرار پیوسته حین نگه‌داشتن (ms)</option>
                 </>
               )}

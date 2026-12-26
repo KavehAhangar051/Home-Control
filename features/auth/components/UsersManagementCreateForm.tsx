@@ -86,7 +86,7 @@ export function UsersManagementCreateForm({
                 onChange={(e) => {
                   onPasswordChange(e.target.value);
                 }}
-                placeholder="حداقل ۸ کاراکتر + عدد"
+                placeholder="حداقل 8 کاراکتر + عدد"
                 maxLength={128}
               />
             </div>

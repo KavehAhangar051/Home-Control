@@ -25,7 +25,7 @@ import {
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Select } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Segment, SegmentRule } from "@/features/iot";
+import { type Segment, type SegmentRule, useLivePinSnapshot, useTrackedPins } from "@/features/iot";
 import {
   analogInputRawToDisplayValue,
   clampAdcResolution,
@@ -260,7 +260,6 @@ export default function BoardWorkflowEditor({
 }) {
   const segments = useIoTStore((state) => state.segments);
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
-  const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
   const updateSegmentRule = useIoTStore((state) => state.updateSegmentRule);
   const showToast = useIoTStore((state) => state.showToast);
   const manualSaveMode = useIoTStore((state) => state.manualSaveMode);
@@ -342,6 +341,8 @@ export default function BoardWorkflowEditor({
     () => segments.filter((segment) => isReadOnlyInputSegment(segment)),
     [segments],
   );
+  const inputPins = useTrackedPins(inputSegments.map((segment) => segment.pin));
+  const { pinsAnalogValue } = useLivePinSnapshot(inputPins);
 
   const outputSegments = useMemo(
     () =>
@@ -1651,7 +1652,7 @@ export default function BoardWorkflowEditor({
                   type="button"
                   disabled={saving !== null}
                   onClick={() => void handleSaveAllDirty()}
-                  className="inline-flex h-11 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-warning px-2.5 text-xs font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-50 @min-[760px]/board-rules:h-7 @min-[760px]/board-rules:px-2 @min-[760px]/board-rules:text-[11px]"
+                  className="inline-flex h-11 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-warning px-2.5 text-xs font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-50 @min-[760px]/board-rules:h-7 @min-[760px]/board-rules:px-2 @min-[760px]/board-rules:text-micro"
                 >
                   <Save className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{saving === "batch" ? "در حال ثبت…" : `ثبت ${dirtySegmentIds.size}`}</span>
@@ -1706,7 +1707,7 @@ export default function BoardWorkflowEditor({
                           aria-label={tab.label}
                           tabIndex={isActive ? 0 : -1}
                           onClick={() => setViewMode(tab.id)}
-                          className={`inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @min-[760px]/board-rules:h-7 @min-[760px]/board-rules:flex-none @min-[760px]/board-rules:gap-1 @min-[760px]/board-rules:px-2 @min-[760px]/board-rules:text-[11px] ${
+                          className={`inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @min-[760px]/board-rules:h-7 @min-[760px]/board-rules:flex-none @min-[760px]/board-rules:gap-1 @min-[760px]/board-rules:px-2 @min-[760px]/board-rules:text-micro ${
                             isActive
                               ? "bg-accent3 text-accent3-foreground shadow-2xs"
                               : "text-text-secondary hover:bg-secondary hover:text-text-primary"
@@ -2016,7 +2017,7 @@ export default function BoardWorkflowEditor({
                             type="button"
                             data-testid={`board-rules-pick-${seg.id}`}
                             onClick={() => handleSelectSegment(seg.id)}
-                            className="flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-color bg-bg-main px-3.5 py-3 text-start transition-colors hover:border-accent3 hover:bg-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                            className="flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-color bg-bg-main px-3.5 py-3 text-start transition-colors hover:border-accent3 hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">

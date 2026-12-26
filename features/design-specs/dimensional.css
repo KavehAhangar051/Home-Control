@@ -1,0 +1,569 @@
+/*
+ * Dimensional drawing styles — ported from the enesozturk/dimensional-drawing
+ * skill examples (single light theme, explicit grays only, no accent color).
+ * Everything is scoped under `.dd-root` (static sheets + title blocks) or
+ * `.dd-film` (motion stage) so nothing leaks into the dashboard theme.
+ */
+
+.dd-root {
+  --dd-paper: #ececec;
+  --dd-sheet: #ffffff;
+  --dd-ink: #111;
+  --dd-ink2: #444;
+  --dd-ink3: #7a7a7a;
+  --dd-fill: #f3f3f3;
+  --dd-fill2: #e6e6e6;
+  --dd-font: "Arimo", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color-scheme: light;
+  background: var(--dd-paper);
+  color: var(--dd-ink);
+  font-family: var(--dd-font);
+}
+
+.dd-root * {
+  box-sizing: border-box;
+}
+
+.dd-root .dd-wrap {
+  max-width: 1760px;
+  margin: 0 auto;
+  padding-block: 24px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+.dd-root .dd-scroll {
+  overflow-x: auto;
+  background: var(--dd-sheet);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.dd-root svg.dd-sheet-svg {
+  display: block;
+  width: 100%;
+  min-width: 1100px;
+  height: auto;
+}
+
+/* ---- title block (HTML, matches the drawing sheet) ---- */
+.dd-root .dd-tb {
+  background: var(--dd-sheet);
+  border: 1.2px solid var(--dd-ink);
+  border-radius: 16px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 2.2fr 1fr 1fr 1fr;
+  margin-bottom: 24px;
+}
+
+.dd-root .dd-tb > div {
+  border-right: 0.8px solid var(--dd-ink);
+  border-bottom: 0.8px solid var(--dd-ink);
+  padding: 10px 14px;
+  min-width: 0;
+}
+
+.dd-root .dd-tb > div:nth-child(4),
+.dd-root .dd-tb > div:nth-child(7) {
+  border-right: 0;
+}
+
+.dd-root .dd-tb .dd-big {
+  grid-row: span 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dd-root .dd-tb h1 {
+  font-size: clamp(28px, 4vw, 44px);
+  line-height: 1;
+  margin: 4px 0 0;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.dd-root .dd-lbl {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 9.5px;
+  font-weight: 400;
+  color: var(--dd-ink2);
+}
+
+.dd-root .dd-tb .dd-v {
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--dd-ink);
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dd-root .dd-tb .dd-big .dd-v {
+  font-size: 11px;
+  color: var(--dd-ink2);
+  line-height: 1.6;
+}
+
+.dd-root .dd-tb .dd-notes {
+  grid-column: 1 / -1;
+  border-right: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 6px 24px;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dd-ink);
+  line-height: 1.9;
+}
+
+.dd-root .dd-tb .dd-notes ol {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.dd-root .dd-nh {
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.dd-root .dd-nh span {
+  font-weight: 400;
+  font-size: 11.5px;
+  margin-left: 6px;
+}
+
+.dd-root .dd-tb .dd-figs {
+  grid-column: 1 / -1;
+  border-right: 0;
+  border-bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px 18px;
+}
+
+.dd-root .dd-tb .dd-figs > div {
+  border-left: 0.8px solid var(--dd-ink);
+  padding-left: 14px;
+}
+
+.dd-root .dd-tb .dd-figs > div:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+
+.dd-root .dd-tb .dd-figs .dd-v {
+  font-size: 18px;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  margin-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .dd-root .dd-tb {
+    grid-template-columns: 1fr 1fr;
+  }
+  .dd-root .dd-tb .dd-big {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
+
+/* ---- sheet footer line ---- */
+.dd-root .dd-sheetwrap {
+  margin-bottom: 28px;
+}
+
+.dd-root .dd-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dd-ink2);
+  padding: 10px 2px 0;
+}
+
+.dd-root .dd-foot b {
+  font-weight: 700;
+  color: var(--dd-ink);
+}
+
+/* ---- film player chrome ---- */
+.dd-root .dd-filmbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 2px 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dd-ink2);
+}
+
+.dd-root .dd-filmbtn {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  background: var(--dd-sheet);
+  color: var(--dd-ink);
+  border: 1px solid var(--dd-ink);
+  border-radius: 999px;
+  padding: 6px 16px;
+  cursor: pointer;
+}
+
+.dd-root .dd-filmbtn:hover {
+  background: var(--dd-fill);
+}
+
+.dd-root .dd-scrub {
+  flex: 1 1 200px;
+  accent-color: var(--dd-ink);
+  min-width: 140px;
+}
+
+.dd-root .dd-beat {
+  font-weight: 700;
+  color: var(--dd-ink);
+  min-width: 210px;
+}
+
+/* ---- drawing primitives (static sheets) ---- */
+.dd-root .u {
+  font-family: var(--dd-font);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.dd-root .border {
+  fill: none;
+  stroke: var(--dd-ink);
+  stroke-width: 1.2;
+}
+
+.dd-root .obj {
+  fill: var(--dd-sheet);
+  stroke: var(--dd-ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.dd-root .well {
+  fill: var(--dd-fill);
+  stroke: var(--dd-ink);
+  stroke-width: 1;
+}
+
+.dd-root .slot {
+  fill: none;
+  stroke: var(--dd-ink2);
+  stroke-width: 0.8;
+  stroke-dasharray: 4 3;
+}
+
+.dd-root .hug {
+  fill: var(--dd-fill2);
+  stroke: var(--dd-ink);
+  stroke-width: 1;
+}
+
+.dd-root .thin {
+  fill: none;
+  stroke: var(--dd-ink);
+  stroke-width: 0.8;
+}
+
+.dd-root .ph {
+  fill: none;
+  stroke: var(--dd-ink3);
+  stroke-width: 0.8;
+  stroke-dasharray: 14 3 3 3;
+}
+
+.dd-root .cl {
+  fill: none;
+  stroke: var(--dd-ink3);
+  stroke-width: 0.7;
+  stroke-dasharray: 16 3 2 3;
+}
+
+.dd-root .cut {
+  stroke: var(--dd-ink);
+  stroke-width: 2;
+}
+
+.dd-root .dl {
+  stroke: var(--dd-ink);
+  stroke-width: 0.7;
+  fill: none;
+}
+
+.dd-root .ext {
+  stroke: var(--dd-ink);
+  stroke-width: 0.55;
+  fill: none;
+}
+
+.dd-root .arrow {
+  fill: var(--dd-ink);
+}
+
+.dd-root .hl {
+  stroke: var(--dd-ink2);
+  stroke-width: 0.7;
+}
+
+.dd-root .hs {
+  stroke: var(--dd-ink);
+  stroke-width: 0.8;
+}
+
+.dd-root .env {
+  fill: none;
+  stroke: var(--dd-ink);
+  stroke-width: 0.8;
+  stroke-dasharray: 10 3 2 3;
+}
+
+.dd-root .dt {
+  font: 400 11px var(--dd-font);
+  fill: var(--dd-ink);
+  paint-order: stroke;
+  stroke: var(--dd-sheet);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.dd-root .dts {
+  font: 400 9.5px var(--dd-font);
+  fill: var(--dd-ink2);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  paint-order: stroke;
+  stroke: var(--dd-sheet);
+  stroke-width: 3px;
+}
+
+.dd-root .sl {
+  font: 400 9px var(--dd-font);
+  fill: var(--dd-ink2);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dd-root .nt {
+  font: 400 11.5px var(--dd-font);
+  fill: var(--dd-ink);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dd-root .nth {
+  font: 700 13px var(--dd-font);
+  fill: var(--dd-ink);
+  letter-spacing: 0.06em;
+}
+
+.dd-root .vt {
+  font: 400 12px var(--dd-font);
+  fill: var(--dd-ink);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.dd-root .vtb {
+  font: 400 20px var(--dd-font);
+  fill: var(--dd-ink);
+  letter-spacing: 0.06em;
+}
+
+.dd-root .nb {
+  fill: var(--dd-sheet);
+  stroke: var(--dd-ink);
+  stroke-width: 0.9;
+}
+
+.dd-root .nbt {
+  font: 400 9.5px var(--dd-font);
+  fill: var(--dd-ink);
+}
+
+.dd-root .lead {
+  stroke: var(--dd-ink);
+  stroke-width: 0.7;
+  fill: none;
+}
+
+.dd-root .dot {
+  fill: var(--dd-ink);
+}
+
+.dd-root .th {
+  font: 400 10.5px var(--dd-font);
+  fill: var(--dd-ink);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.dd-root .tc {
+  font: 400 10.5px var(--dd-font);
+  fill: var(--dd-ink);
+}
+
+.dd-root .tbk {
+  font: 400 7px var(--dd-font);
+  fill: var(--dd-ink2);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dd-root .tbt {
+  font: 700 15px var(--dd-font);
+  fill: var(--dd-ink);
+}
+
+.dd-root .tbv {
+  font: 400 17px var(--dd-font);
+  fill: var(--dd-ink);
+  letter-spacing: 0.06em;
+}
+
+/* ---- motion film stage (base.css port, scoped) ---- */
+.dd-film {
+  --ground: #ffffff;
+  --main: #111111;
+  --second: #111112;
+  --accent: #767676;
+  color: var(--second);
+  font-family: var(--dd-font, "Arimo", "Helvetica Neue", Helvetica, Arial, sans-serif);
+}
+
+.dd-film .ground {
+  position: absolute;
+  inset: 0;
+  background: var(--ground);
+}
+
+.dd-film .dw-cam {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1900px;
+  height: 1060px;
+  transform-origin: 0 0;
+}
+
+.dd-film .dw-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  --u: 1;
+}
+
+.dd-film .dw-svg text {
+  font-family: var(--dd-font, "Arimo", "Helvetica Neue", Helvetica, Arial, sans-serif);
+  text-transform: uppercase;
+}
+
+.dd-film .dw-svg .border {
+  fill: none;
+  stroke: var(--main);
+  stroke-width: 1.2;
+}
+
+.dd-film .dw-svg .obj {
+  fill: var(--ground);
+  stroke: var(--main);
+  stroke-width: calc(1.6px * var(--u));
+  stroke-linejoin: round;
+}
+
+.dd-film .dw-svg .well {
+  fill: color-mix(in srgb, var(--second) 5%, var(--ground));
+  stroke: var(--main);
+  stroke-width: calc(1px * var(--u));
+}
+
+.dd-film .dw-svg .hug {
+  fill: color-mix(in srgb, var(--second) 10%, var(--ground));
+  stroke: var(--main);
+  stroke-width: calc(1px * var(--u));
+}
+
+.dd-film .dw-svg .slot {
+  fill: none;
+  stroke: color-mix(in srgb, var(--second) 75%, var(--ground));
+  stroke-width: calc(0.8px * var(--u));
+  stroke-dasharray: calc(4px * var(--u)) calc(3px * var(--u));
+}
+
+.dd-film .dw-svg .thin {
+  fill: none;
+  stroke: var(--main);
+  stroke-width: calc(0.8px * var(--u));
+}
+
+.dd-film .dw-svg .ph {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: calc(0.8px * var(--u));
+  stroke-dasharray: calc(14px * var(--u)) calc(3px * var(--u)) calc(3px * var(--u)) calc(3px * var(--u));
+}
+
+.dd-film .dw-svg .cl {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 0.7;
+  stroke-dasharray: 16 3 2 3;
+}
+
+.dd-film .dw-svg .dl,
+.dd-film .dw-svg .lead {
+  stroke: var(--main);
+  stroke-width: 0.7;
+  fill: none;
+}
+
+.dd-film .dw-svg .ext {
+  stroke: var(--main);
+  stroke-width: 0.55;
+  fill: none;
+}
+
+.dd-film .dw-svg .arrow,
+.dd-film .dw-svg .dot {
+  fill: var(--main);
+}
+
+.dd-film .dw-svg .hl {
+  stroke: color-mix(in srgb, var(--second) 70%, var(--ground));
+  stroke-width: 0.7;
+}
+
+.dd-film .dw-svg .hs {
+  stroke: var(--main);
+  stroke-width: calc(0.8px * var(--u));
+}
+
+.dd-film .dw-svg .env {
+  fill: none;
+  stroke: var(--main);
+  stroke-width: 0.8;
+  stroke-dasharray: 10 3 2 3;
+}
+
+.dd-film .dw-svg .nb {
+  fill: var(--ground);
+  stroke: var(--main);
+  stroke-width: 0.9;
+}

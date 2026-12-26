@@ -140,7 +140,7 @@ export default function PermissionsStatusCard() {
       {hasCookie !== null && (
         <p
           className={cn(
-            "inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium leading-4",
+            "inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-micro font-medium leading-4",
             hasCookie
               ? "border-success/40 bg-success-soft text-success"
               : "border-warning/40 bg-warning-soft text-warning",

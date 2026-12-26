@@ -1,17 +1,17 @@
 # نقشهٔ اجرایی Voice AI اندروید: Persian Lombalo و TinyASR
 
-**تاریخ بازبینی:** ۲۰۲۶-۱۲-۲۱  
+**تاریخ بازبینی:** 2026-12-21  
 **وضعیت:** دستورکار اجرایی مرحله‌بندی‌شده برای ChatGPT 6.3 Astera؛ این سند باید مبنای مستقیم پیاده‌سازی، آزمون و تحویل باشد.  
 **اولویت فنی:** Wake Word کم‌مصرف و Always-on، سپس تشخیص فرمان با Persian Lombalo؛ Push-to-Talk از همان runtime استفاده می‌کند.
 
 
 ---
 
-## ۰. دستور مستقیم اجرا برای ChatGPT 6.3 Astera
+## 0. دستور مستقیم اجرا برای ChatGPT 6.3 Astera
 
 > **این بخش را به‌عنوان مأموریت اجرایی بخوان؛ فقط سند را خلاصه یا نقد نکن.** هدف این است که قابلیت Voice AI تعریف‌شده در ادامه را در همین repository به‌صورت واقعی، مرحله‌به‌مرحله، قابل‌آزمایش و ایمن پیاده‌سازی کنی. جزئیات فنی، تصمیم‌های پذیرفته‌شده، محدودیت‌ها و شواهد پژوهشی در بخش‌های بعدی همین سند آمده‌اند.
 
-### ۰.۱ نقش، هدف و خروجی نهایی
+### 0.1 نقش، هدف و خروجی نهایی
 
 تو مسئول فنی اجرای مهاجرت Voice AI در repository زیر هستی:
 
@@ -20,9 +20,9 @@
 - محصول هدف: اپ Native Android مربوط به Home Control Dashboard
 - هدف: ایجاد خط لولهٔ صوتی Android-only با یک مالک میکروفون، KWS فارسی، VAD stateful و TinyASR/Persian Lombalo؛ با اولویت Always-on و سپس PTT روی همان runtime.
 
-خروجی مورد انتظار صرفاً یک طرح، گزارش یا چند فایل نمونه نیست. باید source code، generator/templateهای لازم، تست‌ها، مستندات و در حد دسترسی محیط، build و بررسی دستگاه را کامل کنی. از اولین milestone تعریف‌شده در بخش ۱۹ شروع کن و وابستگی فازها را رعایت کن.
+خروجی مورد انتظار صرفاً یک طرح، گزارش یا چند فایل نمونه نیست. باید source code، generator/templateهای لازم، تست‌ها، مستندات و در حد دسترسی محیط، build و بررسی دستگاه را کامل کنی. از اولین milestone تعریف‌شده در بخش 19 شروع کن و وابستگی فازها را رعایت کن.
 
-### ۰.۲ قوانین غیرقابل‌مذاکره
+### 0.2 قوانین غیرقابل‌مذاکره
 
 1. **قبل از هر تغییر، repository را بشناس.** آخرین وضعیت `main`، فایل‌های تغییرکردهٔ کاربر، ساختار generatorها، قراردادهای معماری، تست‌ها و workflowها را بررسی کن. هیچ تغییر کاربر را reset، overwrite یا discard نکن.
 2. **اسناد مرجع را به‌ترتیب بخوان:** `AGENTS.md`، `docs/AI-HARDWARE-ACTION-BOUNDARY.md`، `.ai-architect/architecture-contract.yaml`، `agents/skills/SKILLS-GUIDE.md`، `docs/AGENT-INSTRUCTIONS.md` و مهارت‌های مرتبط Clean Architecture، TDD و Performance Optimization. سپس فقط فایل‌های مرتبط با همان فاز را عمیق بررسی کن.
@@ -36,7 +36,7 @@
 10. **کد generator را اصلاح کن، نه فقط خروجی تولیدشده را.** هر تغییری که Android را تولید می‌کند باید در template/script مبدأ ثبت شود تا `android:prepare` و `android:sync` آن را از بین نبرند.
 11. **گزارش وضعیت دقیق باشد.** میان تست خودکار، build موفق، بررسی دستی دستگاه و بررسی‌ای که به‌دلیل نبود دستگاه انجام نشده تفاوت روشن بگذار. هیچ نتیجه‌ای را حدس نزن یا موفق اعلام نکن.
 
-### ۰.۳ محدودهٔ محصول که باید دقیقاً رعایت شود
+### 0.3 محدودهٔ محصول که باید دقیقاً رعایت شود
 
 - ASR تنها **TinyASR + Persian Lombalo** است؛ هیچ Vosk، Sherpa ASR، Android SpeechRecognizer، Web Speech، Apple Speech یا cloud fallback باقی نمی‌ماند.
 - Voice AI فقط در **Native Android** وجود دارد. Web و iOS باید از نظر UI، permission، runtime، plugin، model، WASM، asset، dynamic import و fallback کاملاً عاری از Voice AI باشند.
@@ -48,27 +48,27 @@
 - wake phrase به‌صورت حدسی در کد hard-code نشود. تا زمانی که عبارت نهایی مشخص نشده، قرارداد KWS قابل‌تعویض بماند و فازهای مستقل قبلی متوقف نشوند.
 - نبود یا خرابی مدل Silero باید fail-closed باشد؛ mathematical VAD، Sherpa VAD یا fallback پنهانی ممنوع است.
 
-### ۰.۴ ترتیب دقیق اجرای فازها
+### 0.4 ترتیب دقیق اجرای فازها
 
-هر ردیف یک بستهٔ کاری مستقل با ورودی، خروجی، آزمون و معیار پذیرش است. جزئیات فنی هر فاز در زیربخش‌های ۱۹.۱ تا ۱۹.۱۰ آمده است؛ این جدول ترتیب اجرا را تعیین می‌کند.
+هر ردیف یک بستهٔ کاری مستقل با ورودی، خروجی، آزمون و معیار پذیرش است. جزئیات فنی هر فاز در زیربخش‌های 19.1 تا 19.10 آمده است؛ این جدول ترتیب اجرا را تعیین می‌کند.
 
 | ترتیب | فاز | کارهایی که باید انجام دهی | شرط عبور |
 |---:|---|---|---|
-| ۰ | Audit و baseline | مطالعهٔ اسناد مرجع؛ بررسی همهٔ microphone ownerها، سرویس‌ها، permissionها، generatorها، AudioRecordها، PTT و writerهای IoT؛ ثبت وضعیت فعلی تست و build | نقشهٔ وابستگی‌ها و writerها، baseline قابل‌تکرار و فهرست ریسک‌ها ثبت شده باشد |
-| ۱ | Android Native Audio Foundation | یک AudioRecord owner؛ AudioFrameSource مشترک برای live و replay؛ PCM استاندارد، تبدیل نمونه، timestamp monotonic، frame counter و pre-roll ring buffer؛ بدون KWS/VAD/ASR/denoiser/dispatcher | live و replay از یک قرارداد عبور کنند؛ ترتیب frame و stop/start/permission handling تست شود؛ فقط یک AudioRecord وجود داشته باشد |
-| ۲ | Persian KWS | ارزیابی/آماده‌سازی KWS فارسی روی PCM مشترک؛ عدم ساخت capture دوم؛ اندازه‌گیری Wake Recall، False Wake/hour، latency، CPU و PSS | KWS روی corpus و دستگاه هدف معیارهای توافق‌شده را پاس کند؛ تنظیم Wake Word پیش‌فرض ON باشد |
-| ۳ | Standby VAD و handoff | wrapper باریک Rust/JNI برای standalone Silero؛ مدیریت state و chunk؛ handoff بدون gap به VAD داخلی TinyASR و انتقال pre-roll | پیوستگی timeline، عدم frame تکراری، عدم inference هم‌زمان دو VAD و fail-closed بودن تست شود |
-| ۴ | TinyASR/Persian Lombalo | pin کردن runtime/model؛ cross-compile ABIهای لازم؛ JNI/C API؛ مدیریت Models و Session؛ حفظ streaming، re-decode، commit و EOU | corpus ثابت offline پردازش شود؛ WER/CER، EOU، timestamp، memory و نبود dispatch از partial ثابت شود |
-| ۵ | Orchestrator و Fake Dispatch | state machine کامل Always-on؛ wake-only، wake+command، مکث، EOU، normalization، intent/target validation؛ فقط FakeCommandSink | سناریوهای مثبت و منفی pass شوند و هیچ writer واقعی صدا زده نشود |
-| ۶ | DPDFNet اختیاری | فقط پس از baseline خام؛ port یا معادل‌سازی Native/ONNX؛ مقایسهٔ raw، FP32 و INT8 | فقط در صورت بهبود قابل‌اندازه‌گیری و نبود regression پذیرفته شود؛ در غیر این صورت خاموش بماند یا حذف شود |
-| ۷ | Push-to-Talk | trigger متفاوت روی همان audio pipeline، Models، Session و guardها | PTT بدون AudioRecord یا runtime موازی و با همان تست کیفیت کار کند |
-| ۸ | حذف legacy و جداسازی پلتفرم | پس از cutover و audit همهٔ مصرف‌کننده‌ها، حذف Vosk/JNA و Sherpa مسیر Voice؛ پاک‌سازی Web/iOS از Voice AI | جست‌وجوی repository، dependency tree، build artifact و تست platform-isolation نبود مسیر قدیمی را ثابت کنند |
-| ۹ | Safety gate سخت‌افزار | ممیزی و اتصال تمام Native/WebView writers به authorization/approval/cooldown/payload bounds و بررسی ACL/interlock | این gate مستقل باید با تست end-to-end اثبات شود؛ تا آن زمان live dispatch همچنان ممنوع است |
-| ۱۰ | Release readiness | اجرای کامل checks، تولید Android، بررسی دستگاه‌ها، مستندات، مجوزها، checksumها و گزارش نهایی | همهٔ معیارهای release پاس شده باشند؛ موارد غیرقابل‌آزمایش صریحاً Blocked بمانند |
+| 0 | Audit و baseline | مطالعهٔ اسناد مرجع؛ بررسی همهٔ microphone ownerها، سرویس‌ها، permissionها، generatorها، AudioRecordها، PTT و writerهای IoT؛ ثبت وضعیت فعلی تست و build | نقشهٔ وابستگی‌ها و writerها، baseline قابل‌تکرار و فهرست ریسک‌ها ثبت شده باشد |
+| 1 | Android Native Audio Foundation | یک AudioRecord owner؛ AudioFrameSource مشترک برای live و replay؛ PCM استاندارد، تبدیل نمونه، timestamp monotonic، frame counter و pre-roll ring buffer؛ بدون KWS/VAD/ASR/denoiser/dispatcher | live و replay از یک قرارداد عبور کنند؛ ترتیب frame و stop/start/permission handling تست شود؛ فقط یک AudioRecord وجود داشته باشد |
+| 2 | Persian KWS | ارزیابی/آماده‌سازی KWS فارسی روی PCM مشترک؛ عدم ساخت capture دوم؛ اندازه‌گیری Wake Recall، False Wake/hour، latency، CPU و PSS | KWS روی corpus و دستگاه هدف معیارهای توافق‌شده را پاس کند؛ تنظیم Wake Word پیش‌فرض ON باشد |
+| 3 | Standby VAD و handoff | wrapper باریک Rust/JNI برای standalone Silero؛ مدیریت state و chunk؛ handoff بدون gap به VAD داخلی TinyASR و انتقال pre-roll | پیوستگی timeline، عدم frame تکراری، عدم inference هم‌زمان دو VAD و fail-closed بودن تست شود |
+| 4 | TinyASR/Persian Lombalo | pin کردن runtime/model؛ cross-compile ABIهای لازم؛ JNI/C API؛ مدیریت Models و Session؛ حفظ streaming، re-decode، commit و EOU | corpus ثابت offline پردازش شود؛ WER/CER، EOU، timestamp، memory و نبود dispatch از partial ثابت شود |
+| 5 | Orchestrator و Fake Dispatch | state machine کامل Always-on؛ wake-only، wake+command، مکث، EOU، normalization، intent/target validation؛ فقط FakeCommandSink | سناریوهای مثبت و منفی pass شوند و هیچ writer واقعی صدا زده نشود |
+| 6 | DPDFNet اختیاری | فقط پس از baseline خام؛ port یا معادل‌سازی Native/ONNX؛ مقایسهٔ raw، FP32 و INT8 | فقط در صورت بهبود قابل‌اندازه‌گیری و نبود regression پذیرفته شود؛ در غیر این صورت خاموش بماند یا حذف شود |
+| 7 | Push-to-Talk | trigger متفاوت روی همان audio pipeline، Models، Session و guardها | PTT بدون AudioRecord یا runtime موازی و با همان تست کیفیت کار کند |
+| 8 | حذف legacy و جداسازی پلتفرم | پس از cutover و audit همهٔ مصرف‌کننده‌ها، حذف Vosk/JNA و Sherpa مسیر Voice؛ پاک‌سازی Web/iOS از Voice AI | جست‌وجوی repository، dependency tree، build artifact و تست platform-isolation نبود مسیر قدیمی را ثابت کنند |
+| 9 | Safety gate سخت‌افزار | ممیزی و اتصال تمام Native/WebView writers به authorization/approval/cooldown/payload bounds و بررسی ACL/interlock | این gate مستقل باید با تست end-to-end اثبات شود؛ تا آن زمان live dispatch همچنان ممنوع است |
+| 10 | Release readiness | اجرای کامل checks، تولید Android، بررسی دستگاه‌ها، مستندات، مجوزها، checksumها و گزارش نهایی | همهٔ معیارهای release پاس شده باشند؛ موارد غیرقابل‌آزمایش صریحاً Blocked بمانند |
 
-**وابستگی مهم:** فازهای ۲ تا ۵ به Audio Foundation پایدار وابسته‌اند؛ DPDFNet به baseline خام TinyASR وابسته است؛ PTT به runtime تثبیت‌شده وابسته است؛ حذف dependencyهای قدیمی فقط پس از اثبات cutover انجام می‌شود. Safety gate شرط مستقل برای هرگونه release دارای live hardware dispatch است.
+**وابستگی مهم:** فازهای 2 تا 5 به Audio Foundation پایدار وابسته‌اند؛ DPDFNet به baseline خام TinyASR وابسته است؛ PTT به runtime تثبیت‌شده وابسته است؛ حذف dependencyهای قدیمی فقط پس از اثبات cutover انجام می‌شود. Safety gate شرط مستقل برای هرگونه release دارای live hardware dispatch است.
 
-### ۰.۵ پروتکل اجرای هر فاز
+### 0.5 پروتکل اجرای هر فاز
 
 برای هر فاز، دقیقاً این چرخه را اجرا کن:
 
@@ -83,7 +83,7 @@
 9. **Commit & push:** پس از تکمیل فاز، یک commit معنادار روی `main` بساز و push کن. commit ریز برای تغییر بی‌اهمیت نساز و چند تغییر مرتبط را در یک بستهٔ قابل‌فهم گروه‌بندی کن.
 10. **Continue:** پس از ثبت نتیجهٔ داخلی فاز، اجرای فاز بعد را ادامه بده؛ برای ادامهٔ برنامه تأیید تکراری از کاربر نگیر.
 
-### ۰.۶ تعریف پایان کار و قالب گزارش نهایی
+### 0.6 تعریف پایان کار و قالب گزارش نهایی
 
 کار فقط زمانی تمام است که:
 
@@ -100,9 +100,9 @@
 
 در پایان فقط این موارد را روشن و قابل‌راستی‌آزمایی گزارش کن: فازهای تکمیل‌شده، تغییرات مهم، commitهای `main`، نتیجهٔ هر test/build، نتایج واقعی device benchmark، موارد Blocked و علت دقیق آن‌ها. عبارت «کامل شد» را برای موردی که فقط کدنویسی شده ولی build/device verification نشده به‌کار نبر.
 
-### ۰.۷ نقطهٔ شروع
+### 0.7 نقطهٔ شروع
 
-**همین حالا از فاز صفر بخش ۱۹.۱ شروع کن.** ابتدا وضعیت واقعی repository و baseline را بررسی کن؛ سپس بدون اضافه‌کردن KWS، VAD، ASR یا denoiser به اولین milestone یعنی **Android Native Audio Foundation** در بخش ۱۹.۲ برو. تا وقتی این milestone به معیار پذیرش نرسیده، سراغ پیاده‌سازی موتورهای بعدی نرو. در تمام مسیر، قوانین این بخش و محدودیت‌های سخت‌افزاری سند را رعایت کن.
+**همین حالا از فاز صفر بخش 19.1 شروع کن.** ابتدا وضعیت واقعی repository و baseline را بررسی کن؛ سپس بدون اضافه‌کردن KWS، VAD، ASR یا denoiser به اولین milestone یعنی **Android Native Audio Foundation** در بخش 19.2 برو. تا وقتی این milestone به معیار پذیرش نرسیده، سراغ پیاده‌سازی موتورهای بعدی نرو. در تمام مسیر، قوانین این بخش و محدودیت‌های سخت‌افزاری سند را رعایت کن.
 
 ---
 
@@ -120,7 +120,7 @@
 
 ---
 
-## ۱. تصمیم‌های معماری
+## 1. تصمیم‌های معماری
 
 | موضوع | تصمیم |
 |---|---|
@@ -142,7 +142,7 @@
 
 هدف این مهاجرت صرفاً تعویض فایل مدل نیست. مسیر صوت باید به یک خط لولهٔ Native با یک مالک میکروفون، یک KWS، یک سیاست VAD، یک موتور ASR و lifecycle روشن تبدیل شود. هیچ fallback پنهانی به موتور دیگر مجاز نیست.
 
-## ۲. قرارداد پلتفرم‌ها
+## 2. قرارداد پلتفرم‌ها
 
 ### Android
 
@@ -171,7 +171,7 @@ AudioRecord، تبدیل PCM، ring buffer، KWS، VAD، inference و lifecycle 
 - برای اپ‌های هدف‌گیرندهٔ Android 12 / API 31 به بعد، شروع Foreground Service از پس‌زمینه محدود است.
 - در Android 14 / API 34 به بعد، سرویس میکروفون باید نوع foreground service برابر microphone، مجوز FOREGROUND_SERVICE_MICROPHONE و مجوز runtime مربوط به RECORD_AUDIO را داشته باشد. آغاز سرویس باید در زمان مجاز بودن دسترسی while-in-use انجام شود؛ در حالت عادی، یعنی Activity قابل‌مشاهده و اقدام کاربر.
 - سرویس microphone را نمی‌توان از BOOT_COMPLETED receiver به‌صورت عمومی شروع کرد؛ این ممنوعیت برای اپ‌های هدف‌گیرندهٔ API 34 به بعد اعمال می‌شود. پس از reboot، وضعیت ترجیح کاربر می‌تواند ذخیره شود، اما سرویس ضبط باید تا بازشدن اپ و شروع مجدد مجاز توسط کاربر متوقف بماند.
-- Foreground Service برای ادامهٔ ضبط مجاز در پس‌زمینه، از جمله هنگام خاموش‌شدن صفحه، طراحی شده است؛ اما توقف سیستم، قطع مجوز، خاموش‌شدن سراسری میکروفون، تماس، force-stop و سیاست‌های باتری سازنده می‌توانند جریان را متوقف کنند. محصول باید وضعیت paused/interrupted و راه بازیابی را نشان دهد و «شنود ۱۰۰٪ تضمین‌شده» وعده ندهد.
+- Foreground Service برای ادامهٔ ضبط مجاز در پس‌زمینه، از جمله هنگام خاموش‌شدن صفحه، طراحی شده است؛ اما توقف سیستم، قطع مجوز، خاموش‌شدن سراسری میکروفون، تماس، force-stop و سیاست‌های باتری سازنده می‌توانند جریان را متوقف کنند. محصول باید وضعیت paused/interrupted و راه بازیابی را نشان دهد و «شنود 100٪ تضمین‌شده» وعده ندهد.
 - مسیر DSP hotword در Android از APIهای VoiceInteractionService / AlwaysOnHotwordDetector و enrollment مدل صوتی استفاده می‌کند و روی همهٔ دستگاه‌ها یا phraseها در دسترس نیست. روش software hotword مستندشده در AOSP به AudioSource.HOTWORD و CAPTURE_AUDIO_HOTWORD نیاز دارد که برای اپ‌های bundled/system است. بنابراین مبنای نسخهٔ عادی Home Control باید KWS نرم‌افزاری روی AudioRecord مشترک باشد؛ DSP فقط یک امکان پژوهشی جداگانه است.
 - مجوز REQUEST_IGNORE_BATTERY_OPTIMIZATIONS یا وجود WAKE_LOCK به‌تنهایی محدودیت‌های FGS، privacy یا سیاست سازنده را دور نمی‌زند. نیاز واقعی هرکدام باید جدا بررسی شود و درخواست غیرفعال‌کردن بهینه‌سازی باتری نباید بی‌دلیل یا اجباری باشد.
 
@@ -201,9 +201,9 @@ iOS نیز فاقد Voice AI است:
 ### اثبات جداسازی
 
 مخفی‌کردن UI کافی نیست. تست build و runtime باید ثابت کند Web/iOS هیچ dynamic import، plugin call، chunk، WASM، مدل، native ASR library یا درخواست شبکه مربوط به Voice AI ندارند. build مخصوص Android فقط bridge و دارایی‌های لازم Android را بسته‌بندی می‌کند.
-## ۳. Persian Lombalo و قابلیت‌هایی که باید حفظ شوند
+## 3. Persian Lombalo و قابلیت‌هایی که باید حفظ شوند
 
-Persian Lombalo مدل Zipformer2 / RNN-T با حدود ۶۰ میلیون پارامتر است که از Shenava-Rizeh-v1.5 فاین‌تیون شده و وزن‌های ترکیبی INT4/INT8 دارد. فایل ASR حدود 34.62 MB است و برای inference محلی CPU با TinyASR طراحی شده است.
+Persian Lombalo مدل Zipformer2 / RNN-T با حدود 60 میلیون پارامتر است که از Shenava-Rizeh-v1.5 فاین‌تیون شده و وزن‌های ترکیبی INT4/INT8 دارد. فایل ASR حدود 34.62 MB است و برای inference محلی CPU با TinyASR طراحی شده است.
 
 منابع:
 - Model card: https://huggingface.co/lombalo/persian-lombalo
@@ -212,7 +212,7 @@ Persian Lombalo مدل Zipformer2 / RNN-T با حدود ۶۰ میلیون پار
 
 ### نتایج Neyshekar v6
 
-مدل‌کارت، آزمون held-out شامل ۲۱۴۹ نمونه و حدود ۳٫۸۷۶ ساعت صوت را گزارش می‌کند:
+مدل‌کارت، آزمون held-out شامل 2149 نمونه و حدود 3٫876 ساعت صوت را گزارش می‌کند:
 
 | مدل | WER (%) | CER (%) | RTF |
 |---|---:|---:|---:|
@@ -220,7 +220,7 @@ Persian Lombalo مدل Zipformer2 / RNN-T با حدود ۶۰ میلیون پار
 | Shenava-Rizeh-v1.5 | 9.361599 | 1.939809 | 0.011131 |
 | **Persian Lombalo** | **4.988268** | **1.266867** | **0.011102** |
 
-WER مدل Lombalo در همان آزمون حدود ۵۴٫۵٪ کمتر از baseline گزارش شده است. RTF منتشرشده معادل حدود 90.07 برابر بلادرنگ است.
+WER مدل Lombalo در همان آزمون حدود 54٫5٪ کمتر از baseline گزارش شده است. RTF منتشرشده معادل حدود 90.07 برابر بلادرنگ است.
 
 **محدودیت شواهد:** این نتایج توسط منتشرکننده گزارش شده‌اند؛ Neyshekar عمدتاً گفتار خوانده‌شده است؛ CPU آزمون مشخص نشده؛ هر سه مدل با fa، چهار Thread و Silero VAD آزمایش شده‌اند. RTF زمان پردازش فایل است، نه latency زنده، CPU، RAM یا باتری. دقت مکالمه محاوره‌ای، نویز تلویزیون، فاصله زیاد و فرمان واقعی خانه باید جداگانه روی گوشی‌های ما سنجیده شود.
 
@@ -255,7 +255,7 @@ tinylid برای تشخیص خودکار زبان و tinypar برای قالب�
 
 ---
 
-## ۴. VAD: همیشه فعال، هماهنگ با Wake Word
+## 4. VAD: همیشه فعال، هماهنگ با Wake Word
 
 VAD و Wake Word دو وظیفهٔ متفاوت دارند: VAD احتمال گفتار را از سکوت تخمین می‌زند؛ KWS عبارت بیدارباش مشخص را تشخیص می‌دهد. هیچ‌یک جایگزین دیگری یا جایگزین ASR نیست.
 
@@ -266,7 +266,7 @@ VAD و Wake Word دو وظیفهٔ متفاوت دارند: VAD احتمال گ�
 در commit مرجع Rust که برای prototype pin شده، ماژول‌های عمومی Vad و VadState وجود دارند:
 - Vad::from_onnx و Vad::chunk برای ساخت و پردازش مستقل VAD؛
 - VadState برای حفظ context هر جریان؛
-- هر chunk برابر ۵۱۲ نمونه در ۱۶ kHz، یعنی ۳۲ ms.
+- هر chunk برابر 512 نمونه در 16 kHz، یعنی 32 ms.
 
 این API در سطح Rust در دسترس است، ولی C API فعلی تابع مستقل VAD را expose نمی‌کند. Native bridge باید wrapper باریک Rust برای standalone VAD فراهم کند. سازگاری wrapper با commit TinyASR و نسخهٔ Silero باید در build/integration test ثابت شود.
 
@@ -297,7 +297,7 @@ TinyASR Models خودش VAD داخلی دارد؛ بنابراین standalone VA
 - VAD در تمام دورهٔ فعال بودن Always-on فعال می‌ماند؛ در standby از standalone VAD و در command capture از VAD داخلی TinyASR به‌صورت انحصاری.
 
 
-## ۵. Speaker Verification — فعلاً فقط «به‌زودی»
+## 5. Speaker Verification — فعلاً فقط «به‌زودی»
 
 Speaker Verification در نسخهٔ فعلی بخشی از runtime یا معماری اجرایی نیست.
 
@@ -315,7 +315,7 @@ Speaker Verification در نسخهٔ فعلی بخشی از runtime یا معم�
 متن «به‌زودی» صرفاً اطلاع‌رسانی UI است و نباید مدل، پردازش پس‌زمینه یا تنظیم عملیاتی پنهانی داشته باشد. در آینده می‌توان این قابلیت را به‌عنوان پروژه‌ای جداگانه طراحی کرد؛ این تصمیم نباید مانع مهاجرت فعلی ASR شود.
 
 
-## ۶. وضعیت فعلی سورس و مسیرهای مهاجرت
+## 6. وضعیت فعلی سورس و مسیرهای مهاجرت
 
 | مسیر فعلی | وضعیت فعلی | مقصد |
 |---|---|---|
@@ -348,7 +348,7 @@ Speaker Verification در نسخهٔ فعلی بخشی از runtime یا معم�
 در main فعلی ادغام TinyASR/Persian Lombalo وجود ندارد؛ این سند طرح است، نه ادعای پیاده‌سازی. پیش از حذف dependency سراسری Sherpa، تمام importها و مصرف‌کننده‌های repository audit شوند؛ اگر تنها مصرف آن Voice AI است، package و artifact آن نیز حذف شود.
 
 
-## ۷. معماری هدف Android-only
+## 7. معماری هدف Android-only
 
 ~~~mermaid
 flowchart TD
@@ -390,7 +390,7 @@ flowchart TD
 9. Web و iOS هیچ اتصال runtime به این زنجیره ندارند.
 
 
-## ۸. Native Runtime و lifecycle
+## 8. Native Runtime و lifecycle
 
 یک ساختار مستقل با adapterهای قابل تعویض در scripts/native/ ساخته شود:
 
@@ -415,7 +415,7 @@ flowchart TD
 TinyASR در Session زنده streaming، partial، commit، full-context re-decode و end-of-turn event تولید می‌کند. partial فقط برای نمایش وضعیت است. **هیچ partial یا متن ناقص نباید فرمان اجرا کند.** Dispatch فقط پس از پایان معتبر utterance، transcript نهایی، normalization، intent/target matching، authorization و guardهای ایمنی ممکن است.
 
 
-## ۹. تنظیمات کیفیت، سرعت و مصرف انرژی
+## 9. تنظیمات کیفیت، سرعت و مصرف انرژی
 
 تنظیم نهایی از benchmark Always-on انتخاب می‌شود؛ هیچ مقدار واحدی نباید بدون اندازه‌گیری به‌عنوان بهترین حالت اعلام شود.
 
@@ -450,7 +450,7 @@ TinyASR در Session زنده streaming، partial، commit، full-context re-dec
 - هیچ‌کدام از قابلیت‌های اصلی recognition مانند streaming، full-context، EOU یا VAD برای صرفاً کوچک‌کردن benchmark خاموش نشوند.
 
 
-## ۱۰. Always-on: مسیر اصلی طراحی و اعتبارسنجی
+## 10. Always-on: مسیر اصلی طراحی و اعتبارسنجی
 
 Always-on معیار اصلی کیفیت محصول است. PTT مسیر ساده‌تر و استفاده مجدد از همان runtime خواهد بود؛ موفقیت PTT به‌تنهایی اثبات موفقیت Always-on نیست.
 
@@ -500,7 +500,7 @@ OpenWakeWord و یک port اندرویدی Kotlin از آن، گزینهٔ پژ�
 گیت آکوستیک سبک می‌تواند برای تنظیم read batch و اولویت پردازش استفاده شود، اما نباید silence را از timeline موردنیاز VAD/EOU حذف کند. در حالت Wake Word روشن، standalone VAD در standby و VAD داخلی TinyASR در command-capture مسئولیت را به‌صورت انحصاری برعهده دارند.
 
 
-## ۱۱. Model Manager و مجوز استفاده
+## 11. Model Manager و مجوز استفاده
 
 مجوز استفاده از Persian Lombalo بنا بر تأیید کاربر در اختیار پروژه است؛ بنابراین این مورد مانع شروع فنی نیست. شرایط grant و مدرک آن باید در سوابق داخلی انتشار بمانند. اعلان‌های upstream، attribution و شرایطی که در grant یا مجوزهای وابستگی تصریح شده‌اند حفظ شوند.
 
@@ -551,10 +551,10 @@ OpenWakeWord و یک port اندرویدی Kotlin از آن، گزینهٔ پژ�
 }
 ~~~
 
-حدود ۴۰ تا ۴۶ MB RAM که برای مدل‌های عمومی TinyASR اعلام شده، تضمین مصرف کل process یا مقدار دقیق Lombalo نیست. PSS، Native heap و peak در standby، wake، گفتار، load، unload و حالت denoiser روشن/خاموش جدا اندازه‌گیری شوند. هزینهٔ RAM مربوط به standalone VAD و VAD داخلی Models نیز جدا ثبت شود.
+حدود 40 تا 46 MB RAM که برای مدل‌های عمومی TinyASR اعلام شده، تضمین مصرف کل process یا مقدار دقیق Lombalo نیست. PSS، Native heap و peak در standby، wake، گفتار، load، unload و حالت denoiser روشن/خاموش جدا اندازه‌گیری شوند. هزینهٔ RAM مربوط به standalone VAD و VAD داخلی Models نیز جدا ثبت شود.
 
 
-## ۱۲. ایمنی، فرمان و احراز هویت
+## 12. ایمنی، فرمان و احراز هویت
 
 ASR فقط متن تولید می‌کند. متن مدل و رویداد Wake Word ورودی غیرقابل اعتماد هستند و مستقیم به سخت‌افزار متصل نمی‌شوند.
 
@@ -574,13 +574,13 @@ Wake Word فقط trigger شروع شنیدن فرمان است و نه احرا�
 Speaker Verification در این نسخه پیاده‌سازی نمی‌شود؛ کنترل دسترسی و حفاظت سخت‌افزار نباید به placeholder «به‌زودی» وابسته شوند.
 
 
-## ۱۳. Benchmark: Always-on محور اصلی
+## 13. Benchmark: Always-on محور اصلی
 
 Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KWS، VAD و ASR شاخص‌های مستقل دارند؛ PTT پس از آن به‌عنوان مسیر ثانویه بررسی می‌شود.
 
 ### مجموعه داده
 
-حداقل ۳۰۰ utterance/سناریوی گفتاری با transcript، wake-word state، intent و target مرجع:
+حداقل 300 utterance/سناریوی گفتاری با transcript، wake-word state، intent و target مرجع:
 
 - فرمان‌های واقعی روشن/خاموش و کنترل segment؛
 - نام اتاق، group، دستگاه و واژه‌های خاص خانه؛
@@ -596,7 +596,7 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 
 ### سناریوهای طولانی Always-on
 
-- حداقل ۳۰ دقیقه standby با Wake Word روشن، VAD فعال و سکوت/صدای محیط؛
+- حداقل 30 دقیقه standby با Wake Word روشن، VAD فعال و سکوت/صدای محیط؛
 - wake phrase واقعی پس از standby طولانی بدون قطع هجای اول؛
 - wake phrase اشتباه/مشابه و گفتار تلویزیون برای اندازه‌گیری false wake؛
 - فرمان پس از wake با مکث‌های مختلف؛
@@ -624,7 +624,7 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 | Latency | شروع wake تا آماده‌شدن ASR، پایان فرمان تا transcript/dispatch؛ p50 و p95 |
 | CPU | CPU time در standby، wake، گفتار، re-decode و EOU |
 | RAM | PSS، Native heap، peak و حافظه پس از unload |
-| Battery | مصرف ۳۰/۶۰ دقیقه standby و command capture با screen-on/off |
+| Battery | مصرف 30/60 دقیقه standby و command capture با screen-on/off |
 | Thermal | دمای دستگاه و افت performance در اجرای طولانی |
 | Noise quality | STOI، PESQ/WB-PESQ و SI-SNR در صورت وجود مرجع معتبر |
 | ASR after denoise | WER/CER و Command Exact Accuracy روی خروجی raw در برابر denoised |
@@ -660,26 +660,26 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 - Speaker Verification فقط placeholder UI باشد و هیچ مدل یا inference فعال نداشته باشد.
 
 
-## ۱۴. فازبندی اجرایی — Always-on اولویت اول
+## 14. فازبندی اجرایی — Always-on اولویت اول
 
 | فاز | هدف و خروجی | شرط اتمام |
 |---|---|---|
-| ۰ — تثبیت artifact و محدودیت پلتفرم | pin کردن TinyASR، Lombalo، Silero و KWS candidate؛ ثبت checksumها، target SDK، permission/FGS matrix و محدودیت‌های DSP/BOOT_COMPLETED | نسخه‌ها و مجوز قابل بازتولید باشند و روش قانونی شروع/ادامهٔ microphone service روی APIهای هدف تأیید شود |
-| ۱ — جداسازی پلتفرم | حذف Voice AI از Web و iOS در UI، import، runtime و build؛ placeholder «به‌زودی» برای Speaker Verification فقط در Android | تست build/runtime نبود مدل، chunk، permission و درخواست Voice AI در Web/iOS را ثابت کند |
-| ۲ — Native Audio و VAD | یک AudioRecord owner، ring buffer، standalone Silero VAD Rust wrapper و transition صحیح به VAD داخلی TinyASR | تست ۵۱۲ نمونه، state، سکوت، pre-roll و عدم اجرای هم‌زمان VAD پاس شود |
-| ۳ — Wake Word | انتخاب/آموزش مدل KWS فارسی، Android adapter و تنظیم روشن پیش‌فرض/خاموش‌کردن در UI | wake recall، false wake، screen-off، مصرف standby و یک AudioRecord پاس شود |
-| ۴ — TinyASR Native | Rust/NDK/JNI، load/unload، Models و Session زنده با Lombalo | تست C API، ABI، lifecycle، streaming، re-decode و EOU پاس شود |
-| ۵ — Always-on prototype | اتصال KWS → TinyASR، pre-roll، فرمان نهایی و state machine؛ ابتدا فقط FakeCommandSink | wake، transcript نهایی، EOU و شبیه‌سازی فرمان در سناریوهای واقعی درست کار کنند؛ هیچ فرمان سخت‌افزاری واقعی ارسال نشود |
-| ۶ — Noise Suppression تحقیقاتی | پورت/آزمایش DPDFNet ONNX و DSP Native، raw در برابر FP32/INT8 | گزارش WER/CER، command accuracy، latency، CPU، RAM و باتری؛ در صورت عدم سود revert/disable |
-| ۷ — Model Manager | نصب/دریافت، manifest، checksum، staging، cache و memory pressure برای Lombalo، VAD و KWS | نصب امن، load معتبر و کارکرد offline |
-| ۸ — Push-to-Talk | استفاده مجدد از همان Models instance، engine، normalizer و guards | PTT بدون موتور یا مدل ASR دوم و بدون AudioRecord موازی کار کند |
-| ۹ — حذف موتورهای قدیمی | حذف Vosk، Sherpa ASR/VAD/Speaker، system fallback، مدل‌ها، selectorها و تنظیمات قدیمی پس از dependency audit | تنها TinyASR/Lombalo به‌عنوان ASR، KWS منتخب و یک VAD فعال در هر لحظه باقی بمانند |
-| ۱۰ — سخت‌سازی، اتصال ایمن و انتشار | تست ABI، lifecycle، امنیت، offline، wake false positives، false dispatch، battery؛ اتصال dispatch فقط پس از تکمیل مجوز یک‌بارمصرف و پوشش writerهای Native/WebView | همهٔ معیارهای پذیرش و تست‌های مستقل transport safety پاس شوند؛ وگرنه Voice AI فقط در حالت شبیه‌سازی بماند |
+| 0 — تثبیت artifact و محدودیت پلتفرم | pin کردن TinyASR، Lombalo، Silero و KWS candidate؛ ثبت checksumها، target SDK، permission/FGS matrix و محدودیت‌های DSP/BOOT_COMPLETED | نسخه‌ها و مجوز قابل بازتولید باشند و روش قانونی شروع/ادامهٔ microphone service روی APIهای هدف تأیید شود |
+| 1 — جداسازی پلتفرم | حذف Voice AI از Web و iOS در UI، import، runtime و build؛ placeholder «به‌زودی» برای Speaker Verification فقط در Android | تست build/runtime نبود مدل، chunk، permission و درخواست Voice AI در Web/iOS را ثابت کند |
+| 2 — Native Audio و VAD | یک AudioRecord owner، ring buffer، standalone Silero VAD Rust wrapper و transition صحیح به VAD داخلی TinyASR | تست 512 نمونه، state، سکوت، pre-roll و عدم اجرای هم‌زمان VAD پاس شود |
+| 3 — Wake Word | انتخاب/آموزش مدل KWS فارسی، Android adapter و تنظیم روشن پیش‌فرض/خاموش‌کردن در UI | wake recall، false wake، screen-off، مصرف standby و یک AudioRecord پاس شود |
+| 4 — TinyASR Native | Rust/NDK/JNI، load/unload، Models و Session زنده با Lombalo | تست C API، ABI، lifecycle، streaming، re-decode و EOU پاس شود |
+| 5 — Always-on prototype | اتصال KWS → TinyASR، pre-roll، فرمان نهایی و state machine؛ ابتدا فقط FakeCommandSink | wake، transcript نهایی، EOU و شبیه‌سازی فرمان در سناریوهای واقعی درست کار کنند؛ هیچ فرمان سخت‌افزاری واقعی ارسال نشود |
+| 6 — Noise Suppression تحقیقاتی | پورت/آزمایش DPDFNet ONNX و DSP Native، raw در برابر FP32/INT8 | گزارش WER/CER، command accuracy، latency، CPU، RAM و باتری؛ در صورت عدم سود revert/disable |
+| 7 — Model Manager | نصب/دریافت، manifest، checksum، staging، cache و memory pressure برای Lombalo، VAD و KWS | نصب امن، load معتبر و کارکرد offline |
+| 8 — Push-to-Talk | استفاده مجدد از همان Models instance، engine، normalizer و guards | PTT بدون موتور یا مدل ASR دوم و بدون AudioRecord موازی کار کند |
+| 9 — حذف موتورهای قدیمی | حذف Vosk، Sherpa ASR/VAD/Speaker، system fallback، مدل‌ها، selectorها و تنظیمات قدیمی پس از dependency audit | تنها TinyASR/Lombalo به‌عنوان ASR، KWS منتخب و یک VAD فعال در هر لحظه باقی بمانند |
+| 10 — سخت‌سازی، اتصال ایمن و انتشار | تست ABI، lifecycle، امنیت، offline، wake false positives، false dispatch، battery؛ اتصال dispatch فقط پس از تکمیل مجوز یک‌بارمصرف و پوشش writerهای Native/WebView | همهٔ معیارهای پذیرش و تست‌های مستقل transport safety پاس شوند؛ وگرنه Voice AI فقط در حالت شبیه‌سازی بماند |
 
 هر فاز پس از تکمیل معیار پذیرش خودش یک مجموعه تغییر معنادار است. موفقیت PTT جایگزین قبولی فازهای Always-on نیست.
 
 
-## ۱۵. تست‌های قراردادی لازم
+## 15. تست‌های قراردادی لازم
 
 1. voice-ai-android-only — در Web/iOS هیچ UI، listener، dynamic import یا plugin call تشخیص گفتار اجرا نشود.
 2. voice-ai-no-model-assets-web-ios — خروجی Web/iOS فاقد TZF، VAD، KWS، denoiser، WASM و native ASR binary باشد.
@@ -715,7 +715,7 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 28. voice-pre-roll-timeline-continuity — replay کردن pre-roll به Session نه frame تکراری بسازد و نه ابتدای wake/command را حذف کند.
 
 
-## ۱۶. پاک‌سازی و محدوده تغییرات
+## 16. پاک‌سازی و محدوده تغییرات
 
 ### حذف از Android
 
@@ -752,11 +752,11 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 فایل‌های تولیدی Android باید از templateهای scripts/native/ ساخته شوند؛ خروجی generated دستی ویرایش نشود. پیش از حذف dependency سراسری Sherpa، جست‌وجوی repository-wide برای import و مصرف‌کنندهٔ غیر Voice AI انجام شود؛ اگر مصرف‌کننده‌ای وجود ندارد package و native binary آن نیز حذف شود.
 
 
-## ۱۷. ریسک‌ها و کنترل‌ها
+## 17. ریسک‌ها و کنترل‌ها
 
 | ریسک | کنترل |
 |---|---|
-| CPU/باتری در standby | اندازه‌گیری KWS + VAD در ۳۰/۶۰ دقیقه؛ مدل ASR در standby inference نکند |
+| CPU/باتری در standby | اندازه‌گیری KWS + VAD در 30/60 دقیقه؛ مدل ASR در standby inference نکند |
 | False wake | corpus فارسی، تلویزیون/موسیقی، threshold و debounce؛ محاسبه false wake در ساعت |
 | نبود مدل KWS فارسی | انتخاب/آموزش مدل اختصاصی؛ مدل‌های انگلیسی آماده قابل اتکا برای phrase فارسی نیستند |
 | تداخل AudioRecord | KWS فقط PCM را از AudioRecord مشترک بگیرد؛ هیچ capture داخلی دوم |
@@ -772,7 +772,7 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 | Web/iOS leakage | بررسی build، bundle و network requestها |
 
 
-## ۱۸. منابع فنی
+## 18. منابع فنی
 
 ### Persian Lombalo
 
@@ -811,7 +811,7 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 
 - runtime آمادهٔ Python به NumPy و ONNX Runtime وابسته است؛ کد Python را در Android بسته‌بندی نمی‌کنیم.
 - زنجیرهٔ streaming شامل preprocessing، STFT، normalization، recurrent state، ONNX inference و overlap-add است؛ port کردن صرف فایل ONNX کافی نیست.
-- پروژه کاهش CPU تک‌جریان را تا ۶۸٪ و سناریوهای batch بزرگ‌تر را تا ارقام بالاتر گزارش می‌کند؛ این benchها روی CPU دسکتاپ/سرور x86 هستند و تضمین Snapdragon/Android نیستند.
+- پروژه کاهش CPU تک‌جریان را تا 68٪ و سناریوهای batch بزرگ‌تر را تا ارقام بالاتر گزارش می‌کند؛ این benchها روی CPU دسکتاپ/سرور x86 هستند و تضمین Snapdragon/Android نیستند.
 - مدل INT8 کوچک‌تر است، اما quantization ممکن است کیفیت واژه‌های کم‌حجم یا صامت‌های فارسی را تغییر دهد؛ WER و command accuracy باید معیار تصمیم باشند.
 - مجوز کد fast-dpdfnet Apache-2.0 است؛ مجوز/اعلان مدل‌های pretrained و attribution upstream نیز جداگانه در بستهٔ انتشار بررسی شوند.
 
@@ -830,7 +830,7 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 
 ---
 
-## ۱۹. نقشهٔ شروع توسعه — از کجا و با چه ترتیبی شروع کنیم؟
+## 19. نقشهٔ شروع توسعه — از کجا و با چه ترتیبی شروع کنیم؟
 
 ### تصمیم شروع
 
@@ -838,7 +838,7 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 
 ترتیب زیر مبنای اجرای توسعه است. هر مرحله باید معیار خروج خودش را پاس کند؛ مرحلهٔ بعد روی خروجی واقعی قبلی ساخته می‌شود، نه روی mockهای دائمی.
 
-### ۱۹.۱ — فاز صفر: ممیزی read-only و ثبت baseline
+### 19.1 — فاز صفر: ممیزی read-only و ثبت baseline
 
 پیش از تغییر کد، وضعیت واقعی Native و safety را ثبت می‌کنیم:
 
@@ -855,7 +855,7 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 
 **خروجی فاز صفر:** نقشهٔ dependency و writerها، جدول API/permission دستگاه‌های هدف، baseline دقیق تست/build و فهرست بدهی‌های Native. در این فاز هنوز مدل یا الگوریتم جدیدی پیاده نمی‌شود.
 
-### ۱۹.۲ — اولین milestone کدنویسی: Android Native Audio Foundation
+### 19.2 — اولین milestone کدنویسی: Android Native Audio Foundation
 
 این اولین تغییر واقعی کد خواهد بود. پیاده‌سازی باید از templateهای فعلی در scripts/native/ و generator در scripts/prepare-android.mjs عبور کند.
 
@@ -865,7 +865,7 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 - یک قرارداد Native مستقل از engine برای دریافت PCM؛ مثلاً ورودی زنده و ورودی فایل ضبط‌شده هر دو از یک AudioFrameSource عبور کنند.
 - ورودی منطقی هدف: 16 kHz، Mono، Float32 در بازه [-1, 1]. اگر capture با PCM16 انجام شد، تبدیل در Native و با buffer قابل reuse باشد؛ اگر نرخ واقعی متفاوت بود، resampling واقعی انجام شود.
 - timestamp monotonic، ترتیب frame، شمارندهٔ frameهای ازدست‌رفته، وضعیت buffer و telemetry سبک داشته باشیم.
-- ring buffer برای pre-roll ساخته شود. مقدار فعلی ۳۸۴ ms در سرویس قدیمی فقط baseline آزمایش است؛ مقدار نهایی پس از تست قطع‌نشدن هجای اول تنظیم می‌شود.
+- ring buffer برای pre-roll ساخته شود. مقدار فعلی 384 ms در سرویس قدیمی فقط baseline آزمایش است؛ مقدار نهایی پس از تست قطع‌نشدن هجای اول تنظیم می‌شود.
 - یک replay harness برای WAV/PCM داشته باشیم تا بدون روشن‌بودن میکروفون، همان داده به همان pipeline تزریق شود.
 - KWS، VAD، ASR، Noise Suppression و Hardware Dispatcher در این milestone هنوز اجرا نشوند.
 
@@ -873,7 +873,7 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 
 **دستگاه شروع:** Redmi Note 11 با Android 13 برای baseline، به‌علاوه حداقل یک دستگاه/API 34 یا بالاتر برای اثبات محدودیت‌های جدید FGS. ماتریس نهایی باید با targetSdk واقعی پروژه و APIهای پشتیبانی‌شدهٔ انتشار تثبیت شود.
 
-### ۱۹.۳ — KWS / Wake Word فارسی
+### 19.3 — KWS / Wake Word فارسی
 
 پس از پایدارشدن Audio Foundation، KWS را جداگانه روی replay harness می‌آوریم و بعد به microphone وصل می‌کنیم:
 
@@ -885,20 +885,20 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 
 **معیار خروج:** KWS فارسی روی replay corpus پذیرفته شود، false wake و latency قابل‌قبول باشد و روی standby واقعی فقط از AudioFrameSource مرکزی استفاده کند. تنظیم Wake Word در UI پیش‌فرض ON است، اما Always-on تنها پس از اقدام صریح کاربر و مجوز microphone اجرا می‌شود.
 
-### ۱۹.۴ — VAD مستقل Rust و تحویل state به Session
+### 19.4 — VAD مستقل Rust و تحویل state به Session
 
 بعد از اثبات ورودی مشترک، standalone Silero را برای حالت standby اضافه می‌کنیم:
 
 - از Vad::from_onnx و Vad::chunk و VadState عمومی در Rust TinyASR نسخهٔ pin‌شده استفاده شود.
-- chunk مستقل VAD برابر ۵۱۲ نمونه در ۱۶ kHz، یعنی ۳۲ ms است؛ AudioFrameSource می‌تواند frameهای خودش را داشته باشد و adapter آن‌ها را دقیقاً به chunk موردنیاز VAD جمع کند.
+- chunk مستقل VAD برابر 512 نمونه در 16 kHz، یعنی 32 ms است؛ AudioFrameSource می‌تواند frameهای خودش را داشته باشد و adapter آن‌ها را دقیقاً به chunk موردنیاز VAD جمع کند.
 - چون C API فعلی تابع standalone VAD را expose نمی‌کند، یک wrapper باریک Rust/JNI لازم است؛ امضای ABI و lifecycle آن تست شود.
 - هنگام standby، standalone VAD روی سکوت و گفتار state خود را حفظ می‌کند.
 - پس از wake، standalone VAD متوقف می‌شود و VAD داخلی Session TinyASR مسئولیت را می‌گیرد؛ pre-roll به Session replay می‌شود تا ابتدای timeline از دست نرود.
 - این دو VAD هرگز هم‌زمان inference نمی‌کنند. چون TinyASR::Models VAD داخلی را خودش نگه می‌دارد، احتمال duplicate weights/RAM باید اندازه‌گیری شود؛ اشتراک وزن فقط با adapter/API صریح و thread-safe قابل قبول است.
 
-**معیار خروج:** آزمون پیوستگی state، ۵۱۲ نمونه، silence، pre-roll و handoff بدون gap یا frame تکراری پاس شود؛ RAM و CPU standalone و integrated به‌صورت جدا اندازه‌گیری شوند. نبود/خرابی Silero نباید به mathematical VAD، Sherpa VAD یا fallback پنهانی منجر شود.
+**معیار خروج:** آزمون پیوستگی state، 512 نمونه، silence، pre-roll و handoff بدون gap یا frame تکراری پاس شود؛ RAM و CPU standalone و integrated به‌صورت جدا اندازه‌گیری شوند. نبود/خرابی Silero نباید به mathematical VAD، Sherpa VAD یا fallback پنهانی منجر شود.
 
-### ۱۹.۵ — اتصال Native TinyASR و Persian Lombalo
+### 19.5 — اتصال Native TinyASR و Persian Lombalo
 
 حالا engine واقعی روی مسیر صوتی ثابت قرار می‌گیرد:
 
@@ -911,7 +911,7 @@ Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. KW
 
 **معیار خروج:** corpus صوتی ثابت بدون شبکه پردازش شود؛ متن نهایی، EOU، timestamp و WER/CER ثبت شوند؛ هیچ command path به ASR partial متصل نباشد؛ load/unload و memory pressure بدون crash/leak کار کنند.
 
-### ۱۹.۶ — State Machine یکپارچه و شبیه‌سازی فرمان
+### 19.6 — State Machine یکپارچه و شبیه‌سازی فرمان
 
 پس از موفقیت KWS، VAD و ASR، یک orchestrator روشن برای جریان Always-on ساخته شود:
 
@@ -943,7 +943,7 @@ stateDiagram-v2
 
 **معیار خروج:** سناریوهای command، wake-only، مکالمهٔ TV، false wake، negation، سوال، مقصد مبهم، چند فرمان پشت سر هم، screen-off و stop/resume روی replay و دستگاه واقعی پاس شوند؛ هیچ write واقعی به MQTT/WebSocket/BLE رخ ندهد.
 
-### ۱۹.۷ — Noise Suppression فقط بعد از baseline خام
+### 19.7 — Noise Suppression فقط بعد از baseline خام
 
 تا وقتی WER، Command Exact Accuracy، latency، CPU و باتری خط خام Lombalo روی گوشی ثبت نشده، DPDFNet وارد pipeline نشود. سپس raw audio با FP32 و INT8 مقایسه شود:
 
@@ -953,7 +953,7 @@ stateDiagram-v2
 - state denoiser در تمام utterance حفظ شود.
 - پیش‌فرض feature خاموش بماند مگر همهٔ معیارهای کیفیت و مصرف پذیرفته شوند.
 
-### ۱۹.۸ — Push-to-Talk و حذف مسیرهای قدیمی
+### 19.8 — Push-to-Talk و حذف مسیرهای قدیمی
 
 PTT بعد از Always-on از همان Models، runtime، normalization، intent guards و lifecycle صوت استفاده می‌کند؛ فقط trigger و طول capture متفاوت است. PTT نباید مدل ASR یا AudioRecord دوم داشته باشد.
 
@@ -965,7 +965,7 @@ PTT بعد از Always-on از همان Models، runtime، normalization، inten
 - Web و iOS همهٔ UI/import/runtime/assetهای Voice AI را نداشته باشند؛ قابلیت‌های عادی داشبورد دست‌نخورده بمانند.
 - کد Native از template generator پاک شود؛ فقط حذف فایل‌های generated کافی نیست.
 
-### ۱۹.۹ — مانع ایمنی پیش از فرمان واقعی سخت‌افزاری
+### 19.9 — مانع ایمنی پیش از فرمان واقعی سخت‌افزاری
 
 این مانع مستقل از کیفیت ASR است و **شرط لازم برای release با فرمان واقعی** محسوب می‌شود:
 
@@ -976,7 +976,7 @@ PTT بعد از Always-on از همان Models، runtime، normalization، inten
 - guard نرم‌افزاری جای interlock فیزیکی ESP32 و ACL سمت broker را نمی‌گیرد.
 - تا تکمیل و تست مستقل این کار، خروجی voice فقط به FakeCommandSink می‌رود و هیچ تستی با دستگاه/credential تولیدی اجرا نمی‌شود.
 
-### ۱۹.۱۰ — اولین بستهٔ کاری و شیوهٔ تحویل
+### 19.10 — اولین بستهٔ کاری و شیوهٔ تحویل
 
 اولین بستهٔ اجرایی که باید واقعاً شروع شود:
 

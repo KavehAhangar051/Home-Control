@@ -10,6 +10,7 @@ import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { type AndroidDeviceInfo, getAndroidDeviceInfo } from "@/lib/capacitor/android-device-info";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 import { cn } from "@/lib/utils";
+import { formatPersianNumber } from "@/lib/localeFormat";
 import { PlatformHeading, PlatformIcon, UpdateNotice } from "../PlatformSettingsUI";
 import StatusList from "./StatusList";
 
@@ -18,7 +19,7 @@ function formatMemory(bytes: number): string {
 
   const gigabytes = bytes / 1024 ** 3;
 
-  const formatted = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }).format(gigabytes);
+  const formatted = formatPersianNumber(gigabytes, { maximumFractionDigits: 1 });
 
   return `${formatted} گیگابایت`;
 }
@@ -66,10 +67,7 @@ export default function AndroidDeviceInfoCard() {
         },
         {
           label: "تعداد هسته‌های پردازنده",
-          value:
-            logicalCpuCores > 0
-              ? `${new Intl.NumberFormat("fa-IR").format(logicalCpuCores)} هسته`
-              : "نامشخص",
+          value: logicalCpuCores > 0 ? `${formatPersianNumber(logicalCpuCores)} هسته` : "نامشخص",
           Icon: Cpu,
         },
         {
@@ -81,7 +79,7 @@ export default function AndroidDeviceInfoCard() {
           ? [
               {
                 label: "معماری اجرای برنامه",
-                value: device.is64BitRuntime ? "۶۴ بیتی" : "۳۲ بیتی",
+                value: device.is64BitRuntime ? "64 بیتی" : "32 بیتی",
                 Icon: Cpu,
               },
             ]

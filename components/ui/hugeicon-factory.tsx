@@ -321,7 +321,9 @@ export function createHugeIcon(
       size: Number(size) || 24,
       strokeWidth,
       className: styleClassName,
-      ...(resolvedAnimate && typeof resolvedAnimate !== "boolean" ? { animate: resolvedAnimate } : {}),
+      ...(resolvedAnimate && typeof resolvedAnimate !== "boolean"
+        ? { animate: resolvedAnimate }
+        : {}),
     } as IconProps<never>;
 
     return <IconComponent {...resolvedProps} />;

@@ -1,6 +1,6 @@
 "use client";
 
-import { usePreferencesStore } from "@/features/iot";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { audioContextManager } from "@/lib/audio/context";
 import {
   type AndroidPermissionStatus,

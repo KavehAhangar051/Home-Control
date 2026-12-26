@@ -4,7 +4,7 @@ import { DoorClosed, DoorOpen, Lock, LockOpen } from "@/components/ui/dashboard-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useOptionalDashboardActions } from "@/features/dashboard";
 import type { Segment, SmartDoorCompositeDevice } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { useLivePinSnapshot, useTrackedPins } from "@/features/iot/hooks/useLivePinSnapshot";
 import { evaluateSmartDoorState } from "@/features/iot/utils/compositeDevices";
 
 const DOOR_PULSE_DURATION_MS = 650;
@@ -16,7 +16,13 @@ interface SmartDoorCardBodyProps {
 
 function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
   const dashboard = useOptionalDashboardActions();
-  const pinsState = useIoTStore((state) => state.pinsState);
+  const sensorSegment = segmentsById.get(device.smartDoor.sensorSegmentId);
+  const controlSegment = segmentsById.get(device.smartDoor.controlSegmentId);
+  const lockSegment = device.smartDoor.lockSegmentId
+    ? segmentsById.get(device.smartDoor.lockSegmentId)
+    : undefined;
+  const trackedPins = useTrackedPins([sensorSegment?.pin, controlSegment?.pin, lockSegment?.pin]);
+  const { pinsState } = useLivePinSnapshot(trackedPins);
   const [isPulsing, setIsPulsing] = useState(false);
   const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -28,13 +34,6 @@ function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
       }
     };
   }, []);
-
-  const sensorSegment = segmentsById.get(device.smartDoor.sensorSegmentId);
-  const controlSegment = segmentsById.get(device.smartDoor.controlSegmentId);
-
-  const lockSegment = device.smartDoor.lockSegmentId
-    ? segmentsById.get(device.smartDoor.lockSegmentId)
-    : undefined;
 
   const evaluation = useMemo(
     () =>
@@ -101,7 +100,7 @@ function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
           </span>
 
           <div className="min-w-0">
-            <span className="block text-[11px] font-medium text-text-muted">وضعیت فعلی در</span>
+            <span className="block text-micro font-medium text-text-muted">وضعیت فعلی در</span>
             <span
               className={`block text-sm font-bold ${
                 evaluation.isOpen ? "text-warning" : "text-success"
@@ -114,7 +113,7 @@ function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
 
         {evaluation.hasLock && (
           <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-micro font-semibold ${
               evaluation.isLocked
                 ? "border-accent3/40 bg-accent3/12 text-accent3"
                 : "border-border-color bg-card-bg-solid text-text-secondary"

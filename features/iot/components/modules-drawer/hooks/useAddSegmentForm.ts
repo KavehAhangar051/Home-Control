@@ -220,10 +220,10 @@ export function useAddSegmentForm(
     const temperatureDelta =
       analogInputSource === "sensor" && analogInputInterpretation.model === "lm35"
         ? analogInputRawDeltaToDisplayValue(
-          adcDeltaThreshold,
-          analogInputInterpretation,
-          adcResolution,
-        )
+            adcDeltaThreshold,
+            analogInputInterpretation,
+            adcResolution,
+          )
         : null;
 
     setAnalogInputInterpretation(nextInterpretation);
@@ -284,7 +284,7 @@ export function useAddSegmentForm(
 
       if (!isValidRemotePin(parsedRemote)) {
         setValidationError(
-          "شماره پایه روی برد کمکی باید عددی صحیح بین ۰ تا ۳۹ باشد.",
+          "شماره پایه روی برد کمکی باید عددی صحیح بین 0 تا 39 باشد.",
           "remote-pin",
         );
 
@@ -293,7 +293,10 @@ export function useAddSegmentForm(
 
       const chipMeta = AUX_CHIP_META[selectedAuxNode.chipType];
 
-      if (chipMeta?.supportedSegmentTypes && !chipMeta.supportedSegmentTypes.includes(selectedType)) {
+      if (
+        chipMeta?.supportedSegmentTypes &&
+        !chipMeta.supportedSegmentTypes.includes(selectedType)
+      ) {
         setValidationError(
           `برد ${chipMeta.shortLabel} در حال حاضر فقط از «خروجی دیجیتال» پشتیبانی می‌کند.`,
         );
@@ -456,49 +459,49 @@ export function useAddSegmentForm(
 
     const analogConfig: AnalogSegmentOptions | undefined = isAnalogOutput
       ? {
-        pwmResolution: resolvedResolution,
-        pwmFrequency: resolvedFrequency,
-        initialValue: percentToAnalogDuty(initialPercent, resolvedResolution),
-      }
+          pwmResolution: resolvedResolution,
+          pwmFrequency: resolvedFrequency,
+          initialValue: percentToAnalogDuty(initialPercent, resolvedResolution),
+        }
       : undefined;
 
     const analogInputConfig: AnalogInputSegmentOptions | undefined = isAnalogInput
       ? {
-        source: analogInputSource,
-        ...normalizeAnalogInputConfig({
           source: analogInputSource,
-          adcResolution,
-          adcSampleIntervalMs,
-          adcDeltaThreshold,
-        }),
-        interpretation: normalizeAnalogInputInterpretation(
-          analogInputInterpretation,
-          analogInputSource,
-          adcResolution,
-        ),
-      }
+          ...normalizeAnalogInputConfig({
+            source: analogInputSource,
+            adcResolution,
+            adcSampleIntervalMs,
+            adcDeltaThreshold,
+          }),
+          interpretation: normalizeAnalogInputInterpretation(
+            analogInputInterpretation,
+            analogInputSource,
+            adcResolution,
+          ),
+        }
       : undefined;
 
     const digitalInputConfig: DigitalInputSegmentOptions | undefined =
       selectedType === "input"
         ? {
-          source: digitalInputSource,
-          sensorModel: digitalInputSource === "sensor" ? digitalSensorModel : undefined,
-        }
+            source: digitalInputSource,
+            sensorModel: digitalInputSource === "sensor" ? digitalSensorModel : undefined,
+          }
         : undefined;
 
     const stateLabels: SegmentStateLabels | undefined =
       (selectedType === "gpio_toggle" || selectedType === "input") &&
-        (activeStateLabel.trim() || inactiveStateLabel.trim())
+      (activeStateLabel.trim() || inactiveStateLabel.trim())
         ? {
-          active: activeStateLabel.trim() || undefined,
-          inactive: inactiveStateLabel.trim() || undefined,
-        }
+            active: activeStateLabel.trim() || undefined,
+            inactive: inactiveStateLabel.trim() || undefined,
+          }
         : undefined;
 
     const resolvedOutputCategory: OutputDeviceCategory | undefined =
       isOutputSegmentType(selectedType) &&
-        (outputCategory === "lighting" || outputCategory === "other")
+      (outputCategory === "lighting" || outputCategory === "other")
         ? outputCategory
         : undefined;
 

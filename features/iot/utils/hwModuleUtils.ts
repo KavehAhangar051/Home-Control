@@ -29,7 +29,7 @@ export const HW_MODULE_KINDS: readonly HwModuleKindMeta[] = [
     label: "شیفت‌رجیستر 74HC595",
     shortLabel: "74HC595",
     description:
-      "توسعه ۸ تا ۳۲ خروجی دیجیتال با تنها ۳ پایه ESP32 (قابل اتصال زنجیره‌ای تا ۴ آی‌سی).",
+      "توسعه 8 تا 32 خروجی دیجیتال با تنها 3 پایه ESP32 (قابل اتصال زنجیره‌ای تا 4 آی‌سی).",
     pinLabels: ["DATA (DS / Pin 14)", "CLOCK (SHCP / Pin 11)", "LATCH (STCP / Pin 12)"],
   },
 ] as const;

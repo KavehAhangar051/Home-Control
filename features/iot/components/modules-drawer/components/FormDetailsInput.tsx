@@ -204,7 +204,7 @@ export default function FormDetailsInput({
               <legend className="sr-only">نحوه انتخاب گروه</legend>
               <label
                 className={cn(
-                  "relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-semibold whitespace-nowrap focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring sm:text-[13px]",
+                  "relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-semibold whitespace-nowrap focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring sm:text-ui",
                   animationsEnabled ? "transition-colors" : "transition-none",
                   "motion-reduce:transition-none",
                   !isNewGroup
@@ -227,7 +227,7 @@ export default function FormDetailsInput({
               </label>
               <label
                 className={cn(
-                  "relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-semibold whitespace-nowrap focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring sm:text-[13px]",
+                  "relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-semibold whitespace-nowrap focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring sm:text-ui",
                   animationsEnabled ? "transition-colors" : "transition-none",
                   "motion-reduce:transition-none",
                   isNewGroup

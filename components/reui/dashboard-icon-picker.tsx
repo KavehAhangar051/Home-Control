@@ -118,7 +118,7 @@ function renderSelectedGlyph(selectedIcon: string, iconStyle: DashboardIconStyle
     return (
       <span
         aria-hidden="true"
-        className="rounded bg-card-hover-bg px-1.5 py-0.5 font-mono text-[11px] font-semibold text-accent3"
+        className="rounded bg-card-hover-bg px-1.5 py-0.5 font-mono text-micro font-semibold text-accent3"
       >
         {selectedIcon.trim()}
       </span>
@@ -400,7 +400,7 @@ export function DashboardIconPicker({
                 transition={reduceMotion ? REDUCED_TRANSITION : TRANSITION_BACKDROP_ENTER}
                 onClick={closePicker}
                 className={cn(
-                  "fixed inset-0 z-[130] flex items-end justify-center bg-black/60 md:items-center md:p-4",
+                  "fixed inset-0 z-130 flex items-end justify-center bg-black/60 md:items-center md:p-4",
                   !isLiteTier && "backdrop-blur-xs",
                 )}
               >

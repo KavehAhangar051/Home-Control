@@ -163,6 +163,17 @@ public final class FakeCommandSink implements VoiceCommandSink {
         return Collections.unmodifiableList(new ArrayList<>(recorded));
     }
 
+    /** Copies only the newest entries so frequent status updates do not copy the full history. */
+    public synchronized List<VoiceCommandProposal> recentProposals(int maxEntries) {
+        int limit = Math.max(0, Math.min(maxEntries, recorded.size()));
+        if (limit == 0) {
+            return Collections.emptyList();
+        }
+        return Collections.unmodifiableList(new ArrayList<>(
+                recorded.subList(recorded.size() - limit, recorded.size())
+        ));
+    }
+
     public synchronized int count() {
         return recorded.size();
     }
@@ -351,8 +362,39 @@ public final class AlwaysOnOrchestrator {
     private long fastNoiseCancelCount = 0L;
     private long wakeEventCount = 0L;
     private boolean wakeNotifiedForCapture = false;
+    private long lastPartialChangeAtNs = -1L;
+    private long lastLoudFrameNs = -1L;
+    private String lastWakeEvaluatedPartial = "";
+    private long lastWakeLatencyMs = -1L;
+    private long lastCommandLatencyMs = -1L;
+    private static final int MAX_RECENT_REJECTIONS = 16;
+    private final List<RejectedCommand> recentRejectedCommands = new ArrayList<>();
     private StatusListener statusListener = null;
     private WakeDetectedListener wakeDetectedListener = null;
+
+    public static final class RejectedCommand {
+        private final String finalTranscript;
+        private final String reasonCode;
+        private final long timestampNs;
+
+        RejectedCommand(String finalTranscript, String reasonCode, long timestampNs) {
+            this.finalTranscript = finalTranscript == null ? "" : finalTranscript;
+            this.reasonCode = reasonCode == null ? "" : reasonCode;
+            this.timestampNs = timestampNs;
+        }
+
+        public String finalTranscript() {
+            return finalTranscript;
+        }
+
+        public String reasonCode() {
+            return reasonCode;
+        }
+
+        public long timestampNs() {
+            return timestampNs;
+        }
+    }
 
     public interface StatusListener {
         void onStatusChanged(String reason);
@@ -367,6 +409,27 @@ public final class AlwaysOnOrchestrator {
     }
 
     public static final long DEFAULT_MAX_WAKE_WINDOW_MS = 1900L;
+
+    // The wake window only lapses once the partial transcript has been quiet
+    // this long, so a phrase still being decoded on a slow device is not
+    // cancelled mid-word (the old fixed window raced the ASR partials).
+    // 1000ms (was 800): a slow two-word wake phrase with an inter-word pause must
+    // not be cancelled as unmatched noise; noise captures just stream ~200ms longer.
+    public static final long WAKE_PARTIAL_QUIET_MS = 1000L;
+
+    // Command endpoint: once a partial exists and both the audio and the partial
+    // have been quiet this long, finish the turn without waiting for the model EOU
+    // or the multi-second command window.
+    public static final long COMMAND_SILENCE_ENDPOINT_MS = 700L;
+    public static final long COMMAND_PARTIAL_QUIET_MS = 400L;
+
+    // Early endpoint is allowed only after an action word, so a mid-command pause
+    // on a bare device name does not cut the sentence in half.
+    private static final String[] COMPLETE_COMMAND_ACTIONS = new String[] {
+            "روشن", "روشنش", "روشنشو", "خاموش", "خاموشش", "خاموششو",
+            "فعال", "فعالش", "غیرفعال", "غیرفعالش", "وصل", "قطع",
+            "باز", "بازش", "بسته", "ببند", "ببندش", "بزن", "اجرا"
+    };
 
     public AlwaysOnOrchestrator(
             PreRollRingBuffer preRollRing,
@@ -410,6 +473,9 @@ public final class AlwaysOnOrchestrator {
     }
 
     public synchronized void setTiming(long maxWakeWindowMs, long commandWindowMs) {
+        // Keep the profile wake window. A one-breath wake+command is decoded in
+        // the same session, so cutting the window early can clip the command
+        // before its partial matches the wake phrase.
         this.maxWakeWindowMs = Math.max(1200L, maxWakeWindowMs);
         this.commandWindowMs = Math.max(2500L, commandWindowMs);
     }
@@ -445,10 +511,29 @@ public final class AlwaysOnOrchestrator {
 
     private void emitWakeDetected(long timestampNs) {
         wakeEventCount++;
+        if (captureStartedAtNs >= 0L && timestampNs >= captureStartedAtNs) {
+            lastWakeLatencyMs = (timestampNs - captureStartedAtNs) / 1_000_000L;
+        }
         WakeDetectedListener listener = this.wakeDetectedListener;
         if (listener != null) {
             listener.onWakeDetected(wakeEventCount, timestampNs);
         }
+    }
+
+    private static boolean hasCompleteCommandAction(String transcript) {
+        String normalized = PersianWakePhraseMatcher.normalize(transcript);
+        if (normalized.isEmpty()) {
+            return false;
+        }
+        String[] tokens = normalized.split(" ");
+        for (int i = 0; i < tokens.length; i++) {
+            for (int j = 0; j < COMPLETE_COMMAND_ACTIONS.length; j++) {
+                if (tokens[i].equals(COMPLETE_COMMAND_ACTIONS[j])) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public synchronized void setDecodeParams(int beam, boolean lowCpu) {
@@ -459,6 +544,10 @@ public final class AlwaysOnOrchestrator {
     public synchronized void start() {
         state = VoicePipelineState.STARTING;
         lastErrorCode = "";
+        lastWakeLatencyMs = -1L;
+        lastCommandLatencyMs = -1L;
+        recentRejectedCommands.clear();
+        lastLoudFrameNs = -1L;
         followUpDeadlineNs = -1L;
         capturePurpose = CapturePurpose.NONE;
         if (!asrEngine.isModelsLoaded()) {
@@ -495,6 +584,7 @@ public final class AlwaysOnOrchestrator {
         capturePurpose = CapturePurpose.NONE;
         followUpDeadlineNs = -1L;
         lastPartialTranscript = "";
+        lastWakeEvaluatedPartial = "";
         state = VoicePipelineState.PAUSED;
     }
 
@@ -511,6 +601,7 @@ public final class AlwaysOnOrchestrator {
         capturePurpose = CapturePurpose.NONE;
         followUpDeadlineNs = -1L;
         lastPartialTranscript = "";
+        lastWakeEvaluatedPartial = "";
         state = VoicePipelineState.STOPPED;
     }
 
@@ -522,6 +613,9 @@ public final class AlwaysOnOrchestrator {
             return;
         }
         try {
+            if (hasSpeechEnergy(frame)) {
+                lastLoudFrameNs = frame.timestampNs;
+            }
             preRollRing.add(frame);
             if (followUpDeadlineNs >= 0L
                     && frame.timestampNs > followUpDeadlineNs
@@ -540,6 +634,19 @@ public final class AlwaysOnOrchestrator {
         } catch (RuntimeException error) {
             failClosed("orchestrator_runtime_error");
         }
+    }
+
+    // Speech-range energy: clearly above room tone, far below speech peaks, so a
+    // spoken phrase at room distance always registers while silence never does.
+    private static boolean hasSpeechEnergy(AudioFrame frame) {
+        int count = Math.min(frame.sampleCount, frame.pcmFloat.length);
+        for (int i = 0; i < count; i++) {
+            float sample = frame.pcmFloat[i];
+            if (sample >= 0.01f || sample <= -0.01f) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void handleStandbyFrame(AudioFrame frame) {
@@ -589,6 +696,10 @@ public final class AlwaysOnOrchestrator {
         );
         earlyWakeTriggered = false;
         wakeNotifiedForCapture = false;
+        lastWakeEvaluatedPartial = "";
+        // Start every capture with the profile beam. The wake session keeps the
+        // same decode path after early wake, so forcing beam 1 here would decode
+        // the whole one-breath command at beam 1 on beam-2 devices.
         asrEngine.startSessionWithBias(
                 activeLanguage,
                 activeLanguage,
@@ -599,6 +710,9 @@ public final class AlwaysOnOrchestrator {
         );
         capturePurpose = purpose;
         captureStartedAtNs = timestampNs;
+        lastPartialChangeAtNs = timestampNs;
+        // Speech that triggered this capture (or its pre-roll) counts as heard.
+        lastLoudFrameNs = timestampNs;
         lastPartialTranscript = "";
         state = VoicePipelineState.CAPTURING;
 
@@ -627,10 +741,19 @@ public final class AlwaysOnOrchestrator {
             snap = asrEngine.snapshot();
         }
 
+        // Quiet is measured against the previous change time: a partial that
+        // lands exactly on the timeout frame was already wake-evaluated above.
+        long prevLastPartialChangeAtNs = lastPartialChangeAtNs;
+        if (!lastPartialTranscript.equals(prevPartial)) {
+            lastPartialChangeAtNs = frame.timestampNs;
+        }
+
         // Early wake detection on partial ONLY transitions state; NEVER validates/dispatches partial!
         if (capturePurpose == CapturePurpose.AWAITING_CUSTOM_WAKE
                 && !earlyWakeTriggered
-                && !lastPartialTranscript.isEmpty()) {
+                && !lastPartialTranscript.isEmpty()
+                && !lastPartialTranscript.equals(lastWakeEvaluatedPartial)) {
+            lastWakeEvaluatedPartial = lastPartialTranscript;
             WakeWordDetectionEvent earlyWake = wakeWordDetector.evaluateTranscript(
                     lastPartialTranscript,
                     frame.sequenceNumber,
@@ -639,25 +762,58 @@ public final class AlwaysOnOrchestrator {
             if (earlyWake != null) {
                 earlyWakeTriggered = true;
                 earlyWakeCount++;
+                emitWakeDetectedIfNeeded(frame.timestampNs);
                 capturePurpose = CapturePurpose.COMMAND_AFTER_WAKE;
                 captureStartedAtNs = frame.timestampNs;
-                emitWakeDetectedIfNeeded(frame.timestampNs);
                 notifyStatus("wake_detected_early");
             }
         }
 
         if (capturePurpose == CapturePurpose.AWAITING_CUSTOM_WAKE && !earlyWakeTriggered) {
             long wakeWindowNs = maxWakeWindowMs * 1_000_000L;
+            boolean partialQuiet = lastPartialTranscript.isEmpty()
+                    || prevLastPartialChangeAtNs < 0L
+                    || (frame.timestampNs - prevLastPartialChangeAtNs) >= WAKE_PARTIAL_QUIET_MS * 1_000_000L;
             boolean wakeTimedOut = captureStartedAtNs >= 0L
-                    && (frame.timestampNs - captureStartedAtNs) >= wakeWindowNs;
+                    && (frame.timestampNs - captureStartedAtNs) >= wakeWindowNs
+                    && partialQuiet;
             if (wakeTimedOut && !snap.isEndOfTurnDetected()) {
-                cancelUnmatchedWakeCapture(frame.timestampNs);
+                // Partials lag speech on a loaded device: a phrase can be fully
+                // spoken while the partial stream is still empty or stale. When
+                // speech energy was heard during this capture, finish once and
+                // judge the final transcript (finalizeCapture re-evaluates the
+                // wake phrase) instead of discarding possibly-spoken audio.
+                // Genuine noise bursts (no recent loud energy, stale partial)
+                // still cancel fast without a finish decode.
+                boolean heardSpeechDuringCapture = lastLoudFrameNs >= 0L
+                        && (lastPartialTranscript.isEmpty()
+                                || (frame.timestampNs - lastLoudFrameNs)
+                                        < WAKE_PARTIAL_QUIET_MS * 1_000_000L);
+                if (heardSpeechDuringCapture) {
+                    finalizeCapture(frame.sequenceNumber, frame.timestampNs);
+                } else {
+                    cancelUnmatchedWakeCapture(frame.timestampNs);
+                }
                 return;
             }
         }
 
         if (!lastPartialTranscript.equals(prevPartial)) {
             notifyStatus("partial");
+        }
+
+        if ((capturePurpose == CapturePurpose.COMMAND_AFTER_WAKE
+                || capturePurpose == CapturePurpose.CONTINUOUS_NO_WAKE)
+                && !lastPartialTranscript.isEmpty()
+                && captureStartedAtNs >= 0L
+                && (frame.timestampNs - captureStartedAtNs) >= COMMAND_PARTIAL_QUIET_MS * 1_000_000L
+                && lastPartialChangeAtNs >= 0L
+                && (frame.timestampNs - lastPartialChangeAtNs) >= COMMAND_PARTIAL_QUIET_MS * 1_000_000L
+                && lastLoudFrameNs >= 0L
+                && (frame.timestampNs - lastLoudFrameNs) >= COMMAND_SILENCE_ENDPOINT_MS * 1_000_000L
+                && hasCompleteCommandAction(lastPartialTranscript)) {
+            finalizeCapture(frame.sequenceNumber, frame.timestampNs);
+            return;
         }
 
         long windowNs = commandWindowMs * 1_000_000L;
@@ -671,6 +827,7 @@ public final class AlwaysOnOrchestrator {
         asrEngine.cancelSession();
         capturePurpose = CapturePurpose.NONE;
         earlyWakeTriggered = false;
+        lastWakeEvaluatedPartial = "";
         lastPartialTranscript = "";
         falseWakeFilteredCount++;
         fastNoiseCancelCount++;
@@ -680,11 +837,15 @@ public final class AlwaysOnOrchestrator {
     }
 
     private void finalizeCapture(long endSequenceNumber, long timestampNs) {
+        if (captureStartedAtNs >= 0L && timestampNs >= captureStartedAtNs) {
+            lastCommandLatencyMs = (timestampNs - captureStartedAtNs) / 1_000_000L;
+        }
         state = VoicePipelineState.FINALIZING;
         CapturePurpose completedPurpose = capturePurpose;
         capturePurpose = CapturePurpose.NONE;
         boolean wasEarlyWake = earlyWakeTriggered;
         earlyWakeTriggered = false;
+        lastWakeEvaluatedPartial = "";
 
         TinyAsrSessionSnapshot finalSnap = asrEngine.finishSession();
         String finalText = finalSnap.finalTranscript();
@@ -737,9 +898,22 @@ public final class AlwaysOnOrchestrator {
                     true
             );
             if (wasEarlyWake && !stripWake.matched()) {
-                // Early wake already fired on partial; a final without the wake phrase is not a command.
-                falseWakeFilteredCount++;
-                lastRejectReason = "early_wake_final_mismatch";
+                // The ASR final revised the wake region away (finals often drop
+                // or rewrite the short first wake token, so the phrase no
+                // longer re-matches). The partial already proved the user
+                // addressed the assistant, so the final text is the command
+                // that followed the wake word. Confidence marks the degraded
+                // evidence; the command guard still validates the candidate
+                // (a final that is only a garbled wake phrase has no verb or
+                // device and is rejected there), as does the web-side gate.
+                validateAndSimulate(
+                        finalText,
+                        finalText,
+                        mode,
+                        finalSnap.activeLanguage(),
+                        0.5f,
+                        timestampNs
+                );
                 returnToStandbyOrContinuous(timestampNs);
                 return;
             }
@@ -795,6 +969,7 @@ public final class AlwaysOnOrchestrator {
         if (!guard.isAccepted()) {
             rejectedCommandCount++;
             lastRejectReason = guard.reasonCode();
+            recordRejectedCommand(finalText, guard.reasonCode(), timestampNs);
             return;
         }
         lastRejectReason = "";
@@ -811,6 +986,20 @@ public final class AlwaysOnOrchestrator {
         ));
         simulatedDispatchCount++;
         notifyStatus("simulated_dispatch");
+    }
+
+    private void recordRejectedCommand(String finalText, String reasonCode, long timestampNs) {
+        String text = finalText == null ? "" : finalText.trim();
+        if (text.isEmpty() || reasonCode == null || reasonCode.isEmpty()) {
+            return;
+        }
+        if (text.length() > 160) {
+            text = text.substring(0, 160);
+        }
+        if (recentRejectedCommands.size() >= MAX_RECENT_REJECTIONS) {
+            recentRejectedCommands.remove(0);
+        }
+        recentRejectedCommands.add(new RejectedCommand(text, reasonCode, timestampNs));
     }
 
     private void returnToStandbyOrContinuous(long timestampNs) {
@@ -833,6 +1022,7 @@ public final class AlwaysOnOrchestrator {
         capturePurpose = CapturePurpose.NONE;
         followUpDeadlineNs = -1L;
         lastPartialTranscript = "";
+        lastWakeEvaluatedPartial = "";
         lastErrorCode = errorCode == null ? "voice_error" : errorCode;
         state = VoicePipelineState.ERROR;
         notifyStatus("error");
@@ -888,6 +1078,18 @@ public final class AlwaysOnOrchestrator {
 
     public synchronized boolean isAwaitingFollowUpCommand() {
         return followUpDeadlineNs >= 0L;
+    }
+
+    public synchronized long lastWakeLatencyMs() {
+        return lastWakeLatencyMs;
+    }
+
+    public synchronized long lastCommandLatencyMs() {
+        return lastCommandLatencyMs;
+    }
+
+    public synchronized List<RejectedCommand> recentRejectedCommands() {
+        return new ArrayList<>(recentRejectedCommands);
     }
 }
 `;
@@ -995,6 +1197,7 @@ public class AlwaysOnOrchestratorTest {
         int pushCalls = 0;
         int finishCalls = 0;
         int freeCalls = 0;
+        int lastStartBeam = -1;
         String[] lastBiasPhrases = new String[0];
 
         @Override
@@ -1023,6 +1226,7 @@ public class AlwaysOnOrchestratorTest {
         @Override
         public long startSession(String langs, String startLang, int beam, boolean lowCpu) {
             startCalls++;
+            lastStartBeam = beam;
             return 7L;
         }
 
@@ -1058,7 +1262,7 @@ public class AlwaysOnOrchestratorTest {
         final FakeKwsBackend kwsBackend = new FakeKwsBackend("هی خانه");
         final FakeAsrBackend asrBackend = new FakeAsrBackend();
         final FakeCommandSink sink = new FakeCommandSink();
-        final PreRollRingBuffer ring = new PreRollRingBuffer(12, 512);
+        final PreRollRingBuffer ring = new PreRollRingBuffer(32, 512);
         final StandaloneSileroVad vad = new StandaloneSileroVad(vadBackend);
         final VadHandoffController handoff = new VadHandoffController();
         final TinyAsrEngine asr = new TinyAsrEngine(asrBackend);
@@ -1081,6 +1285,18 @@ public class AlwaysOnOrchestratorTest {
     }
 
     private static AudioFrame frame(long seq) {
+        AudioFrame f = new AudioFrame(512);
+        f.sequenceNumber = seq;
+        f.timestampNs = (seq + 1L) * 32_000_000L;
+        f.sampleRateHz = 16000;
+        f.sampleCount = 512;
+        // Speech-energy fixture: the energy pre-gate would skip all-zero frames, so
+        // scripted FakeVadBackend probabilities only take effect with real energy.
+        java.util.Arrays.fill(f.pcmFloat, 0.2f);
+        return f;
+    }
+
+    private static AudioFrame silentFrame(long seq) {
         AudioFrame f = new AudioFrame(512);
         f.sequenceNumber = seq;
         f.timestampNs = (seq + 1L) * 32_000_000L;
@@ -1171,6 +1387,8 @@ public class AlwaysOnOrchestratorTest {
         assertEquals("لامپ اتاق روشن", h.sink.lastProposal().commandText());
         assertEquals(WakeWordMode.CUSTOM_PHRASE_VAD_GATED_ASR, h.sink.lastProposal().wakeMode());
         assertEquals("voice_always_on", h.sink.lastProposal().origin());
+        assertTrue(h.orchestrator.lastWakeLatencyMs() >= 0L);
+        assertTrue(h.orchestrator.lastCommandLatencyMs() >= 0L);
     }
 
     @Test
@@ -1211,6 +1429,110 @@ public class AlwaysOnOrchestratorTest {
         h.orchestrator.processFrame(frame(2L));
         assertEquals(1, h.sink.count());
         assertEquals("چراغ روشن", h.sink.lastProposal().commandText());
+    }
+
+    @Test
+    public void wakeTimeoutWithLaggingPartialsFinishesAndMatchesFinalTranscript() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(true, "هی خانه", null, 0.65f, 1200L, 5000L, 12)
+        );
+        h.orchestrator.setTiming(1500L, 5000L);
+        h.orchestrator.start();
+        h.vadBackend.prob = 0.90f;
+        h.orchestrator.processFrame(frame(0L));
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+
+        // Speech energy keeps arriving but ASR partials stay empty (heavy lag)
+        // past the wake window; the final transcript must still get its chance.
+        h.asrBackend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"هی\\",\\"start\\":0.0,\\"end\\":0.2},{\\"text\\":\\"خانه\\",\\"start\\":0.2,\\"end\\":0.5}]}]";
+        h.orchestrator.processFrame(frame(60L));
+
+        assertEquals(1, h.asrBackend.finishCalls);
+        assertEquals(1L, h.orchestrator.wakeEventCount());
+        assertEquals(1L, h.orchestrator.wakeOnlyCount());
+        assertEquals(0, h.sink.count());
+        assertEquals(VoicePipelineState.STANDBY, h.orchestrator.state());
+
+        // Inside the follow-up deadline, the spoken command captures normally.
+        h.vadBackend.prob = 0.90f;
+        h.orchestrator.processFrame(frame(61L));
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+    }
+
+    @Test
+    public void wakeCaptureKeepsProfileBeamAndFullWakeWindowForOneBreathCommands() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(true, "سلام رفیق", null, 0.65f, 1200L, 6000L, 12)
+        );
+        h.orchestrator.setDecodeParams(2, false);
+        h.orchestrator.setTiming(2200L, 5500L);
+        h.orchestrator.start();
+        h.vadBackend.prob = 0.90f;
+        h.orchestrator.processFrame(frame(0L));
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+        assertEquals(2, h.asrBackend.lastStartBeam);
+
+        // Past the old 1600ms cap the wake capture must still run so a long
+        // one-breath wake+command can finish and match its final transcript.
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"سلام\\",\\"start\\":0.0,\\"end\\":0.4}],\\"tail\\":[]}]";
+        h.orchestrator.processFrame(frame(55L));
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+        assertEquals(0, h.asrBackend.finishCalls);
+
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"سلام رفیق چراغ\\",\\"start\\":0.0,\\"end\\":0.9}],\\"tail\\":[]},{\\"type\\":\\"eou\\",\\"at\\":1.2,\\"p\\":0.96}]";
+        h.asrBackend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"سلام\\",\\"start\\":0.0,\\"end\\":0.4},{\\"text\\":\\"رفیق\\",\\"start\\":0.4,\\"end\\":0.7},{\\"text\\":\\"چراغ\\",\\"start\\":0.7,\\"end\\":1.0},{\\"text\\":\\"روشن\\",\\"start\\":1.0,\\"end\\":1.4}]}]";
+        h.orchestrator.processFrame(frame(56L));
+        assertEquals(1, h.sink.count());
+        assertEquals("چراغ روشن", h.sink.lastProposal().commandText());
+    }
+
+    @Test
+    public void earlyEndpointWaitsForAnActionWordOnMidCommandPauses() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(false, "هی خانه", null, 0.65f, 1200L, 6000L, 12)
+        );
+        h.orchestrator.start();
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+        h.asrBackend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"چراغ\\",\\"start\\":0.0,\\"end\\":0.2},{\\"text\\":\\"اتاق\\",\\"start\\":0.2,\\"end\\":0.4},{\\"text\\":\\"روشن\\",\\"start\\":0.4,\\"end\\":0.8}]}]";
+
+        // Partial without an action word stays open even after 700ms of silence.
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"چراغ اتاق\\",\\"start\\":0.0,\\"end\\":0.4}],\\"tail\\":[]}]";
+        h.orchestrator.processFrame(silentFrame(0L));
+        for (long seq = 1L; seq <= 24L; seq++) {
+            h.orchestrator.processFrame(silentFrame(seq));
+        }
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+        assertEquals(0, h.asrBackend.finishCalls);
+
+        // Once the action word arrives, a stable quiet partial finalizes normally.
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"چراغ اتاق روشن\\",\\"start\\":0.0,\\"end\\":0.8}],\\"tail\\":[]}]";
+        h.orchestrator.processFrame(silentFrame(25L));
+        for (long seq = 26L; seq <= 40L; seq++) {
+            h.orchestrator.processFrame(silentFrame(seq));
+        }
+        assertEquals(1, h.sink.count());
+        assertEquals("چراغ اتاق روشن", h.sink.lastProposal().commandText());
+    }
+
+    @Test
+    public void rejectedCommandsAreRecordedAndBounded() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(false, "هی خانه", null, 0.65f, 1200L, 6000L, 12)
+        );
+        h.orchestrator.start();
+        h.asrBackend.pushJson = "[{\\"type\\":\\"eou\\",\\"at\\":0.5,\\"p\\":0.95}]";
+        h.asrBackend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"چراغ\\",\\"start\\":0.0,\\"end\\":0.2},{\\"text\\":\\"را\\",\\"start\\":0.2,\\"end\\":0.3},{\\"text\\":\\"روشن\\",\\"start\\":0.3,\\"end\\":0.5},{\\"text\\":\\"نکن\\",\\"start\\":0.5,\\"end\\":0.7}]}]";
+        h.orchestrator.processFrame(frame(0L));
+
+        assertEquals(0, h.sink.count());
+        assertEquals(1, h.orchestrator.recentRejectedCommands().size());
+        assertEquals("negation_rejected", h.orchestrator.recentRejectedCommands().get(0).reasonCode());
+        assertEquals("چراغ را روشن نکن", h.orchestrator.recentRejectedCommands().get(0).finalTranscript());
+        assertTrue(h.orchestrator.lastCommandLatencyMs() >= 0L);
     }
 
     @Test

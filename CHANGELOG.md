@@ -1,3 +1,72 @@
+## Dashboard 1.69.5 — the guard suite is green again
+
+- Restore Hugeicons as a real choice. `resolveDashboardIconStyle` had stopped accepting the `hugeicons` value after the 1.68.0 migration, so selecting Hugeicons was silently rewritten to Phosphor and the pack could not be used at all — the migration in `usePreferencesStore` only ever meant to convert values persisted _before_ schema 18. The resolver accepts all six packs again, and `dashboard-lucide-icons.test.mjs` is green.
+- Put the wire guards on wire v2. Twelve assertions across six test files still described the v1 frames: `0x02` add_segment carrying a type string, `0x03` delete with a trailing pin byte, `0x0C`/`0x0D` ADC frames, the `[0x04][0x01]` presence pair, and JSON `batch_state` / `set_state` envelopes on the Local WebSocket. The encoders and `WireV2Dispatcher.cpp` both speak v2, so the tests now assert the layouts documented in `protocol.generated.ts`: `0x89` SEG_UPSERT with a 2-bit type enum, `0x8A` SEG_DEL by pin or `0xFF`+length id fallback, `0x88`/`0x87` ADC config and read, single-byte `0x84`/`0x85` sync and presence, `0x83` batch with the timer bit in the header, and `0x81` for a timed pin set.
+- Assert the token instead of a copy of it: the page-transition guard compares against `CSS_EASE_OUT` from `lib/ease.ts`, the accent-4 cycle reads `var(--motion-ambient-cycle, 30s)`, the JUnit method name matches what the compute-profile generator actually emits, and the analog display expects Latin digits because that is what `lib/localeFormat.ts` prints.
+- Route six cross-feature imports through public entries: five shims (`features/iot/public/{useIoTStore,useSegmentIconPack,AutomationActionBuilder,storeTypes}`, `features/auth/public/useBackgroundNotifications`) replace direct imports into another feature's internals, so the boundary lock passes without widening it.
+- Replace the constructor-return stub in the voice-battery test with a function stub (`new` hands back the same object), which clears the last biome error in the tree.
+
+The full suite now reports 683 pass, 0 fail — it was 663 pass / 20 fail on the base commit, and every failure was reproduced there first.
+
+## Dashboard 1.69.4 — the heading guard goes green again
+
+- Put five drawer and canvas headings back on a role. Easy Setup's empty canvas and the four bus sections sized their headings with `text-sm font-bold text-text-primary` instead of a step, so `tests/heading-hierarchy.test.mjs` failed on them: they now take `heading-group`, the 13–15px/600 tier the scale reserves for a compact cluster header, which is exactly what a drawer section title is.
+- Record the ladder the font registry actually ships. `tests/dashboard-fonts.test.mjs` still expected Pinar's Latin companion to carry 800 and 900 after 1.69.2 unregistered them, so its expectation now reads 300–700 and states the reason: the interface addresses 400–700, and 300 is the family's light end.
+
+## Dashboard 1.69.3 — Radii back on the scale, direction written down
+
+- Move the eleven `rounded-[Npx]` literals that were already exact scale steps onto the steps: `rounded-[6px]` → `rounded-md`, `rounded-[16px]` → `rounded-2xl`, `rounded-[24px]` → `rounded-3xl` (verified against the compiled theme: `--radius-md` is `calc(var(--radius) - 2px)` = 6px, `--radius-2xl` is 1rem, `--radius-3xl` is 1.5rem, so nothing moves by a pixel). The bespoke values stay because the scale cannot express them: the 18px card radius, the 10px canvas ticks, the 3px store thumb, the 1–2px hairlines on chips and dots.
+- Make the last physical-direction utility logical: the bus quick-action label's `ml-1` becomes `me-1`, which is the same 4px in the current RTL layout and the same 4px in an LTR one.
+- Write the two rules down in `DESIGN.md`: radii come from the scale unless a control needs a concentric value, and direction is logical except for LTR numeric fields (`dir="ltr"` + `text-left`) and canvas corner ticks, which stay physical by definition.
+
+## Dashboard 1.69.2 — Stop shipping weights nothing asks for, one z-index syntax
+
+- Unregister Dana 800 and 900. Nothing in the interface — not a `font-extrabold`, not a `font-black`, not a `font-weight` rule — ever asked for them, but `next/font/local` emits a preload for every registered face, so every page load carried 53 KB of woff2 that could not be used. The ladder is now 400–700, which is the range the type roles actually address. The same two dead weights left the Pinar Latin companion set, where they were 86 KB the picker never needed.
+- Write z-index as a bare number everywhere: 22 `z-[150]`-style arbitrary values in 17 files became `z-150` and friends. Same cascade, one spelling, and the ladder is now recorded in `DESIGN.md` — `z-0`–`z-50` inside a surface, `z-100` floating chrome, `z-120` popovers, `z-130` sheets, `z-150` tooltips, `z-179`/`z-180` modal backdrop and panel, `z-185` modal over modal, `z-250` skip link, `z-9999` custom cursor.
+
+## Dashboard 1.69.1 — Polish pass: hidden states, one edge highlight, semantic colours
+
+- Fix the icon-style preview in settings: the tile was `bg-white` while its glyph is `text-accent3` (`#ededed` in the dark theme), so every pack preview was a near-white icon on white. The tile now takes `bg-card-bg-solid`, which is white in the light theme and `#19191b` in the dark one.
+- Give `Input` the disabled state its sibling already had: disabled fields now dim to 50% with `cursor-not-allowed`, and the hover border stops firing while disabled. `Textarea` always had this, so a disabled text field and a disabled text area looked like different kinds of control.
+- Collapse the hand-rolled edge highlights: 26 inset white shadows drifting between 5% and 15% alpha in ten different spellings became three tokens (`--edge-highlight-soft`, `--edge-highlight`, `--edge-highlight-strong`). The largest alpha change at any site is 0.01.
+- Remove the last of the Tailwind palette from components: six `amber-400`/`emerald-500` usages in Easy Setup and the stage mocks now read `--warning` and `--success`, so the warning chips follow the theme instead of assuming one.
+- Put four off-scale spacing values back on the scale (`p-[2px]` → `p-0.5`, `p-[3px]` → `p-0.75`, `bottom-[8px]`/`left-[8px]` → `bottom-2`/`left-2` with `sm:bottom-1.5`), and document the edge-highlight rule in `DESIGN.md`.
+- Repoint the utilities that were resolving to nothing. Five `danger` classes — the validation-error banner in `CompositeDevicesWorkspace` and the reset button in the segment shape toolbar — named a colour family the theme never defined, so the error painted no border, no tint and no colour; they now read `destructive`. `hover:bg-card-hover` on a board-workflow rule row becomes `hover:bg-card-hover-bg`, and two `cursor-inherit` slider overlays become `cursor-[inherit]`. A Tailwind pass over every class string in `app/`, `components/` and `features/` now resolves everything except the intended custom classes (`ed-*`, `dd-*`, `hc-toast-*`, `style-nova`, `custom-scrollbar`).
+
+## Dashboard 1.69.0 — Readable controls, one numeral system, no kicker grid
+
+- Give every field a boundary you can see: the shared `Input`, `Select`, `Textarea`, `TimeInput`, `Checkbox` and the morphing select clone now take their resting edge from `--input` (5.3:1 on the dark background, 4.14:1 on the light one) instead of the `--border-color` hairline that measured 1.24:1. `DESIGN.md` records the split: hairlines between surfaces, `--input` for control boundaries.
+- Put every Persian-locale number on Latin digits. `lib/localeFormat.ts` pins `fa-IR` with `numberingSystem: "latn"`, and the sensor readings, mobile status summary, sensor timestamps, audit log times, Android memory/core counts and the voice-training percentage now format through it, so a reading prints `25.7` instead of `۲۵٫۷` while dates stay on the Persian calendar.
+- Sweep the digits that live outside the app: 2,940 Persian-Indic numerals across 57 files — `docs/`, `Hardware/docs/`, the protocol notes, `Database` validation messages, the font preview samples and the audit documents — now read 0–9. The digit tables and the Persian-input normalisers keep their Persian character classes, and vendored third-party READMEs were left alone.
+- Name the last unnamed type step: `text-ui` (13px) replaces 25 arbitrary `text-[13px]` values in 12 files, and the last `text-[15px]` folds into `text-base`; only the 22px emoji glyph size stays literal because an emoji is not a type role.
+- Retire the editorial card grid: the three icon + title + body cards became a hairline column of statements at a 52ch measure, so the page no longer uses the equal-weight icon-card template the craft floor refuses, and the unused `GaugeIcon`/`PlugIcon` imports went with it.
+- Drop a `will-change: transform` that sat on the workflow canvas dot grid for its whole lifetime; the three sibling canvases never needed it.
+
+## Dashboard 1.68.0 — Phosphor is the dashboard icon default
+
+- Make Phosphor the default icon pack: `DEFAULT_DASHBOARD_ICON_STYLE` is `phosphor`, the picker marks Phosphor as the default and the Hugeicons entry stops calling itself the current set.
+- Migrate untouched stores: the preferences schema goes to 18, and a persisted `hugeicons` from an older schema — which is what the old default wrote — resolves to Phosphor once. Every other pick, including an explicit `lucide`, `tabler`, `inkbrush` or `blockprint`, survives untouched, and Hugeicons stays selectable.
+- Phosphor coverage was the blocker for switching the default, so the guarantee is now checked: `icons:check` audits two name universes — the 145 dashboard icons against the Lucide/Tabler/Phosphor/Koboyo maps and the 219 segment-picker icons against the per-pack segment registries — and fails on any hole.
+- Warm the selected pack's segment-icon chunk from the dashboard entry (`preloadSegmentIconPack`), so segment cards do not paint their Lucide loading fallback while a non-Lucide pack resolves; switching packs in settings warms the new chunk the same way.
+
+## Dashboard 1.67.0 — Icon packs stay pure, dense type roles get names
+
+- Make the icon-pack preference absolute: the Lucide, Tabler and Phosphor registries now carry every glyph the dashboard can render, so picking Lucide no longer silently draws 74 names in the Hugeicons style (`ArrowDown`, `Heart`, `Sparkles`, `LoaderCircle`, `TrendingUp`, …). `Send` was missing from all three packs and now exists in each, backed by the animated `plane-takeoff` Hugeicons source.
+- Route the last Lucide-only call sites through the factory: the boot skeleton, connectivity banner, toast viewport, auth gate, bus codes/presets/rules/quick-action bars and the firmware OTA card now render the selected pack instead of importing `lucide-react` directly. `Upload` reuses the pack-aware cloud-upload glyph and the toast tone type is typed against the factory's icon contract.
+- Add `scripts/validate-icon-packs.mjs` — `npm run icons:check`, also wired into `check` and `verify:ci`. It fails when a dashboard icon has no glyph in one of the five packs, or when a component imports `lucide-react`, `@tabler/icons-react` or `@phosphor-icons/react` outside the registries.
+- Convert the interface to Latin digits: 440 Persian-Indic numerals across 207 lines (labels, placeholders, hints, aria labels and error copy) now read 0–9 like every other numeric readout. The digit-normalising regexes that accept Persian input keep their Persian character classes.
+- Name the two dense type roles: `text-micro` (11px) and `text-nano` (10px) replace 374 arbitrary `text-[11px]`/`text-[10px]`/`text-[9px]` values in 97 files, and inherit their caller's line-height so existing `leading-*` still wins. The 9px and 9.5px values are gone, making 10px the floor for anything a user reads.
+- Balance every heading utility (`heading-panel` and `heading-item` now wrap like the page-level ones), set editorial body copy to `text-wrap: pretty`, and drop the editorial eyebrows: kicker lines above headings are out of the craft floor, and the hero's "BUILD 1.54" tag was also a stale build claim.
+- Record the role scale, the 10px floor and the one-pack icon rule in `DESIGN.md`, and extend the type section with the Dana weight ladder and the prose measure.
+
+## Dashboard 1.66.1 — Impeccable design pass: product truth, touch floor, browser surfaces
+
+- Add `PRODUCT.md`: users (owner-operator, household member, installer), the five jobs, the four surface modes, the brand commitments and the runtime constraints, so design work starts from product truth instead of guessing from screens.
+- Raise every shared control to the 44px touch floor on coarse pointers only: `buttonVariants` sizes (`default`, `xs`, `sm`, `lg`, icon sizes) and tab strips now use `pointer-coarse:min-h-11` / `pointer-coarse:size-11`, leaving desktop density untouched.
+- Ship the palette's scrollbars instead of the platform default: the base layer now themes `scrollbar-width`/`scrollbar-color` plus the webkit track, thumb and hover state from `--accent3-medium`/`--accent3`, and containers that hide or restyle their own bar still win.
+- Document the type and target scale in `DESIGN.md` (`heading-page`/`heading-hero`/`heading-panel`, tabular numerals for measurements, the coarse-pointer rule) and cross-link `PRODUCT.md` and `docs/MOTION-SYSTEM.md`.
+- Use Latin digits for the technical 404 code on the not-found page, matching every other numeric readout in the app.
+
 ## Dashboard 1.66.0 — Motion audit: one curve, no off-scale leftovers
 
 - Collapse the app onto a single curve: `--ease-out`, `EASE_OUT`/`CSS_EASE_OUT`, the view-transition easing, the dissolve toggle and the tabs icon entrance all resolve to `cubic-bezier(0.22, 1, 0.36, 1)`; the vestigial `0.23, 1, 0.32, 1` literals are gone.
@@ -26,6 +95,7 @@
 - Enlarge node titles, subtitles, badges, and edge labels on the canvas, bump inspector captions to 12px, add missing switch/button semantics, and raise mobile controls to 44px touch targets.
 - Finish the vocabulary and direct-address pass in the board-rules and workflows tabs and the add-segment wizard: قطعه and شرط برد instead of سگمنت and قانون, دو کلیک instead of دابل‌کلیک, تأخیر spelling, real empty states, and no success filler.
 - Remove the duplicate header and close button inside the add-segment modal and keep frame fallbacks and helper text consistent with the new terms.
+
 ## Dashboard 1.63.1 — Condition studio hot paths
 
 - Stop the condition studio re-rendering on telemetry it does not show: the circuit canvas and the input rail now subscribe to the pins they actually draw (measured: a 6-pin canvas drops from 1,499 to 599 commits over 60 s of 5 Hz analog telemetry, and to 0 commits for toggles on undrawn pins) instead of the whole `pinsState` / `pinsAnalogValue` maps.
@@ -50,7 +120,7 @@
 - Align the studio's container breakpoints with the layout engine: every board-rules control now switches at the same 760px panel width that decides the inspector mode, so no panel renders a "desktop" toolbar above a mobile sheet.
 - Let the input picker list every input; the search, kind, component, and status filters stay inside the palette and the matrix instead of silently hiding inputs from the picker.
 - Keep the narrow canvas usable: the canvas no longer forces a 320px minimum inside short panels, the zoom floor stops shrinking node text, and a newly added node that cannot fit is centred instead of left off-screen.
-- Give the matrix the real filtered set with an explicit empty state, show which outputs each input feeds on phones, and rename the tab from "۲۰×N" to the plain-language "نقشهٔ اتصالها".
+- Give the matrix the real filtered set with an explicit empty state, show which outputs each input feeds on phones, and rename the tab from "20×N" to the plain-language "نقشهٔ اتصالها".
 - Float the node inspector as a dock-clearance-aware sheet with dialog semantics and managed focus, add keyboard navigation to the view tabs, and keep the tiny toolbar strip scrollable instead of wrapping.
 - Reserve space for the floating mobile dock under the matrix and shared-canvas scroll areas, simplify the starter hint, and unify numerals and vocabulary across the section.
 

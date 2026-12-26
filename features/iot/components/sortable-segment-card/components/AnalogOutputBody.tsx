@@ -214,7 +214,7 @@ function AnalogOutputBody({
   const topRowInsetClass = hasExternalHeader ? "" : "pe-24";
 
   const surfaceTone = effectiveOn
-    ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
+    ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_var(--edge-highlight)]"
     : "bg-transparent text-text-primary";
 
   const statusDotClass = effectiveOn ? "bg-success" : "bg-text-muted opacity-45";
@@ -329,7 +329,7 @@ function AnalogOutputBody({
           {!compactDisplay && (
             <span
               title={segment.title}
-              className="w-full truncate font-sans text-[11px] font-medium text-text-primary"
+              className="w-full truncate font-sans text-micro font-medium text-text-primary"
             >
               {segment.title}
             </span>
@@ -443,7 +443,7 @@ function AnalogOutputBody({
           onClick={handlePowerClick}
           aria-pressed={effectiveOn}
           aria-label={`${segment.title} - ${effectiveOn ? "روشن" : "خاموش"} - ${effectiveOn ? "خاموش کردن" : "روشن کردن"}`}
-          className={`min-h-11 min-w-11 flex items-center justify-center rounded-lg border text-text-primary transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.95] cursor-pointer touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.badge} ${effectiveOn ? "dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]" : ""}`}
+          className={`min-h-11 min-w-11 flex items-center justify-center rounded-lg border text-text-primary transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.95] cursor-pointer touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.badge} ${effectiveOn ? "dark:shadow-[inset_0_1px_0_var(--edge-highlight)]" : ""}`}
           style={iconProgressStyle}
         >
           {showEmojiIcon ? (
@@ -478,7 +478,7 @@ function AnalogOutputBody({
             </button>
             <span
               className={`shrink-0 font-mono font-semibold tabular-nums ${
-                isUltraCompact ? "text-[11px]" : "text-xs"
+                isUltraCompact ? "text-micro" : "text-xs"
               } ${effectiveOn ? "text-accent3" : "text-text-muted"}`}
               dir="ltr"
             >
@@ -487,7 +487,7 @@ function AnalogOutputBody({
           </div>
 
           {!isUltraCompact && (
-            <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[11px] text-text-muted">
+            <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-micro text-text-muted">
               <span
                 aria-hidden="true"
                 className={`size-1.5 rounded-full shrink-0 transition-[background-color,transform,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${statusDotClass}`}
@@ -501,7 +501,7 @@ function AnalogOutputBody({
               </span>
               {showSegmentSettingsMenus && (
                 <span
-                  className="rounded border border-accent4/30 bg-accent4-transparent px-1 py-0 font-mono text-[10px] font-medium tabular-nums text-accent4 shrink-0"
+                  className="rounded border border-accent4/30 bg-accent4-transparent px-1 py-0 font-mono text-nano font-medium tabular-nums text-accent4 shrink-0"
                   dir="ltr"
                 >
                   {formatSegmentPinLabel(segment, isCompact)}
@@ -509,14 +509,14 @@ function AnalogOutputBody({
               )}
               {showAutoOffBadge && (
                 <span
-                  className="rounded border border-accent4/35 bg-accent4-transparent px-1 py-0 font-mono text-[10px] font-medium tabular-nums text-accent4 shrink-0"
+                  className="rounded border border-accent4/35 bg-accent4-transparent px-1 py-0 font-mono text-nano font-medium tabular-nums text-accent4 shrink-0"
                   dir="ltr"
                 >
                   {autoOffValue}s
                 </span>
               )}
               {isFlashing && (
-                <span className="rounded border border-accent3/40 bg-accent3/15 px-1 py-0 text-[10px] font-semibold text-accent3 shrink-0">
+                <span className="rounded border border-accent3/40 bg-accent3/15 px-1 py-0 text-nano font-semibold text-accent3 shrink-0">
                   رقص نور
                 </span>
               )}

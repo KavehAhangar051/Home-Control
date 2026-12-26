@@ -48,7 +48,7 @@ function getStatusDotClass(
 }
 
 function PushModeBadge({ isPinOn, isSmallTrack }: { isPinOn: boolean; isSmallTrack: boolean }) {
-  const sizeClass = isSmallTrack ? "h-5 px-2 text-[11px]" : "h-6 px-2.5 text-xs";
+  const sizeClass = isSmallTrack ? "h-5 px-2 text-micro" : "h-6 px-2.5 text-xs";
 
   const toneClass = isPinOn
     ? "bg-accent3 text-accent3-foreground border-accent3"
@@ -133,7 +133,7 @@ function CardFooter({
             aria-live={countdown !== null && countdown !== undefined ? "polite" : undefined}
             aria-atomic="true"
             className={`font-sans font-medium tabular-nums min-w-0 break-words @xs/segment:truncate ${
-              isUltraCompact ? "text-[11px]" : "text-xs"
+              isUltraCompact ? "text-micro" : "text-xs"
             } ${isPinOn ? "text-text-primary" : "text-text-muted"}`}
           >
             {statusText}
@@ -143,7 +143,7 @@ function CardFooter({
           <span className="inline-flex flex-wrap items-center gap-1 @max-xs/segment:basis-full">
             {!isUltraCompact && showSegmentSettingsMenus && (
               <span
-                className="rounded border border-accent4/30 bg-accent4-transparent px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent4 shrink-0"
+                className="rounded border border-accent4/30 bg-accent4-transparent px-1.5 py-0.5 font-mono text-micro font-medium tabular-nums text-accent4 shrink-0"
                 dir="ltr"
               >
                 {formatSegmentPinLabel(segment, isCompact)}
@@ -151,14 +151,14 @@ function CardFooter({
             )}
             {showAutoOffBadge && (
               <span
-                className="rounded border border-accent4/35 bg-accent4-transparent px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent4 shrink-0"
+                className="rounded border border-accent4/35 bg-accent4-transparent px-1.5 py-0.5 font-mono text-micro font-medium tabular-nums text-accent4 shrink-0"
                 dir="ltr"
               >
                 {autoOffValue}s
               </span>
             )}
             {!isUltraCompact && isFlashing && (
-              <span className="rounded border border-accent3/40 bg-accent3/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent3 shrink-0">
+              <span className="rounded border border-accent3/40 bg-accent3/15 px-1.5 py-0.5 text-nano font-semibold text-accent3 shrink-0">
                 رقص نور
               </span>
             )}

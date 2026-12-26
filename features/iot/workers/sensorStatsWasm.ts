@@ -1,4 +1,7 @@
+import { createTimeoutSignal } from "@/lib/resilience";
 import type { SensorHistoryPoint, SensorStatistics } from "../components/analytics/sensorAnalytics";
+
+const SENSOR_STATS_WASM_FETCH_TIMEOUT_MS = 15_000;
 
 interface SensorStatsExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
@@ -44,15 +47,23 @@ async function loadEngine(): Promise<SensorStatsExports | null> {
 
   if (!wasmUrl) return null;
 
+  const { signal, cleanup } = createTimeoutSignal(SENSOR_STATS_WASM_FETCH_TIMEOUT_MS);
+
   try {
-    const response = await fetch(wasmUrl);
+    const response = await fetch(wasmUrl, { signal });
 
     if (!response.ok) return null;
-    const { instance } = await WebAssembly.instantiate(await response.arrayBuffer());
+    const bytes = await response.arrayBuffer();
+
+    cleanup();
+
+    const { instance } = await WebAssembly.instantiate(bytes);
 
     return readSensorStatsExports(instance.exports);
   } catch {
     return null;
+  } finally {
+    cleanup();
   }
 }
 

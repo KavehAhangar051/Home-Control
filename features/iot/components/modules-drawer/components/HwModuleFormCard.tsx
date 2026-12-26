@@ -158,7 +158,7 @@ export default function HwModuleFormCard({
                   </option>
                 ))}
               </Select>
-              <p className="text-[11px] leading-5 text-text-secondary">{kindMeta.description}</p>
+              <p className="text-micro leading-5 text-text-secondary">{kindMeta.description}</p>
             </div>
 
             <div className="space-y-fluid-xs">
@@ -181,8 +181,8 @@ export default function HwModuleFormCard({
                   </option>
                 ))}
               </Select>
-              <p className="text-[11px] leading-5 text-text-secondary">
-                حداکثر {MAX_SHIFT_REG_CHIPS} آی‌سی سری روی ۳ پایه ESP32 پشتیبانی می‌شود.
+              <p className="text-micro leading-5 text-text-secondary">
+                حداکثر {MAX_SHIFT_REG_CHIPS} آی‌سی سری روی 3 پایه ESP32 پشتیبانی می‌شود.
               </p>
             </div>
 

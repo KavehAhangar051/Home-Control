@@ -1,6 +1,7 @@
 import type { TablerIcon } from "@tabler/icons-react";
 import {
   IconAlertTriangle as DirectTablerAlertTriangle,
+  IconSend as DirectTablerSend,
   IconArrowDown as DirectTablerArrowDown,
   IconArrowRight as DirectTablerArrowRight,
   IconArrowsUpDown as DirectTablerArrowUpDown,
@@ -252,6 +253,7 @@ export const TABLER_ICONS_BY_HUGEICON_NAME: TablerIconRegistry = {
   View: TablerView,
   Search01: TablerSearch01,
   AlertTriangle: DirectTablerAlertTriangle,
+  Send: DirectTablerSend,
   ArrowDown: DirectTablerArrowDown,
   ArrowRight: DirectTablerArrowRight,
   ArrowUpDown: DirectTablerArrowUpDown,

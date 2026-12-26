@@ -89,9 +89,9 @@ export default function CanvasGroupBody({
   if (subMode === "graph") {
     return (
       <div className="flex flex-1 flex-col justify-between gap-2 p-3">
-        <div className="flex items-center justify-between text-[11px] text-text-secondary">
+        <div className="flex items-center justify-between text-micro text-text-secondary">
           <span>گره مرکزی گروه (n8n)</span>
-          <span className="rounded-md bg-secondary px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-accent3">
+          <span className="rounded-md bg-secondary px-1.5 py-0.5 text-nano font-bold tabular-nums text-accent3">
             {activeCount} / {groupSegments.length} روشن
           </span>
         </div>
@@ -117,7 +117,7 @@ export default function CanvasGroupBody({
             </button>
           </div>
         ) : (
-          <p className="text-[11px] text-text-muted">
+          <p className="text-micro text-text-muted">
             قطعات این گروه روی شیت به این گره متصل هستند.
           </p>
         )}
@@ -130,7 +130,9 @@ export default function CanvasGroupBody({
       data-canvas-scroll-area="true"
       className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"
     >
-      {visibleSegments.length === 0 && groupCompositeDevices.length === 0 && groupMacros.length === 0 ? (
+      {visibleSegments.length === 0 &&
+      groupCompositeDevices.length === 0 &&
+      groupMacros.length === 0 ? (
         <div className="flex h-full min-h-[100px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-color p-3 text-center text-xs text-text-muted">
           <span>قطعه یا دکمه‌ای در این گروه نیست.</span>
           {canEditHardware && (

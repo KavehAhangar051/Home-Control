@@ -179,7 +179,7 @@ export default function PinSelector({
           <p
             id="esp32-hardware-pin-error"
             role="alert"
-            className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]"
+            className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-ui"
           >
             <Info className="mt-1 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>{fieldError}</span>
@@ -190,7 +190,7 @@ export default function PinSelector({
           <p
             id="esp32-hardware-pin-warning"
             role="status"
-            className="flex items-start gap-2 rounded-xl border border-warning bg-warning-soft px-3.5 py-2.5 text-xs leading-6 text-text-primary sm:text-[13px]"
+            className="flex items-start gap-2 rounded-xl border border-warning bg-warning-soft px-3.5 py-2.5 text-xs leading-6 text-text-primary sm:text-ui"
           >
             <Info
               className="mt-0.5 size-4 shrink-0 text-warning"
@@ -207,7 +207,7 @@ export default function PinSelector({
 
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-text-secondary sm:text-[13px]">
+          <span className="text-xs font-medium text-text-secondary sm:text-ui">
             {suggestionTitle}
           </span>
           <span className="text-xs tabular-nums text-text-secondary">
@@ -307,8 +307,8 @@ export default function PinSelector({
 
         {isAnalogInput && (
           <p className="text-xs leading-6 text-text-secondary">
-            در ESP32-S3 N16R8 کانال‌های ADC1 روی پایه‌های GPIO 1 تا ۱۰ قرار دارند و با WiFi تداخل
-            ندارند. ولتاژ سنسور متصل‌شده باید بین ۰ تا ۳.۳ ولت باشد.
+            در ESP32-S3 N16R8 کانال‌های ADC1 روی پایه‌های GPIO 1 تا 10 قرار دارند و با WiFi تداخل
+            ندارند. ولتاژ سنسور متصل‌شده باید بین 0 تا 3.3 ولت باشد.
           </p>
         )}
       </div>
