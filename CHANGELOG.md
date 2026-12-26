@@ -3,6 +3,11 @@
 - Adopt Capgo Updater v9's unified `updaterEvent` listener for download progress.
 - Align the shipped OTA surface with the Capacitor 9 native runtime and its supported plugin versions.
 
+## Native 1.18.5 — Handle malformed background command route values safely
+
+- Replace checked `JSONArray.getString()` reads with bounds-checked, type-safe `JSArray.opt()` extraction in the generated TinyASR simulation plugin.
+- Ignore malformed non-string route entries without throwing or failing Android compilation; add Java and generator regression tests.
+
 ## Native 1.18.4 — Preserve the Capacitor 9 MainActivity lifecycle
 
 - Align Capacitor Core, Android and CLI on 9.2.1; upgrade App, Bluetooth LE and Capgo Updater to compatible 9.x releases.

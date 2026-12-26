@@ -173,4 +173,26 @@ describe("Phase 6: offline model manager and simulation plugin contract", () => 
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it("reads background command routes safely without checked JSON string access", async () => {
+    const { root, files, unitTest } = await generateSources();
+
+    try {
+      const plugin = files.get("TinyAsrSimulationPlugin.java");
+      const routeMethodStart = plugin.indexOf("public void setBackgroundCommandRoutes");
+      const routeMethodEnd = plugin.indexOf("public void setKeepAliveOnAppClosed", routeMethodStart);
+      const routeMethod = plugin.slice(routeMethodStart, routeMethodEnd);
+
+      assert.ok(plugin.includes("static String readRouteValue(JSArray values, int index)"));
+      assert.ok(plugin.includes("Object value = values.opt(index)"));
+      assert.ok(plugin.includes('return value instanceof String ? (String) value : "";'));
+      assert.ok(routeMethod.includes("readRouteValue(phrases, i);"));
+      assert.ok(routeMethod.includes("readRouteValue(actions, i);"));
+      assert.equal(routeMethod.includes("phrases.getString(i)"), false);
+      assert.equal(routeMethod.includes("actions.getString(i)"), false);
+      assert.ok(unitTest.includes("backgroundRouteReaderAcceptsOnlyStrings"));
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
