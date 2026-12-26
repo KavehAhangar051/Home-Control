@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **تاریخ** | 2026‑12‑26 |
-| **نسخهٔ مخزن** | `1.69.8` (native `1.18.6`، versionCode `79273`) |
+| **نسخهٔ مخزن** | `1.70.0` (native `1.18.7`، versionCode `79274`) |
 | **کامیت پایه** | `5d5479d` — `fix(tests): restore VAD contract test declaration` |
 | **شاخه** | `arena/7dcb17d7-home-control-dashboard` |
 | **دامنه** | مسیر Android‑only «TinyASR + Silero VAD + Wake Word + تطبیق فارسی + dispatch» |
