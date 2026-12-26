@@ -1,13 +1,10 @@
 # راهنمای استفاده از API و نحوه کارکرد سیستم
 
-> **وضعیت سند — ۳ دسامبر ۲۰۲۶:** این راهنما یک نمونهٔ قدیمی و غیرمرجع از API است. مسیرها، مدل Durable Objects/KV و payloadهای مثال را معتبر فرض نکن؛ آن‌ها ممکن است با Worker فعلی و قرارداد ESP32 تفاوت داشته باشند. مرجع جاری: [معماری داشبورد](../ARCHITECTURE.md)، [مسیر تنظیمات Worker](https://github.com/KavehAhangar051/Home-Control-DB/blob/main/src/routes/config.route.ts)، [تولیدکنندهٔ ESP_CFG_V2](https://github.com/KavehAhangar051/Home-Control-DB/blob/main/src/utils/esp-config.ts) و [مخزن Firmware](https://github.com/KavehAhangar051/Home-Control-Hardwar-Codes). پیش از هر تغییر API یا payload، سورس Worker و Firmware را بررسی کن.
-
-
 این مستند برای راهنمایی توسعه‌دهندگان جهت اتصال سخت‌افزار (ESP32) و داشبورد به بک‌اند کلودفلر (Cloudflare Worker + Durable Objects + KV) تهیه شده است.
 
 ---
 
-## ۱. معماری کلی سیستم (System Workflow)
+## 1. معماری کلی سیستم (System Workflow)
 
 در این پروژه، ذخیره‌سازی داده‌ها به دو دسته کلی تقسیم شده است:
 
@@ -19,9 +16,9 @@
 
 ---
 
-## ۲. مشخصات نقاط دسترسی (API Endpoints)
+## 2. مشخصات نقاط دسترسی (API Endpoints)
 
-آدرس پایه سرور تو: `https://my-iot-worker.YOUR_SUBDOMAIN.workers.dev`
+آدرس پایه سرور شما: `https://my-iot-worker.YOUR_SUBDOMAIN.workers.dev`
 
 ### الف) تنظیمات اصلی داشبورد (Cloudflare KV)
 این مسیر برای خواندن و نوشتن فایل اصلی پیکربندی داشبورد استفاده می‌شود.
@@ -65,9 +62,9 @@
 
 ---
 
-## ۳. نحوه اتصال و کد نمونه برای ESP32 (Arduino C++)
+## 3. نحوه اتصال و کد نمونه برای ESP32 (Arduino C++)
 
-برای ارتباط سخت‌افزار با این سیستم، از این توابع برای ارسال و دریافت وضعیت پین‌ها استفاده کن:
+برای ارتباط سخت‌افزار با این سیستم، می‌توانید از این توابع برای ارسال و دریافت وضعیت پین‌ها استفاده کنید:
 
 ```cpp
 #include <WiFi.h>
@@ -87,7 +84,7 @@ void setup() {
   }
   Serial.println("\nWiFi Connected!");
 
-  // بازیابی وضعیت پین شماره ۴ از سرور هنگام بوت شدن
+  // بازیابی وضعیت پین شماره 4 از سرور هنگام بوت شدن
   bool pinState = recoverPinState(4);
   pinMode(4, OUTPUT);
   digitalWrite(4, pinState ? HIGH : LOW);
@@ -136,7 +133,7 @@ bool updatePinStateOnServer(int pinId, bool value) {
 
 ---
 
-## ۴. توسعه و گسترش
+## 4. توسعه و گسترش
 
-- **داده‌های داشبورد:** مسیر `/dashboard` کلیدهای JSON را محدود نمی‌کند. با درخواست `POST` می‌توانی هر متغیری، مثل نام کاربری موقت یا وضعیت منوها، را به داده‌های قبلی اضافه کنی.
+- **انعطاف‌پذیری وضعیت داشبورد:** مسیر `/dashboard` هیچ محدودیتی روی کلیدهای JSON اعمال نمی‌کند. شما می‌توانید هر متغیری (مانند نام کاربری موقت، وضعیت منوها و ...) را در آن با یک درخواست `POST` اضافه کنید تا با داده‌های قبلی ادغام (Merge) شود.
 - **تغییرات کلی قالب:** همیشه تغییرات سنگین پیکربندی را به مسیر `/config` بفرستید تا با سرعت و در مقیاس جهانی پردازش و توزیع شود.

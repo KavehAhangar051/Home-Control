@@ -1,0 +1,103 @@
+name: Rust TinyASR Android verify
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-tinyasr-android-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-tinyasr-vad-bridge:
+    name: Test and cross-compile libtinyasr_bridge.so
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain with Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Cargo registry and target
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            Dashboard/rust/tinyasr-android-bridge/target
+          key: Linux-cargo-tinyasr-${{ hashFiles('Dashboard/rust/tinyasr-android-bridge/Cargo.toml') }}
+          restore-keys: |
+            Linux-cargo-tinyasr-
+
+      - name: Run Rust host unit tests
+        working-directory: Dashboard/rust/tinyasr-android-bridge
+        run: cargo test --locked || cargo test
+
+      - name: Ensure Android NDK is installed
+        run: |
+          set -euo pipefail
+          NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-}}"
+          if [[ -z "$NDK_ROOT" || ! -d "$NDK_ROOT" ]]; then
+            NDK_VERSION="27.2.12479018"
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" --install "ndk;${NDK_VERSION}"
+            NDK_ROOT="$ANDROID_HOME/ndk/${NDK_VERSION}"
+          fi
+          echo "ANDROID_NDK_HOME=$NDK_ROOT" >> "$GITHUB_ENV"
+          echo "Using NDK: $NDK_ROOT"
+
+      - name: Install cargo-ndk
+        run: |
+          set -euo pipefail
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            cargo install cargo-ndk
+          fi
+
+      - name: Cross-compile libtinyasr_bridge.so (arm64-v8a + armeabi-v7a)
+        working-directory: Dashboard/rust/tinyasr-android-bridge
+        run: |
+          set -euo pipefail
+          mkdir -p out-jniLibs
+          RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
+            cargo ndk -t arm64-v8a -o out-jniLibs build --release
+          # tinyasr's ARMv7 kernels (src/kernels.rs: asm! blocks at 170-250, path() at 532-547,
+          # dispatch at 1325-1334) use NEON unconditionally: no is_arm_feature_detected! and no
+          # scalar fallback. Rust's baseline armv7-linux-androideabi target only enables +vfp3d16,
+          # so NEON must be requested explicitly for this target.
+          RUSTFLAGS="-C target-feature=+neon" \
+            cargo ndk -t armeabi-v7a -o out-jniLibs build --release
+          ls -lh out-jniLibs/arm64-v8a/libtinyasr_bridge.so out-jniLibs/armeabi-v7a/libtinyasr_bridge.so
+          file out-jniLibs/arm64-v8a/libtinyasr_bridge.so out-jniLibs/armeabi-v7a/libtinyasr_bridge.so
+
+      - name: Write job summary
+        if: always()
+        run: |
+          set -uo pipefail
+          {
+            echo "## Rust TinyASR Android Bridge (Phase 3)"
+            echo
+            echo "- Commit: \`$GITHUB_SHA\`"
+            for abi in arm64-v8a armeabi-v7a; do
+              so="Dashboard/rust/tinyasr-android-bridge/out-jniLibs/$abi/libtinyasr_bridge.so"
+              if [[ -s "$so" ]]; then
+                echo "- \`$abi/libtinyasr_bridge.so\`: $(stat -c %s "$so") bytes"
+              else
+                echo "- \`$abi/libtinyasr_bridge.so\`: NOT PRODUCED"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload libtinyasr_bridge.so artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: tinyasr-bridge-android-libs
+          path: Dashboard/rust/tinyasr-android-bridge/out-jniLibs/
+          if-no-files-found: error
+          retention-days: 14

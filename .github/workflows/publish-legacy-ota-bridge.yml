@@ -1,0 +1,37 @@
+name: Publish legacy OTA compatibility bridge
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-legacy-ota-bridge.yml"
+      - "scripts/publish-legacy-ota-bridge.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: legacy-ota-compatibility-bridge
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish the 1.0.793 compatibility alias
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out parent repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Publish and verify the compatibility release
+        env:
+          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
+        run: node scripts/publish-legacy-ota-bridge.mjs
