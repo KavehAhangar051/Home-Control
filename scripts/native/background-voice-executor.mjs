@@ -42,12 +42,14 @@ import android.util.Base64;
  *
  * It executes only an exact normalized phrase from a short-lived snapshot supplied by the
  * authorized JS bridge. There is no fuzzy matching, no macro/analog/HTTP action, no arbitrary
- * URL and no fallback transport. Commands go only to a private-LAN Local WebSocket on port 81
- * after the device confirms the target pins in its state snapshot.
+ * URL and no fallback transport. Push buttons use a wire-v2 timed pulse of at most 5 seconds.
+ * Commands go only to a private-LAN Local WebSocket on port 81 after the device confirms the
+ * target pins in its state snapshot.
  */
 public final class TinyAsrBackgroundExecutor {
     static final int MAX_ROUTES = 128;
     static final int MAX_ACTIONS = 16;
+    static final int MAX_PULSE_SECONDS = 5;
     static final int MAX_PHRASE_LENGTH = 80;
     static final long MAX_SNAPSHOT_TTL_MS = 8L * 60L * 60L * 1000L;
     static final long MIN_REPEAT_INTERVAL_MS = 2500L;
@@ -90,10 +92,16 @@ public final class TinyAsrBackgroundExecutor {
     static final class Action {
         final int pin;
         final boolean state;
+        final int timerSec;
 
         Action(int pin, boolean state) {
+            this(pin, state, 0);
+        }
+
+        Action(int pin, boolean state, int timerSec) {
             this.pin = pin;
             this.state = state;
+            this.timerSec = timerSec;
         }
     }
 
@@ -138,8 +146,9 @@ public final class TinyAsrBackgroundExecutor {
             if (next == null) {
                 lastDispatchResult = "snapshot_cleared";
             }
+            // Persist under the same lock so two updates cannot write prefs out of order.
+            persistSnapshot(context, next);
         }
-        persistSnapshot(context, next);
     }
 
     private static void ensureSnapshotRestored(Context context) {
@@ -218,6 +227,9 @@ public final class TinyAsrBackgroundExecutor {
                 sb.append(',');
             }
             sb.append(actions[i].pin).append(':').append(actions[i].state ? '1' : '0');
+            if (actions[i].timerSec > 0) {
+                sb.append(':').append(actions[i].timerSec);
+            }
         }
         return sb.toString();
     }
@@ -297,12 +309,12 @@ public final class TinyAsrBackgroundExecutor {
         Set<Integer> seenPins = new HashSet<>();
         for (int i = 0; i < parts.length; i++) {
             String part = parts[i].trim();
-            int colon = part.indexOf(':');
-            if (colon <= 0 || colon != part.lastIndexOf(':') || colon >= part.length() - 1) {
+            String[] fields = part.split(":", -1);
+            if (fields.length < 2 || fields.length > 3) {
                 return null;
             }
-            String pinText = part.substring(0, colon).trim();
-            String stateText = part.substring(colon + 1).trim();
+            String pinText = fields[0].trim();
+            String stateText = fields[1].trim();
             int pin;
             try {
                 pin = Integer.parseInt(pinText);
@@ -320,8 +332,20 @@ public final class TinyAsrBackgroundExecutor {
             } else {
                 return null;
             }
+            int timerSec = 0;
+            if (fields.length == 3) {
+                try {
+                    timerSec = Integer.parseInt(fields[2].trim());
+                } catch (NumberFormatException error) {
+                    return null;
+                }
+                // A timed action is a momentary pulse only; reject off timers and bounds.
+                if (!state || timerSec < 1 || timerSec > MAX_PULSE_SECONDS) {
+                    return null;
+                }
+            }
             seenPins.add(pin);
-            actions[i] = new Action(pin, state);
+            actions[i] = new Action(pin, state, timerSec);
         }
         return actions;
     }
@@ -333,8 +357,59 @@ public final class TinyAsrBackgroundExecutor {
                 sb.append(',');
             }
             sb.append(actions[i].pin).append('=').append(actions[i].state ? '1' : '0');
+            if (actions[i].timerSec > 0) {
+                sb.append('@').append(actions[i].timerSec);
+            }
         }
         return sb.toString();
+    }
+
+    static byte[] encodeCommand(Action[] actions) {
+        if (actions == null || actions.length == 0 || actions.length > MAX_ACTIONS) {
+            return null;
+        }
+        boolean hasTimer = false;
+        for (int i = 0; i < actions.length; i++) {
+            if (actions[i].timerSec > 0) {
+                hasTimer = true;
+                break;
+            }
+        }
+        if (actions.length == 1 && !hasTimer) {
+            return new byte[] {
+                    (byte) 0x80,
+                    (byte) (actions[0].pin | (actions[0].state ? 0x80 : 0))
+            };
+        }
+        if (actions.length == 1) {
+            int sec = actions[0].timerSec;
+            return new byte[] {
+                    (byte) 0x81,
+                    (byte) (actions[0].pin | (actions[0].state ? 0x80 : 0)),
+                    (byte) (sec & 0xff),
+                    (byte) ((sec >>> 8) & 0xff)
+            };
+        }
+        if (!hasTimer) {
+            byte[] command = new byte[2 + actions.length];
+            command[0] = (byte) 0x83;
+            command[1] = (byte) actions.length;
+            for (int i = 0; i < actions.length; i++) {
+                command[2 + i] = (byte) (actions[i].pin | (actions[i].state ? 0x80 : 0));
+            }
+            return command;
+        }
+        byte[] command = new byte[2 + (actions.length * 3)];
+        command[0] = (byte) 0x83;
+        command[1] = (byte) (0x80 | actions.length);
+        for (int i = 0; i < actions.length; i++) {
+            int offset = 2 + (i * 3);
+            int sec = actions[i].timerSec;
+            command[offset] = (byte) (actions[i].pin | (actions[i].state ? 0x80 : 0));
+            command[offset + 1] = (byte) (sec & 0xff);
+            command[offset + 2] = (byte) ((sec >>> 8) & 0xff);
+        }
+        return command;
     }
 
     static boolean isAllowedHost(String rawHost) {
@@ -454,13 +529,20 @@ public final class TinyAsrBackgroundExecutor {
         try {
             EXECUTOR.execute(() -> {
                 boolean sent = false;
-                for (int attempt = 0; attempt <= MAX_SEND_RETRIES && !sent; attempt++) {
+                for (int attempt = 0; attempt <= MAX_SEND_RETRIES; attempt++) {
+                    boolean retryable = false;
                     try {
                         sent = sendViaLocalWebSocket(host, actions);
                     } catch (RuntimeException | IOException ignored) {
                         sent = false;
+                        retryable = true;
                     }
-                    if (!sent && attempt < MAX_SEND_RETRIES) {
+                    // Protocol rejections (bad handshake, missing pin) are deterministic;
+                    // retrying them only wastes radio time and battery.
+                    if (sent || !retryable) {
+                        break;
+                    }
+                    if (attempt < MAX_SEND_RETRIES) {
                         try {
                             Thread.sleep(RETRY_BACKOFF_MS * (attempt + 1));
                         } catch (InterruptedException interrupted) {
@@ -609,18 +691,9 @@ public final class TinyAsrBackgroundExecutor {
                     return false;
                 }
             }
-            byte[] command;
-            if (actions.length == 1) {
-                command = new byte[2];
-                command[0] = (byte) 0x80;
-                command[1] = (byte) (actions[0].pin | (actions[0].state ? 0x80 : 0));
-            } else {
-                command = new byte[2 + actions.length];
-                command[0] = (byte) 0x83;
-                command[1] = (byte) actions.length;
-                for (int i = 0; i < actions.length; i++) {
-                    command[2 + i] = (byte) (actions[i].pin | (actions[i].state ? 0x80 : 0));
-                }
+            byte[] command = encodeCommand(actions);
+            if (command == null) {
+                return false;
             }
             sendFrame(out, 0x2, command);
             sendFrame(out, 0x8, new byte[0]);
@@ -911,6 +984,34 @@ public class TinyAsrBackgroundExecutorTest {
         assertNull(TinyAsrBackgroundExecutor.parseActions("3:maybe"));
         assertNull(TinyAsrBackgroundExecutor.parseActions(""));
         assertNull(TinyAsrBackgroundExecutor.parseActions("3:1,"));
+        TinyAsrBackgroundExecutor.Action[] pulse =
+                TinyAsrBackgroundExecutor.parseActions("6:1:1");
+        assertNotNull(pulse);
+        assertEquals(1, pulse.length);
+        assertEquals(1, pulse[0].timerSec);
+        assertNull(TinyAsrBackgroundExecutor.parseActions("6:1:0"));
+        assertNull(TinyAsrBackgroundExecutor.parseActions("6:1:9"));
+        assertNull(TinyAsrBackgroundExecutor.parseActions("6:0:1"));
+        assertNull(TinyAsrBackgroundExecutor.parseActions("6:1:1:1"));
+        byte[] timed = TinyAsrBackgroundExecutor.encodeCommand(pulse);
+        assertNotNull(timed);
+        assertEquals(4, timed.length);
+        assertEquals((byte) 0x81, timed[0]);
+        assertEquals((byte) 0x86, timed[1]);
+        assertEquals((byte) 0x01, timed[2]);
+        assertEquals((byte) 0x00, timed[3]);
+        byte[] mixed = TinyAsrBackgroundExecutor.encodeCommand(
+                TinyAsrBackgroundExecutor.parseActions("3:1,6:1:1"));
+        assertNotNull(mixed);
+        assertEquals(8, mixed.length);
+        assertEquals((byte) 0x83, mixed[0]);
+        assertEquals((byte) 0x82, mixed[1]);
+        assertEquals((byte) 0x83, mixed[2]);
+        assertEquals((byte) 0x00, mixed[3]);
+        assertEquals((byte) 0x00, mixed[4]);
+        assertEquals((byte) 0x86, mixed[5]);
+        assertEquals((byte) 0x01, mixed[6]);
+        assertEquals((byte) 0x00, mixed[7]);
     }
 
     @Test
