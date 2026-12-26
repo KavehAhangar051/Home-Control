@@ -8,6 +8,7 @@ const capacitorCliVersion = packageJson.devDependencies?.["@capacitor/cli"];
 const updaterVersion = packageJson.dependencies?.["@capgo/capacitor-updater"];
 const appPluginVersion = packageJson.dependencies?.["@capacitor/app"];
 const pushPluginVersion = packageJson.dependencies?.["@capacitor/push-notifications"];
+const bluetoothPluginVersion = packageJson.dependencies?.["@capacitor-community/bluetooth-le"];
 
 function requireExactVersion(name, version) {
   if (typeof version !== "string" || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
@@ -41,15 +42,18 @@ const capacitorMajor = requireExactVersion("@capacitor/core", capacitorVersion);
 const updaterMajor = requireExactVersion("@capgo/capacitor-updater", updaterVersion);
 const appPluginMajor = requireExactVersion("@capacitor/app", appPluginVersion);
 const pushPluginMajor = requireExactVersion("@capacitor/push-notifications", pushPluginVersion);
+const bluetoothPluginMajor = requireExactVersion("@capacitor-community/bluetooth-le", bluetoothPluginVersion);
 
 if (
   capacitorMajor !== updaterMajor ||
   capacitorMajor !== appPluginMajor ||
-  capacitorMajor !== pushPluginMajor
+  capacitorMajor !== pushPluginMajor ||
+  capacitorMajor !== bluetoothPluginMajor
 ) {
   throw new Error(
     "Capacitor " + capacitorVersion + " is incompatible with App plugin " + appPluginVersion +
     " and Capgo Updater " + updaterVersion + " and Push Notifications " + pushPluginVersion +
+    " and Bluetooth LE " + bluetoothPluginVersion +
     ". Install matching major versions before preparing Android.",
   );
 }

@@ -1,3 +1,10 @@
+## Native 1.18.1 — Align the native runtime with Capacitor 9
+
+- Align Capacitor Core, Android and CLI on 9.2.1; upgrade App, Bluetooth LE and Capgo Updater to compatible 9.x releases.
+- Keep Push Notifications on its compatible 9.x release and retain the Capgo v9 `updaterEvent` listener.
+- Require Node.js 24 and Android SDK / Build Tools 37 in native Android validation and release builds.
+- Add regression coverage for package, Bun lockfile and native preparation compatibility.
+
 ## Dashboard 1.69.7 — Upgrade Three.js without splitting its type graph
 
 - Upgrade Three.js and its TypeScript declarations together to r188; no dependency downgrade.
