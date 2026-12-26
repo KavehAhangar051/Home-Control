@@ -46,6 +46,21 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
     assert.equal(orch.includes("commandGuard.evaluate(lastPartialTranscript"), false);
   });
 
+  it("keeps the profile beam and full wake window for one-breath wake commands", async () => {
+    const orch = await readFile(
+      new URL("../scripts/native/voice-orchestrator.mjs", import.meta.url),
+      "utf8",
+    );
+    assert.match(orch, /this\.maxWakeWindowMs = Math\.max\(1200L, maxWakeWindowMs\);/);
+    assert.equal(orch.includes("Math.min(1600L, maxWakeWindowMs)"), false);
+    assert.equal(/purpose == CapturePurpose\.AWAITING_CUSTOM_WAKE\s*\?\s*1\s*:\s*decodeBeam/.test(orch), false);
+    assert.equal(
+      (orch.match(/followUpDeadlineNs = timestampNs \+ \(wakeConfig\.commandWindowMs\(\) \* 1_000_000L\);/g) ?? []).length,
+      2,
+    );
+    assert.match(orch, /wakeCaptureKeepsProfileBeamAndFullWakeWindowForOneBreathCommands/);
+  });
+
   it("bounds status proposal history and reads only the latest proposal for events", async () => {
     const orchestrator = await readFile(
       new URL("../scripts/native/voice-orchestrator.mjs", import.meta.url),
