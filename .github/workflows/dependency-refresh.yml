@@ -74,23 +74,46 @@ jobs:
           const pkg = JSON.parse(fs.readFileSync(path, "utf8"));
           const desired = {
             dependencies: {
-              "@capacitor/core": "9.2.0",
-              "@capacitor/app": "9.0.0",
+              "@capacitor/core": "9.2.1",
+              "@capacitor/app": "9.0.3",
               "@capacitor/push-notifications": "9.0.3",
               "@capacitor-community/bluetooth-le": "9.0.0",
               "@capgo/capacitor-updater": "9.1.9"
             },
             devDependencies: {
-              "@capacitor/android": "9.2.0",
-              "@capacitor/cli": "9.2.0"
+              "@capacitor/android": "9.2.1",
+              "@capacitor/cli": "9.2.1"
             }
+          };
+
+          const parseVersion = (value) => {
+            const match = String(value ?? "").match(/(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z.-]+))?/);
+            return match ? {
+              major: Number(match[1]),
+              minor: Number(match[2]),
+              patch: Number(match[3]),
+              prerelease: match[4] ?? ""
+            } : null;
+          };
+          const compareVersion = (left, right) => {
+            for (const key of ["major", "minor", "patch"]) {
+              if (left[key] !== right[key]) return left[key] - right[key];
+            }
+            if (!left.prerelease && right.prerelease) return 1;
+            if (left.prerelease && !right.prerelease) return -1;
+            return left.prerelease.localeCompare(right.prerelease);
           };
 
           for (const [section, packages] of Object.entries(desired)) {
             pkg[section] ??= {};
             for (const [name, version] of Object.entries(packages)) {
               if (!(name in pkg[section])) {
-                throw new Error(`Missing expected ${section} dependency: ${name}`);
+                throw new Error("Missing expected " + section + " dependency: " + name);
+              }
+              const currentVersion = parseVersion(pkg[section][name]);
+              const targetVersion = parseVersion(version);
+              if (currentVersion && targetVersion && compareVersion(currentVersion, targetVersion) > 0) {
+                throw new Error("Refusing to downgrade " + name + " from " + pkg[section][name] + " to " + version);
               }
               pkg[section][name] = version;
             }
