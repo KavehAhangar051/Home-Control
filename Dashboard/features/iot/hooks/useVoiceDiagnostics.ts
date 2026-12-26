@@ -454,7 +454,10 @@ export function recordVoiceDiagnosticsStatus(status: TinyAsrSimulationStatus | n
     baselineCommandSamplesSeen = commandSamples;
   }
 
-  const framesDropped = Math.max(baseline.framesDropped, nonNegativeNumber(status.framesDropped) ?? 0);
+  const framesDropped = Math.max(
+    baseline.framesDropped,
+    nonNegativeNumber(status.framesDropped) ?? 0,
+  );
   const vadChunksSkipped = Math.max(
     baseline.vadChunksSkipped,
     nonNegativeNumber(status.vadChunksSkipped) ?? 0,
@@ -481,7 +484,9 @@ function percentile(sorted: readonly number[], fraction: number): number | null 
   return sorted[index] ?? null;
 }
 
-export function summarizeVoiceBaseline(baseline: VoiceBaselineState | null): VoiceBaselineSummary | null {
+export function summarizeVoiceBaseline(
+  baseline: VoiceBaselineState | null,
+): VoiceBaselineSummary | null {
   if (!baseline) {
     return null;
   }

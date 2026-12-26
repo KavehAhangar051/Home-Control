@@ -40,7 +40,9 @@ function RgbControllerCardBody({ device, segmentsById }: RgbControllerCardBodyPr
     ? segmentsById.get(device.rgbController.whiteSegmentId)
     : undefined;
   const trackedPins = useTrackedPins([redSeg?.pin, greenSeg?.pin, blueSeg?.pin, whiteSeg?.pin]);
-  const { pinsAnalogValue, pinsPwmResolution } = useLivePinSnapshot(trackedPins);
+  const { pinsAnalogValue, pinsPwmResolution } = useLivePinSnapshot(trackedPins, {
+    state: false,
+  });
 
   const [showChannels, setShowChannels] = useState(false);
   const [draftBrightness, setDraftBrightness] = useState<number | null>(null);

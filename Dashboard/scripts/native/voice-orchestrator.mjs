@@ -364,6 +364,7 @@ public final class AlwaysOnOrchestrator {
     private boolean wakeNotifiedForCapture = false;
     private long lastPartialChangeAtNs = -1L;
     private long lastLoudFrameNs = -1L;
+    private float captureNoiseFloorRms = DEFAULT_CAPTURE_NOISE_RMS;
     private String lastWakeEvaluatedPartial = "";
     private long lastWakeLatencyMs = -1L;
     private long lastCommandLatencyMs = -1L;
@@ -421,9 +422,19 @@ public final class AlwaysOnOrchestrator {
 
     // Command endpoint: once a partial exists and both the audio and the partial
     // have been quiet this long, finish the turn without waiting for the model EOU
-    // or the multi-second command window.
-    public static final long COMMAND_SILENCE_ENDPOINT_MS = 700L;
-    public static final long COMMAND_PARTIAL_QUIET_MS = 400L;
+    // or the multi-second command window. 500/350ms (was 700/400) trims ~200ms
+    // after a finished action while the trailing-action check below prevents
+    // cutting mid-command pauses.
+    public static final long COMMAND_SILENCE_ENDPOINT_MS = 500L;
+    public static final long COMMAND_PARTIAL_QUIET_MS = 350L;
+
+    // Adaptive energy check for far-field capture. The VAD's learned room tone
+    // is bounded so a briefly noisy room cannot raise the endpoint threshold
+    // above distant speech and cut the command early.
+    private static final float SPEECH_ENERGY_MIN_RMS = 0.0025f;
+    private static final float SPEECH_ENERGY_NOISE_RATIO = 1.8f;
+    private static final float DEFAULT_CAPTURE_NOISE_RMS = 0.0015f;
+    private static final float MAX_CAPTURE_NOISE_RMS = 0.008f;
 
     // Early endpoint is allowed only after an action word, so a mid-command pause
     // on a bare device name does not cut the sentence in half.
@@ -523,20 +534,39 @@ public final class AlwaysOnOrchestrator {
         }
     }
 
+    private static boolean isCommandActionToken(String token) {
+        for (int i = 0; i < COMPLETE_COMMAND_ACTIONS.length; i++) {
+            if (token.equals(COMPLETE_COMMAND_ACTIONS[i])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isActionSuffixToken(String token) {
+        return token.equals("کن") || token.equals("کنش") || token.equals("کنید")
+                || token.equals("بکن") || token.equals("بکنید");
+    }
+
     private static boolean hasCompleteCommandAction(String transcript) {
         String normalized = PersianWakePhraseMatcher.normalize(transcript);
         if (normalized.isEmpty()) {
             return false;
         }
         String[] tokens = normalized.split(" ");
-        for (int i = 0; i < tokens.length; i++) {
-            for (int j = 0; j < COMPLETE_COMMAND_ACTIONS.length; j++) {
-                if (tokens[i].equals(COMPLETE_COMMAND_ACTIONS[j])) {
-                    return true;
-                }
-            }
+        if (tokens.length == 0) {
+            return false;
         }
-        return false;
+        String last = tokens[tokens.length - 1];
+        // Only a trailing action (or an action followed by کن) means the command
+        // is complete. An action word earlier in the sentence must not cut a
+        // mid-command pause before the device/room name is spoken.
+        if (isCommandActionToken(last)) {
+            return true;
+        }
+        return tokens.length >= 2
+                && isActionSuffixToken(last)
+                && isCommandActionToken(tokens[tokens.length - 2]);
     }
 
     public synchronized void setDecodeParams(int beam, boolean lowCpu) {
@@ -618,9 +648,6 @@ public final class AlwaysOnOrchestrator {
             return;
         }
         try {
-            if (hasSpeechEnergy(frame)) {
-                lastLoudFrameNs = frame.timestampNs;
-            }
             preRollRing.add(frame);
             if (followUpDeadlineNs >= 0L
                     && frame.timestampNs > followUpDeadlineNs
@@ -641,17 +668,26 @@ public final class AlwaysOnOrchestrator {
         }
     }
 
-    // Speech-range energy: clearly above room tone, far below speech peaks, so a
-    // spoken phrase at room distance always registers while silence never does.
-    private static boolean hasSpeechEnergy(AudioFrame frame) {
+    // Adaptive speech-range energy: RMS above the VAD-learned room floor, far
+    // below speech peaks. This replaces the old fixed 0.01 single-sample check,
+    // which missed quiet 5-10m speech and false-triggered on short clicks.
+    private static boolean hasSpeechEnergy(AudioFrame frame, float noiseFloorRms) {
         int count = Math.min(frame.sampleCount, frame.pcmFloat.length);
-        for (int i = 0; i < count; i++) {
-            float sample = frame.pcmFloat[i];
-            if (sample >= 0.01f || sample <= -0.01f) {
-                return true;
-            }
+        if (count <= 0) {
+            return false;
         }
-        return false;
+        double sumSquares = 0.0d;
+        for (int i = 0; i < count; i++) {
+            double sample = frame.pcmFloat[i];
+            sumSquares += sample * sample;
+        }
+        float rms = (float) Math.sqrt(sumSquares / (double) count);
+        float boundedFloor = Math.min(Math.max(0.0f, noiseFloorRms), MAX_CAPTURE_NOISE_RMS);
+        float threshold = Math.max(
+                SPEECH_ENERGY_MIN_RMS,
+                boundedFloor * SPEECH_ENERGY_NOISE_RATIO
+        );
+        return rms >= threshold;
     }
 
     private void handleStandbyFrame(AudioFrame frame) {
@@ -716,6 +752,14 @@ public final class AlwaysOnOrchestrator {
         capturePurpose = purpose;
         captureStartedAtNs = timestampNs;
         lastPartialChangeAtNs = timestampNs;
+        // Reuse the room tone learned during standby so endpoint/energy checks
+        // adapt to far-field capture without re-learning inside a short command.
+        float vadNoiseFloor = standaloneVad.noiseFloorRms();
+        captureNoiseFloorRms = (Float.isNaN(vadNoiseFloor)
+                || Float.isInfinite(vadNoiseFloor)
+                || vadNoiseFloor < 0.0f)
+                ? DEFAULT_CAPTURE_NOISE_RMS
+                : vadNoiseFloor;
         // Speech that triggered this capture (or its pre-roll) counts as heard.
         lastLoudFrameNs = timestampNs;
         lastPartialTranscript = "";
@@ -736,6 +780,9 @@ public final class AlwaysOnOrchestrator {
 
     private void handleCapturingFrame(AudioFrame frame) {
         vadHandoff.assertSessionOwner();
+        if (hasSpeechEnergy(frame, captureNoiseFloorRms)) {
+            lastLoudFrameNs = frame.timestampNs;
+        }
         TinyAsrSessionSnapshot snap;
         String prevPartial = lastPartialTranscript;
         if (frame.sequenceNumber > lastDeliveredToSessionSeq) {

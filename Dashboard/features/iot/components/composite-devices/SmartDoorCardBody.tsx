@@ -22,7 +22,7 @@ function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
     ? segmentsById.get(device.smartDoor.lockSegmentId)
     : undefined;
   const trackedPins = useTrackedPins([sensorSegment?.pin, controlSegment?.pin, lockSegment?.pin]);
-  const { pinsState } = useLivePinSnapshot(trackedPins);
+  const { pinsState } = useLivePinSnapshot(trackedPins, { analog: false, resolution: false });
   const [isPulsing, setIsPulsing] = useState(false);
   const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 

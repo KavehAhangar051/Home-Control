@@ -153,7 +153,9 @@ export function normalizeBackgroundWsHost(raw: string | null | undefined): strin
   return privateLan ? host : null;
 }
 
-function compositeMemberIds(devices: readonly BackgroundVoiceCompositeLike[] | undefined): Set<string> {
+function compositeMemberIds(
+  devices: readonly BackgroundVoiceCompositeLike[] | undefined,
+): Set<string> {
   const ids = new Set<string>();
 
   if (!devices) {
@@ -194,7 +196,10 @@ function compositeMemberIds(devices: readonly BackgroundVoiceCompositeLike[] | u
   return ids;
 }
 
-function safeDigitalPin(segment: BackgroundVoiceSegmentLike, blockedIds: ReadonlySet<string>): number | null {
+function safeDigitalPin(
+  segment: BackgroundVoiceSegmentLike,
+  blockedIds: ReadonlySet<string>,
+): number | null {
   const pinText = segment.pin?.trim() ?? "";
 
   if (!/^(0|[1-9]\d{0,2})$/.test(pinText)) {
@@ -263,13 +268,7 @@ function phrasesForTarget(title: string): { on: string[]; off: string[] } {
   const name = title.trim();
 
   return {
-    on: [
-      `${name} روشن`,
-      `${name} رو روشن کن`,
-      `${name} روشن کن`,
-      `روشن کن ${name}`,
-      `${name} رو`,
-    ],
+    on: [`${name} روشن`, `${name} رو روشن کن`, `${name} روشن کن`, `روشن کن ${name}`, `${name} رو`],
     off: [
       `${name} خاموش`,
       `${name} رو خاموش کن`,
@@ -284,7 +283,9 @@ function phrasesForTarget(title: string): { on: string[]; off: string[] } {
  * Builds route entries with exact normalized phrases. A phrase that maps to two different
  * payloads is dropped so background dispatch fails closed on ambiguity.
  */
-export function buildBackgroundVoiceRoutes(input: BackgroundVoiceRouteInput): BackgroundVoiceRoute[] {
+export function buildBackgroundVoiceRoutes(
+  input: BackgroundVoiceRouteInput,
+): BackgroundVoiceRoute[] {
   const blockedIds = compositeMemberIds(input.compositeDevices);
   const safeByPin = new Map<number, BackgroundVoiceSegmentLike>();
 

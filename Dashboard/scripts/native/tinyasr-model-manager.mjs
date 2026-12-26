@@ -504,10 +504,13 @@ public final class TinyAsrSimulationController {
     }
 
     private static final int MIN_PRE_ROLL_FRAMES = 22; // ~704ms @ 16kHz / 512 samples
-    private static final float DEFAULT_BIAS_WEIGHT = 1.5f;
+    // Context bias weight 2.0 (was 1.5): nudges the decoder toward home device
+    // names and verbs in noisy 5-10m audio without overriding clear acoustics.
+    private static final float DEFAULT_BIAS_WEIGHT = 2.0f;
     private static final String[] BASE_HOME_BIAS_PHRASES = new String[] {
-            "چراغ", "لامپ", "پنکه", "کولر", "پریز", "پذیرایی",
-            "آشپزخانه", "اتاق", "روشن", "خاموش", "باز", "بسته"
+            "چراغ", "لامپ", "پنکه", "کولر", "پریز", "پرده", "بخاری", "تلویزیون",
+            "پذیرایی", "آشپزخانه", "اتاق", "روشن", "خاموش", "باز", "بسته",
+            "ببند", "روشنش", "خاموشش", "کن", "کنش", "بزن", "قطع", "وصل"
     };
 
     public interface StatusCallback {
@@ -1719,6 +1722,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     private TinyAsrSimulationController.StatusCallback statusCallback = null;
     private TinyAsrSimulationController.WakeDetectedCallback wakeDetectedCallback = this::onControllerWakeDetected;
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService proposalExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService wakeEventExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService hapticExecutor = Executors.newSingleThreadExecutor();
 
@@ -1741,6 +1745,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
             controller.stopUnlessForegroundServiceRunning();
         }
         ioExecutor.shutdownNow();
+        proposalExecutor.shutdownNow();
         wakeEventExecutor.shutdownNow();
         hapticExecutor.shutdownNow();
         super.handleOnDestroy();
@@ -1751,17 +1756,32 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         final boolean partial = "partial".equals(reason);
         if (partial) {
             long now = SystemClock.elapsedRealtime();
-            if (now - lastPartialEmitMs < 120L) {
+            // 180ms (was 120ms): still smooth transcript UI, but fewer full status
+            // serializations per second while listening (less CPU/battery).
+            if (now - lastPartialEmitMs < 180L) {
                 return;
             }
             lastPartialEmitMs = now;
         }
+        if ("simulated_dispatch".equals(reason) || "ptt_final".equals(reason)) {
+            // Command proposals get their own executor so they never wait behind a
+            // slow buildStatusObject() task already queued on ioExecutor.
+            try {
+                proposalExecutor.execute(() -> {
+                    try {
+                        emitLatestCommandProposal();
+                    } catch (RuntimeException ignored) {
+                        // Listener delivery must never affect the audio pipeline.
+                    }
+                });
+            } catch (RuntimeException ignored) {
+                // Executor shut down during destroy.
+            }
+        }
         try {
             ioExecutor.execute(() -> {
                 try {
-                    if ("simulated_dispatch".equals(reason) || "ptt_final".equals(reason)) {
-                        emitLatestCommandProposal();
-                    }
+                    // Main's partial status merge: partial events skip static sections.
                     notifyListeners("statusChanged", buildStatusObject(!partial), false);
                 } catch (RuntimeException ignored) {
                     // Listener delivery must never affect the audio pipeline.
@@ -2109,7 +2129,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         ioExecutor.execute(() -> {
             try {
                 JSArray arr = call.getArray("phrases", new JSArray());
-                float weight = call.getFloat("weight", 1.5f);
+                float weight = call.getFloat("weight", 2.0f);
                 int len = Math.min(64, arr.length());
                 String[] phrases = new String[len];
                 for (int i = 0; i < len; i++) {

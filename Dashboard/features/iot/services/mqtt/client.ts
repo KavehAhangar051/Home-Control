@@ -82,7 +82,11 @@ export const setMqttClient = (newClient: MqttClient | null) => {
   client = newClient;
 
   for (const listener of [...clientChangeListeners]) {
-    listener(newClient);
+    try {
+      listener(newClient);
+    } catch (error) {
+      debugLog.warn("MQTT", "Client change listener failed.", error);
+    }
   }
 };
 

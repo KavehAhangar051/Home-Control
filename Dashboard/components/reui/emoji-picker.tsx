@@ -1,9 +1,5 @@
 "use client";
 
-import { createTimeoutSignal } from "@/lib/resilience";
-
-const EMOJI_PICKER_FETCH_TIMEOUT_MS = 15_000;
-
 // Title: Emoji Picker
 // Description: Shadcn emoji picker with search, shortcodes, skin tones, frequently used and custom emoji, a category bar, a virtualized grid and 28 data languages.
 import {
@@ -72,8 +68,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { isJsonNumber, isJsonObject, isJsonString, isJsonValue, type JsonValue } from "@/lib/json";
 import { readKvSync, subscribeKvHydration, writeKvSync } from "@/lib/localDb/indexedKv";
+import { createTimeoutSignal } from "@/lib/resilience";
 import { cn } from "@/lib/utils";
 import { bare, getEmojiValue, isEmojiBareMatch, searchEmojis } from "./emoji-picker-search";
+
+const EMOJI_PICKER_FETCH_TIMEOUT_MS = 15_000;
 
 /* -------------------------------------------------------------------------- */
 /*                                    Types                                   */

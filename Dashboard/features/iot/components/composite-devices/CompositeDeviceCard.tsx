@@ -84,7 +84,10 @@ function CompositeDeviceCard({
   const trackedPins = useTrackedPins(
     getCompositeDeviceMemberIds(device).map((segmentId) => segmentsById.get(segmentId)?.pin),
   );
-  const { pinsAnalogValue } = useLivePinSnapshot(trackedPins);
+  const { pinsAnalogValue } = useLivePinSnapshot(trackedPins, {
+    state: false,
+    resolution: false,
+  });
 
   const memberHealth = useMemo(
     () =>

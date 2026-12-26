@@ -168,6 +168,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -190,8 +191,12 @@ public final class StandaloneSileroVad {
     // evaluatePending. The orchestrator pre-roll ring keeps the audio either
     // way, so a soft onset below the gate loses at most one probe interval
     // of VAD reaction time and is never clipped from the ASR session.
-    public static final float ENERGY_GATE_MIN_RMS = 0.004f;
-    public static final float ENERGY_GATE_RATIO = 3.0f;
+    // 0.0025 / 2.2 (was 0.004 / 3.0): far-field speech at 5-10m arrives much
+    // quieter at the microphone; the lower floor and ratio stop the gate from
+    // skipping the quiet onset of a distant wake phrase while still ignoring
+    // steady room tone.
+    public static final float ENERGY_GATE_MIN_RMS = 0.0025f;
+    public static final float ENERGY_GATE_RATIO = 2.2f;
     public static final int ENERGY_GATE_PROBE_INTERVAL_CHUNKS = 16;
     // After ~20s without speech the periodic probe stretches to 32 chunks
     // (~1s); any energetic chunk or speech onset resets it to 16 immediately.
@@ -275,9 +280,8 @@ public final class StandaloneSileroVad {
                     "Standalone Silero VAD is unavailable (fail-closed)"
             );
         }
-        List<VadChunkResult> results = new ArrayList<>();
         if (frame == null || frame.sampleCount <= 0) {
-            return results;
+            return Collections.emptyList();
         }
         // Pre-gate at frame granularity: only whole-chunk frames arriving with an
         // empty pending buffer may skip (partial-chunk accumulation keeps its
@@ -291,8 +295,10 @@ public final class StandaloneSileroVad {
             consecutiveSilenceSkips++;
             chunksSkipped++;
             recordQuietChunk();
-            return results;
+            // Shared empty list: standby silence no longer allocates a List per frame.
+            return Collections.emptyList();
         }
+        List<VadChunkResult> results = new ArrayList<>();
         int offset = 0;
         int remaining = Math.min(frame.sampleCount, frame.pcmFloat.length);
         while (remaining > 0) {
@@ -457,6 +463,11 @@ public final class StandaloneSileroVad {
 
     public synchronized boolean isFailedClosed() {
         return failedClosed;
+    }
+
+    /** Learned ambient RMS used by the VAD gate; negative when not yet observed. */
+    public synchronized float noiseFloorRms() {
+        return noiseRms;
     }
 
     public synchronized String lastErrorCode() {

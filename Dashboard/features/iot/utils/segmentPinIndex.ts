@@ -1,15 +1,15 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
 
-const pinIndexes = new WeakMap<Segment[], Map<string, Segment>>();
+const pinIndexes = new WeakMap<readonly Segment[], Map<string, Segment>>();
 
-function buildPinIndex(segments: Segment[]): Map<string, Segment> {
+function buildPinIndex(segments: readonly Segment[]): Map<string, Segment> {
   const index = new Map<string, Segment>();
 
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
     const pin = segment.pin;
 
-    if (pin && !index.has(pin)) {
+    if (!index.has(pin)) {
       index.set(pin, segment);
     }
   }
@@ -28,12 +28,11 @@ export function getSegmentByPin(
 ): Segment | undefined {
   if (!Array.isArray(segments) || segments.length === 0) return undefined;
 
-  const segmentList = segments as Segment[];
-  let index = pinIndexes.get(segmentList);
+  let index = pinIndexes.get(segments);
 
   if (!index) {
-    index = buildPinIndex(segmentList);
-    pinIndexes.set(segmentList, index);
+    index = buildPinIndex(segments);
+    pinIndexes.set(segments, index);
   }
 
   return index.get(pin);
