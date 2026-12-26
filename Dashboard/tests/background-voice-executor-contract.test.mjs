@@ -56,6 +56,8 @@ describe("background voice executor generator", () => {
       assert.match(executor, /TinyAsrForegroundService\.CHANNEL_ID/);
       assert.match(executor, /isAllowedHost/);
       assert.match(executor, /MAX_SEND_RETRIES = 2/);
+      assert.match(executor, /MAX_PULSE_SECONDS = 5/);
+      assert.match(executor, /static byte\[\] encodeCommand\(Action\[\] actions\)/);
       assert.match(executor, /SharedPreferences/);
       assert.match(executor, /ensureSnapshotRestored\(Context context\)/);
       assert.match(executor, /persistSnapshot\(context, next\)/);
@@ -69,6 +71,7 @@ describe("background voice executor generator", () => {
       assert.match(unitTest, /public void matchesOnlyExactNormalizedPhrases\(\)/);
       assert.match(unitTest, /public void rejectsAmbiguousPhrasesAndExpiredSnapshots\(\)/);
       assert.match(unitTest, /public void persistsAndRestoresSnapshotLinesWithinTtl\(\)/);
+      assert.match(unitTest, /assertEquals\(\(byte\) 0x81, timed\[0\]\)/);
     } finally {
       await rm(sourceDir, { recursive: true, force: true });
       await rm(testDir, { recursive: true, force: true });
@@ -153,6 +156,8 @@ describe("background voice route builder", () => {
     ]);
     assert.equal(byPhrase.has("دیمر روشن"), false);
     assert.equal(byPhrase.has("زنگ روشن"), false);
+    assert.deepEqual(byPhrase.get("زنگ بزن"), [{ pin: 6, state: true, timerSec: 1 }]);
+    assert.deepEqual(byPhrase.get("زنگ رو بزن"), [{ pin: 6, state: true, timerSec: 1 }]);
     assert.equal(byPhrase.has("هواساز روشن"), false);
     assert.equal(byPhrase.has("گروه ناامن روشن"), false);
     assert.ok(routes.length <= 128);
@@ -174,5 +179,25 @@ describe("background voice route builder", () => {
 
     assert.equal(routes.some((route) => route.phrase === "اتاق روشن"), false);
     assert.ok(routes.some((route) => route.phrase === "لامپ روشن"));
+  });
+
+  it("keeps push pulses out of groups and drops pins shared by push and digital outputs", () => {
+    const routes = buildBackgroundVoiceRoutes({
+      authorizedSegments: [
+        { id: "a", pin: "3", title: "لامپ", type: "gpio_toggle", group: "اتاق" },
+        { id: "b", pin: "6", title: "زنگ", type: "gpio_toggle", mode: "push", group: "اتاق" },
+        { id: "c", pin: "9", title: "درب", type: "gpio_toggle", mode: "push" },
+        { id: "d", pin: "9", title: "درب", type: "gpio_toggle" },
+      ],
+      safeGroupNames: ["اتاق"],
+    });
+
+    assert.equal(routes.some((route) => route.phrase === "اتاق روشن"), false);
+    assert.equal(routes.some((route) => route.phrase === "درب روشن"), false);
+    assert.equal(routes.some((route) => route.phrase === "درب بزن"), false);
+    assert.ok(routes.some((route) => route.phrase === "لامپ روشن"));
+    assert.ok(routes.some((route) => route.phrase === "زنگ بزن"));
+    const timed = routes.find((route) => route.phrase === "زنگ بزن");
+    assert.equal(buildBackgroundActionSpec(timed.actions), "6:1:1");
   });
 });

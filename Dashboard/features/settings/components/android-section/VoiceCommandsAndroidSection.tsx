@@ -31,7 +31,18 @@ import {
   setVoiceFeedbackEnabled,
   setVoiceLiveDispatchOptIn,
   useVoiceLivePrefs,
+  voiceSafetyReasonLabel,
 } from "@/features/iot/public/useTinyAsrLiveBridge";
+import {
+  clearVoiceAccuracySamples,
+  clearVoiceBaseline,
+  formatVoiceDiagnosticsText,
+  setVoiceDiagnosticsOptIn,
+  startVoiceBaseline,
+  stopVoiceBaseline,
+  summarizeVoiceBaseline,
+  useVoiceDiagnostics,
+} from "@/features/iot/hooks/useVoiceDiagnostics";
 import { usePreferencesStore } from "@/features/iot";
 import {
   ensureAndroidMicrophonePermission,
@@ -243,6 +254,9 @@ export function VoiceCommandsAndroidSection() {
   const [formInitialized, setFormInitialized] = useState(false);
   const [pendingLiveConfirm, setPendingLiveConfirm] = useState(false);
   const voiceLivePrefs = useVoiceLivePrefs();
+  const diagnostics = useVoiceDiagnostics();
+  const baselineSummary = summarizeVoiceBaseline(diagnostics.baseline);
+  const baselineActive = diagnostics.baseline?.active === true;
   const continueWhenAppClosed = usePreferencesStore((s) => s.alwaysOnContinueWhenAppClosed);
   const setVoicePreference = usePreferencesStore((s) => s.setVoicePreference);
 
@@ -384,6 +398,23 @@ export function VoiceCommandsAndroidSection() {
     }
 
     return true;
+  };
+
+  const handleCopyDiagnostics = () => {
+    try {
+      const clipboard = navigator.clipboard;
+
+      if (!clipboard) {
+        return;
+      }
+
+      void clipboard
+        .writeText(formatVoiceDiagnosticsText(diagnostics))
+        .then(() => setNotice("خلاصهٔ اندازه‌گیری کپی شد."))
+        .catch(() => undefined);
+    } catch {
+      // Clipboard is best-effort.
+    }
   };
 
   const handleToggleLiveDispatch = (checked: boolean) => {
@@ -1056,6 +1087,143 @@ export function VoiceCommandsAndroidSection() {
           <p>به‌زودی</p>
         </div>
       </div>
+
+      <section
+        aria-labelledby="voice-diagnostics-heading"
+        className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md"
+      >
+        <PlatformHeading as="h3" id="voice-diagnostics-heading" icon={Info}>
+          اندازه‌گیری و بهبود دقت
+        </PlatformHeading>
+
+        <SettingsSwitchRow
+          label="ثبت نمونه‌های اصلاح دقت"
+          description="فقط متن کوتاه فرمان‌های ردشده را روی همین گوشی نگه می‌دارد تا نام دستگاه‌ها و واژه‌های واقعی بهتر شناخته شوند. حداکثر ۳۰ مورد؛ چیزی ارسال نمی‌شود."
+          pressed={diagnostics.optIn}
+          onPressedChange={setVoiceDiagnosticsOptIn}
+          icon={Info}
+        />
+
+        {diagnostics.optIn && (
+          <div className="min-w-0 space-y-2 rounded-xl border border-border-color bg-card-bg-solid p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-text-primary">
+                نمونه‌های ثبت‌شده: {formatPersianNumber(diagnostics.samples.length)}
+              </p>
+              {diagnostics.samples.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11"
+                  onClick={() => clearVoiceAccuracySamples()}
+                >
+                  پاک‌کردن نمونه‌ها
+                </Button>
+              )}
+            </div>
+            {diagnostics.samples.length === 0 ? (
+              <p className="text-xs leading-5 text-text-muted">هنوز فرمان ردشده‌ای ثبت نشده است.</p>
+            ) : (
+              <ul className="space-y-1 text-xs leading-5 text-text-secondary">
+                {diagnostics.samples.slice(0, 10).map((sample, index) => (
+                  <li key={`${sample.atMs}:${index}`} className="wrap-anywhere">
+                    «{sample.text}» — {voiceSafetyReasonLabel(sample.reasonCode)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        <div className="min-w-0 space-y-2 rounded-xl border border-border-color bg-card-bg-solid p-3">
+          <p className="text-xs font-semibold text-text-primary">اندازه‌گیری سرعت و باتری</p>
+          <p className="text-xs leading-5 text-text-secondary">
+            شروع کن، ۳۰ تا ۶۰ دقیقه گوش‌دادن در حالت standby و ۳۰ فرمان بگو، بعد پایان را بزن.
+            اعداد فقط روی همین گوشی ذخیره می‌شوند.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {!baselineActive ? (
+              <Button
+                type="button"
+                variant="accent"
+                size="sm"
+                className="min-h-11"
+                onClick={() => startVoiceBaseline()}
+              >
+                <Play className="size-3.5 shrink-0" aria-hidden="true" />
+                شروع اندازه‌گیری
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11"
+                onClick={() => stopVoiceBaseline()}
+              >
+                <Square className="size-3.5 shrink-0" aria-hidden="true" />
+                پایان اندازه‌گیری
+              </Button>
+            )}
+            {diagnostics.baseline && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11"
+                onClick={handleCopyDiagnostics}
+              >
+                کپی خلاصه
+              </Button>
+            )}
+            {diagnostics.baseline && !baselineActive && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-11"
+                onClick={() => clearVoiceBaseline()}
+              >
+                پاک‌کردن اندازه‌گیری
+              </Button>
+            )}
+          </div>
+          {baselineSummary && (
+            <dl className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 text-micro leading-5 text-text-muted @sm/settings-card:grid-cols-2">
+              <div>
+                مدت: {formatPersianNumber(Math.round(baselineSummary.durationMs / 6000) / 10)} دقیقه
+              </div>
+              <div>
+                بیدارشدن: {formatPersianNumber(baselineSummary.wakeCount)} نمونه، میانه{" "}
+                {baselineSummary.wakeP50Ms === null
+                  ? "—"
+                  : `${formatPersianNumber(baselineSummary.wakeP50Ms)} ms`}
+                ، ۹۵٪{" "}
+                {baselineSummary.wakeP95Ms === null
+                  ? "—"
+                  : `${formatPersianNumber(baselineSummary.wakeP95Ms)} ms`}
+              </div>
+              <div>
+                فرمان: {formatPersianNumber(baselineSummary.commandCount)} نمونه، میانه{" "}
+                {baselineSummary.commandP50Ms === null
+                  ? "—"
+                  : `${formatPersianNumber(baselineSummary.commandP50Ms)} ms`}
+                ، ۹۵٪{" "}
+                {baselineSummary.commandP95Ms === null
+                  ? "—"
+                  : `${formatPersianNumber(baselineSummary.commandP95Ms)} ms`}
+              </div>
+              <div>بخش‌های حذف‌شده: {formatPersianNumber(baselineSummary.framesDropped)}</div>
+              <div>بخش‌های ردشدهٔ VAD: {formatPersianNumber(baselineSummary.vadChunksSkipped)}</div>
+              <div>
+                اجراشده: {formatPersianNumber(baselineSummary.executedCount)}، ردشده:{" "}
+                {formatPersianNumber(baselineSummary.rejectedCount)}
+              </div>
+            </dl>
+          )}
+        </div>
+      </section>
 
       <section className="min-w-0 border-t border-border-color pt-fluid-sm">
         <h3 className="heading-item">

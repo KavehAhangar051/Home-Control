@@ -1663,6 +1663,14 @@ public final class TinyAsrSimulationController {
         return orchestrator == null ? -1L : orchestrator.lastCommandLatencyMs();
     }
 
+    public synchronized long wakeLatencySamples() {
+        return orchestrator == null ? 0L : orchestrator.wakeLatencySamples();
+    }
+
+    public synchronized long commandLatencySamples() {
+        return orchestrator == null ? 0L : orchestrator.commandLatencySamples();
+    }
+
     public synchronized List<AlwaysOnOrchestrator.RejectedCommand> recentRejectedCommands() {
         return orchestrator == null
                 ? Collections.<AlwaysOnOrchestrator.RejectedCommand>emptyList()
@@ -1740,7 +1748,8 @@ public final class TinyAsrSimulationPlugin extends Plugin {
 
     private void onControllerStatus(String reason) {
         // Runs on the simulation thread while the orchestrator lock is held: only queue work here.
-        if ("partial".equals(reason)) {
+        final boolean partial = "partial".equals(reason);
+        if (partial) {
             long now = SystemClock.elapsedRealtime();
             if (now - lastPartialEmitMs < 120L) {
                 return;
@@ -1753,7 +1762,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
                     if ("simulated_dispatch".equals(reason) || "ptt_final".equals(reason)) {
                         emitLatestCommandProposal();
                     }
-                    notifyListeners("statusChanged", buildStatusObject(), false);
+                    notifyListeners("statusChanged", buildStatusObject(!partial), false);
                 } catch (RuntimeException ignored) {
                     // Listener delivery must never affect the audio pipeline.
                 }
@@ -2172,7 +2181,74 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     }
 
     private JSObject buildStatusObject() {
+        return buildStatusObject(true);
+    }
+
+    /**
+     * Partial transcript updates send only fields that change during listening. Static model,
+     * wake-word and compute-profile sections are omitted so partial events do no file checks
+     * and carry a small payload; the TS layer merges them into its last full status.
+     */
+    private JSObject buildStatusObject(boolean includeStatic) {
         JSObject obj = new JSObject();
+        AlwaysOnOrchestrator orch = controller.orchestrator();
+        PttSessionController ptt = controller.pttController();
+        JSObject pttObj = new JSObject();
+        pttObj.put("state", ptt == null ? PttState.IDLE.name() : ptt.state().name());
+        pttObj.put("recording", ptt != null && ptt.isRecording());
+        pttObj.put("lastPartialTranscript", ptt == null ? "" : ptt.lastPartialTranscript());
+        pttObj.put("lastFinalTranscript", ptt == null ? "" : ptt.lastFinalTranscript());
+        pttObj.put("lastRejectReason", ptt == null ? "" : ptt.lastRejectReason());
+        pttObj.put("lastErrorCode", ptt == null ? "" : ptt.lastErrorCode());
+        pttObj.put("dispatchedCount", ptt == null ? 0L : ptt.dispatchedCount());
+        pttObj.put("rejectedCount", ptt == null ? 0L : ptt.rejectedCount());
+        pttObj.put("cancelledCount", ptt == null ? 0L : ptt.cancelledCount());
+        pttObj.put("timedOutCount", ptt == null ? 0L : ptt.timedOutCount());
+        obj.put("ptt", pttObj);
+        obj.put("running", controller.isRunning());
+        obj.put("foregroundServiceRunning", TinyAsrForegroundService.isServiceRunning());
+        obj.put("continueWhenAppClosed", controller.isKeepAliveOnAppClosed());
+        obj.put("backgroundRouteCount", TinyAsrBackgroundExecutor.routeCount(getContext()));
+        obj.put("backgroundDispatchCount", TinyAsrBackgroundExecutor.dispatchCount());
+        obj.put("lastBackgroundDispatchResult", TinyAsrBackgroundExecutor.lastDispatchResult());
+        obj.put("framesProcessed", controller.framesProcessed());
+        obj.put("framesDropped", controller.framesDropped());
+        obj.put("vadChunksSkipped", controller.vadChunksSkipped());
+        obj.put("lastWakeLatencyMs", controller.lastWakeLatencyMs());
+        obj.put("lastCommandLatencyMs", controller.lastCommandLatencyMs());
+        obj.put("wakeLatencySamples", controller.wakeLatencySamples());
+        obj.put("commandLatencySamples", controller.commandLatencySamples());
+        obj.put("lastErrorCode", controller.lastErrorCode());
+        obj.put("lastErrorMessage", controller.lastErrorMessage());
+        obj.put("modelsReady", controller.isModelsReady());
+        obj.put("modelsLoading", controller.isModelsLoading());
+        obj.put("biasPhraseCount", controller.activeBiasPhraseCount());
+        obj.put("state", orch == null ? VoicePipelineState.STOPPED.name() : orch.state().name());
+        obj.put("lastPartialTranscript", orch == null ? "" : orch.lastPartialTranscript());
+        obj.put("lastFinalTranscript", orch == null ? "" : orch.lastFinalTranscript());
+        obj.put("lastRejectReason", orch == null ? "" : orch.lastRejectReason());
+        obj.put("wakeOnlyCount", orch == null ? 0L : orch.wakeOnlyCount());
+        obj.put("falseWakeFilteredCount", orch == null ? 0L : orch.falseWakeFilteredCount());
+        obj.put("earlyWakeCount", controller.earlyWakeCount());
+        obj.put("wakeEventCount", controller.wakeEventCount());
+        obj.put("fastNoiseCancelCount", controller.fastNoiseCancelCount());
+        obj.put("partial", !includeStatic);
+        if (!includeStatic) {
+            return obj;
+        }
+
+        JSArray rejections = new JSArray();
+        List<AlwaysOnOrchestrator.RejectedCommand> rejected = controller.recentRejectedCommands();
+        for (int i = 0; i < rejected.size(); i++) {
+            AlwaysOnOrchestrator.RejectedCommand r = rejected.get(i);
+            JSObject item = new JSObject();
+            item.put("finalTranscript", r.finalTranscript());
+            item.put("reasonCode", r.reasonCode());
+            item.put("timestampNs", r.timestampNs());
+            rejections.put(item);
+        }
+        obj.put("recentRejections", rejections);
+
         TinyAsrModelManager.ModelsStatus models = controller.modelManager().status();
         TinyAsrModelDescriptor activeModel = controller.activeModelDescriptor();
         TinyAsrModelManager.InstalledModelInfo activeInfo =
@@ -2201,64 +2277,13 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         speakerPlaceholder.put("status", "coming_soon");
         speakerPlaceholder.put("enabled", false);
 
-        AlwaysOnOrchestrator orch = controller.orchestrator();
-        JSArray rejections = new JSArray();
-        List<AlwaysOnOrchestrator.RejectedCommand> rejected = controller.recentRejectedCommands();
-        for (int i = 0; i < rejected.size(); i++) {
-            AlwaysOnOrchestrator.RejectedCommand r = rejected.get(i);
-            JSObject item = new JSObject();
-            item.put("finalTranscript", r.finalTranscript());
-            item.put("reasonCode", r.reasonCode());
-            item.put("timestampNs", r.timestampNs());
-            rejections.put(item);
-        }
-
-        PttSessionController ptt = controller.pttController();
-        JSObject pttObj = new JSObject();
-        pttObj.put("state", ptt == null ? PttState.IDLE.name() : ptt.state().name());
-        pttObj.put("recording", ptt != null && ptt.isRecording());
-        pttObj.put("lastPartialTranscript", ptt == null ? "" : ptt.lastPartialTranscript());
-        pttObj.put("lastFinalTranscript", ptt == null ? "" : ptt.lastFinalTranscript());
-        pttObj.put("lastRejectReason", ptt == null ? "" : ptt.lastRejectReason());
-        pttObj.put("lastErrorCode", ptt == null ? "" : ptt.lastErrorCode());
-        pttObj.put("dispatchedCount", ptt == null ? 0L : ptt.dispatchedCount());
-        pttObj.put("rejectedCount", ptt == null ? 0L : ptt.rejectedCount());
-        pttObj.put("cancelledCount", ptt == null ? 0L : ptt.cancelledCount());
-        pttObj.put("timedOutCount", ptt == null ? 0L : ptt.timedOutCount());
-        obj.put("ptt", pttObj);
-        obj.put("running", controller.isRunning());
-        obj.put("foregroundServiceRunning", TinyAsrForegroundService.isServiceRunning());
-        obj.put("continueWhenAppClosed", controller.isKeepAliveOnAppClosed());
-        obj.put("backgroundRouteCount", TinyAsrBackgroundExecutor.routeCount(getContext()));
-        obj.put("backgroundDispatchCount", TinyAsrBackgroundExecutor.dispatchCount());
-        obj.put("lastBackgroundDispatchResult", TinyAsrBackgroundExecutor.lastDispatchResult());
         obj.put("simulatedOnly", true);
         obj.put("engine", TinyAsrModelSpec.ENGINE_ID);
         obj.put("modelId", TinyAsrModelSpec.MODEL_ID);
-        obj.put("framesProcessed", controller.framesProcessed());
-        obj.put("framesDropped", controller.framesDropped());
-        obj.put("vadChunksSkipped", controller.vadChunksSkipped());
-        obj.put("lastWakeLatencyMs", controller.lastWakeLatencyMs());
-        obj.put("lastCommandLatencyMs", controller.lastCommandLatencyMs());
-        obj.put("recentRejections", rejections);
-        obj.put("lastErrorCode", controller.lastErrorCode());
-        obj.put("lastErrorMessage", controller.lastErrorMessage());
         obj.put("engineVersion", controller.loadedEngineVersion());
-        obj.put("modelsReady", controller.isModelsReady());
-        obj.put("modelsLoading", controller.isModelsLoading());
-        obj.put("biasPhraseCount", controller.activeBiasPhraseCount());
-        obj.put("state", orch == null ? VoicePipelineState.STOPPED.name() : orch.state().name());
-        obj.put("lastPartialTranscript", orch == null ? "" : orch.lastPartialTranscript());
-        obj.put("lastFinalTranscript", orch == null ? "" : orch.lastFinalTranscript());
-        obj.put("lastRejectReason", orch == null ? "" : orch.lastRejectReason());
-        obj.put("wakeOnlyCount", orch == null ? 0L : orch.wakeOnlyCount());
-        obj.put("falseWakeFilteredCount", orch == null ? 0L : orch.falseWakeFilteredCount());
         obj.put("asrModel", asrObj);
         obj.put("vadModel", vadObj);
         obj.put("activeModelId", activeModel.id());
-        obj.put("earlyWakeCount", controller.earlyWakeCount());
-        obj.put("wakeEventCount", controller.wakeEventCount());
-        obj.put("fastNoiseCancelCount", controller.fastNoiseCancelCount());
         JSArray registryArr = new JSArray();
         for (TinyAsrModelDescriptor d : TinyAsrModelRegistry.all()) {
             TinyAsrModelManager.InstalledModelInfo info =
