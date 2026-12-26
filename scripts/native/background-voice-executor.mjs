@@ -10,6 +10,7 @@ const TINY_ASR_BACKGROUND_EXECUTOR = `package __PACKAGE__;
 import android.Manifest;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
@@ -56,6 +57,13 @@ public final class TinyAsrBackgroundExecutor {
     private static final long WS_HANDSHAKE_TIMEOUT_MS = 3500L;
     private static final int WS_MAX_FRAME_BYTES = 65536;
     private static final int NOTIFICATION_ID = 4103;
+    private static final int MAX_SEND_RETRIES = 2;
+    private static final long RETRY_BACKOFF_MS = 400L;
+    private static final String PREFS_NAME = "home_control_background_voice";
+    private static final String KEY_HOST = "host";
+    private static final String KEY_EXPIRES_AT_MS = "expires_at_ms";
+    private static final String KEY_PHRASES = "phrases";
+    private static final String KEY_ACTIONS = "actions";
     private static final String WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
     private static final Object SNAPSHOT_LOCK = new Object();
@@ -68,6 +76,7 @@ public final class TinyAsrBackgroundExecutor {
     });
 
     private static volatile Snapshot snapshot = null;
+    private static volatile boolean restoredFromPrefs = false;
     private static volatile long dispatchCount = 0L;
     private static volatile String lastDispatchResult = "idle";
     private static long lastDispatchAtMs = -1L;
@@ -115,6 +124,7 @@ public final class TinyAsrBackgroundExecutor {
     }
 
     public static void updateSnapshot(
+            Context context,
             String host,
             long expiresAtMs,
             String[] phrases,
@@ -124,10 +134,115 @@ public final class TinyAsrBackgroundExecutor {
         Snapshot next = buildSnapshot(host, expiresAtMs, phrases, actionSpecs, nowMs);
         synchronized (SNAPSHOT_LOCK) {
             snapshot = next;
+            restoredFromPrefs = true;
             if (next == null) {
                 lastDispatchResult = "snapshot_cleared";
             }
         }
+        persistSnapshot(context, next);
+    }
+
+    private static void ensureSnapshotRestored(Context context) {
+        if (restoredFromPrefs || context == null) {
+            return;
+        }
+        synchronized (SNAPSHOT_LOCK) {
+            if (restoredFromPrefs) {
+                return;
+            }
+            restoredFromPrefs = true;
+            try {
+                SharedPreferences prefs = context.getApplicationContext()
+                        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                String host = prefs.getString(KEY_HOST, "");
+                long expiresAtMs = prefs.getLong(KEY_EXPIRES_AT_MS, 0L);
+                String[] phrases = splitLines(prefs.getString(KEY_PHRASES, ""));
+                String[] actions = splitLines(prefs.getString(KEY_ACTIONS, ""));
+                Snapshot restored = buildSnapshot(
+                        host, expiresAtMs, phrases, actions, System.currentTimeMillis());
+                if (restored == null || restored.routes.isEmpty()) {
+                    clearPersistedSnapshot(prefs);
+                    return;
+                }
+                if (snapshot == null) {
+                    snapshot = restored;
+                }
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    private static void persistSnapshot(Context context, Snapshot next) {
+        if (context == null) {
+            return;
+        }
+        try {
+            SharedPreferences prefs = context.getApplicationContext()
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            if (next == null || next.routes.isEmpty()) {
+                clearPersistedSnapshot(prefs);
+                return;
+            }
+            List<String> phrases = new ArrayList<>();
+            List<String> actions = new ArrayList<>();
+            for (Route route : next.routes.values()) {
+                if (route.ambiguous || route.actions == null || route.actions.length == 0) {
+                    continue;
+                }
+                phrases.add(route.phrase);
+                actions.add(actionSpec(route.actions));
+            }
+            prefs.edit()
+                    .putString(KEY_HOST, next.host)
+                    .putLong(KEY_EXPIRES_AT_MS, next.expiresAtMs)
+                    .putString(KEY_PHRASES, joinLines(phrases.toArray(new String[0])))
+                    .putString(KEY_ACTIONS, joinLines(actions.toArray(new String[0])))
+                    .apply();
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private static void clearPersistedSnapshot(SharedPreferences prefs) {
+        prefs.edit()
+                .remove(KEY_HOST)
+                .remove(KEY_EXPIRES_AT_MS)
+                .remove(KEY_PHRASES)
+                .remove(KEY_ACTIONS)
+                .apply();
+    }
+
+    private static String actionSpec(Action[] actions) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < actions.length; i++) {
+            if (i > 0) {
+                sb.append(',');
+            }
+            sb.append(actions[i].pin).append(':').append(actions[i].state ? '1' : '0');
+        }
+        return sb.toString();
+    }
+
+    static String joinLines(String[] values) {
+        if (values == null || values.length == 0) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < values.length; i++) {
+            if (i > 0) {
+                sb.append('\\n');
+            }
+            if (values[i] != null) {
+                sb.append(values[i]);
+            }
+        }
+        return sb.toString();
+    }
+
+    static String[] splitLines(String joined) {
+        if (joined == null || joined.isEmpty()) {
+            return new String[0];
+        }
+        return joined.split("\\n", -1);
     }
 
     static Snapshot buildSnapshot(
@@ -301,6 +416,7 @@ public final class TinyAsrBackgroundExecutor {
         if (!"voice_always_on".equals(proposal.origin())) {
             return false;
         }
+        ensureSnapshotRestored(context);
         long nowMs = System.currentTimeMillis();
         Snapshot current;
         Route route;
@@ -338,10 +454,20 @@ public final class TinyAsrBackgroundExecutor {
         try {
             EXECUTOR.execute(() -> {
                 boolean sent = false;
-                try {
-                    sent = sendViaLocalWebSocket(host, actions);
-                } catch (RuntimeException | IOException ignored) {
-                    sent = false;
+                for (int attempt = 0; attempt <= MAX_SEND_RETRIES && !sent; attempt++) {
+                    try {
+                        sent = sendViaLocalWebSocket(host, actions);
+                    } catch (RuntimeException | IOException ignored) {
+                        sent = false;
+                    }
+                    if (!sent && attempt < MAX_SEND_RETRIES) {
+                        try {
+                            Thread.sleep(RETRY_BACKOFF_MS * (attempt + 1));
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
                 }
                 lastDispatchResult = sent ? "sent" : "send_failed";
                 notifyResult(appContext, phrase, sent);
@@ -353,7 +479,12 @@ public final class TinyAsrBackgroundExecutor {
         return true;
     }
 
-    public static int routeCount() {
+    public static void restoreSnapshot(Context context) {
+        ensureSnapshotRestored(context);
+    }
+
+    public static int routeCount(Context context) {
+        ensureSnapshotRestored(context);
         Snapshot current = snapshot;
         if (current == null) {
             return 0;
@@ -819,6 +950,24 @@ public class TinyAsrBackgroundExecutorTest {
                 "192.168.4.1", now + 60_000L, new String[] { "پنکه روشن" },
                 new String[] { "5:1" }, now);
         assertNull(TinyAsrBackgroundExecutor.matchInSnapshot(valid, "پنکه روشن", now + 61_000L));
+    }
+
+    @Test
+    public void persistsAndRestoresSnapshotLinesWithinTtl() {
+        String[] phrases = new String[] { "پنکه روشن", "چراغ اتاق خاموش" };
+        String[] actions = new String[] { "5:1", "7:0" };
+        String[] backPhrases =
+                TinyAsrBackgroundExecutor.splitLines(TinyAsrBackgroundExecutor.joinLines(phrases));
+        String[] backActions =
+                TinyAsrBackgroundExecutor.splitLines(TinyAsrBackgroundExecutor.joinLines(actions));
+        assertEquals(2, backPhrases.length);
+        assertEquals(2, backActions.length);
+        assertEquals(0, TinyAsrBackgroundExecutor.splitLines("").length);
+        long now = 1_000_000L;
+        TinyAsrBackgroundExecutor.Snapshot restored = TinyAsrBackgroundExecutor.buildSnapshot(
+                "192.168.4.1", now + 60_000L, backPhrases, backActions, now);
+        assertNotNull(restored);
+        assertNotNull(TinyAsrBackgroundExecutor.matchInSnapshot(restored, "پنکه روشن", now + 1L));
     }
 
     @Test

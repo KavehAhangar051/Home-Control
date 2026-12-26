@@ -508,10 +508,6 @@ export function useTinyAsrLiveBridge(): void {
     };
 
     const seedFromStatus = (status: TinyAsrSimulationStatus) => {
-      for (const proposal of status.simulatedProposals ?? []) {
-        rememberKey(`${proposal.timestampNs}:${proposal.commandText}`);
-      }
-
       if (status.wakeEventCount !== undefined) {
         lastWakeEventIdRef.current = Math.max(
           lastWakeEventIdRef.current ?? 0,
@@ -821,10 +817,6 @@ export function useTinyAsrLiveBridge(): void {
 
       const phrase = status.wakeWord?.phrase ?? "";
       setWakePhrase((prev) => (prev === phrase ? prev : phrase));
-
-      for (const proposal of status.simulatedProposals ?? []) {
-        handleIncomingProposal(proposal);
-      }
     })
       .then((remove) => {
         if (cancelled) {

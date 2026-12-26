@@ -65,6 +65,12 @@ export interface SimulatedProposal {
   timestampNs: number;
 }
 
+export interface RejectedCommandInfo {
+  finalTranscript: string;
+  reasonCode: string;
+  timestampNs: number;
+}
+
 export interface PttStatus {
   state: "IDLE" | "RECORDING" | "FINALIZING" | "VALIDATING" | "ERROR" | string;
   recording: boolean;
@@ -99,6 +105,9 @@ export interface TinyAsrSimulationStatus {
   framesProcessed: number;
   framesDropped?: number;
   vadChunksSkipped?: number;
+  lastWakeLatencyMs?: number;
+  lastCommandLatencyMs?: number;
+  recentRejections?: RejectedCommandInfo[];
   lastErrorCode: string;
   lastErrorMessage?: string;
   engineVersion?: number;
@@ -113,7 +122,6 @@ export interface TinyAsrSimulationStatus {
   vadModel: ModelStatusInfo;
   wakeWord: WakeWordStatus;
   speakerVerification: SpeakerPlaceholderStatus;
-  simulatedProposals: SimulatedProposal[];
   computeProfile?: ComputeProfileStatus;
   activeModelId?: string;
   models?: RegisteredAsrModelInfo[];

@@ -193,6 +193,10 @@ public final class StandaloneSileroVad {
     public static final float ENERGY_GATE_MIN_RMS = 0.004f;
     public static final float ENERGY_GATE_RATIO = 3.0f;
     public static final int ENERGY_GATE_PROBE_INTERVAL_CHUNKS = 16;
+    // After ~20s without speech the periodic probe stretches to 32 chunks
+    // (~1s); any energetic chunk or speech onset resets it to 16 immediately.
+    public static final int ENERGY_GATE_PROBE_INTERVAL_STEADY_CHUNKS = 32;
+    public static final long ENERGY_GATE_STEADY_AFTER_CHUNKS = 625L;
     public static final int ENERGY_GATE_HANGOVER_CHUNKS = 30;
 
     private final SileroVadBackend backend;
@@ -209,6 +213,7 @@ public final class StandaloneSileroVad {
     private int consecutiveSilenceSkips = 0;
     private float noiseRms = -1.0f;
     private long chunksSinceInference = 0L;
+    private long quietChunksSinceSpeech = 0L;
     private int gateHangoverChunks = 0;
 
     public StandaloneSileroVad(SileroVadBackend backend) {
@@ -285,6 +290,7 @@ public final class StandaloneSileroVad {
                 && isNearSilence(frame)) {
             consecutiveSilenceSkips++;
             chunksSkipped++;
+            recordQuietChunk();
             return results;
         }
         int offset = 0;
@@ -305,12 +311,18 @@ public final class StandaloneSileroVad {
 
     private VadChunkResult evaluatePending(long sequenceNumber, long timestampNs) {
         float rms = chunkRms();
+        boolean energetic = noiseRms >= 0.0f
+                && rms >= Math.max(ENERGY_GATE_MIN_RMS, noiseRms * ENERGY_GATE_RATIO);
         if (!speechActive && !shouldRunInference(rms)) {
             chunksSinceInference++;
+            recordQuietChunk();
             updateNoiseFloor(rms);
             return new VadChunkResult(0.0f, false, sequenceNumber, timestampNs);
         }
         chunksSinceInference = 0;
+        if (speechActive || energetic) {
+            quietChunksSinceSpeech = 0L;
+        }
         try {
             float prob = backend.evaluateChunk(pending);
             if (Float.isNaN(prob) || Float.isInfinite(prob) || prob < 0.0f || prob > 1.0f) {
@@ -323,10 +335,16 @@ public final class StandaloneSileroVad {
             }
             if (speechActive) {
                 gateHangoverChunks = ENERGY_GATE_HANGOVER_CHUNKS;
-            } else if (gateHangoverChunks > 0) {
-                gateHangoverChunks--;
-            }
-            if (!speechActive) {
+                quietChunksSinceSpeech = 0L;
+            } else {
+                if (gateHangoverChunks > 0) {
+                    gateHangoverChunks--;
+                }
+                if (energetic) {
+                    quietChunksSinceSpeech = 0L;
+                } else {
+                    recordQuietChunk();
+                }
                 updateNoiseFloor(rms);
             }
             chunksEvaluated++;
@@ -364,10 +382,22 @@ public final class StandaloneSileroVad {
         return peak < SILENCE_PEAK_MAX && rms < SILENCE_RMS_MAX;
     }
 
+    static int probeIntervalForQuietChunks(long quietChunks) {
+        return quietChunks >= ENERGY_GATE_STEADY_AFTER_CHUNKS
+                ? ENERGY_GATE_PROBE_INTERVAL_STEADY_CHUNKS
+                : ENERGY_GATE_PROBE_INTERVAL_CHUNKS;
+    }
+
+    private void recordQuietChunk() {
+        if (quietChunksSinceSpeech < ENERGY_GATE_STEADY_AFTER_CHUNKS) {
+            quietChunksSinceSpeech++;
+        }
+    }
+
     private boolean shouldRunInference(float rms) {
         if (noiseRms < 0.0f
                 || gateHangoverChunks > 0
-                || chunksSinceInference >= ENERGY_GATE_PROBE_INTERVAL_CHUNKS) {
+                || chunksSinceInference >= probeIntervalForQuietChunks(quietChunksSinceSpeech)) {
             return true;
         }
         float threshold = Math.max(ENERGY_GATE_MIN_RMS, noiseRms * ENERGY_GATE_RATIO);
@@ -402,6 +432,7 @@ public final class StandaloneSileroVad {
         speechActive = false;
         consecutiveSilenceSkips = 0;
         chunksSinceInference = 0L;
+        quietChunksSinceSpeech = 0L;
         gateHangoverChunks = 0;
         if (loaded && !failedClosed) {
             backend.reset();
@@ -412,6 +443,7 @@ public final class StandaloneSileroVad {
         loaded = false;
         noiseRms = -1.0f;
         chunksSinceInference = 0L;
+        quietChunksSinceSpeech = 0L;
         gateHangoverChunks = 0;
         Arrays.fill(pending, 0.0f);
         pendingCount = 0;
@@ -441,6 +473,10 @@ public final class StandaloneSileroVad {
 
     public synchronized boolean isSpeechActive() {
         return speechActive;
+    }
+
+    public synchronized int probeIntervalChunks() {
+        return probeIntervalForQuietChunks(quietChunksSinceSpeech);
     }
 
     private void fail(String code, String message) {
@@ -743,6 +779,29 @@ public class StandaloneSileroVadTest {
         backend.nextProb = 0.8f;
         assertTrue(vad.pushFrame(makeFrame(probeInterval + 1L, 512, 0.2f)).get(0).isSpeechActive());
         assertEquals(3, backend.chunkCalls);
+    }
+
+    @Test
+    public void steadyQuietExtendsProbeIntervalAndSpeechResetsIt() {
+        assertEquals(16, StandaloneSileroVad.probeIntervalForQuietChunks(0L));
+        assertEquals(16, StandaloneSileroVad.probeIntervalForQuietChunks(
+                StandaloneSileroVad.ENERGY_GATE_STEADY_AFTER_CHUNKS - 1L));
+        assertEquals(32, StandaloneSileroVad.probeIntervalForQuietChunks(
+                StandaloneSileroVad.ENERGY_GATE_STEADY_AFTER_CHUNKS));
+
+        FakeVadBackend backend = new FakeVadBackend();
+        StandaloneSileroVad vad = new StandaloneSileroVad(backend);
+        vad.loadOrFail("valid-vad".getBytes(StandardCharsets.UTF_8), null);
+        backend.nextProb = 0.05f;
+        long steadyAfter = StandaloneSileroVad.ENERGY_GATE_STEADY_AFTER_CHUNKS;
+        for (long seq = 0L; seq < steadyAfter; seq++) {
+            vad.pushFrame(makeFrame(seq, 512, 0.01f));
+        }
+        assertEquals(32, vad.probeIntervalChunks());
+
+        backend.nextProb = 0.80f;
+        assertTrue(vad.pushFrame(makeFrame(steadyAfter, 512, 0.2f)).get(0).isSpeechActive());
+        assertEquals(16, vad.probeIntervalChunks());
     }
 
     @Test
