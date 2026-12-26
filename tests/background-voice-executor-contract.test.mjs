@@ -57,6 +57,7 @@ describe("background voice executor generator", () => {
       assert.match(executor, /isAllowedHost/);
       assert.match(executor, /MAX_SEND_RETRIES = 2/);
       assert.match(executor, /MAX_PULSE_SECONDS = 5/);
+      assert.match(executor, /trimmed\.split\(",", -1\)/);
       assert.match(executor, /static byte\[\] encodeCommand\(Action\[\] actions\)/);
       assert.match(executor, /SharedPreferences/);
       assert.match(executor, /ensureSnapshotRestored\(Context context\)/);

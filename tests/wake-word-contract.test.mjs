@@ -105,6 +105,7 @@ describe("Phase 2: pluggable wake-word contract", () => {
         "matcherNormalizesArabicCharsZwnjDiacriticsAndColloquialFold",
         "matcherRejectsMidSentenceConversationAndShortFalsePositives",
         "matcherAcceptsMinorPrefixTypoWithinTolerance",
+        "matcherToleratesOneMergedOrSplitToken",
         "modeSelectorRoutesDisabledDedicatedAndCustomModes",
         "hybridDetectorUsesDedicatedBackendAndDebounces",
         "hybridDetectorEvaluatesCustomPhraseTranscriptAndClampsPreRoll",
@@ -114,6 +115,19 @@ describe("Phase 2: pluggable wake-word contract", () => {
       for (const testName of requiredTests) {
         assert.match(unitTest, new RegExp(`public void ${testName}\\(\\)`));
       }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("applies Persian colloquial folding after reconstructing split and merged tokens", async () => {
+    const { root, files, unitTest } = await generateSources();
+
+    try {
+      const matcher = files.get("PersianWakePhraseMatcher.java");
+      assert.ok(matcher.includes("transcriptTokens.get(offset + tokenIndex).normalized\n                                + transcriptTokens.get(offset + tokenIndex + 1).normalized"));
+      assert.ok(matcher.includes("phraseTokens.get(phraseIndex).normalized\n                                + phraseTokens.get(phraseIndex + 1).normalized"));
+      assert.ok(unitTest.includes("public void matcherToleratesOneMergedOrSplitToken()"));
     } finally {
       await rm(root, { recursive: true, force: true });
     }

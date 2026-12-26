@@ -412,14 +412,18 @@ public final class PersianWakePhraseMatcher {
             String expectedFold;
             String actualFold;
             if (merge && phraseIndex == shiftPos) {
-                expectedFold = softGlottalFold(phraseTokens.get(phraseIndex).normalized)
-                        + softGlottalFold(phraseTokens.get(phraseIndex + 1).normalized);
+                expectedFold = softGlottalFold(
+                        phraseTokens.get(phraseIndex).normalized
+                                + phraseTokens.get(phraseIndex + 1).normalized
+                );
                 actualFold = softGlottalFold(transcriptTokens.get(offset + tokenIndex).normalized);
                 phraseIndex += 2;
             } else if (!merge && tokenIndex == shiftPos) {
                 expectedFold = softGlottalFold(phraseTokens.get(phraseIndex).normalized);
-                actualFold = softGlottalFold(transcriptTokens.get(offset + tokenIndex).normalized)
-                        + softGlottalFold(transcriptTokens.get(offset + tokenIndex + 1).normalized);
+                actualFold = softGlottalFold(
+                        transcriptTokens.get(offset + tokenIndex).normalized
+                                + transcriptTokens.get(offset + tokenIndex + 1).normalized
+                );
                 phraseIndex += 1;
                 tokenIndex += 1;
             } else {

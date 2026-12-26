@@ -96,6 +96,9 @@ describe("Phase 5: Always-on orchestrator and FakeCommandSink contract", () => {
       ]) {
         assert.match(unitTest, new RegExp(`public void ${testName}\\(\\)`));
       }
+      assert.ok(unitTest.includes("private static AudioFrame frame(long seq, float sample)"));
+      assert.ok(unitTest.includes("h.orchestrator.processFrame(frame(2L, 0.5f));"));
+
     } finally {
       await rm(root, { recursive: true, force: true });
     }

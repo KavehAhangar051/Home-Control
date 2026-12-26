@@ -2052,11 +2052,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         });
     }
 
-    static String readRouteValue(JSArray values, int index) {
-        if (values == null || index < 0 || index >= values.length()) {
-            return "";
-        }
-        Object value = values.opt(index);
+    static String readRouteValue(Object value) {
         return value instanceof String ? (String) value : "";
     }
 
@@ -2076,8 +2072,8 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         String[] phraseValues = new String[count];
         String[] actionValues = new String[count];
         for (int i = 0; i < count; i++) {
-            phraseValues[i] = readRouteValue(phrases, i);
-            actionValues[i] = readRouteValue(actions, i);
+            phraseValues[i] = readRouteValue(phrases.opt(i));
+            actionValues[i] = readRouteValue(actions.opt(i));
         }
         TinyAsrBackgroundExecutor.updateSnapshot(
                 getContext(),
@@ -2358,7 +2354,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
-import com.getcapacitor.JSArray;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -2546,17 +2541,10 @@ public class TinyAsrModelManagerTest {
 
     @Test
     public void backgroundRouteReaderAcceptsOnlyStrings() {
-        JSArray values = new JSArray();
-        values.put("چراغ پذیرایی");
-        values.put(42);
-        values.put(Boolean.TRUE);
-
-        assertEquals("چراغ پذیرایی", TinyAsrSimulationPlugin.readRouteValue(values, 0));
-        assertEquals("", TinyAsrSimulationPlugin.readRouteValue(values, 1));
-        assertEquals("", TinyAsrSimulationPlugin.readRouteValue(values, 2));
-        assertEquals("", TinyAsrSimulationPlugin.readRouteValue(values, -1));
-        assertEquals("", TinyAsrSimulationPlugin.readRouteValue(values, 3));
-        assertEquals("", TinyAsrSimulationPlugin.readRouteValue(null, 0));
+        assertEquals("چراغ پذیرایی", TinyAsrSimulationPlugin.readRouteValue("چراغ پذیرایی"));
+        assertEquals("", TinyAsrSimulationPlugin.readRouteValue(42));
+        assertEquals("", TinyAsrSimulationPlugin.readRouteValue(Boolean.TRUE));
+        assertEquals("", TinyAsrSimulationPlugin.readRouteValue(null));
     }
 
 }
