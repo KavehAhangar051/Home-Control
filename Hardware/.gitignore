@@ -1,0 +1,32 @@
+.pio
+**/.pio/
+sdkconfig
+sdkconfig.*
+HUB/sdkconfig
+HUB/sdkconfig.*
+!sdkconfig.defaults
+!sdkconfig.defaults.*
+!HUB/sdkconfig.defaults
+!HUB/sdkconfig.defaults.*
+managed_components/
+HUB/managed_components/
+dependencies.lock
+HUB/dependencies.lock
+HUB/firmware/src/idf_component.yml
+.vscode/.browse.c_cpp.db*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch
+
+# RTK persistent binary cache & transient SQLite journal files
+# (Keep .agent-state/rtk/config/ and .agent-state/rtk/data/history.db tracked so fresh imports preserve data)
+.agent-state/rtk/bin/
+.agent-state/rtk/data/*.db-wal
+.agent-state/rtk/data/*.db-shm
+.agent-state/rtk/data/*.db-journal
+.agent-state/platformio/
+.agent-state/cpp-tools/
+.cache/
+compile_commands.json
+__pycache__/
+*.py[cod]

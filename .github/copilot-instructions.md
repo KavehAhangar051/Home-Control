@@ -1,3 +1,3 @@
-# GitHub Copilot Instructions
+# GitHub Copilot repository instructions
 
-Entry point for **Home-Control-Dashboard**. Follow `AGENTS.md` and `docs/AI-HARDWARE-ACTION-BOUNDARY.md` for architecture, skills usage, UI-animation fidelity, `main` sync/PR workflow, and verification reporting.
+Before inspecting, editing, testing, committing, or publishing anything, read the repository-root `AGENTS.md` in full and follow it as the canonical project policy. Before editing a module, also read its module-level `AGENTS.md`. For release decisions, read `Dashboard/VERSIONING.md`; for synchronization work, read `SYNC_ARCHITECTURE.md`. Do not treat this file as a replacement for those files.

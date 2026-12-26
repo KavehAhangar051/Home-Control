@@ -1,0 +1,538 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 1,
+  "title": "Achaemenid Home-Control Binary Wire Protocol",
+  "description": "Single Source of Truth for MQTT, WebSocket, and firmware binary opcodes, frame layouts, bounds, flags, and enums across Dashboard, Hardware, and Database.",
+  "opcodes": {
+    "TOGGLE_PIN": {
+      "code": 1,
+      "hex": "0x01",
+      "cppName": "OPCODE_TOGGLE_PIN",
+      "summary": "Single pin toggle/set command ([0x01][pin:u8][state:u8][timer:i32LE])"
+    },
+    "ADD_SEGMENT": {
+      "code": 2,
+      "hex": "0x02",
+      "cppName": "OPCODE_ADD_SEGMENT",
+      "summary": "Add local GPIO segment configuration with optional trailing PWM (5B) or ADC (9B) metadata"
+    },
+    "DELETE_SEGMENT": {
+      "code": 3,
+      "hex": "0x03",
+      "cppName": "OPCODE_DELETE_SEGMENT",
+      "summary": "Delete segment by ID with optional trailing pin fallback byte"
+    },
+    "PRESENCE": {
+      "code": 4,
+      "hex": "0x04",
+      "cppName": "OPCODE_DASHBOARD_PRESENCE",
+      "summary": "Client presence ping ([0x04][online:u8])"
+    },
+    "UPDATE_RULE": {
+      "code": 5,
+      "hex": "0x05",
+      "cppName": "OPCODE_UPDATE_RULE",
+      "summary": "Update digital automation rule (11-byte boolean actions)"
+    },
+    "AUTOMATION_TOGGLE": {
+      "code": 6,
+      "hex": "0x06",
+      "cppName": "OPCODE_AUTOMATION_TOGGLE",
+      "summary": "Automation / cloud WebSocket single pin toggle ([0x06][pin:u8][state:u8])"
+    },
+    "BATCH_PINS": {
+      "code": 8,
+      "hex": "0x08",
+      "cppName": "OPCODE_BATCH_PINS",
+      "summary": "Batch toggle pins (6B/action over MQTT, compact 2B/action over cloud WebSocket)"
+    },
+    "SYNC_REQUEST": {
+      "code": 9,
+      "hex": "0x09",
+      "cppName": "OPCODE_SYNC_REQUEST",
+      "summary": "Request full firmware state synchronization ([0x09])"
+    },
+    "SET_ANALOG_OUTPUT": {
+      "code": 10,
+      "hex": "0x0a",
+      "cppName": "OPCODE_SET_ANALOG_OUTPUT",
+      "summary": "Set PWM duty cycle for analog_output pin (8B full or 4B compact WS frame)"
+    },
+    "UPDATE_RULE_ANALOG": {
+      "code": 11,
+      "hex": "0x0b",
+      "cppName": "OPCODE_UPDATE_RULE_ANALOG",
+      "summary": "Update automation rule with 13-byte analog targetValue actions"
+    },
+    "UPDATE_ANALOG_INPUT_CONFIG": {
+      "code": 12,
+      "hex": "0x0c",
+      "cppName": "OPCODE_UPDATE_ANALOG_INPUT_CONFIG",
+      "summary": "Live update ADC1 sampling, delta, Schmitt-Trigger thresholds, and optional resolution"
+    },
+    "READ_ANALOG_INPUT": {
+      "code": 13,
+      "hex": "0x0d",
+      "cppName": "OPCODE_READ_ANALOG_INPUT",
+      "summary": "Force immediate ADC1 sensor readout bypassing sampleIntervalMs/deltaThreshold"
+    },
+    "UPDATE_ANALOG_RANGE_RULES": {
+      "code": 14,
+      "hex": "0x0e",
+      "cppName": "OPCODE_UPDATE_ANALOG_RANGE_RULES",
+      "summary": "Live update multi-range rules (max 6 x 12-byte records) for analog_input pin"
+    },
+    "UPSERT_AUX_NODE": {
+      "code": 15,
+      "hex": "0x0f",
+      "cppName": "OPCODE_UPSERT_AUX_NODE",
+      "summary": "Register or update Auxiliary ESP node (MAC + capacity + chip + UTF-8 name)"
+    },
+    "DELETE_AUX_NODE": {
+      "code": 16,
+      "hex": "0x10",
+      "cppName": "OPCODE_DELETE_AUX_NODE",
+      "summary": "Delete Auxiliary ESP node (with cascade flag & optional 6B MAC fallback)"
+    },
+    "ADD_VIRTUAL_SEGMENT": {
+      "code": 17,
+      "hex": "0x11",
+      "cppName": "OPCODE_ADD_VIRTUAL_SEGMENT",
+      "summary": "Add virtual segment bound to Auxiliary ESP node & remote GPIO"
+    },
+    "UPDATE_RULE_CONDITIONAL": {
+      "code": 18,
+      "hex": "0x12",
+      "cppName": "OPCODE_UPDATE_RULE_CONDITIONAL",
+      "summary": "Update digital input automation rule with guard conditions & up to 12 actions/side"
+    },
+    "UPDATE_ANALOG_RANGE_RULES_CONDITIONAL": {
+      "code": 19,
+      "hex": "0x13",
+      "cppName": "OPCODE_UPDATE_ANALOG_RANGE_RULES_CONDITIONAL",
+      "summary": "Legacy conditional multi-range rules for analog_input pin"
+    },
+    "UPDATE_ANALOG_RANGE_RULES_V3": {
+      "code": 20,
+      "hex": "0x14",
+      "cppName": "OPCODE_UPDATE_ANALOG_RANGE_RULES_V3",
+      "summary": "Update analog_input ranges with independent ordered enter/exit action lists & conditions"
+    },
+    "LIGHTING_EFFECT": {
+      "code": 21,
+      "hex": "0x15",
+      "cppName": "OPCODE_LIGHTING_EFFECT",
+      "summary": "Direct ESP32 autonomous lighting effect start/stop control"
+    },
+    "UPSERT_BUS": {
+      "code": 22,
+      "hex": "0x16",
+      "cppName": "OPCODE_UPSERT_BUS",
+      "summary": "Create or update generic hardware bus (UART/I2C/SPI) with pins and clock/baud"
+    },
+    "DELETE_BUS": {
+      "code": 23,
+      "hex": "0x17",
+      "cppName": "OPCODE_DELETE_BUS",
+      "summary": "Delete generic hardware bus (optional cascade delete of bound codes and rules)"
+    },
+    "UPSERT_BUS_CODE": {
+      "code": 24,
+      "hex": "0x18",
+      "cppName": "OPCODE_UPSERT_BUS_CODE",
+      "summary": "Create or update variable-length RX matcher or TX command code for a hardware bus"
+    },
+    "DELETE_BUS_CODE": {
+      "code": 25,
+      "hex": "0x19",
+      "cppName": "OPCODE_DELETE_BUS_CODE",
+      "summary": "Delete a stored bus RX/TX code by codeId"
+    },
+    "SEND_BUS_CODE": {
+      "code": 26,
+      "hex": "0x1a",
+      "cppName": "OPCODE_SEND_BUS_CODE",
+      "summary": "Compact 3-byte trigger to transmit a stored bus code ([0x1A][busId:u8][codeId:u8])"
+    },
+    "BUS_SEND_RAW": {
+      "code": 27,
+      "hex": "0x1b",
+      "cppName": "OPCODE_BUS_SEND_RAW",
+      "summary": "Transmit variable-length ad-hoc payload directly on a configured hardware bus"
+    },
+    "UPSERT_BUS_RULE": {
+      "code": 28,
+      "hex": "0x1c",
+      "cppName": "OPCODE_UPSERT_BUS_RULE",
+      "summary": "Bind a bus RX matched code with guard conditions to a digital/analog/bus-TX action"
+    },
+    "DELETE_BUS_RULE": {
+      "code": 29,
+      "hex": "0x1d",
+      "cppName": "OPCODE_DELETE_BUS_RULE",
+      "summary": "Delete a bus automation rule by ruleId"
+    },
+    "OTA_BEGIN": {
+      "code": 30,
+      "hex": "0x1e",
+      "cppName": "OPCODE_OTA_BEGIN",
+      "summary": "Start Local WebSocket firmware OTA session ([0x1E][totalSize:u32LE][sha256:32B])"
+    },
+    "OTA_CHUNK": {
+      "code": 31,
+      "hex": "0x1f",
+      "cppName": "OPCODE_OTA_CHUNK",
+      "summary": "Stream sequential firmware chunk to inactive OTA partition ([0x1F][offset:u32LE][len:u16LE][data])"
+    },
+    "OTA_FINISH": {
+      "code": 32,
+      "hex": "0x20",
+      "cppName": "OPCODE_OTA_FINISH",
+      "summary": "Verify SHA-256, activate inactive OTA partition, and schedule safe reboot ([0x20])"
+    },
+    "OTA_ABORT": {
+      "code": 33,
+      "hex": "0x21",
+      "cppName": "OPCODE_OTA_ABORT",
+      "summary": "Abort an active Local WebSocket OTA session ([0x21])"
+    },
+    "V2_PIN_SET": {
+      "code": 128,
+      "hex": "0x80",
+      "cppName": "OPCODE_V2_PIN_SET",
+      "summary": "v2 untimed digital pin set ([0x80][state:1|pin:7])"
+    },
+    "V2_PIN_SET_TIMED": {
+      "code": 129,
+      "hex": "0x81",
+      "cppName": "OPCODE_V2_PIN_SET_TIMED",
+      "summary": "v2 timed digital pin set ([0x81][state:1|pin:7][sec:u16LE])"
+    },
+    "V2_PWM_SET": {
+      "code": 130,
+      "hex": "0x82",
+      "cppName": "OPCODE_V2_PWM_SET",
+      "summary": "v2 PWM set ([0x82][hasTimer:1|pin:7][val:u16LE][opt sec:u16LE])"
+    },
+    "V2_BATCH_SET": {
+      "code": 131,
+      "hex": "0x83",
+      "cppName": "OPCODE_V2_BATCH_SET",
+      "summary": "v2 unified batch pin set ([0x83][hasTimer:1|count:7][items...])"
+    },
+    "V2_SYNC_REQ": {
+      "code": 132,
+      "hex": "0x84",
+      "cppName": "OPCODE_V2_SYNC_REQ",
+      "summary": "v2 full state sync request ([0x84])"
+    },
+    "V2_PRESENCE_ON": {
+      "code": 133,
+      "hex": "0x85",
+      "cppName": "OPCODE_V2_PRESENCE_ON",
+      "summary": "v2 client online presence ([0x85])"
+    },
+    "V2_PRESENCE_OFF": {
+      "code": 134,
+      "hex": "0x86",
+      "cppName": "OPCODE_V2_PRESENCE_OFF",
+      "summary": "v2 client offline presence ([0x86])"
+    },
+    "V2_ADC_READ": {
+      "code": 135,
+      "hex": "0x87",
+      "cppName": "OPCODE_V2_ADC_READ",
+      "summary": "v2 on-demand ADC sample request ([0x87][pin:u8])"
+    },
+    "V2_ADC_CFG": {
+      "code": 136,
+      "hex": "0x88",
+      "cppName": "OPCODE_V2_ADC_CFG",
+      "summary": "v2 ADC input config ([0x88][pin:u8][sint:u16LE][delta:u16LE][ath:u16LE][atl:u16LE][opt res:u8])"
+    },
+    "V2_SEG_UPSERT": {
+      "code": 137,
+      "hex": "0x89",
+      "cppName": "OPCODE_V2_SEG_UPSERT",
+      "summary": "v2 add/update local or virtual segment with 2-bit type enum"
+    },
+    "V2_SEG_DEL": {
+      "code": 138,
+      "hex": "0x8a",
+      "cppName": "OPCODE_V2_SEG_DEL",
+      "summary": "v2 delete segment by pin ([0x8A][pin:u8]) or fallback ID ([0x8A][0xFF][idLen:u8][id])"
+    },
+    "V2_FX_CTRL": {
+      "code": 139,
+      "hex": "0x8b",
+      "cppName": "OPCODE_V2_FX_CTRL",
+      "summary": "v2 autonomous lighting effect control (compact layout matching 0x15)"
+    },
+    "V2_RULE_UPDATE": {
+      "code": 140,
+      "hex": "0x8c",
+      "cppName": "OPCODE_V2_RULE_UPDATE",
+      "summary": "v2 compact digital rule update (8B base action with i16 hold and u8 delay)"
+    },
+    "V2_PING": {
+      "code": 141,
+      "hex": "0x8d",
+      "cppName": "OPCODE_V2_PING",
+      "summary": "v2 keepalive ping ([0x8D])"
+    },
+    "V2_PIN_STATE": {
+      "code": 144,
+      "hex": "0x90",
+      "cppName": "OPCODE_V2_PIN_STATE",
+      "summary": "v2 uplink pin update (3B digital / 5B analog)"
+    },
+    "V2_CMD_ACK": {
+      "code": 145,
+      "hex": "0x91",
+      "cppName": "OPCODE_V2_CMD_ACK",
+      "summary": "v2 uplink command acknowledgement (3B digital / 5B analog)"
+    },
+    "V2_FX_STATUS": {
+      "code": 146,
+      "hex": "0x92",
+      "cppName": "OPCODE_V2_FX_STATUS",
+      "summary": "v2 uplink lighting effect status (3B)"
+    },
+    "V2_AUX_ACK": {
+      "code": 147,
+      "hex": "0x93",
+      "cppName": "OPCODE_V2_AUX_ACK",
+      "summary": "v2 uplink aux node upsert/delete acknowledgement (2B / 10B)"
+    },
+    "V2_STATE_SYNC": {
+      "code": 148,
+      "hex": "0x94",
+      "cppName": "OPCODE_V2_STATE_SYNC",
+      "summary": "v2 uplink compact full state snapshot"
+    },
+    "V2_IR_LEARNED": {
+      "code": 149,
+      "hex": "0x95",
+      "cppName": "OPCODE_V2_IR_LEARNED",
+      "summary": "v2 uplink learned raw IR frame ([0x95][busId:u8][enc:u8][len:u16LE][bytes...])"
+    },
+    "V2_PONG": {
+      "code": 150,
+      "hex": "0x96",
+      "cppName": "OPCODE_V2_PONG",
+      "summary": "v2 keepalive pong ([0x96])"
+    }
+  },
+  "flags": {
+    "PIN_STATE_LOW": 0,
+    "PIN_STATE_HIGH": 1,
+    "AUX_NODE_DELETE_CASCADE_FLAG": 1,
+    "LIGHTING_EFFECT_CMD_STOP": 0,
+    "LIGHTING_EFFECT_CMD_START": 1,
+    "RULE_CONDITION_COUNT_MASK": 15,
+    "RULE_CONDITION_LOGIC_AND_MASK": 0,
+    "RULE_CONDITION_LOGIC_OR_MASK": 16,
+    "ANALOG_RANGE_FLAG_ENABLED": 1,
+    "ANALOG_RANGE_FLAG_HAS_PROPORTIONAL": 2,
+    "ANALOG_RANGE_FLAG_TRIGGER_ON_BOOT": 4,
+    "BUS_FLAG_ENABLED": 1,
+    "BUS_DELETE_CASCADE_FLAG": 1,
+    "BUS_CODE_FLAG_ENABLED": 1,
+    "V2_PIN_MASK": 127,
+    "V2_STATE_BIT": 128,
+    "V2_TIMER_BIT": 128,
+    "V2_VIRT_BIT": 128,
+    "V2_ACK_OK_BIT": 128,
+    "V2_DEL_BY_ID_SENTINEL": 255,
+    "V2_STATE_FLAG_HAS_VAL": 16,
+    "V2_SYNC_SEG_STATE_BIT": 128,
+    "V2_SYNC_SEG_HAS_VAL_BIT": 64,
+    "V2_SYNC_SEG_HAS_TMR_BIT": 32,
+    "V2_SYNC_SEG_HAS_VIRT_BIT": 16,
+    "V2_SYNC_NODE_ONLINE_BIT": 128,
+    "V2_AUX_ACK_DELETE_BIT": 128,
+    "V2_AUX_ACK_OK_BIT": 64,
+    "V2_FX_ACTIVE_BIT": 128,
+    "V2_FX_FADE_BIT": 64
+  },
+  "sizes": {
+    "PIN_COMMAND_BUFFER_SIZE": 7,
+    "AUTOMATION_PIN_MIN_SIZE": 3,
+    "PRESENCE_FRAME_SIZE": 2,
+    "SYNC_REQUEST_FRAME_SIZE": 1,
+    "ANALOG_COMMAND_COMPACT_SIZE": 4,
+    "ANALOG_COMMAND_BUFFER_SIZE": 8,
+    "ADD_SEGMENT_HEADER_SIZE": 3,
+    "ADD_SEGMENT_MIN_FRAME_SIZE": 6,
+    "ADD_VIRTUAL_SEGMENT_HEADER_SIZE": 5,
+    "ADD_VIRTUAL_SEGMENT_MIN_FRAME_SIZE": 8,
+    "DELETE_SEGMENT_MIN_FRAME_SIZE": 2,
+    "ANALOG_SEGMENT_EXT_SIZE": 5,
+    "ANALOG_INPUT_SEGMENT_EXT_SIZE": 9,
+    "ANALOG_INPUT_CONFIG_BASE_SIZE": 10,
+    "ANALOG_INPUT_CONFIG_WITH_RES_SIZE": 11,
+    "READ_ANALOG_INPUT_BUFFER_SIZE": 2,
+    "UPSERT_AUX_NODE_HEADER_SIZE": 10,
+    "DELETE_AUX_NODE_MIN_SIZE": 2,
+    "DELETE_AUX_NODE_BASE_SIZE": 3,
+    "DELETE_AUX_NODE_WITH_MAC_SIZE": 9,
+    "ANALOG_RANGE_HEADER_SIZE": 3,
+    "ANALOG_RANGE_RECORD_SIZE": 12,
+    "ANALOG_RANGE_V3_RECORD_HEADER_SIZE": 10,
+    "ANALOG_RANGE_ACTION_SIZE": 5,
+    "ANALOG_RANGE_PROPORTIONAL_ACTION_SIZE": 6,
+    "BATCH_HEADER_SIZE": 2,
+    "BATCH_ACTION_SIZE": 6,
+    "BATCH_COMPACT_WS_ACTION_SIZE": 2,
+    "RULE_FRAME_MIN_SIZE": 4,
+    "RULE_ACTION_SIZE": 11,
+    "RULE_ANALOG_ACTION_SIZE": 13,
+    "RULE_CONDITIONAL_ACTION_BASE_SIZE": 14,
+    "RULE_CONDITION_SIZE": 6,
+    "RULE_EFFECT_TRAILER_SIZE": 6,
+    "LIGHTING_EFFECT_STOP_HEADER_SIZE": 4,
+    "LIGHTING_EFFECT_START_HEADER_SIZE": 12,
+    "UPSERT_BUS_FRAME_SIZE": 12,
+    "DELETE_BUS_FRAME_SIZE": 3,
+    "UPSERT_BUS_CODE_HEADER_SIZE": 13,
+    "DELETE_BUS_CODE_FRAME_SIZE": 2,
+    "SEND_BUS_CODE_FRAME_SIZE": 3,
+    "BUS_SEND_RAW_HEADER_SIZE": 7,
+    "UPSERT_BUS_RULE_HEADER_SIZE": 11,
+    "DELETE_BUS_RULE_FRAME_SIZE": 2,
+    "OTA_BEGIN_FRAME_SIZE": 37,
+    "OTA_CHUNK_HEADER_SIZE": 7,
+    "OTA_FINISH_FRAME_SIZE": 1,
+    "OTA_ABORT_FRAME_SIZE": 1,
+    "V2_PIN_SET_SIZE": 2,
+    "V2_PIN_SET_TIMED_SIZE": 4,
+    "V2_PWM_SET_BASE_SIZE": 4,
+    "V2_PWM_SET_TIMED_SIZE": 6,
+    "V2_BATCH_HEADER_SIZE": 2,
+    "V2_BATCH_ITEM_SIZE": 1,
+    "V2_BATCH_TIMED_ITEM_SIZE": 3,
+    "V2_SYNC_REQ_SIZE": 1,
+    "V2_PRESENCE_SIZE": 1,
+    "V2_PING_SIZE": 1,
+    "V2_PONG_SIZE": 1,
+    "V2_ADC_READ_SIZE": 2,
+    "V2_SEG_UPSERT_HEADER_SIZE": 3,
+    "V2_SEG_DEL_PIN_SIZE": 2,
+    "V2_RULE_ACTION_BASE_SIZE": 8,
+    "V2_PIN_STATE_BASE_SIZE": 3,
+    "V2_PIN_STATE_ANALOG_SIZE": 5,
+    "V2_CMD_ACK_BASE_SIZE": 3,
+    "V2_CMD_ACK_ANALOG_SIZE": 5,
+    "V2_FX_STATUS_SIZE": 3,
+    "V2_AUX_ACK_DELETE_SIZE": 2,
+    "V2_AUX_ACK_UPSERT_SIZE": 10,
+    "V2_STATE_SYNC_HEADER_SIZE": 3,
+    "V2_STATE_SYNC_NODE_SIZE": 9,
+    "V2_IR_LEARNED_HEADER_SIZE": 5
+  },
+  "sentinels": {
+    "DEFAULT_TIMER_DISABLED": -1,
+    "RULE_TARGET_VALUE_BOOLEAN": -1,
+    "RULE_TRIGGER_DOUBLE_CLICK": -1,
+    "EFFECT_PEAK_CURRENT": 255
+  },
+  "bounds": {
+    "MAX_SEGMENTS": 48,
+    "LOCAL_GPIO_MIN": 0,
+    "LOCAL_GPIO_MAX": 39,
+    "VIRTUAL_PIN_MIN": 40,
+    "VIRTUAL_PIN_MAX": 127,
+    "TOTAL_PIN_SLOTS": 128,
+    "MAX_AUX_NODES": 16,
+    "MAX_AUX_NODE_PIN_CAPACITY": 32,
+    "AUX_CHIP_MAX": 5,
+    "AUX_NODE_NAME_MAX_BYTES": 31,
+    "MAX_HW_MODULES": 8,
+    "MAX_SHIFT_REG_CHIPS": 4,
+    "MAX_BATCH_ACTIONS": 255,
+    "MAX_LEGACY_RULE_ACTIONS_PER_SIDE": 4,
+    "MAX_RULE_ACTIONS_PER_SIDE": 12,
+    "MAX_ANALOG_RANGE_RULES": 6,
+    "MAX_ANALOG_RANGE_ACTIONS_PER_EDGE": 6,
+    "MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS": 6,
+    "MAX_RULE_CONDITIONS_PER_ACTION": 4,
+    "MAX_RULE_EVENT_WINDOW_SEC": 3600,
+    "MAX_RULE_DELAY_SEC": 60,
+    "MIN_HOLD_REPEAT_INTERVAL_MS": 100,
+    "MAX_HOLD_REPEAT_INTERVAL_MS": 30000,
+    "DEFAULT_HOLD_REPEAT_INTERVAL_MS": 700,
+    "MIN_PWM_RESOLUTION": 8,
+    "MAX_PWM_RESOLUTION": 12,
+    "DEFAULT_PWM_RESOLUTION": 8,
+    "MIN_PWM_FREQUENCY": 100,
+    "MAX_PWM_FREQUENCY": 40000,
+    "DEFAULT_PWM_FREQUENCY": 5000,
+    "MAX_ANALOG_OUTPUT_VALUE": 4095,
+    "MIN_ADC_RESOLUTION": 8,
+    "MAX_ADC_RESOLUTION": 12,
+    "DEFAULT_ADC_RESOLUTION": 12,
+    "MIN_ADC_SAMPLE_INTERVAL_MS": 50,
+    "MAX_ADC_SAMPLE_INTERVAL_MS": 60000,
+    "DEFAULT_ADC_SAMPLE_INTERVAL_MS": 500,
+    "MIN_ADC_DELTA_THRESHOLD": 1,
+    "DEFAULT_ADC_DELTA_THRESHOLD": 40,
+    "MAX_ANALOG_INPUT_VALUE": 4095,
+    "MAX_LIGHTING_EFFECT_PINS": 16,
+    "MIN_EFFECT_INTERVAL_MS": 100,
+    "MAX_EFFECT_INTERVAL_MS": 30000,
+    "DEFAULT_EFFECT_INTERVAL_MS": 1000,
+    "MAX_EFFECT_REPEAT_COUNT": 250,
+    "MAX_EFFECT_DURATION_SEC": 3600,
+    "MAX_BUSES": 6,
+    "MAX_BUS_CODES": 32,
+    "MAX_BUS_RULES": 32,
+    "MAX_BUS_FRAME_BYTES": 256,
+    "MAX_OTA_CHUNK_BYTES": 4096
+  },
+  "enums": {
+    "auxChipCodes": {
+      "unknown": 0,
+      "esp8266_01": 1,
+      "esp8266_12": 2,
+      "esp32": 3,
+      "esp32_c3": 4,
+      "esp32_s3": 5
+    },
+    "ruleConditionOps": {
+      "is_on": 0,
+      "is_off": 1,
+      "gt": 2,
+      "gte": 3,
+      "lt": 4,
+      "lte": 5,
+      "eq": 6,
+      "between": 7,
+      "outside": 8,
+      "input_event_within": 9
+    },
+    "ruleActionTypes": {
+      "immediate": 0,
+      "after_delay": 1,
+      "for_duration": 2
+    },
+    "ruleAnalogModes": {
+      "set": 0,
+      "step": 1,
+      "power": 2,
+      "effect": 3
+    },
+    "ruleAnalogStepUnits": {
+      "percent": 0,
+      "raw": 1
+    },
+    "lightingEffectTypes": {
+      "blink": 0,
+      "fade": 1
+    },
+    "lightingEffectEndBehaviors": {
+      "restore": 0,
+      "off": 1,
+      "on": 2
+    }
+  }
+}
