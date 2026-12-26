@@ -1,0 +1,614 @@
+name: Refresh all project dependencies
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/dependency-refresh.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: home-control-dependency-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh-dashboard:
+    name: Dashboard, Capacitor and Rust dependencies
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    outputs:
+      updated: ${{ steps.commit.outputs.updated }}
+      dashboard_version: ${{ steps.commit.outputs.dashboard_version }}
+      native_version: ${{ steps.commit.outputs.native_version }}
+      commit_sha: ${{ steps.commit.outputs.commit_sha }}
+    steps:
+      - name: Checkout parent workspace
+        uses: actions/checkout@v7
+        with:
+          repository: KavehAhangar051/Home-Control
+          ref: main
+          token: ${{ github.token }}
+          path: parent
+          fetch-depth: 0
+
+      - name: Checkout canonical Dashboard repository
+        uses: actions/checkout@v7
+        with:
+          repository: KavehAhangar051/Home-Control-Dashboard
+          ref: main
+          token: ${{ secrets.CHILD_REPOS_TOKEN }}
+          path: dashboard
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+
+      - name: Set up Rust and Canvas WASM target
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          target: wasm32-unknown-unknown
+
+      - name: Upgrade all stable Bun dependencies
+        working-directory: dashboard
+        run: |
+          set -euo pipefail
+          bun update --latest
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+
+          const path = "package.json";
+          const pkg = JSON.parse(fs.readFileSync(path, "utf8"));
+          const desired = {
+            dependencies: {
+              "@capacitor/core": "9.2.0",
+              "@capacitor/app": "9.0.0",
+              "@capacitor/push-notifications": "9.0.3",
+              "@capacitor-community/bluetooth-le": "9.0.0",
+              "@capgo/capacitor-updater": "9.1.9"
+            },
+            devDependencies: {
+              "@capacitor/android": "9.2.0",
+              "@capacitor/cli": "9.2.0"
+            }
+          };
+
+          for (const [section, packages] of Object.entries(desired)) {
+            pkg[section] ??= {};
+            for (const [name, version] of Object.entries(packages)) {
+              if (!(name in pkg[section])) {
+                throw new Error(`Missing expected ${section} dependency: ${name}`);
+              }
+              pkg[section][name] = version;
+            }
+          }
+
+          pkg.scripts["android:sync"] = "bun x --bun cap sync android";
+          pkg.scripts["ios:sync"] = "bun x --bun cap sync ios";
+          fs.writeFileSync(path, JSON.stringify(pkg, null, 2) + "\n");
+          NODE
+
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+
+          const edits = [
+            ["scripts/install-capacitor-platform.mjs", 'runBun(["x", "cap", "add", "android"]);', 'runBun(["x", "--bun", "cap", "add", "android"]);'],
+            ["scripts/prepare-ios.mjs", 'runBun(["x", "cap", "add", "ios"]);', 'runBun(["x", "--bun", "cap", "add", "ios"]);'],
+            ["scripts/prepare-ios.mjs", 'runBun(["x", "cap", "sync", "ios"]);', 'runBun(["x", "--bun", "cap", "sync", "ios"]);']
+          ];
+
+          for (const [path, before, after] of edits) {
+            let source = fs.readFileSync(path, "utf8");
+            if (!source.includes(before)) {
+              throw new Error(`Expected Capacitor CLI invocation not found in ${path}: ${before}`);
+            }
+            source = source.replace(before, after);
+            fs.writeFileSync(path, source);
+          }
+          NODE
+
+          bun install
+
+      - name: Upgrade TinyASR and JNI crates
+        working-directory: dashboard
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+
+          const manifestPath = "rust/tinyasr-android-bridge/Cargo.toml";
+          let manifest = fs.readFileSync(manifestPath, "utf8");
+          manifest = manifest.replace('jni = "0.21"', 'jni = "0.22.5"');
+          manifest = manifest.replace(
+            'rev = "b96f6cd1c8d98f86b74098f58cad70a89b64b7c6"',
+            'rev = "39021c5372df3d311c9968583c60331e03ab097b"'
+          );
+          if (!manifest.includes('jni = "0.22.5"')) {
+            throw new Error("JNI dependency was not upgraded to 0.22.5");
+          }
+          if (!manifest.includes('rev = "39021c5372df3d311c9968583c60331e03ab097b"')) {
+            throw new Error("TinyASR revision was not upgraded to the latest reviewed commit");
+          }
+          fs.writeFileSync(manifestPath, manifest);
+          NODE
+
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+
+          const path = "rust/tinyasr-android-bridge/src/lib.rs";
+          let source = fs.readFileSync(path, "utf8");
+          const start = source.indexOf("fn open_session(");
+          const end = source.indexOf("fn push_json_str", start);
+          if (start < 0 || end < 0) {
+            throw new Error("Could not locate the TinyASR session integration block");
+          }
+
+          const replacement = String.raw`fn select_session_language<'a>(langs: &'a str, start_lang: &'a str) -> &'a str {
+              let requested = start_lang.trim();
+              if !requested.is_empty() {
+                  return requested;
+              }
+
+              let codes: Vec<&str> = langs
+                  .split(',')
+                  .map(str::trim)
+                  .filter(|code| !code.is_empty())
+                  .collect();
+
+              codes
+                  .iter()
+                  .find(|code| code.eq_ignore_ascii_case("fa"))
+                  .copied()
+                  .or_else(|| codes.first().copied())
+                  .unwrap_or("fa")
+          }
+
+          #[cfg(test)]
+          mod language_selection_tests {
+              use super::select_session_language;
+
+              #[test]
+              fn preserves_an_explicit_language() {
+                  assert_eq!(select_session_language("en,fa", "en"), "en");
+              }
+
+              #[test]
+              fn defaults_to_persian_when_available() {
+                  assert_eq!(select_session_language("en,fa", ""), "fa");
+              }
+
+              #[test]
+              fn defaults_to_persian_when_no_language_list_is_supplied() {
+                  assert_eq!(select_session_language("", ""), "fa");
+              }
+
+              #[test]
+              fn falls_back_to_the_only_available_language() {
+                  assert_eq!(select_session_language("en", ""), "en");
+              }
+          }
+
+          fn open_session(
+              models: &ModelsHandle,
+              langs: &str,
+              start_lang: &str,
+              beam: i32,
+              low_cpu: bool,
+          ) -> Result<SessionBox, String> {
+              open_session_with_bias(models, langs, start_lang, beam, low_cpu, &[], 0.0)
+          }
+
+          fn open_session_with_bias(
+              models: &ModelsHandle,
+              langs: &str,
+              start_lang: &str,
+              beam: i32,
+              low_cpu: bool,
+              phrases: &[String],
+              bias_weight: f32,
+          ) -> Result<SessionBox, String> {
+              let arc: Arc<Models> = {
+                  let guard = models.lock().map_err(|_| "TinyASR models mutex poisoned")?;
+                  Arc::clone(&*guard)
+              };
+              let language = select_session_language(langs, start_lang);
+              let beam = if beam <= 0 {
+                  tinyasr::DEFAULT_BEAM
+              } else {
+                  (beam as usize).min(16)
+              };
+              let opt = Options {
+                  beam,
+                  low_cpu,
+                  ..Default::default()
+              };
+              // SAFETY: the models Arc keeps this allocation alive; session is declared before it, so
+              // it is dropped first. The reference never leaves SessionBox.
+              let models_ref: &'static Models = unsafe { &*Arc::as_ptr(&arc) };
+              let mut session = Session::new(models_ref, language, opt)?;
+              let weight = clamp_bias_weight(bias_weight);
+              if !phrases.is_empty() && weight > 0.0 {
+                  let refs: Vec<&str> = phrases.iter().map(String::as_str).collect();
+                  session.set_context_phrases(&refs, weight);
+              }
+              Ok(SessionBox {
+                  session,
+                  _models: arc,
+                  scratch: Vec::new(),
+              })
+          }
+
+          `;
+
+          source = source.slice(0, start) + replacement + source.slice(end);
+          source = source.replace(
+            "throw_illegal_state(&mut env, reason);",
+            "throw_illegal_state(&mut env, &reason);"
+          );
+          fs.writeFileSync(path, source);
+          NODE
+
+          cargo update --manifest-path rust/tinyasr-android-bridge/Cargo.toml
+
+      - name: Bump Dashboard and Native release tracks
+        id: versions
+        working-directory: dashboard
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+
+          const bumpPatch = (value) => {
+            const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(value);
+            if (!match) throw new Error(`Expected stable x.y.z version, got ${value}`);
+            return `${match[1]}.${match[2]}.${Number(match[3]) + 1}`;
+          };
+
+          const metadataPath = "version.json";
+          const packagePath = "package.json";
+          const metadata = JSON.parse(fs.readFileSync(metadataPath, "utf8"));
+          const pkg = JSON.parse(fs.readFileSync(packagePath, "utf8"));
+
+          if (metadata.dashboard !== pkg.version) {
+            throw new Error("Dashboard package.json and version.json are out of sync");
+          }
+
+          metadata.dashboard = bumpPatch(metadata.dashboard);
+          metadata.native = bumpPatch(metadata.native);
+          metadata.androidVersionCode = Number(metadata.androidVersionCode) + 1;
+          pkg.version = metadata.dashboard;
+
+          fs.writeFileSync(metadataPath, JSON.stringify(metadata, null, 2) + "\n");
+          fs.writeFileSync(packagePath, JSON.stringify(pkg, null, 2) + "\n");
+
+          const entry = `## Dashboard ${metadata.dashboard} — Dependency refresh
+
+          - Upgrade direct and transitive Bun dependencies to their newest stable releases.
+          - Align Capacitor Core, Android and CLI on 9.2.0 and move native plugins to compatible v9 releases.
+          - Upgrade the TinyASR Android bridge and JNI crates while preserving Persian-first language selection.
+          - Run Capacitor CLI commands through Bun's Node-compatible runtime to satisfy the current CLI engine requirement.
+
+          `;
+          fs.writeFileSync("CHANGELOG.md", entry + fs.readFileSync("CHANGELOG.md", "utf8"));
+
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `dashboard_version=${metadata.dashboard}\n`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `native_version=${metadata.native}\n`);
+          NODE
+
+      - name: Validate Dashboard and Rust dependency graph
+        working-directory: dashboard
+        run: |
+          set -euo pipefail
+          bun ci
+          bun run version:check
+          bun run typecheck
+          bun run lint
+          bun run format:check
+          bun run test
+          bun run docs:check
+          bun run icons:check
+          bun run knip:check
+          node --check scripts/install-capacitor-platform.mjs
+          node --check scripts/prepare-ios.mjs
+          cargo fmt --manifest-path rust/tinyasr-android-bridge/Cargo.toml -- --check
+          cargo test --manifest-path rust/tinyasr-android-bridge/Cargo.toml
+          cargo check --manifest-path rust/tinyasr-android-bridge/Cargo.toml
+          REQUIRE_CANVAS_WASM=true GITHUB_PAGES=true bun run build
+
+      - name: Align parent workspace and commit Dashboard upgrade
+        id: commit
+        env:
+          DASHBOARD_VERSION: ${{ steps.versions.outputs.dashboard_version }}
+          NATIVE_VERSION: ${{ steps.versions.outputs.native_version }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$(git -C dashboard status --porcelain)" ]]; then
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            echo "No Dashboard dependency changes detected."
+            exit 0
+          fi
+
+          git -C parent fetch origin main
+          git -C parent merge --ff-only origin/main
+
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+
+          const parentPath = "parent/package.json";
+          const dashboardPath = "dashboard/package.json";
+          const parent = JSON.parse(fs.readFileSync(parentPath, "utf8"));
+          const dashboard = JSON.parse(fs.readFileSync(dashboardPath, "utf8"));
+
+          parent.dependencies = dashboard.dependencies;
+          parent.devDependencies = dashboard.devDependencies;
+          parent.browserslist = dashboard.browserslist;
+          fs.writeFileSync(parentPath, JSON.stringify(parent, null, 2) + "\n");
+
+          const workflowPath = "parent/.github/workflows/android-debug-verify.yml";
+          let workflow = fs.readFileSync(workflowPath, "utf8");
+          if (workflow.includes("node-version: 22")) {
+            workflow = workflow.replace(/node-version: 22\b/g, "node-version: 24");
+          }
+          if (!workflow.includes("node-version: 24")) {
+            throw new Error("Android Debug Verify must use Node.js 24 for Capacitor 9");
+          }
+          fs.writeFileSync(workflowPath, workflow);
+          NODE
+
+          git -C parent config user.name "github-actions[bot]"
+          git -C parent config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C parent add package.json .github/workflows/android-debug-verify.yml
+          if ! git -C parent diff --cached --quiet; then
+            git -C parent commit -m "chore(workspace): align root dependencies with Dashboard"
+            git -C parent push origin HEAD:main
+          fi
+
+          git -C dashboard fetch origin main
+          git -C dashboard merge --ff-only origin/main
+          git -C dashboard config user.name "github-actions[bot]"
+          git -C dashboard config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C dashboard add \
+            package.json bun.lock version.json CHANGELOG.md \
+            scripts/install-capacitor-platform.mjs scripts/prepare-ios.mjs \
+            rust/tinyasr-android-bridge/Cargo.toml \
+            rust/tinyasr-android-bridge/Cargo.lock \
+            rust/tinyasr-android-bridge/src/lib.rs
+          git -C dashboard commit -m "chore(deps): upgrade Dashboard, Capacitor and Rust dependencies"
+          git -C dashboard push origin HEAD:main
+
+          echo "updated=true" >> "$GITHUB_OUTPUT"
+          echo "dashboard_version=$DASHBOARD_VERSION" >> "$GITHUB_OUTPUT"
+          echo "native_version=$NATIVE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=$(git -C dashboard rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  refresh-database:
+    name: Upgrade Cloudflare Worker dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Database repository
+        uses: actions/checkout@v7
+        with:
+          repository: KavehAhangar051/Home-Control-DB
+          ref: main
+          token: ${{ secrets.CHILD_REPOS_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+
+      - name: Upgrade Bun and npm dependency graphs
+        run: |
+          set -euo pipefail
+          bun update --latest
+          npm update --package-lock-only --no-audit --no-fund
+          bun install --frozen-lockfile
+          npm ci --no-audit --no-fund
+
+      - name: Validate Worker build and tests
+        run: |
+          set -euo pipefail
+          npm run typecheck
+          npm test
+          npm run build
+          npx wrangler deploy --dry-run --outdir .wrangler/deploy
+
+      - name: Commit and push Database dependency refresh
+        run: |
+          set -euo pipefail
+          if [[ -z "$(git status --porcelain)" ]]; then
+            echo "No Database dependency changes detected."
+            exit 0
+          fi
+          git fetch origin main
+          git merge --ff-only origin/main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json bun.lock package-lock.json
+          git commit -m "chore(deps): refresh Cloudflare Worker dependencies"
+          git push origin HEAD:main
+
+  refresh-hardware:
+    name: Upgrade PlatformIO and Hardware UI dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout Hardware repository
+        uses: actions/checkout@v7
+        with:
+          repository: KavehAhangar051/Home-Control-Hardwar-Codes
+          ref: main
+          token: ${{ secrets.CHILD_REPOS_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+
+      - name: Set up Python for PlatformIO
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Upgrade all stable Hardware UI dependencies
+        run: |
+          set -euo pipefail
+          bun update --latest
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+
+          const path = "HUB/platformio.ini";
+          let source = fs.readFileSync(path, "utf8");
+          const replacements = [
+            ["bblanchon/ArduinoJson@^6.21.3", "bblanchon/ArduinoJson@^7.4.3", 5],
+            ["h2zero/NimBLE-Arduino@2.6.0", "h2zero/NimBLE-Arduino@^2.6.1", 4],
+            ["gilmaimon/ArduinoWebsockets@^0.5.3", "gilmaimon/ArduinoWebsockets@^0.5.4", 4]
+          ];
+
+          for (const [before, after, expectedCount] of replacements) {
+            const count = source.split(before).length - 1;
+            if (count !== expectedCount) {
+              throw new Error(`Expected ${expectedCount} occurrences of ${before}, found ${count}`);
+            }
+            source = source.replaceAll(before, after);
+          }
+          fs.writeFileSync(path, source);
+          NODE
+
+          bun install --frozen-lockfile
+
+      - name: Install PlatformIO project environments
+        run: bun run pio:setup
+
+      - name: Update only declared PlatformIO libraries
+        run: |
+          set -euo pipefail
+          bash ./tools/pio.sh pkg update -d HUB \
+            -l "bblanchon/ArduinoJson@^7.4.3" \
+            -l "h2zero/NimBLE-Arduino@^2.6.1" \
+            -l "gilmaimon/ArduinoWebsockets@^0.5.4" \
+            -l "heman/AsyncMqttClient-esphome@^2.1.0" \
+            -l "bertmelis/espMqttClient@^1.7.3"
+          bash ./tools/pio.sh pkg outdated -d HUB
+
+      - name: Build Hardware UI and run C++ quality checks
+        run: |
+          set -euo pipefail
+          bun run build
+          bun run lint
+          bun run cpp:setup
+          bun run cpp:format:check
+          bun run cpp:lint
+
+      - name: Build every maintained firmware environment
+        run: |
+          set -euo pipefail
+          bash ./tools/pio.sh run -d HUB -e esp32dev
+          bash ./tools/pio.sh run -d HUB -e esp32dev_core3
+          bash ./tools/pio.sh run -d HUB -e esp32s3
+          bash ./tools/pio.sh run -d HUB -e esp32s3_core3
+          bash ./tools/pio.sh run -d AuxNodes/esp8266_01 -e esp8266_01
+
+      - name: Commit and push Hardware dependency refresh
+        run: |
+          set -euo pipefail
+          if [[ -z "$(git status --porcelain)" ]]; then
+            echo "No Hardware dependency changes detected."
+            exit 0
+          fi
+          git fetch origin main
+          git merge --ff-only origin/main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json bun.lock HUB/platformio.ini
+          git commit -m "chore(deps): upgrade Hardware and PlatformIO libraries"
+          git push origin HEAD:main
+
+  verify-android:
+    name: Verify Android APK with upgraded Capacitor and TinyASR
+    needs: refresh-dashboard
+    if: needs.refresh-dashboard.outputs.updated == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Wait for parent workspace synchronization
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_DASHBOARD: ${{ needs.refresh-dashboard.outputs.dashboard_version }}
+          EXPECTED_NATIVE: ${{ needs.refresh-dashboard.outputs.native_version }}
+        run: |
+          set -euo pipefail
+          synced=false
+          for attempt in $(seq 1 60); do
+            encoded=$(gh api "repos/${GITHUB_REPOSITORY}/contents/Dashboard/version.json?ref=main" --jq '.content' 2>/dev/null || true)
+            if [[ -n "$encoded" ]]; then
+              metadata=$(printf '%s' "$encoded" | base64 --decode)
+              if printf '%s' "$metadata" | jq -e --arg dashboard "$EXPECTED_DASHBOARD" --arg native "$EXPECTED_NATIVE" '.dashboard == $dashboard and .native == $native' >/dev/null; then
+                synced=true
+                break
+              fi
+            fi
+            sleep 20
+          done
+          if [[ "$synced" != true ]]; then
+            echo "Parent Dashboard subtree did not synchronize to the expected release versions."
+            exit 1
+          fi
+
+      - name: Dispatch Android Debug Verify with Rust and Node tests enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          target_sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq '.sha')
+          gh workflow run android-debug-verify.yml \
+            --repo "${GITHUB_REPOSITORY}" \
+            --ref main \
+            -f run_node_tests=true \
+            -f build_rust_bridge=true
+
+          run_id=""
+          for attempt in $(seq 1 30); do
+            run_id=$(gh run list \
+              --repo "${GITHUB_REPOSITORY}" \
+              --workflow android-debug-verify.yml \
+              --branch main \
+              --limit 10 \
+              --json databaseId,event,headSha \
+              --jq "[.[] | select(.event == \"workflow_dispatch\" and .headSha == \"$target_sha\")][0].databaseId // empty")
+            if [[ -n "$run_id" ]]; then break; fi
+            sleep 10
+          done
+          if [[ -z "$run_id" ]]; then
+            echo "Android Debug Verify was dispatched but its run ID was not found."
+            exit 1
+          fi
+
+          gh run watch "$run_id" --repo "${GITHUB_REPOSITORY}" --exit-status
