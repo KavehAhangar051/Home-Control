@@ -422,11 +422,18 @@ public final class AlwaysOnOrchestrator {
 
     // Command endpoint: once a partial exists and both the audio and the partial
     // have been quiet this long, finish the turn without waiting for the model EOU
-    // or the multi-second command window. 500/350ms (was 700/400) trims ~200ms
-    // after a finished action while the trailing-action check below prevents
-    // cutting mid-command pauses.
-    public static final long COMMAND_SILENCE_ENDPOINT_MS = 500L;
-    public static final long COMMAND_PARTIAL_QUIET_MS = 350L;
+    // or the multi-second command window. 400/250ms (was 700/400, then 500/350)
+    // trims ~300ms off the original endpoint while the trailing-action check below
+    // and the 900ms tier-two silence guard prevent cutting mid-command pauses.
+    public static final long COMMAND_SILENCE_ENDPOINT_MS = 400L;
+    public static final long COMMAND_PARTIAL_QUIET_MS = 250L;
+
+    // Second-tier endpoint: any two-word utterance that has been stable this long is
+    // treated as finished even when it has no known action token (custom commands,
+    // dimming, free phrasing). Without it those turns waited for the model EOU or the
+    // full 4-5s command window. 900ms is long enough that a mid-sentence breath does
+    // not cut a command in half.
+    public static final long COMMAND_UTTERANCE_ENDPOINT_MS = 900L;
 
     // Adaptive energy check for far-field capture. The VAD's learned room tone
     // is bounded so a briefly noisy room cannot raise the endpoint threshold
@@ -441,7 +448,13 @@ public final class AlwaysOnOrchestrator {
     private static final String[] COMPLETE_COMMAND_ACTIONS = new String[] {
             "روشن", "روشنش", "روشنشو", "خاموش", "خاموشش", "خاموششو",
             "فعال", "فعالش", "غیرفعال", "غیرفعالش", "وصل", "قطع",
-            "باز", "بازش", "بسته", "ببند", "ببندش", "بزن", "اجرا"
+            "باز", "بازش", "بسته", "ببند", "ببندش", "بزن", "اجرا",
+            // Dimming/raising/dialling verbs used by dimmers and AC segments; without
+            // them the turn waited for the model EOU or the full 4-5s command window.
+            "زیاد", "زیادش", "کم", "کمش", "بیشتر", "بیشترش", "کمتر", "کمترش",
+            "بالا", "بالاش", "پایین", "پایینش", "نصف", "کامل", "تنظیم", "تنظیمش",
+            // Sequencing verbs for macros, timers and scenes.
+            "شروع", "توقف", "بذار", "بنداز", "برگردون", "بگردون", "بگردان", "عوض"
     };
 
     public AlwaysOnOrchestrator(
@@ -546,6 +559,16 @@ public final class AlwaysOnOrchestrator {
     private static boolean isActionSuffixToken(String token) {
         return token.equals("کن") || token.equals("کنش") || token.equals("کنید")
                 || token.equals("بکن") || token.equals("بکنید");
+    }
+
+    // A bare device name is not an utterance; two normalized tokens is the floor for
+    // the second-tier endpoint.
+    private static boolean hasSpeakableCommandShape(String transcript) {
+        String normalized = PersianWakePhraseMatcher.normalize(transcript);
+        if (normalized.isEmpty()) {
+            return false;
+        }
+        return normalized.split(" ").length >= 2;
     }
 
     private static boolean hasCompleteCommandAction(String transcript) {
@@ -821,6 +844,28 @@ public final class AlwaysOnOrchestrator {
             }
         }
 
+        // Repeat wake inside the follow-up window: the user said the wake phrase again
+        // instead of a command. That used to be decoded as a command, so no wake event
+        // fired (no buzz) and the turn waited for the final transcript. Acknowledge the
+        // repeat instantly, re-arm the follow-up window and keep listening.
+        if (capturePurpose == CapturePurpose.COMMAND_AFTER_WAKE
+                && !wakeNotifiedForCapture
+                && !lastPartialTranscript.isEmpty()
+                && !lastPartialTranscript.equals(lastWakeEvaluatedPartial)) {
+            lastWakeEvaluatedPartial = lastPartialTranscript;
+            WakeWordDetectionEvent repeatWake = wakeWordDetector.evaluateTranscript(
+                    lastPartialTranscript,
+                    frame.sequenceNumber,
+                    frame.timestampNs
+            );
+            if (repeatWake != null && repeatWake.wakeOnly()) {
+                emitWakeDetectedIfNeeded(frame.timestampNs);
+                armFollowUpWindow(frame.timestampNs);
+                lastRejectReason = "wake_only_repeat";
+                notifyStatus("wake_detected_repeat");
+            }
+        }
+
         if (capturePurpose == CapturePurpose.AWAITING_CUSTOM_WAKE && !earlyWakeTriggered) {
             long wakeWindowNs = maxWakeWindowMs * 1_000_000L;
             boolean partialQuiet = lastPartialTranscript.isEmpty()
@@ -864,6 +909,23 @@ public final class AlwaysOnOrchestrator {
                 && lastLoudFrameNs >= 0L
                 && (frame.timestampNs - lastLoudFrameNs) >= COMMAND_SILENCE_ENDPOINT_MS * 1_000_000L
                 && hasCompleteCommandAction(lastPartialTranscript)) {
+            finalizeCapture(frame.sequenceNumber, frame.timestampNs);
+            return;
+        }
+
+        // Second tier: the sentence is stable and the room is quiet long enough to be
+        // sure it ended, even though no known action token was decoded. Fires without
+        // waiting for the model EOU or the full command window.
+        if ((capturePurpose == CapturePurpose.COMMAND_AFTER_WAKE
+                || capturePurpose == CapturePurpose.CONTINUOUS_NO_WAKE)
+                && hasSpeakableCommandShape(lastPartialTranscript)
+                && captureStartedAtNs >= 0L
+                && lastPartialChangeAtNs >= 0L
+                && (frame.timestampNs - lastPartialChangeAtNs)
+                        >= COMMAND_UTTERANCE_ENDPOINT_MS * 1_000_000L
+                && lastLoudFrameNs >= 0L
+                && (frame.timestampNs - lastLoudFrameNs)
+                        >= COMMAND_UTTERANCE_ENDPOINT_MS * 1_000_000L) {
             finalizeCapture(frame.sequenceNumber, frame.timestampNs);
             return;
         }
@@ -920,7 +982,7 @@ public final class AlwaysOnOrchestrator {
             emitWakeDetectedIfNeeded(timestampNs);
             if (wake.wakeOnly()) {
                 wakeOnlyCount++;
-                followUpDeadlineNs = timestampNs + (wakeConfig.commandWindowMs() * 1_000_000L);
+                armFollowUpWindow(timestampNs);
                 lastRejectReason = "wake_only_waiting_command";
                 returnToStandbyOrContinuous(timestampNs);
                 return;
@@ -975,7 +1037,7 @@ public final class AlwaysOnOrchestrator {
                 emitWakeDetectedIfNeeded(timestampNs);
                 if (stripWake.wakeOnly()) {
                     wakeOnlyCount++;
-                    followUpDeadlineNs = timestampNs + (wakeConfig.commandWindowMs() * 1_000_000L);
+                    armFollowUpWindow(timestampNs);
                     lastRejectReason = "wake_only_waiting_command";
                     returnToStandbyOrContinuous(timestampNs);
                     return;
@@ -1053,6 +1115,15 @@ public final class AlwaysOnOrchestrator {
             recentRejectedCommands.remove(0);
         }
         recentRejectedCommands.add(new RejectedCommand(text, reasonCode, timestampNs));
+    }
+
+    /**
+     * Re-arms the wake follow-up window. A repeated wake phrase restarts the window
+     * instead of being swallowed as a command, so saying the phrase twice feels the
+     * same both times (buzz + fresh command window).
+     */
+    private void armFollowUpWindow(long timestampNs) {
+        followUpDeadlineNs = timestampNs + (wakeConfig.commandWindowMs() * 1_000_000L);
     }
 
     private void returnToStandbyOrContinuous(long timestampNs) {
@@ -1579,6 +1650,29 @@ public class AlwaysOnOrchestratorTest {
         }
         assertEquals(1, h.sink.count());
         assertEquals("چراغ اتاق روشن", h.sink.lastProposal().commandText());
+    }
+
+    @Test
+    public void stableUtteranceWithoutActionWordFinishesOnTierTwoEndpoint() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(false, "هی خانه", null, 0.65f, 1200L, 6000L, 12)
+        );
+        h.orchestrator.start();
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+        h.asrBackend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"بریم\\",\\"start\\":0.0,\\"end\\":0.2},{\\"text\\":\\"حالت\\",\\"start\\":0.2,\\"end\\":0.4},{\\"text\\":\\"شب\\",\\"start\\":0.4,\\"end\\":0.6}]}]";
+
+        // A custom phrase with no known action token: tier one never fires, so tier two
+        // (stable partial + quiet room for COMMAND_UTTERANCE_ENDPOINT_MS) has to finish it
+        // instead of waiting for the model EOU or the 6s command window.
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"بریم حالت شب\\",\\"start\\":0.0,\\"end\\":0.6}],\\"tail\\":[]}]";
+        h.orchestrator.processFrame(silentFrame(0L));
+        for (long seq = 1L; seq <= 40L; seq++) {
+            h.orchestrator.processFrame(silentFrame(seq));
+        }
+        assertEquals(1, h.asrBackend.finishCalls);
+        assertEquals(1, h.sink.count());
+        assertEquals("بریم حالت شب", h.sink.lastProposal().commandText());
     }
 
     @Test
