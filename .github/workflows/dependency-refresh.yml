@@ -58,6 +58,9 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           target: wasm32-unknown-unknown
+          cache-workspaces: |
+            dashboard/rust/canvas-engine
+            dashboard/rust/tinyasr-android-bridge
 
       - name: Upgrade all stable Bun dependencies
         working-directory: dashboard
@@ -95,6 +98,7 @@ jobs:
 
           pkg.scripts["android:sync"] = "bun x --bun cap sync android";
           pkg.scripts["ios:sync"] = "bun x --bun cap sync ios";
+          delete pkg.devDependencies["@babel/runtime"];
           fs.writeFileSync(path, JSON.stringify(pkg, null, 2) + "\n");
           NODE
 
@@ -332,6 +336,7 @@ jobs:
         working-directory: dashboard
         run: |
           set -euo pipefail
+          git diff --check
           bun ci
           bun run version:check
           bun run typecheck
