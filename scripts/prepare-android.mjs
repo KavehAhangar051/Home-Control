@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { prepareHomeControlMainActivity } from "./native/android-main-activity.mjs";
 import {
   prepareAudioFoundation,
   prepareAudioFoundationUnitTests,
@@ -32,7 +33,6 @@ const ANDROID_ROOT = path.resolve("android");
 const ROOT_GRADLE = path.join(ANDROID_ROOT, "build.gradle");
 const APP_GRADLE = path.join(ANDROID_ROOT, "app", "build.gradle");
 const KOTLIN_VERSION = "2.2.20";
-const ACTIVITY_MARKER = "HomeControlWebViewStartup";
 const WEBKIT_DEPENDENCY = "androidx.webkit:webkit:1.16.0";
 const MANIFEST_PATH = path.join(ANDROID_ROOT, "app", "src", "main", "AndroidManifest.xml");
 const NATIVE_PLUGIN_CLASS = "AndroidRuntimePermissionsPlugin";
@@ -135,121 +135,11 @@ async function prepareMainActivity() {
     androidRoot: ANDROID_ROOT,
   });
 
-  if (!source.includes(ACTIVITY_MARKER)) {
-    if (!/public\s+class\s+MainActivity\s+extends\s+BridgeActivity\b/.test(source)) {
-      throw new Error(
-        "Generated MainActivity does not match the expected Capacitor Java template.",
-      );
-    }
-
-    if (/\bonCreate\s*\(/.test(source)) {
-      throw new Error(
-        "MainActivity already overrides onCreate; refusing to overwrite custom native lifecycle code.",
-      );
-    }
-
-    const imports = [
-      "import android.content.Context;",
-      "import android.content.pm.ApplicationInfo;",
-      "import android.os.Build;",
-      "import android.os.Bundle;",
-      "import android.util.Log;",
-      "import android.webkit.WebView;",
-      "import androidx.webkit.WebViewCompat;",
-      "import androidx.webkit.WebViewOutcomeReceiver;",
-      "import androidx.webkit.WebViewStartUpConfig;",
-      "import androidx.webkit.WebViewStartUpResult;",
-      "import androidx.webkit.WebViewStartupException;",
-      "import java.util.concurrent.ExecutorService;",
-      "import java.util.concurrent.Executors;",
-    ].join("\n");
-
-    const bridgeImport = "import com.getcapacitor.BridgeActivity;";
-    if (!source.includes(bridgeImport)) {
-      throw new Error("MainActivity is missing the expected Capacitor BridgeActivity import.");
-    }
-
-    source = source.replace(bridgeImport, imports + "\n" + bridgeImport);
-
-    const classClose = source.lastIndexOf("}");
-    if (classClose < 0) {
-      throw new Error("MainActivity has no class closing brace.");
-    }
-
-    const nativeStartup = [
-      '    private static final String HOME_CONTROL_WEBVIEW_STARTUP_TAG = "HomeControlWebViewStartup";',
-      "",
-      "    private static void startHomeControlWebViewStartup(Context context) {",
-      "        ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor(task -> {",
-      '            Thread thread = new Thread(task, "HomeControl-WebView-Startup");',
-      "            thread.setDaemon(true);",
-      "            return thread;",
-      "        });",
-      "",
-      "        WebViewStartUpConfig startupConfig =",
-      "            new WebViewStartUpConfig.Builder(backgroundExecutor).build();",
-      "",
-      "        try {",
-      "            WebViewCompat.startUpWebView(",
-      "                context,",
-      "                startupConfig,",
-      "                new WebViewOutcomeReceiver<WebViewStartUpResult, WebViewStartupException>() {",
-      "                    @Override",
-      "                    public void onResult(WebViewStartUpResult result) {",
-      '                        Log.i(HOME_CONTROL_WEBVIEW_STARTUP_TAG, "Android System WebView background startup completed.");',
-      "                        backgroundExecutor.shutdown();",
-      "                    }",
-      "",
-      "                    @Override",
-      "                    public void onError(WebViewStartupException error) {",
-      '                        Log.w(HOME_CONTROL_WEBVIEW_STARTUP_TAG, "Asynchronous WebView startup failed; continuing with Capacitor startup.", error);',
-      "                        backgroundExecutor.shutdown();",
-      "                    }",
-      "                }",
-      "            );",
-      "        } catch (RuntimeException error) {",
-      "            backgroundExecutor.shutdownNow();",
-      '            Log.w(HOME_CONTROL_WEBVIEW_STARTUP_TAG, "Could not schedule asynchronous WebView startup; continuing with Capacitor startup.", error);',
-      "        }",
-      "    }",
-      "",
-      "    private void applyHomeControlWebViewPerformance() {",
-      "        boolean isDebuggable =",
-      "            (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;",
-      "        if (!isDebuggable) {",
-      "            WebView.setWebContentsDebuggingEnabled(false);",
-      "        }",
-      "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && getBridge() != null) {",
-      "            WebView webView = getBridge().getWebView();",
-      "            if (webView != null) {",
-      "                webView.setRendererPriorityPolicy(",
-      "                    WebView.RENDERER_PRIORITY_IMPORTANT,",
-      "                    false",
-      "                );",
-      "            }",
-      "        }",
-      "    }",
-      "",
-      "    @Override",
-      "    protected void onCreate(Bundle savedInstanceState) {",
-      "        // Start background-capable WebView initialization before BridgeActivity inflates",
-      "        // Capacitor's WebView layout. Do not access WebView APIs before this call.",
-      "        startHomeControlWebViewStartup(getApplicationContext());",
-      "        super.onCreate(savedInstanceState);",
-      "        applyHomeControlWebViewPerformance();",
-      "    }",
-      "",
-      "    @Override",
-      "    public void onStart() {",
-      "        super.onStart();",
-      "        applyHomeControlWebViewPerformance();",
-      "    }",
-    ].join("\n");
-
-    source = source.slice(0, classClose) + nativeStartup + "\n}\n";
-    console.info("[Android] Added asynchronous AndroidX WebView startup to MainActivity.");
+  const preparedActivity = prepareHomeControlMainActivity(source);
+  if (preparedActivity !== source) {
+    console.info("[Android] Added asynchronous AndroidX WebView startup while preserving the Capacitor lifecycle.");
   }
-
+  source = preparedActivity;
   const onCreateSignature = "protected void onCreate(Bundle savedInstanceState) {";
   if (!source.includes("registerPlugin(" + NATIVE_PLUGIN_CLASS + ".class)")) {
     const onCreateIndex = source.indexOf(onCreateSignature);
