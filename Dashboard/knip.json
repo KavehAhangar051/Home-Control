@@ -70,6 +70,21 @@
     "features/iot/utils/macroEngine.ts": [
       "exports",
       "types"
+    ],
+    "features/iot/components/analog-display/index.ts": [
+      "types"
+    ],
+    "features/iot/hooks/store/types.ts": [
+      "types"
+    ],
+    "features/iot/public/WorkflowStudio.tsx": [
+      "types"
+    ],
+    "features/iot/services/voiceSafetyGate.ts": [
+      "types"
+    ],
+    "features/settings/components/conditions-section/conditionFlowGraph.ts": [
+      "types"
     ]
   },
   "rules": {
