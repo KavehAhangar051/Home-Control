@@ -1,0 +1,33 @@
+#pragma once
+
+#include <Optimization/StaticString.h>
+#include <Arduino.h>
+
+namespace uniuno {
+
+/**
+ * @brief MQTT Configuration container using stack/bss-friendly StaticString.
+ * Prevents heap fragmentation on the ESP32 by avoiding dynamic Strings.
+ */
+struct MqttConfig {
+  uniuno::StaticString<64> server;
+  uint16_t port = 8883;
+  uint8_t qos = 0;
+  uniuno::StaticString<64> user;
+  uniuno::StaticString<64> password;
+
+  uniuno::StaticString<64> clientId;
+  uniuno::StaticString<64> baseTopic;
+  uniuno::StaticString<80> commandTopic;
+  uniuno::StaticString<80> willTopic;
+  uniuno::StaticString<80> stateTopic;
+
+  bool isValid() const { return !server.empty() && !baseTopic.empty(); }
+
+  bool matchesConnectionParams(const MqttConfig& other) const {
+    return port == other.port && qos == other.qos && server == other.server && baseTopic == other.baseTopic &&
+           user == other.user && password == other.password;
+  }
+};
+
+} // namespace uniuno

@@ -1,0 +1,123 @@
+name: Bidirectional module synchronization
+
+on:
+  # Every change to parent main must reconcile all three child repositories.
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish_dashboard_ota:
+        description: "Publish the Dashboard OTA tag only after the deployed source has synchronized"
+        required: false
+        type: boolean
+        default: false
+      dashboard_deployed_sha:
+        description: "Exact Dashboard commit that passed the deployment workflow"
+        required: false
+        type: string
+  # Event-driven pushes are primary; retain one daily reconciliation as a safety net.
+  schedule:
+    - cron: "17 4 * * *"
+
+permissions:
+  contents: write
+
+# Never cancel an active synchronization; keep only the newest pending reconciliation.
+concurrency:
+  group: home-control-bidirectional-sync
+  cancel-in-progress: false
+  queue: single
+
+jobs:
+  synchronize:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the latest main history
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Test safe subtree conflict reconciliation
+        run: node --test scripts/tests/resolve-subtree-conflicts.test.mjs
+
+      - name: Synchronize parent folders and child repositories
+        id: sync
+        env:
+          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bash scripts/sync-modules.sh
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Refresh and persist the parent Bun workspace lockfile
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bun install --lockfile-only --ignore-scripts
+
+          if git diff --quiet -- bun.lock; then
+            echo "Parent workspace lockfile is already current."
+            exit 0
+          fi
+
+          git add bun.lock
+          git commit -m "chore: refresh parent workspace lockfile"
+
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            if ! git merge-base --is-ancestor origin/main HEAD; then
+              echo "[lockfile] Parent main advanced; merging before retry."
+              git merge --no-edit origin/main
+            fi
+            if git push origin HEAD:refs/heads/main; then
+              echo "Updated parent workspace bun.lock was committed to main."
+              exit 0
+            fi
+            echo "[lockfile] Push rejected; refreshing main before retry."
+          done
+
+          echo "::error::Could not persist the refreshed parent workspace lockfile after five safe attempts."
+          exit 1
+
+      - name: Detect synchronized product versions that need release tags
+        id: release-plan
+        env:
+          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
+          ALLOW_DASHBOARD_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.publish_dashboard_ota == 'true' && 'true' || 'false' }}
+          # Native tags are version/code gated and may be created after any successful synchronization.
+          ALLOW_NATIVE_RELEASE: "true"
+          EXPECTED_DASHBOARD_SHA: ${{ github.event.inputs.dashboard_deployed_sha || '' }}
+        run: bun scripts/create-module-release-tags.mjs --plan
+
+      - name: Validate Dashboard before publishing product tags
+        if: steps.release-plan.outputs.pending == 'true'
+        working-directory: Dashboard
+        run: |
+          bun ci
+          bun run version:check
+          bun run lint
+          bun run typecheck
+          node --import ./tests/ts-loader.mjs --test tests/semver.test.mjs tests/versioning.test.mjs tests/ota-release-service.test.mjs tests/ota-delta-package.test.mjs
+
+      - name: Report Oxlint diagnostics (non-blocking known baseline)
+        if: steps.release-plan.outputs.pending == 'true'
+        working-directory: Dashboard
+        continue-on-error: true
+        run: bun run lint:ox
+
+      - name: Create immutable release tags after successful synchronization and validation
+        if: steps.release-plan.outputs.pending == 'true'
+        env:
+          CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
+          ALLOW_DASHBOARD_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.publish_dashboard_ota == 'true' && 'true' || 'false' }}
+          # Native tags are version/code gated and may be created after any successful synchronization.
+          ALLOW_NATIVE_RELEASE: "true"
+          EXPECTED_DASHBOARD_SHA: ${{ github.event.inputs.dashboard_deployed_sha || '' }}
+          EXPECTED_CHILD_SHA: ${{ steps.release-plan.outputs.child_sha }}
+        run: bun scripts/create-module-release-tags.mjs --create
