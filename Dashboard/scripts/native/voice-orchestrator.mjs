@@ -437,10 +437,10 @@ public final class AlwaysOnOrchestrator {
     }
 
     public synchronized void setTiming(long maxWakeWindowMs, long commandWindowMs) {
-        // Wake-only captures use beam 1; once a phrase is recognised the same
-        // stream keeps decoding, so cap the wake window instead of letting noise
-        // hold an ASR session open for the full profile window.
-        this.maxWakeWindowMs = Math.max(1200L, Math.min(1600L, maxWakeWindowMs));
+        // Keep the profile wake window. A one-breath wake+command is decoded in
+        // the same session, so cutting the window early can clip the command
+        // before its partial matches the wake phrase.
+        this.maxWakeWindowMs = Math.max(1200L, maxWakeWindowMs);
         this.commandWindowMs = Math.max(2500L, commandWindowMs);
     }
 
@@ -639,13 +639,13 @@ public final class AlwaysOnOrchestrator {
         earlyWakeTriggered = false;
         wakeNotifiedForCapture = false;
         lastWakeEvaluatedPartial = "";
-        int captureBeam = purpose == CapturePurpose.AWAITING_CUSTOM_WAKE
-                ? 1
-                : decodeBeam;
+        // Start every capture with the profile beam. The wake session keeps the
+        // same decode path after early wake, so forcing beam 1 here would decode
+        // the whole one-breath command at beam 1 on beam-2 devices.
         asrEngine.startSessionWithBias(
                 activeLanguage,
                 activeLanguage,
-                captureBeam,
+                decodeBeam,
                 decodeLowCpu,
                 contextBiasPhrases,
                 contextBiasWeight
@@ -805,7 +805,7 @@ public final class AlwaysOnOrchestrator {
             emitWakeDetectedIfNeeded(timestampNs);
             if (wake.wakeOnly()) {
                 wakeOnlyCount++;
-                followUpDeadlineNs = timestampNs + (commandWindowMs * 1_000_000L);
+                followUpDeadlineNs = timestampNs + (wakeConfig.commandWindowMs() * 1_000_000L);
                 lastRejectReason = "wake_only_waiting_command";
                 returnToStandbyOrContinuous(timestampNs);
                 return;
@@ -860,7 +860,7 @@ public final class AlwaysOnOrchestrator {
                 emitWakeDetectedIfNeeded(timestampNs);
                 if (stripWake.wakeOnly()) {
                     wakeOnlyCount++;
-                    followUpDeadlineNs = timestampNs + (commandWindowMs * 1_000_000L);
+                    followUpDeadlineNs = timestampNs + (wakeConfig.commandWindowMs() * 1_000_000L);
                     lastRejectReason = "wake_only_waiting_command";
                     returnToStandbyOrContinuous(timestampNs);
                     return;
@@ -1108,6 +1108,7 @@ public class AlwaysOnOrchestratorTest {
         int pushCalls = 0;
         int finishCalls = 0;
         int freeCalls = 0;
+        int lastStartBeam = -1;
         String[] lastBiasPhrases = new String[0];
 
         @Override
@@ -1136,6 +1137,7 @@ public class AlwaysOnOrchestratorTest {
         @Override
         public long startSession(String langs, String startLang, int beam, boolean lowCpu) {
             startCalls++;
+            lastStartBeam = beam;
             return 7L;
         }
 
@@ -1356,6 +1358,34 @@ public class AlwaysOnOrchestratorTest {
         h.vadBackend.prob = 0.90f;
         h.orchestrator.processFrame(frame(61L));
         assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+    }
+
+    @Test
+    public void wakeCaptureKeepsProfileBeamAndFullWakeWindowForOneBreathCommands() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(true, "سلام رفیق", null, 0.65f, 1200L, 6000L, 12)
+        );
+        h.orchestrator.setDecodeParams(2, false);
+        h.orchestrator.setTiming(2200L, 5500L);
+        h.orchestrator.start();
+        h.vadBackend.prob = 0.90f;
+        h.orchestrator.processFrame(frame(0L));
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+        assertEquals(2, h.asrBackend.lastStartBeam);
+
+        // Past the old 1600ms cap the wake capture must still run so a long
+        // one-breath wake+command can finish and match its final transcript.
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"سلام\\",\\"start\\":0.0,\\"end\\":0.4}],\\"tail\\":[]}]";
+        h.orchestrator.processFrame(frame(55L));
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+        assertEquals(0, h.asrBackend.finishCalls);
+
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"سلام رفیق چراغ\\",\\"start\\":0.0,\\"end\\":0.9}],\\"tail\\":[]},{\\"type\\":\\"eou\\",\\"at\\":1.2,\\"p\\":0.96}]";
+        h.asrBackend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"سلام\\",\\"start\\":0.0,\\"end\\":0.4},{\\"text\\":\\"رفیق\\",\\"start\\":0.4,\\"end\\":0.7},{\\"text\\":\\"چراغ\\",\\"start\\":0.7,\\"end\\":1.0},{\\"text\\":\\"روشن\\",\\"start\\":1.0,\\"end\\":1.4}]}]";
+        h.orchestrator.processFrame(frame(56L));
+        assertEquals(1, h.sink.count());
+        assertEquals("چراغ روشن", h.sink.lastProposal().commandText());
     }
 
     @Test
