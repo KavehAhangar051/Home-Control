@@ -2,6 +2,7 @@
 
 - Keep `three` and `@types/three` on the r187 line required by `ultra-text@1.6.0`. The r188/r187 split created incompatible WebGPU renderer and DOM text type graphs during the Android web-asset build.
 - Consolidate the standalone Bun lockfile on the single compatible Three.js version and add a regression guard for the runtime, type declarations, and Ultra Text peer range.
+- Keep the Native track unchanged and align its Android versionCode with the latest published Native release (79267), as required by the release-history validator.
 
 ## Dashboard 1.69.5 — the guard suite is green again
 
