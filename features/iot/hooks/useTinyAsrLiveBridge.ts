@@ -21,7 +21,6 @@ import {
 } from "@/components/MasterHeader/VoiceCommandButton/utils";
 import { useDashboardActions } from "@/features/dashboard";
 import type { Macro } from "@/features/iot";
-import { yieldToMain } from "@/lib/asyncScheduler";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 import {
@@ -355,6 +354,7 @@ export function useTinyAsrLiveBridge(): void {
   const safetyStateRef = useRef<VoiceSafetyState | null>(null);
   const processedKeysRef = useRef<Set<string>>(new Set());
   const lastWakeEventIdRef = useRef<number | null>(null);
+  const hasSentBiasRef = useRef(false);
 
   if (safetyStateRef.current === null) {
     safetyStateRef.current = createVoiceSafetyState();
@@ -402,9 +402,13 @@ export function useTinyAsrLiveBridge(): void {
       return;
     }
 
+    // Apply the first bias set immediately so a command right after launch already
+    // benefits from home device names; debounce later edits to avoid native churn.
+    const delay = hasSentBiasRef.current ? 600 : 0;
     const timer = setTimeout(() => {
-      void setTinyAsrContextBiasPhrases(biasPhrases, 1.5).catch(() => undefined);
-    }, 600);
+      hasSentBiasRef.current = true;
+      void setTinyAsrContextBiasPhrases(biasPhrases, 2.0).catch(() => undefined);
+    }, delay);
 
     return () => clearTimeout(timer);
   }, [biasPhrases, canUseVoice, isAndroid]);
@@ -480,7 +484,14 @@ export function useTinyAsrLiveBridge(): void {
     const timer = setInterval(sync, BACKGROUND_ROUTE_SYNC_INTERVAL_MS);
 
     return () => clearInterval(timer);
-  }, [backgroundRoutes, bridgeUser, canUseVoice, continueWhenAppClosed, isAndroid, prefs.liveDispatchOptIn]);
+  }, [
+    backgroundRoutes,
+    bridgeUser,
+    canUseVoice,
+    continueWhenAppClosed,
+    isAndroid,
+    prefs.liveDispatchOptIn,
+  ]);
 
   useEffect(() => {
     if (!isAndroid) {
@@ -547,11 +558,10 @@ export function useTinyAsrLiveBridge(): void {
         return;
       }
 
-      // Everything past this point (probe + safety gate + dispatch + feedback) runs on
-      // the cooperative scheduler: the native status callback returns immediately and
-      // no heavy matching work ever blocks the detection event.
-      await yieldToMain();
-
+      // Matching uses the cached prepared index and the safety gate is lightweight,
+      // so run it immediately in this callback turn instead of paying an extra
+      // scheduler/timer hop (~4-10ms) before dispatch. Heavy work after dispatch
+      // remains async so the native callback is not held for actuation I/O.
       const singleActions: Array<{ pin: string; state: boolean }> = [];
       const batchActions: Array<{ targetPin: string; actionOn: boolean }> = [];
       const recordedMacros: Macro[] = [];

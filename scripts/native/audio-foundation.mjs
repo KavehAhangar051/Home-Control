@@ -643,9 +643,11 @@ final class AudioRecordOwner implements AudioFrameSource {
 
     /**
      * Attaches echo cancellation and noise suppression for processed sources only.
-     * UNPROCESSED already delivers raw samples, so effects stay off there; AGC is never
-     * attached because it audibly distorts VOICE_RECOGNITION captures. Best-effort only:
-     * any failure leaves the plain recording untouched.
+     * VOICE_RECOGNITION is preferred for far-field capture because Android's speech
+     * pre-processing stack is tuned for distant talkers; UNPROCESSED already delivers
+     * raw samples, so effects stay off there. AGC is never attached because it
+     * audibly distorts VOICE_RECOGNITION captures. Best-effort only: any failure leaves
+     * the plain recording untouched.
      */
     private static AudioRecordOwner createOwner(AudioRecord record, int inputRate, int source) {
         AcousticEchoCanceler aec = null;
@@ -690,8 +692,10 @@ final class AudioRecordOwner implements AudioFrameSource {
 
     /**
      * Opens the live microphone. Permission is checked before any AudioRecord is constructed.
-     * Source order matches the legacy service (UNPROCESSED first when supported); the rate is chosen per source
-     * from the candidate list, and the device minimum buffer is honoured. Returns null when nothing starts.
+     * VOICE_RECOGNITION is tried first so platform far-field speech pre-processing (AEC/NS)
+     * is active; UNPROCESSED and plain MIC remain fallbacks for devices that reject or lack it.
+     * The rate is chosen per source from the candidate list, and the device minimum buffer is
+     * honoured. Returns null when nothing starts.
      */
     static AudioRecordOwner open(Context context, AudioManager manager, int bufferBytes, AtomicBoolean stopRequested) {
         if (!hasRecordAudioPermission(context)) return null;
@@ -702,7 +706,7 @@ final class AudioRecordOwner implements AudioFrameSource {
             } catch (RuntimeException ignored) {}
         }
         int[] order = raw
-            ? new int[] {MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC}
+            ? new int[] {MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.MIC}
             : new int[] {MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC};
         for (int source : order) {
             for (int rate : CANDIDATE_RATES_HZ) {
