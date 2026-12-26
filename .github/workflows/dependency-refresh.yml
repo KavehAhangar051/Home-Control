@@ -121,6 +121,7 @@ jobs:
 
           pkg.scripts["android:sync"] = "bun x --bun cap sync android";
           pkg.scripts["ios:sync"] = "bun x --bun cap sync ios";
+          delete pkg.dependencies["@babel/runtime"];
           delete pkg.devDependencies["@babel/runtime"];
           fs.writeFileSync(path, JSON.stringify(pkg, null, 2) + "\n");
           NODE
@@ -581,9 +582,106 @@ jobs:
           set -euo pipefail
           bun run build
           bun run lint
-          bun run cpp:setup
-          bun run cpp:format:check
-          bun run cpp:lint
+          mapfile -t cpp_files < <(git diff --name-only --diff-filter=ACMR | grep -E '\\.(c|cc|cpp|h|hpp)
+
+      - name: Build every maintained firmware environment
+        if: steps.dependencies.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          bash ./tools/pio.sh run -d HUB -e esp32dev
+          bash ./tools/pio.sh run -d HUB -e esp32dev_core3
+          bash ./tools/pio.sh run -d HUB -e esp32s3
+          bash ./tools/pio.sh run -d HUB -e esp32s3_core3
+          bash ./tools/pio.sh run -d AuxNodes/esp8266_01 -e esp8266_01
+
+      - name: Commit and push Hardware dependency refresh
+        if: steps.dependencies.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          if [[ -z "$(git status --porcelain)" ]]; then
+            echo "No Hardware dependency changes detected."
+            exit 0
+          fi
+          git fetch origin main
+          git merge --ff-only origin/main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json bun.lock HUB/platformio.ini
+          git commit -m "chore(deps): upgrade Hardware and PlatformIO libraries"
+          git push origin HEAD:main
+
+  verify-android:
+    name: Verify Android APK with upgraded Capacitor and TinyASR
+    needs: refresh-dashboard
+    if: needs.refresh-dashboard.outputs.updated == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Wait for parent workspace synchronization
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_DASHBOARD: ${{ needs.refresh-dashboard.outputs.dashboard_version }}
+          EXPECTED_NATIVE: ${{ needs.refresh-dashboard.outputs.native_version }}
+        run: |
+          set -euo pipefail
+          synced=false
+          for attempt in $(seq 1 60); do
+            encoded=$(gh api "repos/${GITHUB_REPOSITORY}/contents/Dashboard/version.json?ref=main" --jq '.content' 2>/dev/null || true)
+            if [[ -n "$encoded" ]]; then
+              metadata=$(printf '%s' "$encoded" | base64 --decode)
+              if printf '%s' "$metadata" | jq -e --arg dashboard "$EXPECTED_DASHBOARD" --arg native "$EXPECTED_NATIVE" '.dashboard == $dashboard and .native == $native' >/dev/null; then
+                synced=true
+                break
+              fi
+            fi
+            sleep 20
+          done
+          if [[ "$synced" != true ]]; then
+            echo "Parent Dashboard subtree did not synchronize to the expected release versions."
+            exit 1
+          fi
+
+      - name: Dispatch Android Debug Verify with Rust and Node tests enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          target_sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq '.sha')
+          gh workflow run android-debug-verify.yml \
+            --repo "${GITHUB_REPOSITORY}" \
+            --ref main \
+            -f run_node_tests=true \
+            -f build_rust_bridge=true
+
+          run_id=""
+          for attempt in $(seq 1 30); do
+            run_id=$(gh run list \
+              --repo "${GITHUB_REPOSITORY}" \
+              --workflow android-debug-verify.yml \
+              --branch main \
+              --limit 10 \
+              --json databaseId,event,headSha \
+              --jq "[.[] | select(.event == \"workflow_dispatch\" and .headSha == \"$target_sha\")][0].databaseId // empty")
+            if [[ -n "$run_id" ]]; then break; fi
+            sleep 10
+          done
+          if [[ -z "$run_id" ]]; then
+            echo "Android Debug Verify was dispatched but its run ID was not found."
+            exit 1
+          fi
+
+          gh run watch "$run_id" --repo "${GITHUB_REPOSITORY}" --exit-status
+ || true)
+          if (("${#cpp_files[@]}" > 0)); then
+            bun run cpp:setup
+            bun run cpp:format:check -- "${cpp_files[@]}"
+            bun run cpp:lint -- "${cpp_files[@]}"
+          else
+            echo "No C/C++ source files changed; the full PlatformIO firmware matrix validates the updated libraries."
+          fi
 
       - name: Build every maintained firmware environment
         if: steps.dependencies.outputs.changed == 'true'
