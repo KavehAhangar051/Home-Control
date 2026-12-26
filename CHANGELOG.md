@@ -1,3 +1,8 @@
+## Dashboard 1.69.6 — Align Three.js with Ultra Text
+
+- Keep `three` and `@types/three` on the r187 line required by `ultra-text@1.6.0`. The r188/r187 split created incompatible WebGPU renderer and DOM text type graphs during the Android web-asset build.
+- Consolidate the standalone Bun lockfile on the single compatible Three.js version and add a regression guard for the runtime, type declarations, and Ultra Text peer range.
+
 ## Dashboard 1.69.5 — the guard suite is green again
 
 - Restore Hugeicons as a real choice. `resolveDashboardIconStyle` had stopped accepting the `hugeicons` value after the 1.68.0 migration, so selecting Hugeicons was silently rewritten to Phosphor and the pack could not be used at all — the migration in `usePreferencesStore` only ever meant to convert values persisted _before_ schema 18. The resolver accepts all six packs again, and `dashboard-lucide-icons.test.mjs` is green.
