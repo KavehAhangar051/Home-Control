@@ -61,7 +61,7 @@
     },
     "Dashboard": {
       "name": "home-control-dashboard",
-      "version": "1.69.8",
+      "version": "1.70.0",
       "dependencies": {
         "@animate-ui/react": "^2.5.1",
         "@babel/runtime": "^8.1.8",
