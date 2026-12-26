@@ -62,7 +62,8 @@ test("Capgo v9 OTA integration uses the supported updaterEvent listener", () => 
 test("Native Android release builds use Node 24 and Android SDK 37", () => {
   const buildAndroid = otaWorkflow.slice(otaWorkflow.indexOf("  build-android:"));
   assert.match(buildAndroid, /node-version:\s*24/);
-  assert.match(buildAndroid, /platforms\/android-37/);
+  assert.match(buildAndroid, /platforms\/android-37\.0/);
+  assert.ok(otaWorkflow.includes('"platforms;android-37.0"'));
   assert.match(buildAndroid, /build-tools\/37\.0\.0/);
   assert.ok(otaWorkflow.includes("android-actions/setup-android@v4.0.4"));
   assert.ok(otaWorkflow.includes("cmdline-tools-version: 15859902"));
