@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: home-control-dependency-refresh
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   refresh-dashboard:
@@ -42,7 +42,7 @@ jobs:
           ref: main
           token: ${{ secrets.CHILD_REPOS_TOKEN }}
           path: dashboard
-          fetch-depth: 0
+          fetch-depth: 50
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -267,6 +267,31 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'NODE'
           import fs from "node:fs";
+          import { execFileSync } from "node:child_process";
+
+          const metadataPath = "version.json";
+          const packagePath = "package.json";
+          const dependencyFiles = [
+            "package.json",
+            "bun.lock",
+            "scripts/install-capacitor-platform.mjs",
+            "scripts/prepare-ios.mjs",
+            "rust/tinyasr-android-bridge/Cargo.toml",
+            "rust/tinyasr-android-bridge/Cargo.lock",
+            "rust/tinyasr-android-bridge/src/lib.rs"
+          ];
+          const pendingChanges = execFileSync(
+            "git",
+            ["status", "--porcelain", "--", ...dependencyFiles],
+            { encoding: "utf8" }
+          ).trim();
+
+          if (!pendingChanges) {
+            const current = JSON.parse(fs.readFileSync(metadataPath, "utf8"));
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "dashboard_version=" + current.dashboard + "\n");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "native_version=" + current.native + "\n");
+            process.exit(0);
+          }
 
           const bumpPatch = (value) => {
             const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(value);
@@ -274,8 +299,6 @@ jobs:
             return `${match[1]}.${match[2]}.${Number(match[3]) + 1}`;
           };
 
-          const metadataPath = "version.json";
-          const packagePath = "package.json";
           const metadata = JSON.parse(fs.readFileSync(metadataPath, "utf8"));
           const pkg = JSON.parse(fs.readFileSync(packagePath, "utf8"));
 
