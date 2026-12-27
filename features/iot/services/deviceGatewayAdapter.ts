@@ -136,6 +136,7 @@ interface LiveDeviceSyncDependencies {
 }
 
 const WS_OPEN_READY_STATE = 1;
+const VOICE_MQTT_WAIT_TIMEOUT_MS = 800;
 
 function isWirePin(pin: string): boolean {
   return /^(0|[1-9]\d{0,2})$/.test(pin) && Number(pin) <= 255;
@@ -302,8 +303,9 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     if (!waitForMqtt) return false;
 
     const { waitForMqttConnection } = await import("./mqtt/client");
+    const timeoutMs = origin === "voice" ? VOICE_MQTT_WAIT_TIMEOUT_MS : undefined;
 
-    if (await waitForMqttConnection()) return mqttSend();
+    if (await waitForMqttConnection(timeoutMs)) return mqttSend();
 
     return false;
   }

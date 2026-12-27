@@ -32,6 +32,7 @@ import {
 } from "@/lib/authSessionBridge";
 import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 import {
+  ackTinyAsrCommandProposal,
   getTinyAsrSimulationStatus,
   type SimulatedProposal,
   setTinyAsrBackgroundCommandRoutes,
@@ -977,6 +978,8 @@ export function useTinyAsrLiveBridge(): void {
       }
 
       rememberKey(key);
+      // Acknowledge receipt immediately so native cancels its frozen-WebView fallback watchdog.
+      void ackTinyAsrCommandProposal(key).catch(() => undefined);
       void processProposal(proposal);
     };
 

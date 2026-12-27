@@ -224,7 +224,7 @@ public final class SimulatedCommandGuard {
             "نکن", "نزن", "نبند", "نباید", "نه", "نخیر", "نمیخوام", "نمیخواهم"
     ));
     private static final Set<String> QUESTION_TOKENS = new HashSet<>(Arrays.asList(
-            "ایا", "چرا", "کجا", "کی", "چطور", "چند", "مگه", "مگر", "کدام", "چی"
+            "ایا", "چرا", "کجا", "کی", "چطور", "مگه", "مگر", "کدام", "چی"
     ));
     private static final Set<String> CONDITIONAL_TOKENS = new HashSet<>(Arrays.asList(
             "اگر", "اگه", "شاید", "ممکنه"
@@ -437,6 +437,19 @@ public final class AlwaysOnOrchestrator {
     // full 4-5s command window. 900ms is long enough that a mid-sentence breath does
     // not cut a command in half.
     public static final long COMMAND_UTTERANCE_ENDPOINT_MS = 900L;
+
+    // Noise-resistant fallback: in rooms with steady hum/TV noise above the energy
+    // floor, lastLoudFrameNs can keep resetting. If a complete command action has
+    // already been decoded and partials stayed unchanged this long, finish instead
+    // of stalling for the full 4-5.5s command window.
+    public static final long COMMAND_ACTION_STABLE_ENDPOINT_MS = 850L;
+
+    // EOU-assisted endpointing: when the ASR model already signals moderate end-of-turn
+    // probability and the partial transcript is quiet, finalize without waiting for
+    // the hard 0.5 threshold or the full command window.
+    public static final double COMMAND_EOU_ACTION_THRESHOLD = 0.35d;
+    public static final double COMMAND_EOU_UTTERANCE_THRESHOLD = 0.40d;
+    public static final long COMMAND_EOU_UTTERANCE_QUIET_MS = 350L;
 
     // Adaptive energy check for far-field capture. The VAD's learned room tone
     // is bounded so a briefly noisy room cannot raise the endpoint threshold
@@ -1003,28 +1016,39 @@ public final class AlwaysOnOrchestrator {
                 && (frame.timestampNs - captureStartedAtNs) >= COMMAND_PARTIAL_QUIET_MS * 1_000_000L
                 && lastPartialChangeAtNs >= 0L
                 && (frame.timestampNs - lastPartialChangeAtNs) >= COMMAND_PARTIAL_QUIET_MS * 1_000_000L
-                && lastLoudFrameNs >= 0L
-                && (frame.timestampNs - lastLoudFrameNs) >= COMMAND_SILENCE_ENDPOINT_MS * 1_000_000L
                 && hasCompleteCommandAction(lastPartialTranscript)) {
-            finalizeCapture(frame.sequenceNumber, frame.timestampNs);
-            return;
+            boolean audioQuiet = lastLoudFrameNs >= 0L
+                    && (frame.timestampNs - lastLoudFrameNs) >= COMMAND_SILENCE_ENDPOINT_MS * 1_000_000L;
+            boolean eouAssisted = snap.lastEouProbability() >= COMMAND_EOU_ACTION_THRESHOLD;
+            boolean partialStableThroughNoise =
+                    (frame.timestampNs - lastPartialChangeAtNs)
+                            >= COMMAND_ACTION_STABLE_ENDPOINT_MS * 1_000_000L;
+            if (audioQuiet || eouAssisted || partialStableThroughNoise) {
+                finalizeCapture(frame.sequenceNumber, frame.timestampNs);
+                return;
+            }
         }
 
-        // Second tier: the sentence is stable and the room is quiet long enough to be
-        // sure it ended, even though no known action token was decoded. Fires without
-        // waiting for the model EOU or the full command window.
+        // Second tier: the sentence is stable and the room is quiet long enough (or
+        // the model already reports moderate EOU probability) to be sure it ended,
+        // even though no known action token was decoded. Fires without waiting for
+        // the hard 0.5 EOU threshold or the full command window.
         if ((capturePurpose == CapturePurpose.COMMAND_AFTER_WAKE
                 || capturePurpose == CapturePurpose.CONTINUOUS_NO_WAKE)
                 && hasSpeakableCommandShape(lastPartialTranscript)
                 && captureStartedAtNs >= 0L
-                && lastPartialChangeAtNs >= 0L
-                && (frame.timestampNs - lastPartialChangeAtNs)
-                        >= COMMAND_UTTERANCE_ENDPOINT_MS * 1_000_000L
-                && lastLoudFrameNs >= 0L
-                && (frame.timestampNs - lastLoudFrameNs)
-                        >= COMMAND_UTTERANCE_ENDPOINT_MS * 1_000_000L) {
-            finalizeCapture(frame.sequenceNumber, frame.timestampNs);
-            return;
+                && lastPartialChangeAtNs >= 0L) {
+            long partialQuietNs = frame.timestampNs - lastPartialChangeAtNs;
+            boolean quietWindowMet = partialQuietNs >= COMMAND_UTTERANCE_ENDPOINT_MS * 1_000_000L
+                    && lastLoudFrameNs >= 0L
+                    && (frame.timestampNs - lastLoudFrameNs)
+                            >= COMMAND_UTTERANCE_ENDPOINT_MS * 1_000_000L;
+            boolean eouAssistedUtterance = partialQuietNs >= COMMAND_EOU_UTTERANCE_QUIET_MS * 1_000_000L
+                    && snap.lastEouProbability() >= COMMAND_EOU_UTTERANCE_THRESHOLD;
+            if (quietWindowMet || eouAssistedUtterance) {
+                finalizeCapture(frame.sequenceNumber, frame.timestampNs);
+                return;
+            }
         }
 
         long windowNs = commandWindowMs * 1_000_000L;
@@ -1231,7 +1255,7 @@ public final class AlwaysOnOrchestrator {
             beginCapture(CapturePurpose.CONTINUOUS_NO_WAKE, timestampNs);
             return;
         }
-        standaloneVad.resetState();
+        standaloneVad.softResetForStandby();
         wakeWordDetector.reset();
         vadHandoff.returnToStandby();
         state = VoicePipelineState.STANDBY;

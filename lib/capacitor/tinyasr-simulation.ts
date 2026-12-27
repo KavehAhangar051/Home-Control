@@ -99,6 +99,7 @@ export interface TinyAsrSimulationStatus {
   continueWhenAppClosed?: boolean;
   backgroundRouteCount?: number;
   backgroundDispatchCount?: number;
+  backgroundFallbackCount?: number;
   lastBackgroundDispatchResult?: string;
   ptt: PttStatus;
   simulatedOnly: boolean;
@@ -157,6 +158,9 @@ interface TinyAsrSimulationPluginInterface {
     listenerFunc: (proposal: SimulatedProposal) => void,
   ): Promise<{ remove: () => Promise<void> }>;
   triggerSoftWakeHaptic?(): Promise<{ vibrated?: boolean }>;
+  ackCommandProposal?(options: {
+    key: string;
+  }): Promise<{ acknowledged?: boolean; cancelledWatchdog?: boolean }>;
   setWakeHapticEnabled(options: { enabled: boolean }): Promise<TinyAsrSimulationStatus>;
   setKeepAliveOnAppClosed(options: { enabled: boolean }): Promise<TinyAsrSimulationStatus>;
   setBackgroundCommandRoutes(
@@ -548,6 +552,26 @@ export async function subscribeTinyAsrWakeDetected(
   const handle = await plugin.addListener("wakeDetected", onWakeDetected);
 
   return () => handle.remove();
+}
+
+/**
+ * Acknowledges receipt of a command proposal so native cancels its fallback watchdog.
+ * Best-effort: older native builds without this method simply return false.
+ */
+export async function ackTinyAsrCommandProposal(key: string): Promise<boolean> {
+  const plugin = getPlugin();
+
+  if (!plugin?.ackCommandProposal || !key) {
+    return false;
+  }
+
+  try {
+    const result = await plugin.ackCommandProposal({ key });
+
+    return result?.acknowledged === true;
+  } catch {
+    return false;
+  }
 }
 
 /** Requests the native low-amplitude haptic pulse; false when native haptics are unavailable. */

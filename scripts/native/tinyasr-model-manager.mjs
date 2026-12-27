@@ -450,9 +450,14 @@ import androidx.core.content.ContextCompat;
 import java.util.Collections;
 import java.util.List;
 import java.util.ArrayDeque;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class TinyAsrSimulationController {
     private static final int FRAME_SAMPLES = 512;
@@ -590,11 +595,107 @@ public final class TinyAsrSimulationController {
         void onWakeDetected(long wakeEventId, long timestampNs);
     }
 
+    public interface ProposalCallback {
+        void onProposalDispatched(VoiceCommandProposal proposal);
+    }
+
+    private static final long PROPOSAL_ACK_TIMEOUT_MS = 900L;
+    private static final int MAX_ACKED_PROPOSAL_KEYS = 64;
+    private final ScheduledExecutorService proposalWatchdogExecutor =
+            Executors.newSingleThreadScheduledExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "TinyAsrProposalWatchdog");
+                thread.setDaemon(true);
+                return thread;
+            });
+    private final ConcurrentHashMap<String, ScheduledFuture<?>> pendingProposalWatchdogs =
+            new ConcurrentHashMap<>();
+    private final ArrayDeque<String> ackedProposalKeys = new ArrayDeque<>();
+    private final Object ackedProposalLock = new Object();
+    private final AtomicLong backgroundFallbackCount = new AtomicLong(0L);
+
     private volatile StatusCallback statusCallback = null;
     private volatile WakeDetectedCallback wakeDetectedCallback = null;
+    private volatile ProposalCallback proposalCallback = null;
 
     public synchronized void setStatusCallback(StatusCallback callback) {
         this.statusCallback = callback;
+    }
+
+    public synchronized void setProposalCallback(ProposalCallback callback) {
+        this.proposalCallback = callback;
+    }
+
+    public void clearProposalCallbackIfCurrent(ProposalCallback expected) {
+        if (proposalCallback == expected) {
+            proposalCallback = null;
+        }
+    }
+
+    /**
+     * Records JS receipt of a command proposal and cancels its native fallback watchdog.
+     */
+    public boolean acknowledgeProposal(String key) {
+        if (key == null || key.trim().isEmpty()) {
+            return false;
+        }
+        String trimmed = key.trim();
+        synchronized (ackedProposalLock) {
+            if (!ackedProposalKeys.contains(trimmed)) {
+                while (ackedProposalKeys.size() >= MAX_ACKED_PROPOSAL_KEYS) {
+                    ackedProposalKeys.pollFirst();
+                }
+                ackedProposalKeys.addLast(trimmed);
+            }
+        }
+        ScheduledFuture<?> future = pendingProposalWatchdogs.remove(trimmed);
+        if (future != null) {
+            future.cancel(false);
+            return true;
+        }
+        return false;
+    }
+
+    public long backgroundFallbackCount() {
+        return backgroundFallbackCount.get();
+    }
+
+    private boolean isProposalAcknowledged(String key) {
+        synchronized (ackedProposalLock) {
+            return ackedProposalKeys.contains(key);
+        }
+    }
+
+    private void scheduleProposalFallbackWatchdog(final VoiceCommandProposal proposal) {
+        final String key = proposal.timestampNs() + ":" + proposal.commandText();
+        if (isProposalAcknowledged(key)) {
+            return;
+        }
+        try {
+            ScheduledFuture<?> existing = pendingProposalWatchdogs.remove(key);
+            if (existing != null) {
+                existing.cancel(false);
+            }
+            ScheduledFuture<?> future = proposalWatchdogExecutor.schedule(() -> {
+                pendingProposalWatchdogs.remove(key);
+                if (isProposalAcknowledged(key)) {
+                    return;
+                }
+                // WebView was still registered but throttled/frozen and failed to ACK
+                // within the deadline: hand the exact proposal to the bounded native executor.
+                backgroundFallbackCount.incrementAndGet();
+                TinyAsrBackgroundExecutor.dispatch(appContext, proposal);
+            }, PROPOSAL_ACK_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            pendingProposalWatchdogs.put(key, future);
+            // Re-check in case ACK raced between the initial check and map insert.
+            if (isProposalAcknowledged(key)) {
+                ScheduledFuture<?> removed = pendingProposalWatchdogs.remove(key);
+                if (removed != null) {
+                    removed.cancel(false);
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Watchdog failure must never affect the audio thread.
+        }
     }
 
     public synchronized void setWakeDetectedCallback(WakeDetectedCallback callback) {
@@ -613,8 +714,9 @@ public final class TinyAsrSimulationController {
     }
 
     /**
-     * Feeds proposals into the existing simulated history. Only when the WebView listener is
-     * gone does an always-on proposal also go to the bounded native background executor.
+     * Feeds proposals into the existing simulated history. Delivers the exact proposal to
+     * the WebView callback when present (guarded by an ACK watchdog for frozen WebViews),
+     * and dispatches directly to the bounded native executor when no WebView is attached.
      */
     private final class RoutingCommandSink implements VoiceCommandSink {
         @Override
@@ -625,10 +727,18 @@ public final class TinyAsrSimulationController {
         @Override
         public void dispatch(VoiceCommandProposal proposal) {
             fakeSink.dispatch(proposal);
-            if (proposal != null
-                    && "voice_always_on".equals(proposal.origin())
+            if (proposal == null) {
+                return;
+            }
+            ProposalCallback pcb = proposalCallback;
+            if (pcb != null) {
+                pcb.onProposalDispatched(proposal);
+            }
+            if ("voice_always_on".equals(proposal.origin())
                     && statusCallback == null) {
                 TinyAsrBackgroundExecutor.dispatch(appContext, proposal);
+            } else if ("voice_always_on".equals(proposal.origin())) {
+                scheduleProposalFallbackWatchdog(proposal);
             }
         }
     }
@@ -1827,6 +1937,8 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     private String lastEmittedProposalKey = "";
     private TinyAsrSimulationController.StatusCallback statusCallback = null;
     private TinyAsrSimulationController.WakeDetectedCallback wakeDetectedCallback = this::onControllerWakeDetected;
+    private TinyAsrSimulationController.ProposalCallback proposalCallback = null;
+    private volatile boolean hostVisible = true;
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService proposalExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService wakeEventExecutor = Executors.newSingleThreadExecutor();
@@ -1837,16 +1949,43 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         super.load();
         controller = TinyAsrRuntimeHolder.get(getContext());
         statusCallback = this::onControllerStatus;
+        proposalCallback = this::onControllerProposal;
         controller.setStatusCallback(statusCallback);
+        controller.setProposalCallback(proposalCallback);
         controller.setWakeDetectedCallback(wakeDetectedCallback);
         controller.preloadModelsAsync();
     }
 
     @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        hostVisible = true;
+        if (controller != null) {
+            try {
+                ioExecutor.execute(() -> {
+                    try {
+                        notifyListeners("statusChanged", buildStatusObject(true), false);
+                    } catch (RuntimeException ignored) {
+                    }
+                });
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    @Override
+    protected void handleOnPause() {
+        hostVisible = false;
+        super.handleOnPause();
+    }
+
+    @Override
     protected void handleOnDestroy() {
+        hostVisible = false;
         if (controller != null) {
             // Keep the always-on service alive across WebView/activity destruction.
             controller.clearStatusCallbackIfCurrent(statusCallback);
+            controller.clearProposalCallbackIfCurrent(proposalCallback);
             controller.clearWakeDetectedCallbackIfCurrent(wakeDetectedCallback);
             controller.stopUnlessForegroundServiceRunning();
         }
@@ -1855,6 +1994,23 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         wakeEventExecutor.shutdownNow();
         hapticExecutor.shutdownNow();
         super.handleOnDestroy();
+    }
+
+    private void onControllerProposal(VoiceCommandProposal proposal) {
+        if (proposal == null) {
+            return;
+        }
+        try {
+            proposalExecutor.execute(() -> {
+                try {
+                    emitProposal(proposal);
+                } catch (RuntimeException ignored) {
+                    // Listener delivery must never affect the audio pipeline.
+                }
+            });
+        } catch (RuntimeException ignored) {
+            // Executor shut down during destroy.
+        }
     }
 
     private void onControllerStatus(String reason) {
@@ -1869,7 +2025,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
             }
             lastPartialEmitMs = now;
         }
-        if ("simulated_dispatch".equals(reason) || "ptt_final".equals(reason)) {
+        if ("ptt_final".equals(reason) || ("simulated_dispatch".equals(reason) && proposalCallback == null)) {
             // Command proposals get their own executor so they never wait behind a
             // slow buildStatusObject() task already queued on ioExecutor.
             try {
@@ -1883,6 +2039,11 @@ public final class TinyAsrSimulationPlugin extends Plugin {
             } catch (RuntimeException ignored) {
                 // Executor shut down during destroy.
             }
+        }
+        // Skip status bridge pushes while the Activity is backgrounded; commandProposal
+        // and wakeDetected stay active and handleOnResume pushes a fresh snapshot.
+        if (!hostVisible) {
+            return;
         }
         try {
             ioExecutor.execute(() -> {
@@ -1903,6 +2064,10 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         if (p == null) {
             return;
         }
+        emitProposal(p);
+    }
+
+    private synchronized void emitProposal(VoiceCommandProposal p) {
         String key = p.timestampNs() + ":" + p.commandText();
         if (key.equals(lastEmittedProposalKey)) {
             return;
@@ -1938,6 +2103,13 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         } catch (RuntimeException ignored) {
             // Executor shut down during destroy.
         }
+    }
+
+    @PluginMethod
+    public void ackCommandProposal(PluginCall call) {
+        String key = call.getString("key", "");
+        boolean cancelled = controller != null && controller.acknowledgeProposal(key);
+        call.resolve(new JSObject().put("acknowledged", true).put("cancelledWatchdog", cancelled));
     }
 
     @PluginMethod
@@ -2344,6 +2516,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("continueWhenAppClosed", controller.isKeepAliveOnAppClosed());
         obj.put("backgroundRouteCount", TinyAsrBackgroundExecutor.routeCount(getContext()));
         obj.put("backgroundDispatchCount", TinyAsrBackgroundExecutor.dispatchCount());
+        obj.put("backgroundFallbackCount", controller.backgroundFallbackCount());
         obj.put("lastBackgroundDispatchResult", TinyAsrBackgroundExecutor.lastDispatchResult());
         obj.put("framesProcessed", controller.framesProcessed());
         obj.put("framesDropped", controller.framesDropped());
@@ -2383,10 +2556,34 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         }
         obj.put("recentRejections", rejections);
 
-        TinyAsrModelManager.ModelsStatus models = controller.modelManager().status();
         TinyAsrModelDescriptor activeModel = controller.activeModelDescriptor();
-        TinyAsrModelManager.InstalledModelInfo activeInfo =
-                controller.modelManager().inspectModelFile(activeModel.fileName(), TinyAsrModelManager.MAX_ASR_BYTES);
+        TinyAsrModelManager.InstalledModelInfo vadInfo = controller.modelManager().inspectModelFile(
+                TinyAsrModelManager.VAD_FILE_NAME, TinyAsrModelManager.MAX_VAD_BYTES);
+        TinyAsrModelManager.InstalledModelInfo activeInfo = null;
+        JSArray registryArr = new JSArray();
+        for (TinyAsrModelDescriptor d : TinyAsrModelRegistry.all()) {
+            TinyAsrModelManager.InstalledModelInfo info =
+                    controller.modelManager().inspectModelFile(d.fileName(), TinyAsrModelManager.MAX_ASR_BYTES);
+            if (d.id().equals(activeModel.id())) {
+                activeInfo = info;
+            }
+            JSObject item = new JSObject();
+            item.put("id", d.id());
+            item.put("displayName", d.displayName());
+            item.put("fileName", d.fileName());
+            item.put("license", d.license());
+            item.put("defaultLanguage", d.defaultLanguage());
+            item.put("pinnedHash", d.hasPinnedSha256());
+            item.put("installed", info.isInstalled());
+            item.put("sizeBytes", info.sizeBytes());
+            item.put("sha256", info.sha256Hex());
+            item.put("active", d.id().equals(activeModel.id()));
+            registryArr.put(item);
+        }
+        if (activeInfo == null) {
+            activeInfo = controller.modelManager().inspectModelFile(
+                    activeModel.fileName(), TinyAsrModelManager.MAX_ASR_BYTES);
+        }
         JSObject asrObj = new JSObject();
         asrObj.put("modelId", activeModel.id());
         asrObj.put("installed", activeInfo.isInstalled());
@@ -2394,9 +2591,9 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         asrObj.put("sha256", activeInfo.sha256Hex());
 
         JSObject vadObj = new JSObject();
-        vadObj.put("installed", models.vad().isInstalled());
-        vadObj.put("sizeBytes", models.vad().sizeBytes());
-        vadObj.put("sha256", models.vad().sha256Hex());
+        vadObj.put("installed", vadInfo.isInstalled());
+        vadObj.put("sizeBytes", vadInfo.sizeBytes());
+        vadObj.put("sha256", vadInfo.sha256Hex());
 
         WakeWordConfig wakeCfg = controller.currentWakeWordConfig();
         WakeWordModeSelection selection = controller.wakeModeSelection();
@@ -2418,23 +2615,6 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("asrModel", asrObj);
         obj.put("vadModel", vadObj);
         obj.put("activeModelId", activeModel.id());
-        JSArray registryArr = new JSArray();
-        for (TinyAsrModelDescriptor d : TinyAsrModelRegistry.all()) {
-            TinyAsrModelManager.InstalledModelInfo info =
-                    controller.modelManager().inspectModelFile(d.fileName(), TinyAsrModelManager.MAX_ASR_BYTES);
-            JSObject item = new JSObject();
-            item.put("id", d.id());
-            item.put("displayName", d.displayName());
-            item.put("fileName", d.fileName());
-            item.put("license", d.license());
-            item.put("defaultLanguage", d.defaultLanguage());
-            item.put("pinnedHash", d.hasPinnedSha256());
-            item.put("installed", info.isInstalled());
-            item.put("sizeBytes", info.sizeBytes());
-            item.put("sha256", info.sha256Hex());
-            item.put("active", d.id().equals(activeModel.id()));
-            registryArr.put(item);
-        }
         obj.put("models", registryArr);
         obj.put("wakeWord", wakeObj);
         obj.put("speakerVerification", speakerPlaceholder);
