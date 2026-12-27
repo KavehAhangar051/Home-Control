@@ -50,7 +50,7 @@ Built with **Next.js (App Router)**, **React 19**, **TypeScript**, **Tailwind CS
 
 ## Local development
 
-**Requirements:** Node.js 24 (CI toolchain), Bun 1.4.4, and a modern browser (Chrome/Edge 111+, Safari 16.4+, Firefox 113+).
+**Requirements:** Node.js 24 (CI toolchain), Bun 1.5.0, and a modern browser (Chrome/Edge 111+, Safari 16.4+, Firefox 113+).
 
 ```sh
 bun ci

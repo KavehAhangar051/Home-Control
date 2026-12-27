@@ -1,6 +1,6 @@
 # Testing and Verification
 
-Use [`AGENTS.md`](../AGENTS.md) for repository rules and [`package.json`](../package.json) for authoritative script definitions. CI uses Bun 1.4.4 and Node.js 24 for dashboard quality checks.
+Use [`AGENTS.md`](../AGENTS.md) for repository rules and [`package.json`](../package.json) for authoritative script definitions. CI uses Bun 1.5.0 and Node.js 24 for dashboard quality checks.
 
 ## Commands
 
