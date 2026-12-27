@@ -1330,6 +1330,9 @@ public final class TinyAsrSimulationController {
                     WakeDetectedCallback cb = wakeDetectedCallback;
                     if (cb != null) {
                         cb.onWakeDetected(wakeEventId, timestampNs);
+                    } else if (statusCallback == null) {
+                        // WebView is closed: pre-warm the background executor while the user speaks the command.
+                        TinyAsrBackgroundExecutor.prewarmAsync(appContext);
                     }
                 });
                 newOrchestrator.start();

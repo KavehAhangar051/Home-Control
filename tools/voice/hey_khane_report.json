@@ -11,23 +11,23 @@
     1,
     1
   ],
-  "recommended_threshold": 0.68,
-  "sha256": "d328b52debb17571013b83505cae4041d9e3dc1e8061f46f81ecf1ca7d10d03d",
+  "recommended_threshold": 0.55,
+  "sha256": "4ae1c950a815e2ffada9fc09975009ee7509f7d24f0a7b79f86b391c62cb957d",
   "fp32_eval": {
-    "size_kb": 56.44,
-    "latency_ms_1thread": 0.1271,
-    "recall": 0.75,
-    "fp_persian": 0.0027,
-    "fp_hard": 0.0207,
-    "fp_general": 0.0
+    "size_kb": 85.63,
+    "latency_ms_1thread": 0.1639,
+    "recall": 0.8056,
+    "fp_persian": 0.008,
+    "fp_hard": 0.0669,
+    "fp_general": 0.0008
   },
   "int8_eval": {
-    "size_kb": 36.35,
-    "latency_ms_1thread": 0.0769,
-    "recall": 0.7361,
-    "fp_persian": 0.0033,
-    "fp_hard": 0.0175,
-    "fp_general": 0.0
+    "size_kb": 45.66,
+    "latency_ms_1thread": 0.0838,
+    "recall": 0.8125,
+    "fp_persian": 0.0087,
+    "fp_hard": 0.0717,
+    "fp_general": 0.0008
   },
   "selected_variant": "int8_qdq",
   "datasets_used": [

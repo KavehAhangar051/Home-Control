@@ -477,6 +477,34 @@ public final class TinyAsrBackgroundExecutor {
         return privateLan ? host : "";
     }
 
+    private static boolean isSafeCommandFiller(String token) {
+        return token.equals("را") || token.equals("رو")
+                || token.equals("لطفا") || token.equals("برام") || token.equals("بهم")
+                || token.equals("الان") || token.equals("سریع") || token.equals("زود")
+                || token.equals("ممنون") || token.equals("مرسی") || token.equals("دیگه")
+                || token.equals("کن") || token.equals("بکن")
+                || token.equals("کنید") || token.equals("بکنید");
+    }
+
+    static String stripSafeCommandFillers(String normalized) {
+        if (normalized == null || normalized.isEmpty()) {
+            return "";
+        }
+        String[] tokens = normalized.split(" ");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < tokens.length; i++) {
+            String t = tokens[i];
+            if (t.isEmpty() || isSafeCommandFiller(t)) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(' ');
+            }
+            sb.append(t);
+        }
+        return sb.toString();
+    }
+
     static Route matchInSnapshot(Snapshot candidate, String commandText, long nowMs) {
         if (candidate == null || candidate.routes == null || nowMs > candidate.expiresAtMs) {
             return null;
@@ -486,10 +514,65 @@ public final class TinyAsrBackgroundExecutor {
             return null;
         }
         Route route = candidate.routes.get(normalized);
+        if (route == null) {
+            String compact = stripSafeCommandFillers(normalized);
+            if (!compact.isEmpty() && !compact.equals(normalized)) {
+                route = candidate.routes.get(compact);
+            }
+        }
         if (route == null || route.ambiguous || route.actions == null || route.actions.length == 0) {
             return null;
         }
         return route;
+    }
+
+    /**
+     * Pre-warms the LAN WebSocket when the wake word fires while the WebView is closed,
+     * so the command frame ships immediately instead of paying a 2-6s handshake afterwards.
+     */
+    public static void prewarmAsync(Context context) {
+        if (context == null) {
+            return;
+        }
+        ensureSnapshotRestored(context);
+        long nowMs = System.currentTimeMillis();
+        final String host;
+        synchronized (SNAPSHOT_LOCK) {
+            if (snapshot == null || nowMs > snapshot.expiresAtMs || snapshot.host.isEmpty()) {
+                return;
+            }
+            host = snapshot.host;
+        }
+        synchronized (WARM_WS_LOCK) {
+            if (warmWs != null && warmWs.isReusableFor(host, nowMs)) {
+                return;
+            }
+        }
+        try {
+            EXECUTOR.execute(() -> {
+                long startedAt = System.currentTimeMillis();
+                synchronized (WARM_WS_LOCK) {
+                    if (warmWs != null && warmWs.isReusableFor(host, startedAt)) {
+                        return;
+                    }
+                }
+                WarmWsConnection opened = null;
+                try {
+                    opened = openWarmConnection(host);
+                } catch (IOException | RuntimeException ignored) {
+                    return;
+                }
+                WarmWsConnection stale;
+                synchronized (WARM_WS_LOCK) {
+                    stale = warmWs;
+                    warmWs = opened;
+                }
+                if (stale != null) {
+                    stale.closeQuietly();
+                }
+            });
+        } catch (RuntimeException ignored) {
+        }
     }
 
     public static boolean dispatch(Context context, VoiceCommandProposal proposal) {

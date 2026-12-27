@@ -964,8 +964,8 @@ public final class HybridWakeWordDetector implements WakeWordDetector {
             return null;
         }
         float confidence = backend.processFrame(frame);
-        // Matches the INT8 MicroDSTCNWakeNet recommended_threshold (0.68) at default sensitivity 0.65.
-        float threshold = Math.max(0.2f, Math.min(0.95f, 1.0f - (config.sensitivity() * 0.5f)));
+        // Matches the updated INT8 MicroDSTCNWakeNet recommended_threshold (0.55) near default sensitivity 0.65 (0.575).
+        float threshold = Math.max(0.2f, Math.min(0.95f, 0.9f - (config.sensitivity() * 0.5f)));
         if (confidence < threshold) {
             return null;
         }
