@@ -66,6 +66,9 @@ describe("voice bias builder: real home entity phrases", () => {
 
     assert.equal(phrases.length, 64);
     assert.equal(phrases[0], "هی خانه");
+    assert.ok(phrases.includes("روشن"), "essential action verb must survive overflow");
+    assert.ok(phrases.includes("خاموش"), "essential action verb must survive overflow");
+    assert.ok(phrases.includes("کن"), "essential action verb must survive overflow");
   });
 });
 

@@ -364,6 +364,9 @@ public final class AlwaysOnOrchestrator {
     private boolean wakeNotifiedForCapture = false;
     private long lastPartialChangeAtNs = -1L;
     private long lastLoudFrameNs = -1L;
+    private int captureLoudFrameCount = 0;
+    private static final int MIN_WAKE_LOUD_FRAMES = 4;
+    private AudioFrame preRollBatchScratch = null;
     private float captureNoiseFloorRms = DEFAULT_CAPTURE_NOISE_RMS;
     private String lastWakeEvaluatedPartial = "";
     private long lastWakeLatencyMs = -1L;
@@ -785,26 +788,102 @@ public final class AlwaysOnOrchestrator {
                 : vadNoiseFloor;
         // Speech that triggered this capture (or its pre-roll) counts as heard.
         lastLoudFrameNs = timestampNs;
+        captureLoudFrameCount = 0;
         lastPartialTranscript = "";
         state = VoicePipelineState.CAPTURING;
 
         List<AudioFrame> preRoll = new ArrayList<>();
         preRollRing.copyFromAfterSequence(plan.preRollStartSequenceNumber() - 1L, preRoll);
+        replayPreRollBatched(preRoll);
+        notifyStatus("capturing");
+    }
+
+    /**
+     * Replays buffered pre-roll audio in engine-sized chunks instead of one JNI/JSON
+     * roundtrip per 32ms frame (up to 22 calls on every wake/VAD trigger).
+     */
+    private void replayPreRollBatched(List<AudioFrame> preRoll) {
+        if (preRoll.isEmpty()) {
+            return;
+        }
+        int targetSamples = Math.min(4096, Math.max(512, asrEngine.chunkMs() * 16));
+        if (preRollBatchScratch == null || preRollBatchScratch.pcmFloat.length < targetSamples) {
+            preRollBatchScratch = new AudioFrame(targetSamples);
+        }
+        int batchCount = 0;
+        long batchLastSeq = lastDeliveredToSessionSeq;
+        long batchLastTs = 0L;
+        int batchRate = 16000;
+        int pendingNewFrames = 0;
+        AudioFrame singlePending = null;
+
         for (int i = 0; i < preRoll.size(); i++) {
             AudioFrame replayFrame = preRoll.get(i);
-            if (replayFrame.sequenceNumber > lastDeliveredToSessionSeq) {
+            if (replayFrame.sequenceNumber <= lastDeliveredToSessionSeq) {
+                continue;
+            }
+            int srcCount = Math.min(replayFrame.sampleCount, replayFrame.pcmFloat.length);
+            if (srcCount <= 0) {
+                batchLastSeq = replayFrame.sequenceNumber;
+                continue;
+            }
+            if (pendingNewFrames == 0 && srcCount >= targetSamples) {
                 TinyAsrSessionSnapshot snap = asrEngine.pushFrame(replayFrame);
                 lastPartialTranscript = snap.partialTranscript();
                 lastDeliveredToSessionSeq = replayFrame.sequenceNumber;
+                continue;
+            }
+            int offset = 0;
+            while (offset < srcCount) {
+                int space = targetSamples - batchCount;
+                int copy = Math.min(space, srcCount - offset);
+                System.arraycopy(replayFrame.pcmFloat, offset, preRollBatchScratch.pcmFloat, batchCount, copy);
+                batchCount += copy;
+                offset += copy;
+                batchLastSeq = replayFrame.sequenceNumber;
+                batchLastTs = replayFrame.timestampNs;
+                batchRate = replayFrame.sampleRateHz;
+                if (pendingNewFrames == 0) {
+                    singlePending = replayFrame;
+                }
+                pendingNewFrames++;
+                if (batchCount == targetSamples) {
+                    preRollBatchScratch.sequenceNumber = batchLastSeq;
+                    preRollBatchScratch.timestampNs = batchLastTs;
+                    preRollBatchScratch.sampleRateHz = batchRate;
+                    preRollBatchScratch.sampleCount = batchCount;
+                    TinyAsrSessionSnapshot snap = asrEngine.pushFrame(preRollBatchScratch);
+                    lastPartialTranscript = snap.partialTranscript();
+                    lastDeliveredToSessionSeq = batchLastSeq;
+                    batchCount = 0;
+                    pendingNewFrames = 0;
+                    singlePending = null;
+                }
             }
         }
-        notifyStatus("capturing");
+
+        if (batchCount > 0) {
+            AudioFrame toPush;
+            if (pendingNewFrames == 1 && singlePending != null) {
+                toPush = singlePending;
+            } else {
+                preRollBatchScratch.sequenceNumber = batchLastSeq;
+                preRollBatchScratch.timestampNs = batchLastTs;
+                preRollBatchScratch.sampleRateHz = batchRate;
+                preRollBatchScratch.sampleCount = batchCount;
+                toPush = preRollBatchScratch;
+            }
+            TinyAsrSessionSnapshot snap = asrEngine.pushFrame(toPush);
+            lastPartialTranscript = snap.partialTranscript();
+            lastDeliveredToSessionSeq = batchLastSeq;
+        }
     }
 
     private void handleCapturingFrame(AudioFrame frame) {
         vadHandoff.assertSessionOwner();
         if (hasSpeechEnergy(frame, captureNoiseFloorRms)) {
             lastLoudFrameNs = frame.timestampNs;
+            captureLoudFrameCount++;
         }
         TinyAsrSessionSnapshot snap;
         String prevPartial = lastPartialTranscript;
@@ -882,10 +961,12 @@ public final class AlwaysOnOrchestrator {
                 // wake phrase) instead of discarding possibly-spoken audio.
                 // Genuine noise bursts (no recent loud energy, stale partial)
                 // still cancel fast without a finish decode.
-                boolean heardSpeechDuringCapture = lastLoudFrameNs >= 0L
-                        && (lastPartialTranscript.isEmpty()
-                                || (frame.timestampNs - lastLoudFrameNs)
-                                        < WAKE_PARTIAL_QUIET_MS * 1_000_000L);
+                boolean recentLoudSpeech = lastLoudFrameNs >= 0L
+                        && (frame.timestampNs - lastLoudFrameNs)
+                                < WAKE_PARTIAL_QUIET_MS * 1_000_000L;
+                boolean heardSpeechDuringCapture = recentLoudSpeech
+                        || (lastPartialTranscript.isEmpty()
+                                && captureLoudFrameCount >= MIN_WAKE_LOUD_FRAMES);
                 if (heardSpeechDuringCapture) {
                     finalizeCapture(frame.sequenceNumber, frame.timestampNs);
                 } else {
@@ -1716,6 +1797,49 @@ public class AlwaysOnOrchestratorTest {
         assertEquals(1L, h.orchestrator.fastNoiseCancelCount());
         assertEquals(1L, h.orchestrator.falseWakeFilteredCount());
         assertEquals(VoicePipelineState.STANDBY, h.orchestrator.state());
+    }
+
+    @Test
+    public void shortNoiseBurstWithEmptyPartialsFastCancels() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(true, "هی خانه", null, 0.65f, 1200L, 5000L, 12)
+        );
+        h.orchestrator.setTiming(1500L, 5000L);
+        h.orchestrator.start();
+        h.vadBackend.prob = 0.90f;
+        h.orchestrator.processFrame(frame(0L));
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+
+        // No speech energy follows and ASR partials stay empty: must cancel fast
+        // without paying a finishSession() decode.
+        AudioFrame quietLater = silentFrame(60L);
+        quietLater.timestampNs = 2_000_000_000L;
+        h.orchestrator.processFrame(quietLater);
+
+        assertEquals(0, h.asrBackend.finishCalls);
+        assertEquals(1L, h.orchestrator.fastNoiseCancelCount());
+        assertEquals(VoicePipelineState.STANDBY, h.orchestrator.state());
+    }
+
+    @Test
+    public void preRollReplayBatchesFramesIntoEngineChunks() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(true, "هی خانه", null, 0.65f, 1200L, 5000L, 10)
+        );
+        h.orchestrator.start();
+        h.vadBackend.prob = 0.05f;
+        for (long seq = 0L; seq < 9L; seq++) {
+            h.orchestrator.processFrame(silentFrame(seq));
+        }
+        assertEquals(0, h.asrBackend.pushCalls);
+
+        // 10 frames (320ms) replay in two 160ms engine chunks instead of 10 JNI calls.
+        h.vadBackend.prob = 0.90f;
+        h.orchestrator.processFrame(frame(9L));
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+        assertEquals(2, h.asrBackend.pushCalls);
     }
 
     @Test

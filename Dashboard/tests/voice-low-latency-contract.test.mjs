@@ -45,6 +45,8 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
     assert.match(orch, /heardSpeechDuringCapture/);
     assert.match(orch, /hasSpeechEnergy/);
     assert.match(orch, /unmatchedNoiseCancelsFastWithoutCallingFinishSession/);
+    assert.match(orch, /shortNoiseBurstWithEmptyPartialsFastCancels/);
+    assert.match(orch, /preRollReplayBatchesFramesIntoEngineChunks/);
     assert.match(orch, /hasCompleteCommandAction\(lastPartialTranscript\)/);
     assert.match(orch, /earlyEndpointWaitsForAnActionWordOnMidCommandPauses/);
     assert.match(orch, /recentRejectedCommands\(\)/);

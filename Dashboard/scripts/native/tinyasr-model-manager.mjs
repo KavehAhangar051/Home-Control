@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 function withPackage(packageName, source) {
-  return source.replaceAll("__PACKAGE__", packageName);
+    return source.replaceAll("__PACKAGE__", packageName);
 }
 
 const TINY_ASR_MODEL_MANAGER = `package __PACKAGE__;
@@ -820,10 +820,10 @@ public final class TinyAsrSimulationController {
             if (activeComputeProfile != null) {
                 orchestrator.setTiming(activeComputeProfile.maxWakeWindowMs(), activeComputeProfile.commandWindowMs());
             }
-            orchestrator.setContextBias(buildContextBiasPhrases(updated), DEFAULT_BIAS_WEIGHT);
+            orchestrator.setContextBias(buildContextBiasPhrases(updated), this.customBiasWeight);
         }
         if (pttController != null) {
-            pttController.setContextBias(buildContextBiasPhrases(updated), DEFAULT_BIAS_WEIGHT);
+            pttController.setContextBias(buildContextBiasPhrases(updated), this.customBiasWeight);
         }
         return validation;
     }
@@ -2075,14 +2075,21 @@ public final class TinyAsrSimulationPlugin extends Plugin {
             phraseValues[i] = readRouteValue(phrases.opt(i));
             actionValues[i] = readRouteValue(actions.opt(i));
         }
-        TinyAsrBackgroundExecutor.updateSnapshot(
-                getContext(),
-                host == null ? "" : host,
-                expiresAtMs,
-                phraseValues,
-                actionValues
-        );
-        call.resolve(buildStatusObject());
+        final String safeHost = host == null ? "" : host;
+        ioExecutor.execute(() -> {
+            try {
+                TinyAsrBackgroundExecutor.updateSnapshot(
+                        getContext(),
+                        safeHost,
+                        expiresAtMs,
+                        phraseValues,
+                        actionValues
+                );
+                call.resolve(buildStatusObject());
+            } catch (Exception error) {
+                call.reject(error.getMessage(), "background_routes_failed", error);
+            }
+        });
     }
 
     @PluginMethod
@@ -2135,8 +2142,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
                 int len = Math.min(64, arr.length());
                 String[] phrases = new String[len];
                 for (int i = 0; i < len; i++) {
-                    String value = arr.getString(i);
-                    phrases[i] = value == null ? "" : value;
+                    phrases[i] = readRouteValue(arr.opt(i));
                 }
                 controller.updateCustomBiasPhrases(phrases, weight);
                 call.resolve(buildStatusObject());
@@ -2551,23 +2557,23 @@ public class TinyAsrModelManagerTest {
 `;
 
 const MODEL_MANAGER_SOURCES = [
-  ["TinyAsrModelManager.java", TINY_ASR_MODEL_MANAGER],
-  ["TinyAsrSimulationController.java", TINY_ASR_SIMULATION_CONTROLLER],
-  ["TinyAsrSimulationPlugin.java", TINY_ASR_SIMULATION_PLUGIN],
+    ["TinyAsrModelManager.java", TINY_ASR_MODEL_MANAGER],
+    ["TinyAsrSimulationController.java", TINY_ASR_SIMULATION_CONTROLLER],
+    ["TinyAsrSimulationPlugin.java", TINY_ASR_SIMULATION_PLUGIN],
 ];
 
 export async function prepareTinyAsrModelManager(sourceDirectory, packageName) {
-  await mkdir(sourceDirectory, { recursive: true });
+    await mkdir(sourceDirectory, { recursive: true });
 
-  for (const [fileName, template] of MODEL_MANAGER_SOURCES) {
-    await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
-  }
+    for (const [fileName, template] of MODEL_MANAGER_SOURCES) {
+        await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
+    }
 }
 
 export async function prepareTinyAsrModelManagerUnitTests(testDirectory, packageName) {
-  await mkdir(testDirectory, { recursive: true });
-  await writeFile(
-    path.join(testDirectory, "TinyAsrModelManagerTest.java"),
-    withPackage(packageName, TINY_ASR_MODEL_MANAGER_TEST),
-  );
+    await mkdir(testDirectory, { recursive: true });
+    await writeFile(
+        path.join(testDirectory, "TinyAsrModelManagerTest.java"),
+        withPackage(packageName, TINY_ASR_MODEL_MANAGER_TEST),
+    );
 }

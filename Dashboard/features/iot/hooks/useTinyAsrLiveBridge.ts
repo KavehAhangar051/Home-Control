@@ -440,7 +440,6 @@ export function useTinyAsrLiveBridge(): void {
           ),
         ],
         rooms: visibleGroups,
-        segments: authorizedSegments.map((segment) => segment.title),
       }),
     [authorizedSegments, visibleGroups, wakePhrase],
   );
@@ -667,6 +666,15 @@ export function useTinyAsrLiveBridge(): void {
       }
 
       if (!ctx?.canUseVoice || status.state !== "CAPTURING" || partial.length < 4) {
+        return;
+      }
+
+      // Skip running the heavy Persian matcher while the transport is already
+      // warming or within its prewarm cooldown window.
+      if (
+        prewarmInFlightRef.current ||
+        Date.now() - lastPrewarmAtRef.current < VOICE_PREWARM_MIN_INTERVAL_MS
+      ) {
         return;
       }
 
@@ -1021,6 +1029,7 @@ export function useTinyAsrLiveBridge(): void {
       }
 
       lastWakeEventIdRef.current = event.wakeEventId;
+      prewarmVoiceDispatchTransport();
       const feedbackEnabled = latestRef.current?.prefs.feedbackEnabled ?? true;
       // Native controller already buzzed; play the tone only (no double haptic).
       void triggerVoiceFeedback("wake", feedbackEnabled, { haptic: false }).catch(() => undefined);
