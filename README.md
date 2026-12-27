@@ -28,7 +28,7 @@ Monitor and control supported home devices over MQTT, local ESP32 WebSocket, Blu
   <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Tailwind_CSS-4-0F172A?style=flat-square&logo=tailwindcss&logoColor=38BDF8" alt="Tailwind CSS 4" />
   <img src="https://img.shields.io/badge/Zustand-State-443E38?style=flat-square" alt="Zustand" />
-  <img src="https://img.shields.io/badge/Capacitor-8-119EFF?style=flat-square&logo=capacitor&logoColor=white" alt="Capacitor 8" />
+  <img src="https://img.shields.io/badge/Capacitor-9-119EFF?style=flat-square&logo=capacitor&logoColor=white" alt="Capacitor 9" />
   <img src="https://img.shields.io/badge/WASM-Rust_%2F_AssemblyScript-654FF0?style=flat-square&logo=webassembly&logoColor=white" alt="WebAssembly" />
   <img src="https://img.shields.io/badge/Bun-1.5.0-FBF0DF?style=flat-square&logo=bun&logoColor=000000" alt="Bun 1.5.0" />
   <img src="https://img.shields.io/badge/Node.js-24-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 24" />
@@ -58,13 +58,15 @@ Monitor and control supported home devices over MQTT, local ESP32 WebSocket, Blu
 
 ## Features
 
+<p align="center"><img src="docs/assets/readme/dashboard-overview.svg" alt="Home Control Dashboard overview" width="100%" /></p>
+
 | Capability | Highlights | Supported Targets |
 | :--- | :--- | :---: |
 | **Multi-transport control** | MQTT, local ESP32 WebSocket, Bluetooth LE, and optional remote sync/auth bridges | Web &bull; Android &bull; iOS |
 | **Persian RTL-first UI** | Accessible layout, custom themes & typography, reduced motion, and interactive 2D/3D spatial views | Web &bull; Android &bull; iOS |
 | **Offline-first client** | Device-local owner login, browser/IndexedDB persistence, LAN WebSocket & BLE without internet | Web &bull; Android &bull; iOS |
 | **On-device Persian voice** | Offline Vosk speech recognition with user-supplied models, foreground service & conversation guards | Android |
-| **Native OTA delivery** | Capacitor 8 bundles updated directly from **published GitHub Releases** | Android &bull; iOS |
+| **Native OTA delivery** | Capacitor 9 bundles updated directly from **published GitHub Releases** | Android &bull; iOS |
 
 - **Offline-first auth:** See [`docs/OFFLINE-FIRST-AUTH.md`](docs/OFFLINE-FIRST-AUTH.md) for device-local login, offline fallback, and migration rules.
 - **Persian voice setup:** See [`docs/VOICE-AI-GUIDE.md`](docs/VOICE-AI-GUIDE.md) for model setup, foreground service behavior, and troubleshooting (in Persian).
@@ -230,6 +232,7 @@ See [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) and [`docs/na
 | **Mobile** | [`docs/native/RELEASE-OPERATIONS.md`](docs/native/RELEASE-OPERATIONS.md) | Native and OTA release operations |
 | **Workflow** | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branching, PR workflow, and code boundaries |
 | **Workflow** | [`VERSIONING.md`](VERSIONING.md) | Dual-track versioning (`dashboard` / `native`) and tag automation |
+| **Workflow** | [`CHANGELOG.md`](CHANGELOG.md) | Release notes and change history for dashboard and native tracks |
 | **Security** | [`SECURITY.md`](SECURITY.md) | Vulnerability reporting and credential handling |
 
 <p align="right"><a href="#readme-top">Back to top &uarr;</a></p>
@@ -268,7 +271,7 @@ Run the targeted checks in [`docs/TESTING.md`](docs/TESTING.md) and report exact
 
 ---
 
-## Releases & Mobile Updater
+## Releases & Mobile Updates
 
 > [!WARNING]
 > The mobile updater **only** consumes **published GitHub Releases**. Tags, drafts, and workflow artifacts alone will not trigger client updates.
