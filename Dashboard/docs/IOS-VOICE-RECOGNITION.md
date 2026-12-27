@@ -16,7 +16,7 @@
 
 ## آماده‌سازی روی macOS
 
-پیش‌نیازها: macOS، Xcode، Bun 1.4.4 و ابزارهای خط فرمان Xcode.
+پیش‌نیازها: macOS، Xcode، Bun 1.5.0 و ابزارهای خط فرمان Xcode.
 
 ```bash
 bun ci
