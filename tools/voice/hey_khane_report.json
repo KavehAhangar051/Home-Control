@@ -1,11 +1,7 @@
 {
   "model_name": "hey_khane",
-  "phrases": [
-    "هی خانه",
-    "هی خونه",
-    "ای خانه",
-    "ای خونه"
-  ],
+  "pipeline_version": 4,
+  "architecture": "MicroDSTCNWakeNet(width=48, Conv+BN fused)",
   "input_shape": [
     1,
     16,
@@ -15,23 +11,28 @@
     1,
     1
   ],
-  "size_bytes": 834533,
-  "sha256": "4384fc58919d2272e9464b4fd06a88ee33dee5f2beec5e1dd9e09efd1ea798d0",
-  "metrics": {
-    "recall_at_0_5": 0.9778,
-    "fp_rate_at_0_5": 0.0036,
-    "pos_train_count": 1020,
-    "pos_eval_count": 180,
-    "neg_train_count": 6240,
-    "neg_eval_count": 2500
+  "recommended_threshold": 0.68,
+  "sha256": "d328b52debb17571013b83505cae4041d9e3dc1e8061f46f81ecf1ca7d10d03d",
+  "fp32_eval": {
+    "size_kb": 56.44,
+    "latency_ms_1thread": 0.1271,
+    "recall": 0.75,
+    "fp_persian": 0.0027,
+    "fp_hard": 0.0207,
+    "fp_general": 0.0
   },
-  "smoke_test_pos": 0.9920602440834045,
-  "smoke_test_neg": 0.0028246641159057617,
-  "voices_used": [
-    "fa_IR-amir-medium",
-    "fa_IR-ganji-medium",
-    "fa_IR-gyro-medium",
-    "fa_IR-mana-medium"
-  ],
-  "used_full_acav": false
+  "int8_eval": {
+    "size_kb": 36.35,
+    "latency_ms_1thread": 0.0769,
+    "recall": 0.7361,
+    "fp_persian": 0.0033,
+    "fp_hard": 0.0175,
+    "fp_general": 0.0
+  },
+  "selected_variant": "int8_qdq",
+  "datasets_used": [
+    "Neyshekar (4000)",
+    "CommonVoice-26-fa (3500)",
+    "ACAV100M (35000)"
+  ]
 }
