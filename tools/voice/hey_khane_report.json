@@ -1,0 +1,37 @@
+{
+  "model_name": "hey_khane",
+  "phrases": [
+    "هی خانه",
+    "هی خونه",
+    "ای خانه",
+    "ای خونه"
+  ],
+  "input_shape": [
+    1,
+    16,
+    96
+  ],
+  "output_shape": [
+    1,
+    1
+  ],
+  "size_bytes": 834533,
+  "sha256": "4384fc58919d2272e9464b4fd06a88ee33dee5f2beec5e1dd9e09efd1ea798d0",
+  "metrics": {
+    "recall_at_0_5": 0.9778,
+    "fp_rate_at_0_5": 0.0036,
+    "pos_train_count": 1020,
+    "pos_eval_count": 180,
+    "neg_train_count": 6240,
+    "neg_eval_count": 2500
+  },
+  "smoke_test_pos": 0.9920602440834045,
+  "smoke_test_neg": 0.0028246641159057617,
+  "voices_used": [
+    "fa_IR-amir-medium",
+    "fa_IR-ganji-medium",
+    "fa_IR-gyro-medium",
+    "fa_IR-mana-medium"
+  ],
+  "used_full_acav": false
+}
