@@ -85,6 +85,7 @@ describe("Phase 4: TinyASR & Persian Lombalo native engine contract", () => {
     for (const sym of [
       "Java_com_homecontrol_dashboard_TinyAsrVadBridge_nativeLoad",
       "Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeLoadModels",
+      "Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeLoadModelsFromPaths",
       "Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeSetThreads",
       "Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeChunkMs",
       "Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeLangCount",
@@ -121,9 +122,12 @@ describe("Phase 4: TinyASR & Persian Lombalo native engine contract", () => {
       const bridge = files.get("TinyAsrEngineBridge.java");
 
       assert.match(engine, /public synchronized void startSessionWithBias\(/);
+      assert.match(engine, /public synchronized void loadVerifiedModelFiles\(/);
       assert.match(engine, /public int pinToBigCores\(\)/);
       assert.match(engine, /public int engineVersion\(\)/);
       assert.match(bridge, /nativeSessionNewWithBias/);
+      assert.match(bridge, /nativeLoadModelsFromPaths/);
+      assert.match(bridge, /return out == null \? "\[\]" : out;/);
       assert.match(unitTest, /contextBiasingAndBigCorePinningWorkThroughBackend/);
     } finally {
       await rm(root, { recursive: true, force: true });

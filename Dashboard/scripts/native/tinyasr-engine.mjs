@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 function withPackage(packageName, source) {
-  return source.replaceAll("__PACKAGE__", packageName);
+    return source.replaceAll("__PACKAGE__", packageName);
 }
 
 const TINY_ASR_MODEL_SPEC = `package __PACKAGE__;
@@ -483,6 +483,10 @@ const TINY_ASR_ENGINE_BACKEND = `package __PACKAGE__;
 public interface TinyAsrEngineBackend {
     void loadModels(byte[] asrBytes, byte[] vadBytes, int threads);
 
+    default void loadModelsFromPaths(String asrPath, String vadPath, int threads) {
+        throw new TinyAsrUnavailableException("tinyasr_path_unsupported", "Path-based model loading unsupported");
+    }
+
     void setThreads(int threads);
 
     int chunkMs();
@@ -526,6 +530,8 @@ public final class TinyAsrEngineBridge implements TinyAsrEngineBackend {
     private long modelsHandle = 0L;
 
     private static native long nativeLoadModels(byte[] asrBytes, byte[] vadBytes, int threads);
+
+    private static native long nativeLoadModelsFromPaths(String asrPath, String vadPath, int threads);
 
     private static native void nativeSetThreads(long modelsHandle, int threads);
 
@@ -588,6 +594,17 @@ public final class TinyAsrEngineBridge implements TinyAsrEngineBackend {
         ensureLibraryLoaded();
         closeModels();
         long handle = nativeLoadModels(asrBytes, vadBytes, Math.max(1, threads));
+        if (handle == 0L) {
+            throw new TinyAsrUnavailableException("tinyasr_load_failed", "Failed to load TinyASR models");
+        }
+        this.modelsHandle = handle;
+    }
+
+    @Override
+    public synchronized void loadModelsFromPaths(String asrPath, String vadPath, int threads) {
+        ensureLibraryLoaded();
+        closeModels();
+        long handle = nativeLoadModelsFromPaths(asrPath, vadPath, Math.max(1, threads));
         if (handle == 0L) {
             throw new TinyAsrUnavailableException("tinyasr_load_failed", "Failed to load TinyASR models");
         }
@@ -676,7 +693,8 @@ public final class TinyAsrEngineBridge implements TinyAsrEngineBackend {
         if (sessionHandle == 0L) {
             return "[]";
         }
-        return nativeSessionPush(sessionHandle, pcm, sampleCount);
+        String out = nativeSessionPush(sessionHandle, pcm, sampleCount);
+        return out == null ? "[]" : out;
     }
 
     @Override
@@ -816,6 +834,36 @@ public final class TinyAsrEngine {
         }
         try {
             backend.loadModels(asrBytes, vadBytes, Math.max(1, threads));
+            modelsLoaded = true;
+        } catch (TinyAsrUnavailableException error) {
+            modelsLoaded = false;
+            throw error;
+        } catch (RuntimeException error) {
+            modelsLoaded = false;
+            throw new TinyAsrUnavailableException("tinyasr_load_failed", "TinyASR load failed", error);
+        }
+    }
+
+    /** Loads verified model files directly in Rust so Java never allocates the ~34MB model array. */
+    public synchronized void loadVerifiedModelFiles(
+            java.io.File asrFile,
+            java.io.File vadFile,
+            int threads
+    ) {
+        cancelSession();
+        modelsLoaded = false;
+        if (asrFile == null || !asrFile.exists() || !asrFile.isFile() || asrFile.length() <= 0L) {
+            throw new TinyAsrUnavailableException("asr_model_missing", "TinyASR model file is missing or empty");
+        }
+        if (vadFile == null || !vadFile.exists() || !vadFile.isFile() || vadFile.length() <= 0L) {
+            throw new TinyAsrUnavailableException("silero_model_missing", "Silero VAD file missing for TinyASR");
+        }
+        try {
+            backend.loadModelsFromPaths(
+                    asrFile.getAbsolutePath(),
+                    vadFile.getAbsolutePath(),
+                    Math.max(1, threads)
+            );
             modelsLoaded = true;
         } catch (TinyAsrUnavailableException error) {
             modelsLoaded = false;
@@ -1256,28 +1304,28 @@ public class TinyAsrEngineTest {
 `;
 
 const TINY_ASR_ENGINE_SOURCES = [
-  ["TinyAsrModelSpec.java", TINY_ASR_MODEL_SPEC],
-  ["TinyAsrUnavailableException.java", TINY_ASR_UNAVAILABLE_EXCEPTION],
-  ["TinyAsrWordEvent.java", TINY_ASR_WORD_EVENT],
-  ["TinyAsrEvent.java", TINY_ASR_EVENT],
-  ["TinyAsrEventParser.java", TINY_ASR_EVENT_PARSER],
-  ["TinyAsrEngineBackend.java", TINY_ASR_ENGINE_BACKEND],
-  ["TinyAsrEngineBridge.java", TINY_ASR_ENGINE_BRIDGE],
-  ["TinyAsrSessionSnapshot.java", TINY_ASR_SESSION_SNAPSHOT],
-  ["TinyAsrEngine.java", TINY_ASR_ENGINE],
+    ["TinyAsrModelSpec.java", TINY_ASR_MODEL_SPEC],
+    ["TinyAsrUnavailableException.java", TINY_ASR_UNAVAILABLE_EXCEPTION],
+    ["TinyAsrWordEvent.java", TINY_ASR_WORD_EVENT],
+    ["TinyAsrEvent.java", TINY_ASR_EVENT],
+    ["TinyAsrEventParser.java", TINY_ASR_EVENT_PARSER],
+    ["TinyAsrEngineBackend.java", TINY_ASR_ENGINE_BACKEND],
+    ["TinyAsrEngineBridge.java", TINY_ASR_ENGINE_BRIDGE],
+    ["TinyAsrSessionSnapshot.java", TINY_ASR_SESSION_SNAPSHOT],
+    ["TinyAsrEngine.java", TINY_ASR_ENGINE],
 ];
 
 export async function prepareTinyAsrEngine(sourceDirectory, packageName) {
-  await mkdir(sourceDirectory, { recursive: true });
-  for (const [fileName, template] of TINY_ASR_ENGINE_SOURCES) {
-    await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
-  }
+    await mkdir(sourceDirectory, { recursive: true });
+    for (const [fileName, template] of TINY_ASR_ENGINE_SOURCES) {
+        await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
+    }
 }
 
 export async function prepareTinyAsrEngineUnitTests(testDirectory, packageName) {
-  await mkdir(testDirectory, { recursive: true });
-  await writeFile(
-    path.join(testDirectory, "TinyAsrEngineTest.java"),
-    withPackage(packageName, TINY_ASR_ENGINE_TEST),
-  );
+    await mkdir(testDirectory, { recursive: true });
+    await writeFile(
+        path.join(testDirectory, "TinyAsrEngineTest.java"),
+        withPackage(packageName, TINY_ASR_ENGINE_TEST),
+    );
 }
