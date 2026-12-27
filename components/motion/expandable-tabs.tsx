@@ -80,9 +80,9 @@ const PANEL_VARIANTS: Variants = {
 };
 
 const REDUCED_PANEL_VARIANTS: Variants = {
-  enter: { height: 0, opacity: 0 },
-  center: { height: "auto", opacity: 1, transition: { duration: 0.08 } },
-  exit: { height: 0, opacity: 0, transition: { duration: 0.08 } },
+  enter: { opacity: 0 },
+  center: { opacity: 1, transition: { duration: 0.08 } },
+  exit: { opacity: 0, transition: { duration: 0.08 } },
 };
 
 /**
@@ -311,7 +311,7 @@ export function ExpandableTabs({
                     (showPill ? "text-text-primary" : "text-text-muted hover:text-text-primary"),
                   classNames?.tab,
                   showPill && classNames?.activeTab,
-                )}
+               )}
               >
                 {showPill ? (
                   <m.span
