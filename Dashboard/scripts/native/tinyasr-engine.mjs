@@ -88,11 +88,17 @@ public final class TinyAsrWordEvent {
     private final String text;
     private final double startSec;
     private final double endSec;
+    private final boolean join;
 
     public TinyAsrWordEvent(String text, double startSec, double endSec) {
+        this(text, startSec, endSec, false);
+    }
+
+    public TinyAsrWordEvent(String text, double startSec, double endSec, boolean join) {
         this.text = text == null ? "" : text;
         this.startSec = startSec;
         this.endSec = endSec;
+        this.join = join;
     }
 
     public String text() {
@@ -105,6 +111,10 @@ public final class TinyAsrWordEvent {
 
     public double endSec() {
         return endSec;
+    }
+
+    public boolean join() {
+        return join;
     }
 }
 `;
@@ -302,7 +312,8 @@ public final class TinyAsrEventParser {
                 words.add(new TinyAsrWordEvent(
                         text,
                         asDouble(wordObj.get("start")),
-                        asDouble(wordObj.get("end"))
+                        asDouble(wordObj.get("end")),
+                        Boolean.TRUE.equals(wordObj.get("join"))
                 ));
             }
         }
@@ -1044,11 +1055,12 @@ public final class TinyAsrEngine {
         }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < words.size(); i++) {
-            String text = words.get(i).text().trim();
+            TinyAsrWordEvent word = words.get(i);
+            String text = word.text().trim();
             if (text.isEmpty()) {
                 continue;
             }
-            if (sb.length() > 0) {
+            if (sb.length() > 0 && !word.join()) {
                 sb.append(' ');
             }
             sb.append(text);

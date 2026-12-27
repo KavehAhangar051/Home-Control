@@ -492,6 +492,18 @@ public final class StandaloneSileroVad {
         }
     }
 
+    /**
+     * Clears per-utterance framing state when returning to standby without wiping
+     * the warm Silero LSTM state, learned room-tone floor, or steady probe cadence.
+     */
+    public synchronized void softResetForStandby() {
+        Arrays.fill(pending, 0.0f);
+        pendingCount = 0;
+        speechActive = false;
+        consecutiveSilenceSkips = 0;
+        gateHangoverChunks = 0;
+    }
+
     public synchronized void close() {
         loaded = false;
         noiseRms = -1.0f;

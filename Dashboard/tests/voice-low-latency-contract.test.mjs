@@ -224,4 +224,61 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
     assert.match(panel, /useVoiceDiagnostics\(\)/);
     assert.match(panel, /شروع اندازه‌گیری/);
   });
+
+  it("adds EOU-assisted and noise-resistant endpoints plus warm VAD standby reset", async () => {
+    const orch = await readFile(
+      new URL("../scripts/native/voice-orchestrator.mjs", import.meta.url),
+      "utf8",
+    );
+    const vad = await readFile(
+      new URL("../scripts/native/silero-vad-rust.mjs", import.meta.url),
+      "utf8",
+    );
+    assert.match(orch, /COMMAND_ACTION_STABLE_ENDPOINT_MS = 850L;/);
+    assert.match(orch, /COMMAND_EOU_ACTION_THRESHOLD = 0\.35d;/);
+    assert.match(orch, /COMMAND_EOU_UTTERANCE_THRESHOLD = 0\.40d;/);
+    assert.match(orch, /standaloneVad\.softResetForStandby\(\);/);
+    assert.match(vad, /public synchronized void softResetForStandby\(\)/);
+    // Temporal Persian commands must not be hard-rejected as questions in Kotlin.
+    assert.equal(orch.includes('"چطور", "چند", "مگه"'), false);
+  });
+
+  it("preserves the Rust join flag when reconstructing TinyASR transcripts", async () => {
+    const engine = await readFile(
+      new URL("../scripts/native/tinyasr-engine.mjs", import.meta.url),
+      "utf8",
+    );
+    assert.match(engine, /private final boolean join;/);
+    assert.match(engine, /Boolean\.TRUE\.equals\(wordObj\.get\("join"\)\)/);
+    assert.match(engine, /if \(sb\.length\(\) > 0 && !word\.join\(\)\)/);
+  });
+
+  it("guards frozen WebViews with a proposal ACK watchdog and pauses status floods", async () => {
+    const manager = await readFile(
+      new URL("../scripts/native/tinyasr-model-manager.mjs", import.meta.url),
+      "utf8",
+    );
+    const tsBridge = await readFile(
+      new URL("../lib/capacitor/tinyasr-simulation.ts", import.meta.url),
+      "utf8",
+    );
+    const bridge = await readFile(
+      new URL("../features/iot/hooks/useTinyAsrLiveBridge.ts", import.meta.url),
+      "utf8",
+    );
+    const gateway = await readFile(
+      new URL("../features/iot/services/deviceGatewayAdapter.ts", import.meta.url),
+      "utf8",
+    );
+    assert.match(manager, /scheduleProposalFallbackWatchdog\(proposal\)/);
+    assert.match(manager, /public void ackCommandProposal\(PluginCall call\)/);
+    assert.match(manager, /protected void handleOnPause\(\)/);
+    assert.match(manager, /protected void handleOnResume\(\)/);
+    assert.match(manager, /if \(!hostVisible\)\s*\{\s*return;\s*\}/);
+    assert.match(manager, /private void onControllerProposal\(VoiceCommandProposal proposal\)/);
+    assert.match(tsBridge, /export async function ackTinyAsrCommandProposal/);
+    assert.match(bridge, /void ackTinyAsrCommandProposal\(key\)\.catch/);
+    assert.match(gateway, /const VOICE_MQTT_WAIT_TIMEOUT_MS = 800;/);
+    assert.match(gateway, /origin === "voice" \? VOICE_MQTT_WAIT_TIMEOUT_MS : undefined/);
+  });
 });
