@@ -1,6 +1,6 @@
 <div align="center">
 
-<a name="readme-top"></a>
+<a id="readme-top"></a>
 
 # Home Control Dashboard
 
@@ -58,14 +58,15 @@ Monitor and control supported home devices over MQTT, local ESP32 WebSocket, Blu
 | :--- | :--- | :---: |
 | **Multi-transport control** | MQTT, local ESP32 WebSocket, Bluetooth LE, and optional remote sync/auth bridges | Web &bull; Android &bull; iOS |
 | **Persian RTL-first UI** | Accessible layout, custom themes & typography, reduced motion, and interactive 2D/3D spatial views | Web &bull; Android &bull; iOS |
-| **Offline-first client** | Device-local owner login, browser/IndexedDB persistence, LAN WebSocket & BLE without internet[^1] | Web &bull; Android &bull; iOS |
-| **On-device Persian voice** | Offline Vosk speech recognition with user-supplied models, foreground service & conversation guards[^2] | Android |
+| **Offline-first client** | Device-local owner login, browser/IndexedDB persistence, LAN WebSocket & BLE without internet | Web &bull; Android &bull; iOS |
+| **On-device Persian voice** | Offline Vosk speech recognition with user-supplied models, foreground service & conversation guards | Android |
 | **Native OTA delivery** | Capacitor 8 bundles updated directly from **published GitHub Releases** | Android &bull; iOS |
+
+- **Offline-first auth:** See [`docs/OFFLINE-FIRST-AUTH.md`](docs/OFFLINE-FIRST-AUTH.md) for device-local login, offline fallback, and migration rules.
+- **Persian voice setup:** See [`docs/VOICE-AI-GUIDE.md`](docs/VOICE-AI-GUIDE.md) for model setup, foreground service behavior, and troubleshooting (in Persian).
 
 <details>
 <summary><strong>Explore capability matrix</strong></summary>
-
-<br />
 
 - [x] Static web export (PWA) hosted on GitHub Pages
 - [x] Device-local owner login & IndexedDB offline persistence
@@ -84,10 +85,10 @@ Monitor and control supported home devices over MQTT, local ESP32 WebSocket, Blu
 ```mermaid
 flowchart LR
   subgraph Client["Home Control Dashboard (Client)"]
-    UI["Next.js App Router\nReact 19 · Tailwind CSS 4"]
-    State["Zustand + IndexedDB\nOffline-First Persistence"]
-    WASM["Optional WASM\nRust · AssemblyScript"]
-    Voice["Vosk Voice Engine\n(Android On-Device)"]
+    UI["Next.js App Router<br/>React 19 · Tailwind CSS 4"]
+    State["Zustand + IndexedDB<br/>Offline-First Persistence"]
+    WASM["Optional WASM<br/>Rust · AssemblyScript"]
+    Voice["Vosk Voice Engine<br/>(Android On-Device)"]
     UI <--> State
     UI --> WASM
     Voice --> UI
@@ -97,13 +98,13 @@ flowchart LR
     MQTT["MQTT Broker"]
     WS["Local ESP32 WebSocket"]
     BLE["Bluetooth LE"]
-    CF["Cloudflare Worker\n(Optional Sync/Auth)"]
+    CF["Cloudflare Worker<br/>(Optional Sync/Auth)"]
   end
 
   State <--> MQTT
   State <--> WS
   State <--> BLE
-  State <-.-> CF
+  State -. optional .-> CF
 
   MQTT <--> Devices["Smart Home Devices"]
   WS <--> Devices
@@ -156,8 +157,6 @@ Open [`http://localhost:3000`](http://localhost:3000) in your browser.
 <details>
 <summary><strong>Environment variables</strong></summary>
 
-<br />
-
 Copy [`.env.example`](.env.example) to `.env.local` if you need non-default values:
 
 | Variable | Default / Production | Description |
@@ -190,8 +189,6 @@ Run the narrowest checks relevant to your change, or execute the full CI pipelin
 
 <details>
 <summary><strong>Native mobile commands (Android &amp; iOS)</strong></summary>
-
-<br />
 
 ```sh
 # Android
@@ -239,26 +236,30 @@ See [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) and [`docs/na
 
 <details>
 <summary><strong>Devices show up offline</strong></summary>
-<br />
+
 Starting the dashboard alone does not configure MQTT, WebSocket, BLE, Cloudflare Worker, or ESP32 firmware. Check the selected transport, broker settings, and device firmware separately.
+
 </details>
 
 <details>
 <summary><strong>Android rejects an APK update</strong></summary>
-<br />
+
 Official releases share one persistent signing certificate. Verify the file source and checksum instead of bypassing a signature conflict. See [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) and [`docs/ANDROID-RELEASE-SIGNING.md`](docs/ANDROID-RELEASE-SIGNING.md).
+
 </details>
 
 <details>
 <summary><strong>Dependencies behave differently from CI</strong></summary>
-<br />
-Always install from the committed lockfile with <code>bun ci</code>. Do not mix package managers or hand-edit <code>bun.lock</code>.
+
+Always install from the committed lockfile with `bun ci`. Do not mix package managers or hand-edit `bun.lock`.
+
 </details>
 
 <details>
 <summary><strong>Checks fail after editing docs or UI</strong></summary>
-<br />
+
 Run the targeted checks in [`docs/TESTING.md`](docs/TESTING.md) and report exact output. For UI changes, verify RTL layout, keyboard navigation (e.g., <kbd>Tab</kbd>, <kbd>Enter</kbd>, <kbd>Esc</kbd>), responsive sizing, and reduced motion.
+
 </details>
 
 ---
@@ -285,6 +286,3 @@ Run the targeted checks in [`docs/TESTING.md`](docs/TESTING.md) and report exact
 <div align="center">
   Released under the <a href="LICENSE"><strong>MIT License</strong></a> &bull; Built for Persian RTL smart homes.
 </div>
-
-[^1]: See [`docs/OFFLINE-FIRST-AUTH.md`](docs/OFFLINE-FIRST-AUTH.md) for device-local login, offline fallback, and migration rules.
-[^2]: See [`docs/VOICE-AI-GUIDE.md`](docs/VOICE-AI-GUIDE.md) for model setup, foreground service behavior, and troubleshooting (in Persian).
