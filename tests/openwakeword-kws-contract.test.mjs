@@ -55,7 +55,13 @@ describe("openWakeWord dedicated KWS backend contract", () => {
 
       const modelBytes = await readFile(new URL("../tools/voice/hey_khane.onnx", import.meta.url));
       const actualSha = createHash("sha256").update(modelBytes).digest("hex");
-      assert.ok(modelBytes.length > 500_000, "hey_khane.onnx must contain embedded weights");
+      assert.ok(modelBytes.length > 10_000, "hey_khane.onnx must contain embedded weights");
+      assert.equal(
+        modelBytes.includes(Buffer.from(".onnx.data")),
+        false,
+        "hey_khane.onnx must be self-contained without external .onnx.data references",
+      );
+      assert.match(assets, /RECOMMENDED_THRESHOLD = 0\.68f/);
       assert.ok(
         assets.includes(actualSha),
         `OpenWakeWordAssets.CLASSIFIER_SHA256 must match tools/voice/hey_khane.onnx (${actualSha})`,

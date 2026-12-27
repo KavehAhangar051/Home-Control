@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 function withPackage(packageName, source) {
-  return source.replaceAll("__PACKAGE__", packageName);
+    return source.replaceAll("__PACKAGE__", packageName);
 }
 
 const WAKE_WORD_MODE = `package __PACKAGE__;
@@ -964,7 +964,8 @@ public final class HybridWakeWordDetector implements WakeWordDetector {
             return null;
         }
         float confidence = backend.processFrame(frame);
-        float threshold = Math.max(0.2f, Math.min(0.95f, 0.9f - (config.sensitivity() * 0.5f)));
+        // Matches the INT8 MicroDSTCNWakeNet recommended_threshold (0.68) at default sensitivity 0.65.
+        float threshold = Math.max(0.2f, Math.min(0.95f, 1.0f - (config.sensitivity() * 0.5f)));
         if (confidence < threshold) {
             return null;
         }
@@ -1486,31 +1487,31 @@ public class WakeWordTest {
 `;
 
 const WAKE_WORD_SOURCES = [
-  ["WakeWordMode.java", WAKE_WORD_MODE],
-  ["WakeWordConfig.java", WAKE_WORD_CONFIG],
-  ["WakeMatchResult.java", WAKE_MATCH_RESULT],
-  ["PersianWakePhraseMatcher.java", PERSIAN_WAKE_PHRASE_MATCHER],
-  ["WakeWordDetectionEvent.java", WAKE_WORD_DETECTION_EVENT],
-  ["DedicatedKwsBackend.java", DEDICATED_KWS_BACKEND],
-  ["WakeWordModeSelection.java", WAKE_WORD_MODE_SELECTION],
-  ["WakeWordModeSelector.java", WAKE_WORD_MODE_SELECTOR],
-  ["WakeWordDetector.java", WAKE_WORD_DETECTOR],
-  ["HybridWakeWordDetector.java", HYBRID_WAKE_WORD_DETECTOR],
-  ["WakeWordConfigStore.java", WAKE_WORD_CONFIG_STORE],
+    ["WakeWordMode.java", WAKE_WORD_MODE],
+    ["WakeWordConfig.java", WAKE_WORD_CONFIG],
+    ["WakeMatchResult.java", WAKE_MATCH_RESULT],
+    ["PersianWakePhraseMatcher.java", PERSIAN_WAKE_PHRASE_MATCHER],
+    ["WakeWordDetectionEvent.java", WAKE_WORD_DETECTION_EVENT],
+    ["DedicatedKwsBackend.java", DEDICATED_KWS_BACKEND],
+    ["WakeWordModeSelection.java", WAKE_WORD_MODE_SELECTION],
+    ["WakeWordModeSelector.java", WAKE_WORD_MODE_SELECTOR],
+    ["WakeWordDetector.java", WAKE_WORD_DETECTOR],
+    ["HybridWakeWordDetector.java", HYBRID_WAKE_WORD_DETECTOR],
+    ["WakeWordConfigStore.java", WAKE_WORD_CONFIG_STORE],
 ];
 
 export async function prepareWakeWord(sourceDirectory, packageName) {
-  await mkdir(sourceDirectory, { recursive: true });
+    await mkdir(sourceDirectory, { recursive: true });
 
-  for (const [fileName, template] of WAKE_WORD_SOURCES) {
-    await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
-  }
+    for (const [fileName, template] of WAKE_WORD_SOURCES) {
+        await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
+    }
 }
 
 export async function prepareWakeWordUnitTests(testDirectory, packageName) {
-  await mkdir(testDirectory, { recursive: true });
-  await writeFile(
-    path.join(testDirectory, "WakeWordTest.java"),
-    withPackage(packageName, WAKE_WORD_TEST),
-  );
+    await mkdir(testDirectory, { recursive: true });
+    await writeFile(
+        path.join(testDirectory, "WakeWordTest.java"),
+        withPackage(packageName, WAKE_WORD_TEST),
+    );
 }
