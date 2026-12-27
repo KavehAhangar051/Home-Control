@@ -17,6 +17,10 @@ For release decisions, also read [`VERSIONING.md`](../VERSIONING.md). For struct
 | `.github/copilot-instructions.md` | GitHub Copilot adapter/instructions | No |
 | `.agents/plugins/` | Installed agent plugin configuration | No |
 | `.claude/` (parent workspace root) | Claude Code agentic configuration: path-scoped rules, commands, specialized agents, hooks, and shared settings; adapts to `AGENTS.md` | No |
+| `.claude/settings.json` | Repo-local Claude Code permissions (read-only Bun checks allowed, secret/keystore/`package-lock.json` access denied) and `PreToolUse` hook registration | No |
+| `.claude/rules/` | Path-scoped Claude Code reminders (`rtl-ui-motion.md`, `hardware-safety.md`, `verification-bun.md`) linking to canonical docs | No |
+| `.claude/commands/` | Repo-specific Claude Code slash commands (`/verify`, `/pr-check`) aligned with `AGENTS.md`, `docs/TESTING.md`, and safety contracts | No |
+| `.claude/hooks/` | Lightweight `PreToolUse` safety hook (`pre-tool-safety.mjs`) blocking secret/keystore/`package-lock.json` edits and `npm install`/`ci` | No |
 | `docs/AGENT-INSTRUCTIONS.md` | Human-readable map of these paths | No |
 
 If an adapter conflicts with `AGENTS.md`, follow `AGENTS.md`. An adapter should point to the canonical policy rather than duplicate it.
