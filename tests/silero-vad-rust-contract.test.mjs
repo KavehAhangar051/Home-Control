@@ -55,6 +55,7 @@ describe("Phase 3: Rust standalone Silero VAD bridge and handoff contract", () =
     for (const sym of [
       "Java_com_homecontrol_dashboard_TinyAsrVadBridge_nativeChunkSize",
       "Java_com_homecontrol_dashboard_TinyAsrVadBridge_nativeLoad",
+      "Java_com_homecontrol_dashboard_TinyAsrVadBridge_nativeLoadFromPath",
       "Java_com_homecontrol_dashboard_TinyAsrVadBridge_nativeChunk",
       "Java_com_homecontrol_dashboard_TinyAsrVadBridge_nativeReset",
       "Java_com_homecontrol_dashboard_TinyAsrVadBridge_nativeFree",

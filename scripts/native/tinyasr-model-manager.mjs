@@ -209,6 +209,75 @@ public final class TinyAsrModelManager {
         }
     }
 
+    /**
+     * Validates a model file via streaming 64KB reads and hashCache so the JVM never
+     * allocates the full ~34MB payload on heap before passing the path to Rust.
+     */
+    public synchronized File verifyModelFile(
+            String fileName,
+            long maxBytes,
+            long expectedSizeBytes,
+            String expectedSha256Hex,
+            boolean requireTzf3Magic
+    ) {
+        if (!TinyAsrModelSpec.isSafeFileName(fileName)) {
+            throw new TinyAsrUnavailableException("model_path_invalid", "Unsafe model file name");
+        }
+        File target = resolveContainedFile(fileName);
+        if (!target.exists() || !target.isFile()) {
+            throw new TinyAsrUnavailableException("model_not_installed", "Model file not installed: " + fileName);
+        }
+        long length = target.length();
+        if (length <= 0L || length > maxBytes) {
+            throw new TinyAsrUnavailableException("model_size_invalid", "Model file size out of range");
+        }
+        if (expectedSizeBytes > 0L && length != expectedSizeBytes) {
+            throw new TinyAsrUnavailableException(
+                    "asr_model_size_mismatch",
+                    "Model size mismatch: expected " + expectedSizeBytes + " got " + length
+            );
+        }
+        if (requireTzf3Magic) {
+            byte[] head = new byte[4];
+            try {
+                FileInputStream in = new FileInputStream(target);
+                try {
+                    int read = in.read(head);
+                    if (read < 4 || !TinyAsrModelRegistry.hasTzf3Magic(head)) {
+                        throw new TinyAsrUnavailableException(
+                                "asr_model_format_invalid",
+                                "File is not a valid TZF3 model"
+                        );
+                    }
+                } finally {
+                    in.close();
+                }
+            } catch (IOException error) {
+                throw new TinyAsrUnavailableException("model_io_error", "Failed reading model header", error);
+            }
+        }
+        if (expectedSha256Hex != null && !expectedSha256Hex.trim().isEmpty()) {
+            String expected = expectedSha256Hex.trim().toLowerCase(Locale.US);
+            long modified = target.lastModified();
+            CachedHash cached = hashCache.get(fileName);
+            String actual;
+            if (cached != null && cached.sizeBytes == length && cached.lastModifiedMs == modified) {
+                actual = cached.sha256Hex;
+            } else {
+                try {
+                    actual = hashFile(target, maxBytes);
+                    hashCache.put(fileName, new CachedHash(length, modified, actual));
+                } catch (IOException error) {
+                    throw new TinyAsrUnavailableException("model_io_error", "Failed hashing model file", error);
+                }
+            }
+            if (!actual.equals(expected)) {
+                throw new TinyAsrUnavailableException("asr_model_sha256_mismatch", "Model SHA-256 mismatch");
+            }
+        }
+        return target;
+    }
+
     public synchronized byte[] readVerifiedBytes(String fileName, long maxBytes) {
         if (!TinyAsrModelSpec.isSafeFileName(fileName)) {
             throw new TinyAsrUnavailableException("model_path_invalid", "Unsafe model file name");
@@ -929,14 +998,19 @@ public final class TinyAsrSimulationController {
             activeModel = activeModelDescriptor();
             loadingModelId = activeModel.id();
             DeviceComputeProfile profile = currentComputeProfile();
-            byte[] asrBytes = modelManager.readVerifiedBytes(
+            java.io.File asrFile = modelManager.verifyModelFile(
                     activeModel.fileName(),
-                    TinyAsrModelManager.MAX_ASR_BYTES
+                    TinyAsrModelManager.MAX_ASR_BYTES,
+                    activeModel.expectedSizeBytes(),
+                    activeModel.hasPinnedSha256() ? activeModel.expectedSha256() : null,
+                    true
             );
-            TinyAsrModelRegistry.validateAsrBytes(activeModel, asrBytes);
-            byte[] vadBytes = modelManager.readVerifiedBytes(
+            java.io.File vadFile = modelManager.verifyModelFile(
                     TinyAsrModelManager.VAD_FILE_NAME,
-                    TinyAsrModelManager.MAX_VAD_BYTES
+                    TinyAsrModelManager.MAX_VAD_BYTES,
+                    -1L,
+                    null,
+                    false
             );
             engine = sharedAsrEngine;
             vad = sharedVad;
@@ -947,17 +1021,8 @@ public final class TinyAsrSimulationController {
                     vad = sharedVad;
                 }
             }
-            vad.loadOrFail(vadBytes, null);
-            // validateAsrBytes above already verified the pinned SHA-256; pass null here
-            // so the 34MB model is not hashed a second time during the same load.
-            engine.loadVerifiedModels(
-                    asrBytes,
-                    activeModel.expectedSizeBytes(),
-                    null,
-                    vadBytes,
-                    null,
-                    profile.pttThreads()
-            );
+            vad.loadFromFileOrFail(vadFile);
+            engine.loadVerifiedModelFiles(asrFile, vadFile, profile.pttThreads());
             try {
                 lastEngineVersion = engine.engineVersion();
             } catch (LinkageError | RuntimeException ignored) {

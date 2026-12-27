@@ -196,4 +196,24 @@ describe("Phase 6: offline model manager and simulation plugin contract", () => 
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it("loads shared ASR and VAD models from verified file paths without 34MB heap copies", async () => {
+    const { root, files } = await generateSources();
+
+    try {
+      const manager = files.get("TinyAsrModelManager.java");
+      const controller = files.get("TinyAsrSimulationController.java");
+      const loadStart = controller.indexOf("private void loadSharedModels()");
+      const loadEnd = controller.indexOf("private void failSharedModelLoad", loadStart);
+      const loadBody = controller.slice(loadStart, loadEnd);
+
+      assert.match(manager, /public synchronized File verifyModelFile\(/);
+      assert.match(loadBody, /modelManager\.verifyModelFile\(/);
+      assert.match(loadBody, /vad\.loadFromFileOrFail\(vadFile\)/);
+      assert.match(loadBody, /engine\.loadVerifiedModelFiles\(asrFile,\s*vadFile,/);
+      assert.equal(loadBody.includes("readVerifiedBytes("), false);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });

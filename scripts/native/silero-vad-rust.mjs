@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 function withPackage(packageName, source) {
-  return source.replaceAll("__PACKAGE__", packageName);
+    return source.replaceAll("__PACKAGE__", packageName);
 }
 
 const SILERO_VAD_BACKEND = `package __PACKAGE__;
@@ -11,6 +11,10 @@ public interface SileroVadBackend {
     int chunkSize();
 
     void load(byte[] onnxBytes);
+
+    default void loadFromPath(String onnxPath) {
+        throw new VadUnavailableException("silero_path_unsupported", "Path-based VAD loading unsupported");
+    }
 
     float evaluateChunk(float[] pcm512);
 
@@ -52,6 +56,8 @@ public final class TinyAsrVadBridge implements SileroVadBackend {
 
     private static native long nativeLoad(byte[] onnxBytes);
 
+    private static native long nativeLoadFromPath(String onnxPath);
+
     private static native float nativeChunk(long handle, float[] pcm512);
 
     private static native void nativeReset(long handle);
@@ -88,6 +94,20 @@ public final class TinyAsrVadBridge implements SileroVadBackend {
         ensureLibraryLoaded();
         close();
         long created = nativeLoad(onnxBytes);
+        if (created == 0L) {
+            throw new VadUnavailableException("silero_model_invalid", "Silero ONNX model failed to load");
+        }
+        this.handle = created;
+    }
+
+    @Override
+    public synchronized void loadFromPath(String onnxPath) {
+        if (onnxPath == null || onnxPath.trim().isEmpty()) {
+            throw new VadUnavailableException("silero_model_missing", "Silero ONNX path is empty");
+        }
+        ensureLibraryLoaded();
+        close();
+        long created = nativeLoadFromPath(onnxPath);
         if (created == 0L) {
             throw new VadUnavailableException("silero_model_invalid", "Silero ONNX model failed to load");
         }
@@ -257,6 +277,33 @@ public final class StandaloneSileroVad {
                 fail("silero_chunk_mismatch", "Unexpected Silero VAD chunk size: " + backendChunk);
             }
             backend.load(onnxBytes);
+            loaded = true;
+            failedClosed = false;
+            lastErrorCode = "";
+        } catch (VadUnavailableException error) {
+            loaded = false;
+            failedClosed = true;
+            lastErrorCode = error.errorCode();
+            throw error;
+        } catch (RuntimeException error) {
+            loaded = false;
+            failedClosed = true;
+            lastErrorCode = "silero_load_failed";
+            throw new VadUnavailableException("silero_load_failed", "Failed to load Silero VAD", error);
+        }
+    }
+
+    public synchronized void loadFromFileOrFail(java.io.File onnxFile) {
+        resetState();
+        if (onnxFile == null || !onnxFile.exists() || !onnxFile.isFile() || onnxFile.length() <= 0L) {
+            fail("silero_model_missing", "Silero VAD model file is missing or empty");
+        }
+        try {
+            int backendChunk = backend.chunkSize();
+            if (backendChunk != CHUNK_SAMPLES) {
+                fail("silero_chunk_mismatch", "Unexpected Silero VAD chunk size: " + backendChunk);
+            }
+            backend.loadFromPath(onnxFile.getAbsolutePath());
             loaded = true;
             failedClosed = false;
             lastErrorCode = "";
@@ -863,26 +910,26 @@ public class StandaloneSileroVadTest {
 `;
 
 const SILERO_VAD_RUST_SOURCES = [
-  ["SileroVadBackend.java", SILERO_VAD_BACKEND],
-  ["VadUnavailableException.java", VAD_UNAVAILABLE_EXCEPTION],
-  ["TinyAsrVadBridge.java", TINY_ASR_VAD_BRIDGE],
-  ["VadChunkResult.java", VAD_CHUNK_RESULT],
-  ["StandaloneSileroVad.java", STANDALONE_SILERO_VAD],
-  ["VadHandoffController.java", VAD_HANDOFF_CONTROLLER],
+    ["SileroVadBackend.java", SILERO_VAD_BACKEND],
+    ["VadUnavailableException.java", VAD_UNAVAILABLE_EXCEPTION],
+    ["TinyAsrVadBridge.java", TINY_ASR_VAD_BRIDGE],
+    ["VadChunkResult.java", VAD_CHUNK_RESULT],
+    ["StandaloneSileroVad.java", STANDALONE_SILERO_VAD],
+    ["VadHandoffController.java", VAD_HANDOFF_CONTROLLER],
 ];
 
 export async function prepareSileroVadRust(sourceDirectory, packageName) {
-  await mkdir(sourceDirectory, { recursive: true });
+    await mkdir(sourceDirectory, { recursive: true });
 
-  for (const [fileName, template] of SILERO_VAD_RUST_SOURCES) {
-    await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
-  }
+    for (const [fileName, template] of SILERO_VAD_RUST_SOURCES) {
+        await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
+    }
 }
 
 export async function prepareSileroVadRustUnitTests(testDirectory, packageName) {
-  await mkdir(testDirectory, { recursive: true });
-  await writeFile(
-    path.join(testDirectory, "StandaloneSileroVadTest.java"),
-    withPackage(packageName, STANDALONE_SILERO_VAD_TEST),
-  );
+    await mkdir(testDirectory, { recursive: true });
+    await writeFile(
+        path.join(testDirectory, "StandaloneSileroVadTest.java"),
+        withPackage(packageName, STANDALONE_SILERO_VAD_TEST),
+    );
 }

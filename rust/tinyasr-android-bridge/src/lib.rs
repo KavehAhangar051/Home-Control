@@ -53,6 +53,18 @@ pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrVadBridge_nativeChu
     VAD_CHUNK_SAMPLES as jint
 }
 
+/// Reads a model file directly in Rust so the JVM never holds or copies the payload over JNI.
+fn read_non_empty_file(path: &str, label: &str) -> Result<Vec<u8>, String> {
+    if path.trim().is_empty() {
+        return Err(format!("{} path is empty", label));
+    }
+    let bytes = std::fs::read(path).map_err(|err| format!("failed to read {}: {}", label, err))?;
+    if bytes.is_empty() {
+        return Err(format!("{} file is empty", label));
+    }
+    Ok(bytes)
+}
+
 #[no_mangle]
 pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrVadBridge_nativeLoad<'local>(
     mut env: JNIEnv<'local>,
@@ -79,6 +91,38 @@ pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrVadBridge_nativeLoa
                 &mut env,
                 "java/lang/IllegalStateException",
                 "panic while loading Silero VAD model",
+            );
+            0
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrVadBridge_nativeLoadFromPath<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    onnx_path: JString<'local>,
+) -> jlong {
+    if onnx_path.is_null() {
+        throw_java(&mut env, "java/lang/IllegalArgumentException", "Silero VAD path must not be null");
+        return 0;
+    }
+    let path = read_jstring(&mut env, &onnx_path);
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let bytes = read_non_empty_file(&path, "silero_vad.onnx")?;
+        StandaloneVad::from_onnx(&bytes).map_err(|reason| reason.to_string())
+    }));
+    match result {
+        Ok(Ok(instance)) => Box::into_raw(Box::new(Mutex::new(instance))) as jlong,
+        Ok(Err(reason)) => {
+            throw_java(&mut env, "java/lang/IllegalStateException", &reason);
+            0
+        }
+        Err(_) => {
+            throw_java(
+                &mut env,
+                "java/lang/IllegalStateException",
+                "panic while loading Silero VAD model from path",
             );
             0
         }
@@ -649,6 +693,40 @@ pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrEngineBridge_native
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeLoadModelsFromPaths<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    asr_path: JString<'local>,
+    vad_path: JString<'local>,
+    threads: jint,
+) -> jlong {
+    if asr_path.is_null() || vad_path.is_null() {
+        throw_illegal_argument(&mut env, "TinyASR model paths must not be null");
+        return 0;
+    }
+    let asr_file = read_jstring(&mut env, &asr_path);
+    let vad_file = read_jstring(&mut env, &vad_path);
+    let threads = if threads < 1 { 1 } else { threads as usize };
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let asr = read_non_empty_file(&asr_file, "TinyASR recognizer")?;
+        let vad = read_non_empty_file(&vad_file, "TinyASR VAD")?;
+        load_models(&asr, &vad, threads).map_err(|reason| reason.to_string())
+    }));
+    match result {
+        Ok(Ok(models)) => Box::into_raw(Box::new(Mutex::new(Arc::new(models)))) as jlong,
+        Ok(Err(reason)) => {
+            throw_illegal_state(&mut env, &reason);
+            0
+        }
+        Err(_) => {
+            throw_illegal_state(&mut env, "panic while loading TinyASR models from path");
+            0
+        }
+    }
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeSetThreads<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
@@ -851,10 +929,14 @@ pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrEngineBridge_native
                 return None;
             }
         }
-        Some(events_to_json(&sb.session.push(&sb.scratch)))
+        let events = sb.session.push(&sb.scratch);
+        if events.is_empty() {
+            return Some(String::new());
+        }
+        Some(events_to_json(&events))
     });
     match json {
-        Some(Some(j)) => to_jstring(&mut env, j),
+        Some(Some(j)) if !j.is_empty() => to_jstring(&mut env, j),
         _ => std::ptr::null_mut(),
     }
 }
@@ -908,6 +990,13 @@ pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrEngineBridge_native
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn read_non_empty_file_rejects_empty_and_missing_paths() {
+        assert!(read_non_empty_file("", "model").is_err());
+        assert!(read_non_empty_file("   ", "model").is_err());
+        assert!(read_non_empty_file("/definitely/missing/tinyasr.tzf", "model").is_err());
+    }
 
     #[test]
     fn tinyasr_rejects_empty_payloads_without_panic() {
