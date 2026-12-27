@@ -319,9 +319,9 @@ async function prepareAndroidManifestPermissions() {
     .map((permission) => {
       const maxSdk =
         permission === "android.permission.BLUETOOTH" ||
-        permission === "android.permission.BLUETOOTH_ADMIN" ||
-        permission === "android.permission.ACCESS_COARSE_LOCATION" ||
-        permission === "android.permission.ACCESS_FINE_LOCATION"
+          permission === "android.permission.BLUETOOTH_ADMIN" ||
+          permission === "android.permission.ACCESS_COARSE_LOCATION" ||
+          permission === "android.permission.ACCESS_FINE_LOCATION"
           ? ` android:maxSdkVersion="30"`
           : "";
       const scanFlags =
@@ -545,7 +545,7 @@ async function configureReleaseOptimization() {
   optimizedRelease = optimizedRelease.replace(
     proguardSetting[0],
     proguardSetting[1] +
-      "proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
+    "proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
   );
 
   if (optimizedRelease !== releaseBlock[2]) {
@@ -811,81 +811,82 @@ async function prepareOpenWakeWordAssets() {
   const assetDir = path.join(ANDROID_ROOT, "app", "src", "main", "assets", "wakeword");
   const classifierSrc = path.resolve("tools", "voice", "hey_khane.onnx");
   const classifierDst = path.join(assetDir, "hey_khane.onnx");
-  const expectedSha = "4384fc58919d2272e9464b4fd06a88ee33dee5f2beec5e1dd9e09efd1ea798d0";
+  const expectedSha = "d328b52debb17571013b83505cae4041d9e3dc1e8061f46f81ecf1ca7d10d03d";
 
-  if (!(await fileExistsNonEmpty(classifierSrc, 500_000))) {
-    console.warn("[Android] Wake-word classifier tools/voice/hey_khane.onnx not found; KWS stays inactive.");
-    return;
-  }
-
-  const bytes = await readFile(classifierSrc);
-  const actualSha = createHash("sha256").update(bytes).digest("hex");
-  if (actualSha !== expectedSha) {
-    console.warn("[Android] hey_khane.onnx SHA-256 mismatch; skipping wake-word asset bundling.");
-    return;
-  }
-
-  await mkdir(assetDir, { recursive: true });
-  await copyFile(classifierSrc, classifierDst);
-
-  const baseModels = [
-    [
-      "melspectrogram.onnx",
-      "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.onnx",
-      200_000,
-    ],
-    [
-      "embedding_model.onnx",
-      "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.onnx",
-      200_000,
-    ],
-  ];
-
-  for (const [name, url, minBytes] of baseModels) {
-    const dst = path.join(assetDir, name);
-    if (await fileExistsNonEmpty(dst, minBytes)) {
-      continue;
-    }
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-      if (!response.ok) {
-        console.warn(`[Android] Could not download ${name} (HTTP ${response.status}); KWS will fall back to ASR.`);
-        return;
-      }
-      const buffer = Buffer.from(await response.arrayBuffer());
-      if (buffer.length < minBytes) {
-        console.warn(`[Android] Downloaded ${name} is unexpectedly small; KWS will fall back to ASR.`);
-        return;
-      }
-      await writeFile(dst, buffer);
-      console.info(`[Android] Bundled openWakeWord asset: ${name} (${buffer.length} bytes).`);
-    } catch (error) {
-      console.warn(
-        `[Android] Offline or download error for ${name}; KWS will fall back to ASR (${error?.message ?? error}).`,
-      );
+    // INT8-quantized MicroDSTCNWakeNet is self-contained at ~36 KB; still reject tiny stubs.
+    if (!(await fileExistsNonEmpty(classifierSrc, 10_000))) {
+      console.warn("[Android] Wake-word classifier tools/voice/hey_khane.onnx not found; KWS stays inactive.");
       return;
     }
+
+    const bytes = await readFile(classifierSrc);
+    const actualSha = createHash("sha256").update(bytes).digest("hex");
+    if (actualSha !== expectedSha) {
+      console.warn("[Android] hey_khane.onnx SHA-256 mismatch; skipping wake-word asset bundling.");
+      return;
+    }
+
+    await mkdir(assetDir, { recursive: true });
+    await copyFile(classifierSrc, classifierDst);
+
+    const baseModels = [
+      [
+        "melspectrogram.onnx",
+        "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.onnx",
+        200_000,
+      ],
+      [
+        "embedding_model.onnx",
+        "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.onnx",
+        200_000,
+      ],
+    ];
+
+    for (const [name, url, minBytes] of baseModels) {
+      const dst = path.join(assetDir, name);
+      if (await fileExistsNonEmpty(dst, minBytes)) {
+        continue;
+      }
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+        if (!response.ok) {
+          console.warn(`[Android] Could not download ${name} (HTTP ${response.status}); KWS will fall back to ASR.`);
+          return;
+        }
+        const buffer = Buffer.from(await response.arrayBuffer());
+        if (buffer.length < minBytes) {
+          console.warn(`[Android] Downloaded ${name} is unexpectedly small; KWS will fall back to ASR.`);
+          return;
+        }
+        await writeFile(dst, buffer);
+        console.info(`[Android] Bundled openWakeWord asset: ${name} (${buffer.length} bytes).`);
+      } catch (error) {
+        console.warn(
+          `[Android] Offline or download error for ${name}; KWS will fall back to ASR (${error?.message ?? error}).`,
+        );
+        return;
+      }
+    }
+    console.info("[Android] openWakeWord assets (melspectrogram, embedding, hey_khane) are ready.");
   }
-  console.info("[Android] openWakeWord assets (melspectrogram, embedding, hey_khane) are ready.");
-}
 
-async function main() {
-  await prepareMainActivity();
-  await prepareAndroidManifestPermissions();
-  await prepareAppIconManifestAndAssets(ANDROID_ROOT);
-  await configureKotlinSupport();
-  await prepareWebKitDependency();
-  await prepareOpenWakeWordDependency();
-  await prepareOpenWakeWordAssets();
-  await configureUnitTestDependency();
-  await configureAbiSplits();
-  await configurePackagingAndLocaleTrimming();
-  await configureReleaseOptimization();
-  await configureTemporaryReleaseSigning();
-  console.info("[Android] Native Capacitor optimizations are ready.");
-}
+  async function main() {
+    await prepareMainActivity();
+    await prepareAndroidManifestPermissions();
+    await prepareAppIconManifestAndAssets(ANDROID_ROOT);
+    await configureKotlinSupport();
+    await prepareWebKitDependency();
+    await prepareOpenWakeWordDependency();
+    await prepareOpenWakeWordAssets();
+    await configureUnitTestDependency();
+    await configureAbiSplits();
+    await configurePackagingAndLocaleTrimming();
+    await configureReleaseOptimization();
+    await configureTemporaryReleaseSigning();
+    console.info("[Android] Native Capacitor optimizations are ready.");
+  }
 
-main().catch((error) => {
-  console.error("[Android] Native preparation failed:", error);
-  process.exitCode = 1;
-});
+  main().catch((error) => {
+    console.error("[Android] Native preparation failed:", error);
+    process.exitCode = 1;
+  });

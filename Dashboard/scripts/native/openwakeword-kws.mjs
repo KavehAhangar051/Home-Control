@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 function withPackage(packageName, source) {
-  return source.replaceAll("__PACKAGE__", packageName);
+    return source.replaceAll("__PACKAGE__", packageName);
 }
 
 const OPEN_WAKE_WORD_ASSETS = `package __PACKAGE__;
@@ -13,7 +13,8 @@ public final class OpenWakeWordAssets {
     public static final String EMBEDDING_MODEL_ASSET = "wakeword/embedding_model.onnx";
     public static final String CLASSIFIER_MODEL_ASSET = "wakeword/hey_khane.onnx";
     public static final String CLASSIFIER_SHA256 =
-            "4384fc58919d2272e9464b4fd06a88ee33dee5f2beec5e1dd9e09efd1ea798d0";
+            "d328b52debb17571013b83505cae4041d9e3dc1e8061f46f81ecf1ca7d10d03d";
+    public static final float RECOMMENDED_THRESHOLD = 0.68f;
     public static final String BACKEND_ID = "openwakeword-hey-khane";
 
     public static final int SAMPLE_RATE_HZ = 16000;
@@ -655,24 +656,24 @@ public class OpenWakeWordKwsTest {
 `;
 
 const OPEN_WAKE_WORD_SOURCES = [
-  ["OpenWakeWordAssets.java", OPEN_WAKE_WORD_ASSETS],
-  ["OpenWakeWordPipeline.java", OPEN_WAKE_WORD_PIPELINE],
-  ["OpenWakeWordOrtBackend.java", OPEN_WAKE_WORD_ORT_BACKEND],
-  ["OpenWakeWordKwsBackend.java", OPEN_WAKE_WORD_KWS_BACKEND],
+    ["OpenWakeWordAssets.java", OPEN_WAKE_WORD_ASSETS],
+    ["OpenWakeWordPipeline.java", OPEN_WAKE_WORD_PIPELINE],
+    ["OpenWakeWordOrtBackend.java", OPEN_WAKE_WORD_ORT_BACKEND],
+    ["OpenWakeWordKwsBackend.java", OPEN_WAKE_WORD_KWS_BACKEND],
 ];
 
 export async function prepareOpenWakeWordKws(sourceDirectory, packageName) {
-  await mkdir(sourceDirectory, { recursive: true });
-  for (const [fileName, template] of OPEN_WAKE_WORD_SOURCES) {
-    await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
-  }
+    await mkdir(sourceDirectory, { recursive: true });
+    for (const [fileName, template] of OPEN_WAKE_WORD_SOURCES) {
+        await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
+    }
 }
 
 export async function prepareOpenWakeWordKwsUnitTests(testDirectory, packageName) {
-  await mkdir(testDirectory, { recursive: true });
-  await writeFile(
-    path.join(testDirectory, "OpenWakeWordKwsTest.java"),
-    withPackage(packageName, OPEN_WAKE_WORD_KWS_TEST),
-  );
+    await mkdir(testDirectory, { recursive: true });
+    await writeFile(
+        path.join(testDirectory, "OpenWakeWordKwsTest.java"),
+        withPackage(packageName, OPEN_WAKE_WORD_KWS_TEST),
+    );
 }
 
