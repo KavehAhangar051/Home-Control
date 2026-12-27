@@ -561,7 +561,14 @@ public final class AlwaysOnOrchestrator {
 
     private static boolean isActionSuffixToken(String token) {
         return token.equals("کن") || token.equals("کنش") || token.equals("کنید")
-                || token.equals("بکن") || token.equals("بکنید");
+                || token.equals("بکن") || token.equals("بکنش") || token.equals("بکنید")
+                || token.equals("بده") || token.equals("بدهش");
+    }
+
+    private static boolean isPoliteTrailingFiller(String token) {
+        return token.equals("لطفا") || token.equals("ممنون") || token.equals("مرسی")
+                || token.equals("الان") || token.equals("زود") || token.equals("سریع")
+                || token.equals("دیگه") || token.equals("برام") || token.equals("بهم");
     }
 
     // A bare device name is not an utterance; two normalized tokens is the floor for
@@ -580,19 +587,27 @@ public final class AlwaysOnOrchestrator {
             return false;
         }
         String[] tokens = normalized.split(" ");
-        if (tokens.length == 0) {
+        int end = tokens.length - 1;
+        // Ignore up to two polite/urgency trailing words (e.g. "روشن کن لطفا")
+        // so the command ends at the 400ms fast endpoint instead of waiting 900ms+.
+        int stripped = 0;
+        while (end >= 0 && stripped < 2 && isPoliteTrailingFiller(tokens[end])) {
+            end--;
+            stripped++;
+        }
+        if (end < 0) {
             return false;
         }
-        String last = tokens[tokens.length - 1];
-        // Only a trailing action (or an action followed by کن) means the command
+        String last = tokens[end];
+        // Only a trailing action (or an action followed by کن/بکن/بده) means the command
         // is complete. An action word earlier in the sentence must not cut a
         // mid-command pause before the device/room name is spoken.
         if (isCommandActionToken(last)) {
             return true;
         }
-        return tokens.length >= 2
+        return end >= 1
                 && isActionSuffixToken(last)
-                && isCommandActionToken(tokens[tokens.length - 2]);
+                && isCommandActionToken(tokens[end - 1]);
     }
 
     public synchronized void setDecodeParams(int beam, boolean lowCpu) {

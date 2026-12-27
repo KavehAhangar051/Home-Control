@@ -48,6 +48,8 @@ describe("background voice executor generator", () => {
       assert.match(executor, /routes\.put\(phrase, new Route\(phrase, new Action\[0\], "", true\)\)/);
       assert.match(executor, /private static boolean sendViaLocalWebSocket/);
       assert.match(executor, /WARM_WS_IDLE_MS = 90_000L/);
+      assert.match(executor, /public static void prewarmAsync\(Context context\)/);
+      assert.match(executor, /static String stripSafeCommandFillers\(String normalized\)/);
       assert.match(executor, /closeWarmConnection\(\)/);
       assert.match(executor, /drainPendingFrames\(existing\)/);
       assert.match(executor, /webSocketAccept\(key\)/);
@@ -97,6 +99,7 @@ describe("background voice executor generator", () => {
     assert.match(modelManager, /private final class RoutingCommandSink implements VoiceCommandSink/);
     assert.match(modelManager, /new AlwaysOnOrchestrator\([\s\S]*?routingSink\s*\)/);
     assert.match(modelManager, /"voice_always_on"\.equals\(proposal\.origin\(\)\)\s*&& statusCallback == null/);
+    assert.match(modelManager, /TinyAsrBackgroundExecutor\.prewarmAsync\(appContext\)/);
     assert.match(modelManager, /public void setBackgroundCommandRoutes\(PluginCall call\)/);
     assert.match(modelManager, /TinyAsrBackgroundExecutor\.updateSnapshot\(/);
     assert.match(modelManager, /TinyAsrBackgroundExecutor\.routeCount\(getContext\(\)\)/);

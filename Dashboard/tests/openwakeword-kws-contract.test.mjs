@@ -61,7 +61,7 @@ describe("openWakeWord dedicated KWS backend contract", () => {
         false,
         "hey_khane.onnx must be self-contained without external .onnx.data references",
       );
-      assert.match(assets, /RECOMMENDED_THRESHOLD = 0\.68f/);
+      assert.match(assets, /RECOMMENDED_THRESHOLD = 0\.55f/);
       assert.ok(
         assets.includes(actualSha),
         `OpenWakeWordAssets.CLASSIFIER_SHA256 must match tools/voice/hey_khane.onnx (${actualSha})`,
