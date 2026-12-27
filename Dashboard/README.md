@@ -233,7 +233,7 @@ See [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) and [`docs/na
 | **Workflow** | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branching, PR workflow, and code boundaries |
 | **Workflow** | [`VERSIONING.md`](VERSIONING.md) | Dual-track versioning (`dashboard` / `native`) and tag automation |
 | **Workflow** | [`CHANGELOG.md`](CHANGELOG.md) | Release notes and change history for dashboard and native tracks |
-| **Security** | [`SECURITY.md`](SECURITY.md) | Vulnerability reporting and credential handling |
+| **Security** | [`SECURITY.md`](SECURITY.md) | Vulnerability repor`ing and credential handling |
 
 <p align="right"><a href="#readme-top">Back to top &uarr;</a></p>
 
@@ -272,6 +272,12 @@ Run the targeted checks in [`docs/TESTING.md`](docs/TESTING.md) and report exact
 ---
 
 ## Releases & Mobile Updates
+
+<p align="center">
+  <a href="https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest">
+    <img src="docs/assets/readme/android-download.svg" alt="Download latest Android APK from GitHub Releases" width="100%" />
+  </a>
+</p>
 
 > [!WARNING]
 > The mobile updater **only** consumes **published GitHub Releases**. Tags, drafts, and workflow artifacts alone will not trigger client updates.
