@@ -57,6 +57,7 @@ public final class TinyAsrBackgroundExecutor {
     private static final int WS_PORT = 81;
     private static final long WS_CONNECT_TIMEOUT_MS = 2500L;
     private static final long WS_HANDSHAKE_TIMEOUT_MS = 3500L;
+    private static final long WARM_WS_IDLE_MS = 90_000L;
     private static final int WS_MAX_FRAME_BYTES = 65536;
     private static final int NOTIFICATION_ID = 4103;
     private static final int MAX_SEND_RETRIES = 2;
@@ -70,12 +71,15 @@ public final class TinyAsrBackgroundExecutor {
 
     private static final Object SNAPSHOT_LOCK = new Object();
     private static final Object DISPATCH_LOCK = new Object();
+    private static final Object WARM_WS_LOCK = new Object();
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "TinyAsrBgDispatch");
         thread.setDaemon(true);
         return thread;
     });
+
+    private static WarmWsConnection warmWs = null;
 
     private static volatile Snapshot snapshot = null;
     private static volatile boolean restoredFromPrefs = false;
@@ -141,10 +145,14 @@ public final class TinyAsrBackgroundExecutor {
         long nowMs = System.currentTimeMillis();
         Snapshot next = buildSnapshot(host, expiresAtMs, phrases, actionSpecs, nowMs);
         synchronized (SNAPSHOT_LOCK) {
+            String prevHost = snapshot == null ? "" : snapshot.host;
             snapshot = next;
             restoredFromPrefs = true;
             if (next == null) {
                 lastDispatchResult = "snapshot_cleared";
+            }
+            if (next == null || !next.host.equals(prevHost)) {
+                closeWarmConnection();
             }
             // Persist under the same lock so two updates cannot write prefs out of order.
             persistSnapshot(context, next);
@@ -619,12 +627,60 @@ public final class TinyAsrBackgroundExecutor {
         }
     }
 
-    private static boolean sendViaLocalWebSocket(String host, Action[] actions) throws IOException {
-        String safeHost = normalizeHost(host);
-        if (safeHost.isEmpty() || actions == null || actions.length == 0 || actions.length > MAX_ACTIONS) {
-            return false;
+    private static final class WarmWsConnection {
+        final String host;
+        final Socket socket;
+        final InputStream in;
+        final OutputStream out;
+        Set<Integer> devicePins;
+        long lastUsedMs;
+
+        WarmWsConnection(
+                String host,
+                Socket socket,
+                InputStream in,
+                OutputStream out,
+                Set<Integer> devicePins,
+                long nowMs
+        ) {
+            this.host = host;
+            this.socket = socket;
+            this.in = in;
+            this.out = out;
+            this.devicePins = devicePins;
+            this.lastUsedMs = nowMs;
         }
+
+        boolean isReusableFor(String targetHost, long nowMs) {
+            return host.equals(targetHost)
+                    && !socket.isClosed()
+                    && socket.isConnected()
+                    && nowMs >= lastUsedMs
+                    && (nowMs - lastUsedMs) < WARM_WS_IDLE_MS;
+        }
+
+        void closeQuietly() {
+            try {
+                socket.close();
+            } catch (IOException ignored) {
+            }
+        }
+    }
+
+    private static void closeWarmConnection() {
+        WarmWsConnection toClose;
+        synchronized (WARM_WS_LOCK) {
+            toClose = warmWs;
+            warmWs = null;
+        }
+        if (toClose != null) {
+            toClose.closeQuietly();
+        }
+    }
+
+    private static WarmWsConnection openWarmConnection(String safeHost) throws IOException {
         Socket socket = new Socket();
+        boolean handedOff = false;
         try {
             socket.connect(new InetSocketAddress(safeHost, WS_PORT), (int) WS_CONNECT_TIMEOUT_MS);
             socket.setSoTimeout((int) WS_HANDSHAKE_TIMEOUT_MS);
@@ -643,16 +699,17 @@ public final class TinyAsrBackgroundExecutor {
             out.flush();
             String headers = readHttpHeaders(in);
             if (!headers.startsWith("HTTP/1.1 101") && !headers.startsWith("HTTP/1.0 101")) {
-                return false;
+                return null;
             }
             String expectedAccept = webSocketAccept(key);
             String acceptHeader = headerValue(headers, "sec-websocket-accept");
             if (acceptHeader.isEmpty() || !acceptHeader.equals(expectedAccept)) {
-                return false;
+                return null;
             }
             sendFrame(out, 0x1, "{\\"command\\":\\"client_hello\\",\\"client\\":\\"capacitor-dashboard\\"}"
                     .getBytes(StandardCharsets.UTF_8));
             sendFrame(out, 0x2, new byte[] { (byte) 0x84 });
+            out.flush();
 
             Set<Integer> devicePins = null;
             long deadlineMs = System.currentTimeMillis() + WS_HANDSHAKE_TIMEOUT_MS;
@@ -668,10 +725,11 @@ public final class TinyAsrBackgroundExecutor {
                     break;
                 }
                 if (frame.opcode == 0x8) {
-                    return false;
+                    return null;
                 }
                 if (frame.opcode == 0x9) {
                     sendFrame(out, 0xA, frame.payload);
+                    out.flush();
                     continue;
                 }
                 if (frame.opcode == 0xA) {
@@ -684,25 +742,108 @@ public final class TinyAsrBackgroundExecutor {
                 }
             }
             if (devicePins == null) {
-                return false;
+                return null;
             }
-            for (int i = 0; i < actions.length; i++) {
-                if (!devicePins.contains(actions[i].pin)) {
-                    return false;
+            handedOff = true;
+            return new WarmWsConnection(safeHost, socket, in, out, devicePins, System.currentTimeMillis());
+        } finally {
+            if (!handedOff) {
+                try {
+                    socket.close();
+                } catch (IOException ignored) {
                 }
             }
-            byte[] command = encodeCommand(actions);
-            if (command == null) {
+        }
+    }
+
+    /** Drains already-buffered server frames without blocking; returns false if the peer closed. */
+    private static boolean drainPendingFrames(WarmWsConnection conn) throws IOException {
+        while (conn.in.available() > 0) {
+            WsFrame frame = readFrame(conn.in);
+            if (frame == null || frame.opcode == 0x8) {
                 return false;
             }
-            sendFrame(out, 0x2, command);
-            sendFrame(out, 0x8, new byte[0]);
-            out.flush();
-            return true;
+            if (frame.opcode == 0x9) {
+                sendFrame(conn.out, 0xA, frame.payload);
+                conn.out.flush();
+            } else if (frame.opcode == 0x1) {
+                Set<Integer> updated = parseTextStatePins(new String(frame.payload, StandardCharsets.UTF_8));
+                if (updated != null) {
+                    conn.devicePins = updated;
+                }
+            } else if (frame.opcode == 0x2) {
+                Set<Integer> updated = parseBinaryStatePins(frame.payload);
+                if (updated != null) {
+                    conn.devicePins = updated;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean sendOnConnection(WarmWsConnection conn, Action[] actions) throws IOException {
+        for (int i = 0; i < actions.length; i++) {
+            if (!conn.devicePins.contains(actions[i].pin)) {
+                return false;
+            }
+        }
+        byte[] command = encodeCommand(actions);
+        if (command == null) {
+            return false;
+        }
+        sendFrame(conn.out, 0x2, command);
+        conn.out.flush();
+        conn.lastUsedMs = System.currentTimeMillis();
+        return true;
+    }
+
+    private static boolean sendViaLocalWebSocket(String host, Action[] actions) throws IOException {
+        String safeHost = normalizeHost(host);
+        if (safeHost.isEmpty() || actions == null || actions.length == 0 || actions.length > MAX_ACTIONS) {
+            return false;
+        }
+        // Try the cached warm socket first so repeat commands skip TCP/handshake/0x84 sync.
+        WarmWsConnection existing;
+        synchronized (WARM_WS_LOCK) {
+            existing = warmWs;
+            warmWs = null;
+        }
+        if (existing != null) {
+            long nowMs = System.currentTimeMillis();
+            if (existing.isReusableFor(safeHost, nowMs)) {
+                try {
+                    if (drainPendingFrames(existing)) {
+                        boolean sent = sendOnConnection(existing, actions);
+                        synchronized (WARM_WS_LOCK) {
+                            warmWs = existing;
+                        }
+                        return sent;
+                    }
+                } catch (IOException ignored) {
+                    // Stale socket: fall through to a single clean reconnect below.
+                }
+            }
+            existing.closeQuietly();
+        }
+        WarmWsConnection fresh = openWarmConnection(safeHost);
+        if (fresh == null) {
+            return false;
+        }
+        boolean keepWarm = false;
+        try {
+            boolean sent = sendOnConnection(fresh, actions);
+            keepWarm = true;
+            return sent;
         } finally {
-            try {
-                socket.close();
-            } catch (IOException ignored) {
+            if (keepWarm) {
+                synchronized (WARM_WS_LOCK) {
+                    if (warmWs != null) {
+                        warmWs.closeQuietly();
+                    }
+                    warmWs = fresh;
+                }
+            } else {
+                fresh.closeQuietly();
             }
         }
     }

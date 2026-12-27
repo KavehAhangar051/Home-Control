@@ -47,6 +47,9 @@ describe("background voice executor generator", () => {
       assert.match(executor, /PersianWakePhraseMatcher\.normalize/);
       assert.match(executor, /routes\.put\(phrase, new Route\(phrase, new Action\[0\], "", true\)\)/);
       assert.match(executor, /private static boolean sendViaLocalWebSocket/);
+      assert.match(executor, /WARM_WS_IDLE_MS = 90_000L/);
+      assert.match(executor, /closeWarmConnection\(\)/);
+      assert.match(executor, /drainPendingFrames\(existing\)/);
       assert.match(executor, /webSocketAccept\(key\)/);
       assert.match(executor, /headerValue\(headers, "sec-websocket-accept"\)/);
       assert.match(executor, /new byte\[\] \{ \(byte\) 0x84 \}/);
