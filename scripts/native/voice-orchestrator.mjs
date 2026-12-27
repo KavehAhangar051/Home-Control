@@ -743,10 +743,11 @@ public final class AlwaysOnOrchestrator {
             WakeWordDetectionEvent wake = wakeWordDetector.processFrame(frame);
             if (wake != null) {
                 followUpDeadlineNs = -1L;
-                beginCapture(CapturePurpose.COMMAND_AFTER_WAKE, frame.timestampNs);
-                // Dedicated KWS fired before the ASR session started; notify once for this capture.
-                wakeNotifiedForCapture = true;
+                // Notify wake immediately so haptic/tone never waits behind ASR session start or pre-roll replay.
+                captureStartedAtNs = frame.timestampNs;
                 emitWakeDetected(frame.timestampNs);
+                beginCapture(CapturePurpose.COMMAND_AFTER_WAKE, frame.timestampNs);
+                wakeNotifiedForCapture = true;
             }
             return;
         }

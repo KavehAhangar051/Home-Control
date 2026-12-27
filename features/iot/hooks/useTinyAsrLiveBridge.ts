@@ -452,6 +452,7 @@ export function useTinyAsrLiveBridge(): void {
     // Apply the first bias set immediately so a command right after launch already
     // benefits from home device names; debounce later edits to avoid native churn.
     const delay = hasSentBiasRef.current ? 600 : 0;
+
     const timer = setTimeout(() => {
       hasSentBiasRef.current = true;
       void setTinyAsrContextBiasPhrases(biasPhrases, 2.0).catch(() => undefined);
@@ -501,12 +502,13 @@ export function useTinyAsrLiveBridge(): void {
       const enabled = canUseVoice && continueWhenAppClosed && prefs.liveDispatchOptIn;
       const host = enabled ? resolveBackgroundWsHost() : null;
       const now = Date.now();
+      const sessionExpiry = bridgeUser?.expiresAt;
+
       const hasSessionExpiry =
-        typeof bridgeUser?.expiresAt === "number" &&
-        Number.isFinite(bridgeUser.expiresAt) &&
-        bridgeUser.expiresAt > 0;
+        sessionExpiry !== undefined && Number.isFinite(sessionExpiry) && sessionExpiry > 0;
+
       const expiresAtMs = hasSessionExpiry
-        ? Math.min(now + MAX_BACKGROUND_SNAPSHOT_TTL_MS, bridgeUser.expiresAt as number)
+        ? Math.min(now + MAX_BACKGROUND_SNAPSHOT_TTL_MS, sessionExpiry)
         : now + MAX_BACKGROUND_SNAPSHOT_TTL_MS;
 
       if (!host || backgroundRoutes.length === 0 || (hasSessionExpiry && expiresAtMs <= now)) {
@@ -516,6 +518,7 @@ export function useTinyAsrLiveBridge(): void {
           phrases: [],
           actions: [],
         }).catch(() => undefined);
+
         return;
       }
 

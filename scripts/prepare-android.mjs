@@ -1,6 +1,11 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { prepareHomeControlMainActivity } from "./native/android-main-activity.mjs";
+import {
+  prepareOpenWakeWordKws,
+  prepareOpenWakeWordKwsUnitTests,
+} from "./native/openwakeword-kws.mjs";
 import {
   prepareAudioFoundation,
   prepareAudioFoundationUnitTests,
@@ -81,6 +86,11 @@ async function prepareMainActivity() {
   );
   await prepareWakeWord(path.dirname(activityPath), packageName);
   await prepareWakeWordUnitTests(
+    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
+    packageName,
+  );
+  await prepareOpenWakeWordKws(path.dirname(activityPath), packageName);
+  await prepareOpenWakeWordKwsUnitTests(
     path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
     packageName,
   );
@@ -770,12 +780,103 @@ async function configureUnitTestDependency() {
   console.info("[Android] Added JUnit unit-test dependency.");
 }
 
+async function prepareOpenWakeWordDependency() {
+  let gradle = await readFile(APP_GRADLE, "utf8");
+  if (gradle.includes("com.microsoft.onnxruntime:onnxruntime-android:")) {
+    console.info("[Android] ONNX Runtime Android dependency already exists.");
+    return;
+  }
+  gradle += [
+    "",
+    "// Home Control: optional openWakeWord dedicated KWS runtime (falls back cleanly if assets are absent).",
+    "dependencies {",
+    '    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.21.0"',
+    "}",
+    "",
+  ].join("\n");
+  await writeFile(APP_GRADLE, gradle);
+  console.info("[Android] Added ONNX Runtime Android 1.21.0 for openWakeWord KWS.");
+}
+
+async function fileExistsNonEmpty(filePath, minBytes = 1024) {
+  try {
+    const info = await stat(filePath);
+    return info.isFile() && info.size >= minBytes;
+  } catch {
+    return false;
+  }
+}
+
+async function prepareOpenWakeWordAssets() {
+  const assetDir = path.join(ANDROID_ROOT, "app", "src", "main", "assets", "wakeword");
+  const classifierSrc = path.resolve("tools", "voice", "hey_khane.onnx");
+  const classifierDst = path.join(assetDir, "hey_khane.onnx");
+  const expectedSha = "4384fc58919d2272e9464b4fd06a88ee33dee5f2beec5e1dd9e09efd1ea798d0";
+
+  if (!(await fileExistsNonEmpty(classifierSrc, 500_000))) {
+    console.warn("[Android] Wake-word classifier tools/voice/hey_khane.onnx not found; KWS stays inactive.");
+    return;
+  }
+
+  const bytes = await readFile(classifierSrc);
+  const actualSha = createHash("sha256").update(bytes).digest("hex");
+  if (actualSha !== expectedSha) {
+    console.warn("[Android] hey_khane.onnx SHA-256 mismatch; skipping wake-word asset bundling.");
+    return;
+  }
+
+  await mkdir(assetDir, { recursive: true });
+  await copyFile(classifierSrc, classifierDst);
+
+  const baseModels = [
+    [
+      "melspectrogram.onnx",
+      "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.onnx",
+      200_000,
+    ],
+    [
+      "embedding_model.onnx",
+      "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.onnx",
+      200_000,
+    ],
+  ];
+
+  for (const [name, url, minBytes] of baseModels) {
+    const dst = path.join(assetDir, name);
+    if (await fileExistsNonEmpty(dst, minBytes)) {
+      continue;
+    }
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+      if (!response.ok) {
+        console.warn(`[Android] Could not download ${name} (HTTP ${response.status}); KWS will fall back to ASR.`);
+        return;
+      }
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (buffer.length < minBytes) {
+        console.warn(`[Android] Downloaded ${name} is unexpectedly small; KWS will fall back to ASR.`);
+        return;
+      }
+      await writeFile(dst, buffer);
+      console.info(`[Android] Bundled openWakeWord asset: ${name} (${buffer.length} bytes).`);
+    } catch (error) {
+      console.warn(
+        `[Android] Offline or download error for ${name}; KWS will fall back to ASR (${error?.message ?? error}).`,
+      );
+      return;
+    }
+  }
+  console.info("[Android] openWakeWord assets (melspectrogram, embedding, hey_khane) are ready.");
+}
+
 async function main() {
   await prepareMainActivity();
   await prepareAndroidManifestPermissions();
   await prepareAppIconManifestAndAssets(ANDROID_ROOT);
   await configureKotlinSupport();
   await prepareWebKitDependency();
+  await prepareOpenWakeWordDependency();
+  await prepareOpenWakeWordAssets();
   await configureUnitTestDependency();
   await configureAbiSplits();
   await configurePackagingAndLocaleTrimming();
