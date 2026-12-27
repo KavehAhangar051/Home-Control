@@ -586,6 +586,12 @@ async function configureReleaseOptimization() {
 
   const rulesPath = path.join(ANDROID_ROOT, "app", "proguard-rules.pro");
   const rulesMarker = "# Home Control: Capgo Updater R8 compatibility rules.";
+  const onnxRulesMarker = "# Home Control: ONNX Runtime Android R8 compatibility rules.";
+  const onnxRules = [
+    onnxRulesMarker,
+    "-keep class ai.onnxruntime.** { *; }",
+    "-dontwarn ai.onnxruntime.**",
+  ].join("\n");
   const logStripRulesMarker =
     "# Home Control: strip verbose/debug/info Android logs in release builds.";
   const logStripRules = [
@@ -620,6 +626,10 @@ async function configureReleaseOptimization() {
   }
   if (!rules.includes(logStripRulesMarker)) {
     rules = rules.trimEnd() + "\n\n" + logStripRules + "\n";
+    rulesChanged = true;
+  }
+  if (!rules.includes(onnxRulesMarker)) {
+    rules = rules.trimEnd() + "\n\n" + onnxRules + "\n";
     rulesChanged = true;
   }
   if (rulesChanged) {

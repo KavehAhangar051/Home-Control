@@ -111,6 +111,7 @@ describe("openWakeWord dedicated KWS backend contract", () => {
     assert.match(prepare, /prepareOpenWakeWordKwsUnitTests\(/);
     assert.match(prepare, /com\.microsoft\.onnxruntime:onnxruntime-android:/);
     assert.match(prepare, /prepareOpenWakeWordAssets\(/);
+    assert.match(prepare, /-keep class ai\.onnxruntime\.\*\* \{ \*; \}/);
     assert.match(manager, /OpenWakeWordKwsBackend\.buildBackends\(/);
     assert.match(manager, /OpenWakeWordKwsBackend\.canServe\(/);
   });
