@@ -1,0 +1,1 @@
+D:\KAVE\Projects\Kamyar\Home-Control-Dashboard\rust\canvas-engine\target\wasm32-unknown-unknown\release\canvas_engine.wasm: D:\KAVE\Projects\Kamyar\Home-Control-Dashboard\rust\canvas-engine\src\lib.rs
