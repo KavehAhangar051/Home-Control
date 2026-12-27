@@ -1,6 +1,8 @@
 const MAX_BIAS_PHRASES = 64;
 const MAX_PHRASE_LEN = 48;
 
+const ESSENTIAL_HOME_VERBS = ["روشن", "خاموش", "باز", "بسته", "ببند", "روشنش", "خاموشش", "کن"];
+
 const CORE_HOME_VERBS = [
   "روشن",
   "خاموش",
@@ -38,8 +40,8 @@ export function buildHomeContextBiasPhrases(input: HomeBiasInput): string[] {
   const result: string[] = [];
   const seen = new Set<string>();
 
-  const pushClean = (raw: string | undefined) => {
-    if (!raw || result.length >= MAX_BIAS_PHRASES) {
+  const pushCleanWithCap = (raw: string | undefined, cap: number) => {
+    if (!raw || result.length >= cap) {
       return;
     }
 
@@ -54,6 +56,12 @@ export function buildHomeContextBiasPhrases(input: HomeBiasInput): string[] {
       result.push(cleaned);
     }
   };
+
+  const pushClean = (raw: string | undefined) => pushCleanWithCap(raw, MAX_BIAS_PHRASES);
+
+  // Reserve space for essential Persian action verbs so large homes never crowd
+  // out core on/off/open/close tokens from the 64-phrase decoder bias list.
+  const entityCap = MAX_BIAS_PHRASES - ESSENTIAL_HOME_VERBS.length;
 
   pushClean(input.wakePhrase);
 
@@ -73,19 +81,23 @@ export function buildHomeContextBiasPhrases(input: HomeBiasInput): string[] {
   }
 
   for (const name of input.devices ?? []) {
-    pushClean(name);
+    pushCleanWithCap(name, entityCap);
   }
 
   for (const name of input.groups ?? []) {
-    pushClean(name);
+    pushCleanWithCap(name, entityCap);
   }
 
   for (const name of input.rooms ?? []) {
-    pushClean(name);
+    pushCleanWithCap(name, entityCap);
   }
 
   for (const name of input.segments ?? []) {
-    pushClean(name);
+    pushCleanWithCap(name, entityCap);
+  }
+
+  for (const verb of ESSENTIAL_HOME_VERBS) {
+    pushClean(verb);
   }
 
   for (const verb of CORE_HOME_VERBS) {

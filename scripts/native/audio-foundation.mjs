@@ -8,17 +8,17 @@ import path from "node:path";
 // Pure-Java logic is covered by AudioFoundationTest.java in the unit-test source set.
 
 const AUDIO_FOUNDATION_FILES = [
-  "AudioFrame.java",
-  "AudioFrameSource.java",
-  "AudioFoundationTelemetry.java",
-  "PcmFormatConverter.java",
-  "LinearMonoResampler.java",
-  "AudioFramer.java",
-  "AudioFramePipeline.java",
-  "PreRollRingBuffer.java",
-  "LegacyPcm16SinkAdapter.java",
-  "RecordedAudioSource.java",
-  "AudioRecordOwner.java",
+    "AudioFrame.java",
+    "AudioFrameSource.java",
+    "AudioFoundationTelemetry.java",
+    "PcmFormatConverter.java",
+    "LinearMonoResampler.java",
+    "AudioFramer.java",
+    "AudioFramePipeline.java",
+    "PreRollRingBuffer.java",
+    "LegacyPcm16SinkAdapter.java",
+    "RecordedAudioSource.java",
+    "AudioRecordOwner.java",
 ];
 
 const AUDIO_FRAME = String.raw`final class AudioFrame {
@@ -609,9 +609,9 @@ final class AudioRecordOwner implements AudioFrameSource {
     static final int SAMPLE_RATE = 16000;
     static final int[] CANDIDATE_RATES_HZ = {16000, 48000, 44100, 32000, 22050, 8000};
     static volatile int lastAudioSource = -1;
-    // Read two 512-sample frames per blocking AudioRecord call while the pipeline
-    // still emits exact 512-sample AudioFrames. This halves mic wakeups in standby.
-    private static final int READ_SAMPLES = 1024;
+    // Read one 512-sample (32ms) frame per blocking AudioRecord call so wake and
+    // command audio enters the pipeline immediately instead of waiting 64ms.
+    private static final int READ_SAMPLES = 512;
 
     private final AudioRecord record;
     private final int captureRateHz;
@@ -1180,36 +1180,36 @@ public class AudioFoundationTest {
 `;
 
 function withPackage(packageName, body) {
-  return `package ${packageName};\n\n${body}`;
+    return `package ${packageName};\n\n${body}`;
 }
 
 export async function prepareAudioFoundation(sourceDirectory, packageName) {
-  const files = {
-    "AudioFrame.java": AUDIO_FRAME,
-    "AudioFrameSource.java": AUDIO_FRAME_SOURCE,
-    "AudioFoundationTelemetry.java": AUDIO_FOUNDATION_TELEMETRY,
-    "PcmFormatConverter.java": PCM_FORMAT_CONVERTER,
-    "LinearMonoResampler.java": LINEAR_MONO_RESAMPLER,
-    "AudioFramer.java": AUDIO_FRAMER,
-    "AudioFramePipeline.java": AUDIO_FRAME_PIPELINE,
-    "PreRollRingBuffer.java": PRE_ROLL_RING_BUFFER,
-    "LegacyPcm16SinkAdapter.java": LEGACY_PCM16_SINK_ADAPTER,
-    "RecordedAudioSource.java": RECORDED_AUDIO_SOURCE,
-    "AudioRecordOwner.java": AUDIO_RECORD_OWNER,
-  };
+    const files = {
+        "AudioFrame.java": AUDIO_FRAME,
+        "AudioFrameSource.java": AUDIO_FRAME_SOURCE,
+        "AudioFoundationTelemetry.java": AUDIO_FOUNDATION_TELEMETRY,
+        "PcmFormatConverter.java": PCM_FORMAT_CONVERTER,
+        "LinearMonoResampler.java": LINEAR_MONO_RESAMPLER,
+        "AudioFramer.java": AUDIO_FRAMER,
+        "AudioFramePipeline.java": AUDIO_FRAME_PIPELINE,
+        "PreRollRingBuffer.java": PRE_ROLL_RING_BUFFER,
+        "LegacyPcm16SinkAdapter.java": LEGACY_PCM16_SINK_ADAPTER,
+        "RecordedAudioSource.java": RECORDED_AUDIO_SOURCE,
+        "AudioRecordOwner.java": AUDIO_RECORD_OWNER,
+    };
 
-  await mkdir(sourceDirectory, { recursive: true });
+    await mkdir(sourceDirectory, { recursive: true });
 
-  for (const name of AUDIO_FOUNDATION_FILES) {
-    await writeFile(path.join(sourceDirectory, name), withPackage(packageName, files[name]));
-  }
+    for (const name of AUDIO_FOUNDATION_FILES) {
+        await writeFile(path.join(sourceDirectory, name), withPackage(packageName, files[name]));
+    }
 }
 
 // JUnit tests for the pure-Java logic. Written to the unit-test source set, not the app source set.
 export async function prepareAudioFoundationUnitTests(testDirectory, packageName) {
-  await mkdir(testDirectory, { recursive: true });
-  await writeFile(
-    path.join(testDirectory, "AudioFoundationTest.java"),
-    withPackage(packageName, AUDIO_FOUNDATION_TEST),
-  );
+    await mkdir(testDirectory, { recursive: true });
+    await writeFile(
+        path.join(testDirectory, "AudioFoundationTest.java"),
+        withPackage(packageName, AUDIO_FOUNDATION_TEST),
+    );
 }
