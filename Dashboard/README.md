@@ -2,6 +2,10 @@
 
 <a id="readme-top"></a>
 
+<p>
+  <img src="public/icons/pwa-192x192.png" alt="Home Control Dashboard icon" width="88" height="88" />
+</p>
+
 # Home Control Dashboard
 
 **A Persian (RTL-first) smart-home client for web and mobile.**  
