@@ -44,12 +44,12 @@ html[data-dashboard-motion="reduced"]::view-transition-group(*) {
   }
 }
 
-/* ============================================================================
+/* ==============================================================================
  * Animate UI PageTransition — GPU-composited native View Transitions
  * Scoped strictly to `html[data-page-transition]` and `page-transition` /
  * `workspace-page` / `route-page` snapshot layers so ThemeToggle (`data-beui-vt`)
  * and stationary chrome (sidebar/header) remain completely unaffected.
- * ============================================================================ */
+ * ============================================================================== */
 html[data-page-transition] {
   --pt-sign: 1;
   --pt-duration: var(--page-transition-duration, 320ms);
@@ -374,7 +374,7 @@ html[data-page-transition="chop"]::view-transition-new(route-page) {
 
 @keyframes pt-wipe-in {
   from {
-    clip-path: inset(0 0 0 100%);
+    clip-path: inset(0 calc((1 - var(--pt-sign)) * 50%) 0 calc((1 + var(--pt-sign)) * 50%));
   }
   to {
     clip-path: inset(0 0 0 0);
@@ -384,44 +384,44 @@ html[data-page-transition="chop"]::view-transition-new(route-page) {
 @keyframes pt-bands-in {
   0% {
     clip-path: polygon(
-      0% 0%,
-      0% 25%,
-      0% 25%,
-      0% 50%,
-      0% 50%,
-      0% 75%,
-      0% 75%,
-      0% 100%,
-      0% 100%,
-      0% 0%
+      calc(50% - var(--pt-sign) * 50%) 0%,
+      calc(50% - var(--pt-sign) * 50%) 25%,
+      calc(50% - var(--pt-sign) * 50%) 25%,
+      calc(50% - var(--pt-sign) * 50%) 50%,
+      calc(50% - var(--pt-sign) * 50%) 50%,
+      calc(50% - var(--pt-sign) * 50%) 75%,
+      calc(50% - var(--pt-sign) * 50%) 75%,
+      calc(50% - var(--pt-sign) * 50%) 100%,
+      calc(50% - var(--pt-sign) * 50%) 100%,
+      calc(50% - var(--pt-sign) * 50%) 0%
     );
   }
   50% {
     clip-path: polygon(
-      0% 0%,
-      100% 0%,
-      100% 25%,
-      55% 25%,
-      55% 50%,
-      85% 50%,
-      85% 75%,
-      40% 75%,
-      40% 100%,
-      0% 100%
+      calc(50% - var(--pt-sign) * 50%) 0%,
+      calc(50% + var(--pt-sign) * 50%) 0%,
+      calc(50% + var(--pt-sign) * 50%) 25%,
+      calc(50% + var(--pt-sign) * 5%) 25%,
+      calc(50% + var(--pt-sign) * 5%) 50%,
+      calc(50% + var(--pt-sign) * 35%) 50%,
+      calc(50% + var(--pt-sign) * 35%) 75%,
+      calc(50% - var(--pt-sign) * 10%) 75%,
+      calc(50% - var(--pt-sign) * 10%) 100%,
+      calc(50% - var(--pt-sign) * 50%) 100%
     );
   }
   100% {
     clip-path: polygon(
-      0% 0%,
-      100% 0%,
-      100% 25%,
-      100% 25%,
-      100% 50%,
-      100% 50%,
-      100% 75%,
-      100% 75%,
-      100% 100%,
-      0% 100%
+      calc(50% - var(--pt-sign) * 50%) 0%,
+      calc(50% + var(--pt-sign) * 50%) 0%,
+      calc(50% + var(--pt-sign) * 50%) 25%,
+      calc(50% + var(--pt-sign) * 50%) 25%,
+      calc(50% + var(--pt-sign) * 50%) 50%,
+      calc(50% + var(--pt-sign) * 50%) 50%,
+      calc(50% + var(--pt-sign) * 50%) 75%,
+      calc(50% + var(--pt-sign) * 50%) 75%,
+      calc(50% + var(--pt-sign) * 50%) 100%,
+      calc(50% - var(--pt-sign) * 50%) 100%
     );
   }
 }
