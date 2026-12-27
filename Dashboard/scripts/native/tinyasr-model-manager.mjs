@@ -592,9 +592,45 @@ public final class TinyAsrSimulationController {
 
     private WakeWordModeSelection wakeWordModeSelectionSnapshot() {
         if (cachedWakeWordModeSelection == null) {
-            cachedWakeWordModeSelection = WakeWordModeSelector.select(wakeWordConfigSnapshot(), Collections.<DedicatedKwsBackend>emptyList());
+            WakeWordConfig cfg = wakeWordConfigSnapshot();
+            List<DedicatedKwsBackend> available = OpenWakeWordKwsBackend.canServe(appContext, cfg)
+                    ? Collections.<DedicatedKwsBackend>singletonList(new WakeModeProbeBackend(cfg.phrase()))
+                    : Collections.<DedicatedKwsBackend>emptyList();
+            cachedWakeWordModeSelection = WakeWordModeSelector.select(cfg, available);
         }
         return cachedWakeWordModeSelection;
+    }
+
+    /** Lightweight marker used only for mode status reporting without loading ONNX sessions. */
+    private static final class WakeModeProbeBackend implements DedicatedKwsBackend {
+        private final String supportedNormalized;
+
+        WakeModeProbeBackend(String phrase) {
+            this.supportedNormalized = PersianWakePhraseMatcher.normalize(phrase);
+        }
+
+        @Override
+        public String backendId() {
+            return OpenWakeWordAssets.BACKEND_ID;
+        }
+
+        @Override
+        public boolean matchesPhrase(String normalizedPhrase) {
+            return supportedNormalized.equals(normalizedPhrase);
+        }
+
+        @Override
+        public float processFrame(AudioFrame frame) {
+            return 0.0f;
+        }
+
+        @Override
+        public void reset() {
+        }
+
+        @Override
+        public void release() {
+        }
     }
 
     private void invalidateWakeWordCaches() {
@@ -1200,7 +1236,9 @@ public final class TinyAsrSimulationController {
         try {
             if (alwaysOn) {
                 WakeWordConfig wakeConfig = wakeWordConfigSnapshot();
-                newDetector = new HybridWakeWordDetector(Collections.<DedicatedKwsBackend>emptyList());
+                newDetector = new HybridWakeWordDetector(
+                        OpenWakeWordKwsBackend.buildBackends(appContext, wakeConfig)
+                );
                 newDetector.configure(wakeConfig);
                 newOrchestrator = new AlwaysOnOrchestrator(
                         new PreRollRingBuffer(Math.max(MIN_PRE_ROLL_FRAMES, wakeConfig.preRollFrames()), FRAME_SAMPLES),
