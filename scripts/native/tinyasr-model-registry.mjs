@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 function withPackage(packageName, source) {
-  return source.replaceAll("__PACKAGE__", packageName);
+    return source.replaceAll("__PACKAGE__", packageName);
 }
 
 const TINY_ASR_MODEL_DESCRIPTOR = `package __PACKAGE__;
@@ -92,9 +92,10 @@ public final class TinyAsrModelRegistry {
     // Verified: SHA-256 of models/en-fa.tzf decompressed from the pinned upstream tarball b96f6cd1 (34619127 bytes).
     private static final String UPSTREAM_EN_FA_SHA256 =
             "35464d05b0f542c898a1194fb7d5abcb99f2743760abcf4dc48934e08a0583c8";
-    // Not pinned: huggingface.co was unreachable when this was written. Validation falls back to TZF3 magic + size cap.
-    private static final long SHENAVA_RIZEH_V16_SIZE_BYTES = -1L;
-    private static final String SHENAVA_RIZEH_V16_SHA256 = "";
+    // Verified: SHA-256 of Reza2kn/Shenava-Rizeh-v1.6 shenava-rizeh-v1.6.tzf (34619127 bytes, TZF3).
+    private static final long SHENAVA_RIZEH_V16_SIZE_BYTES = 34619127L;
+    private static final String SHENAVA_RIZEH_V16_SHA256 =
+            "df181fd7664592c013d0b8346f41331be16c50ddc7ddea8c38bbc3abe9965fc1";
 
     private static final List<TinyAsrModelDescriptor> MODELS = buildRegistry();
 
@@ -297,22 +298,22 @@ public class TinyAsrModelRegistryTest {
 `;
 
 const MODEL_REGISTRY_SOURCES = [
-  ["TinyAsrModelDescriptor.java", TINY_ASR_MODEL_DESCRIPTOR],
-  ["TinyAsrModelRegistry.java", TINY_ASR_MODEL_REGISTRY],
-  ["TinyAsrActiveModelStore.java", TINY_ASR_ACTIVE_MODEL_STORE],
+    ["TinyAsrModelDescriptor.java", TINY_ASR_MODEL_DESCRIPTOR],
+    ["TinyAsrModelRegistry.java", TINY_ASR_MODEL_REGISTRY],
+    ["TinyAsrActiveModelStore.java", TINY_ASR_ACTIVE_MODEL_STORE],
 ];
 
 export async function prepareTinyAsrModelRegistry(sourceDirectory, packageName) {
-  await mkdir(sourceDirectory, { recursive: true });
-  for (const [fileName, template] of MODEL_REGISTRY_SOURCES) {
-    await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
-  }
+    await mkdir(sourceDirectory, { recursive: true });
+    for (const [fileName, template] of MODEL_REGISTRY_SOURCES) {
+        await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
+    }
 }
 
 export async function prepareTinyAsrModelRegistryUnitTests(testDirectory, packageName) {
-  await mkdir(testDirectory, { recursive: true });
-  await writeFile(
-    path.join(testDirectory, "TinyAsrModelRegistryTest.java"),
-    withPackage(packageName, TINY_ASR_MODEL_REGISTRY_TEST),
-  );
+    await mkdir(testDirectory, { recursive: true });
+    await writeFile(
+        path.join(testDirectory, "TinyAsrModelRegistryTest.java"),
+        withPackage(packageName, TINY_ASR_MODEL_REGISTRY_TEST),
+    );
 }

@@ -825,36 +825,64 @@ async function prepareOpenWakeWordAssets() {
 
   // INT8-quantized MicroDSTCNWakeNet is self-contained (~45 KB); still reject tiny stubs.
   if (!(await fileExistsNonEmpty(classifierSrc, 10_000))) {
-      console.warn("[Android] Wake-word classifier tools/voice/hey_khane.onnx not found; KWS stays inactive.");
-      return;
-    }
+    console.warn("[Android] Wake-word classifier tools/voice/hey_khane.onnx not found; KWS stays inactive.");
+    return;
+  }
 
-    const bytes = await readFile(classifierSrc);
-    const actualSha = createHash("sha256").update(bytes).digest("hex");
-    if (actualSha !== expectedSha) {
-      console.warn("[Android] hey_khane.onnx SHA-256 mismatch; skipping wake-word asset bundling.");
-      return;
-    }
+  const bytes = await readFile(classifierSrc);
+  const actualSha = createHash("sha256").update(bytes).digest("hex");
+  if (actualSha !== expectedSha) {
+    console.warn("[Android] hey_khane.onnx SHA-256 mismatch; skipping wake-word asset bundling.");
+    return;
+  }
 
-    await mkdir(assetDir, { recursive: true });
-    await copyFile(classifierSrc, classifierDst);
+  await mkdir(assetDir, { recursive: true });
+  await copyFile(classifierSrc, classifierDst);
 
-    const baseModels = [
-      [
-        "melspectrogram.onnx",
-        "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.onnx",
-        200_000,
-      ],
-      [
-        "embedding_model.onnx",
-        "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.onnx",
-        200_000,
-      ],
-    ];
+  const baseModels = [
+    [
+      "melspectrogram.onnx",
+      "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.onnx",
+      200_000,
+      "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f",
+    ],
+    [
+      "embedding_model.onnx",
+      "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.onnx",
+      200_000,
+      "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f",
+    ],
+  ];
 
-    for (const [name, url, minBytes] of baseModels) {
+    const cacheCandidates = [
+      process.env.OPENWAKEWORD_CACHE_DIR,
+      process.platform === "win32" ? "D:\\Tools\\Android\\wakeword-cache" : null,
+      path.resolve("tools", "voice", "cache"),
+    ].filter(Boolean);
+
+    for (const [name, url, minBytes, modelSha] of baseModels) {
       const dst = path.join(assetDir, name);
       if (await fileExistsNonEmpty(dst, minBytes)) {
+        continue;
+      }
+      let restoredFromCache = false;
+      for (const cacheDir of cacheCandidates) {
+        const cachedPath = path.join(cacheDir, name);
+        if (!(await fileExistsNonEmpty(cachedPath, minBytes))) {
+          continue;
+        }
+        const cachedBytes = await readFile(cachedPath);
+        const cachedSha = createHash("sha256").update(cachedBytes).digest("hex");
+        if (cachedSha !== modelSha) {
+          console.warn(`[Android] Cached ${cachedPath} SHA-256 mismatch; ignoring.`);
+          continue;
+        }
+        await copyFile(cachedPath, dst);
+        console.info(`[Android] Restored openWakeWord asset from cache: ${name} (${cachedBytes.length} bytes).`);
+        restoredFromCache = true;
+        break;
+      }
+      if (restoredFromCache) {
         continue;
       }
       try {
@@ -866,6 +894,11 @@ async function prepareOpenWakeWordAssets() {
         const buffer = Buffer.from(await response.arrayBuffer());
         if (buffer.length < minBytes) {
           console.warn(`[Android] Downloaded ${name} is unexpectedly small; KWS will fall back to ASR.`);
+          return;
+        }
+        const dlSha = createHash("sha256").update(buffer).digest("hex");
+        if (dlSha !== modelSha) {
+          console.warn(`[Android] Downloaded ${name} SHA-256 mismatch; KWS will fall back to ASR.`);
           return;
         }
         await writeFile(dst, buffer);

@@ -113,8 +113,11 @@ describe("TinyASR multi-model registry contract", () => {
         registry,
         /UPSTREAM_EN_FA_SHA256 =\s*"35464d05b0f542c898a1194fb7d5abcb99f2743760abcf4dc48934e08a0583c8"/,
       );
-      assert.match(registry, /SHENAVA_RIZEH_V16_SHA256 = ""/);
-      assert.match(registry, /SHENAVA_RIZEH_V16_SIZE_BYTES = -1L/);
+      assert.match(
+        registry,
+        /SHENAVA_RIZEH_V16_SHA256 =\s*"df181fd7664592c013d0b8346f41331be16c50ddc7ddea8c38bbc3abe9965fc1"/,
+      );
+      assert.match(registry, /SHENAVA_RIZEH_V16_SIZE_BYTES = 34619127L/);
     } finally {
       await rm(tempRoot, { recursive: true, force: true });
     }
