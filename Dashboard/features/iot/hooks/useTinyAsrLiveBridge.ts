@@ -19,7 +19,7 @@ import {
   executeVoiceCommand,
   getSafeVoiceGroupNames,
   type VoiceCommandExecutionContext,
-} from "@/components/MasterHeader/VoiceCommandButton/utils";
+} from "../services/voiceCommand/utils";
 import { useDashboardActions } from "@/features/dashboard";
 import type { Macro } from "@/features/iot";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
