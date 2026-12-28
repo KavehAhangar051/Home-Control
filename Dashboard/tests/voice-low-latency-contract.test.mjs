@@ -73,13 +73,27 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
       new URL("../scripts/native/voice-orchestrator.mjs", import.meta.url),
       "utf8",
     );
-    assert.match(orch, /COMMAND_SILENCE_ENDPOINT_MS = 400L;/);
-    assert.match(orch, /COMMAND_PARTIAL_QUIET_MS = 250L;/);
-    assert.match(orch, /COMMAND_UTTERANCE_ENDPOINT_MS = 900L;/);
+    assert.match(orch, /COMMAND_SILENCE_ENDPOINT_MS = 280L;/);
+    assert.match(orch, /COMMAND_PARTIAL_QUIET_MS = 190L;/);
+    assert.match(orch, /COMMAND_UTTERANCE_ENDPOINT_MS = 800L;/);
+    assert.match(orch, /COMMAND_UTTERANCE_STABLE_ENDPOINT_MS = 950L;/);
     assert.match(orch, /hasSpeakableCommandShape\(lastPartialTranscript\)/);
     assert.match(orch, /stableUtteranceWithoutActionWordFinishesOnTierTwoEndpoint/);
-    // Dimming and sequencing verbs must count as complete actions.
-    for (const token of ["زیاد", "کم", "بیشتر", "کمتر", "بالا", "پایین", "تنظیم", "شروع", "توقف"]) {
+    assert.match(orch, /tierTwoNoiseResistantFallbackFinishesWithoutCommandWindowTimeout/);
+    // Dimming, colloquial, and sequencing verbs must count as complete actions.
+    for (const token of [
+      "زیاد",
+      "کم",
+      "بیشتر",
+      "کمتر",
+      "بالا",
+      "پایین",
+      "تنظیم",
+      "شروع",
+      "توقف",
+      "بزار",
+      "بزنش",
+    ]) {
       assert.ok(
         orch.includes(`"${token}"`),
         `COMPLETE_COMMAND_ACTIONS must include ${token}`,
@@ -234,9 +248,10 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
       new URL("../scripts/native/silero-vad-rust.mjs", import.meta.url),
       "utf8",
     );
-    assert.match(orch, /COMMAND_ACTION_STABLE_ENDPOINT_MS = 850L;/);
-    assert.match(orch, /COMMAND_EOU_ACTION_THRESHOLD = 0\.35d;/);
-    assert.match(orch, /COMMAND_EOU_UTTERANCE_THRESHOLD = 0\.40d;/);
+    assert.match(orch, /COMMAND_ACTION_STABLE_ENDPOINT_MS = 550L;/);
+    assert.match(orch, /COMMAND_UTTERANCE_STABLE_ENDPOINT_MS = 950L;/);
+    assert.match(orch, /COMMAND_EOU_ACTION_THRESHOLD = 0\.28d;/);
+    assert.match(orch, /COMMAND_EOU_UTTERANCE_THRESHOLD = 0\.35d;/);
     assert.match(orch, /standaloneVad\.softResetForStandby\(\);/);
     assert.match(vad, /public synchronized void softResetForStandby\(\)/);
     // Temporal Persian commands must not be hard-rejected as questions in Kotlin.

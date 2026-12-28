@@ -425,31 +425,30 @@ public final class AlwaysOnOrchestrator {
 
     // Command endpoint: once a partial exists and both the audio and the partial
     // have been quiet this long, finish the turn without waiting for the model EOU
-    // or the multi-second command window. 400/250ms (was 700/400, then 500/350)
-    // trims ~300ms off the original endpoint while the trailing-action check below
-    // and the 900ms tier-two silence guard prevent cutting mid-command pauses.
-    public static final long COMMAND_SILENCE_ENDPOINT_MS = 400L;
-    public static final long COMMAND_PARTIAL_QUIET_MS = 250L;
+    // or the multi-second command window. 280/190ms (was 400/250ms) trims ~120ms
+    // off every quiet command while the trailing-action check and the 800ms
+    // tier-two pause guard prevent cutting mid-command pauses.
+    public static final long COMMAND_SILENCE_ENDPOINT_MS = 280L;
+    public static final long COMMAND_PARTIAL_QUIET_MS = 190L;
 
     // Second-tier endpoint: any two-word utterance that has been stable this long is
     // treated as finished even when it has no known action token (custom commands,
-    // dimming, free phrasing). Without it those turns waited for the model EOU or the
-    // full 4-5s command window. 900ms is long enough that a mid-sentence breath does
-    // not cut a command in half.
-    public static final long COMMAND_UTTERANCE_ENDPOINT_MS = 900L;
+    // dimming, free phrasing). 800ms stays above a 768ms mid-command breath pause.
+    public static final long COMMAND_UTTERANCE_ENDPOINT_MS = 800L;
 
-    // Noise-resistant fallback: in rooms with steady hum/TV noise above the energy
-    // floor, lastLoudFrameNs can keep resetting. If a complete command action has
-    // already been decoded and partials stayed unchanged this long, finish instead
-    // of stalling for the full 4-5.5s command window.
-    public static final long COMMAND_ACTION_STABLE_ENDPOINT_MS = 850L;
+    // Noise-resistant fallback for tier one and tier two: in rooms with steady
+    // hum/fan/TV noise above the energy floor, lastLoudFrameNs can keep resetting.
+    // Once partials stay unchanged this long, finish instead of stalling for the
+    // full 4-5.5s command window.
+    public static final long COMMAND_ACTION_STABLE_ENDPOINT_MS = 550L;
+    public static final long COMMAND_UTTERANCE_STABLE_ENDPOINT_MS = 950L;
 
     // EOU-assisted endpointing: when the ASR model already signals moderate end-of-turn
     // probability and the partial transcript is quiet, finalize without waiting for
     // the hard 0.5 threshold or the full command window.
-    public static final double COMMAND_EOU_ACTION_THRESHOLD = 0.35d;
-    public static final double COMMAND_EOU_UTTERANCE_THRESHOLD = 0.40d;
-    public static final long COMMAND_EOU_UTTERANCE_QUIET_MS = 350L;
+    public static final double COMMAND_EOU_ACTION_THRESHOLD = 0.28d;
+    public static final double COMMAND_EOU_UTTERANCE_THRESHOLD = 0.35d;
+    public static final long COMMAND_EOU_UTTERANCE_QUIET_MS = 250L;
 
     // Adaptive energy check for far-field capture. The VAD's learned room tone
     // is bounded so a briefly noisy room cannot raise the endpoint threshold
@@ -463,14 +462,16 @@ public final class AlwaysOnOrchestrator {
     // on a bare device name does not cut the sentence in half.
     private static final String[] COMPLETE_COMMAND_ACTIONS = new String[] {
             "روشن", "روشنش", "روشنشو", "خاموش", "خاموشش", "خاموششو",
-            "فعال", "فعالش", "غیرفعال", "غیرفعالش", "وصل", "قطع",
-            "باز", "بازش", "بسته", "ببند", "ببندش", "بزن", "اجرا",
+            "فعال", "فعالش", "غیرفعال", "غیرفعالش", "وصل", "وصلش", "قطع", "قطعش",
+            "باز", "بازش", "بسته", "ببند", "ببندش", "بزن", "بزنش", "اجرا",
             // Dimming/raising/dialling verbs used by dimmers and AC segments; without
             // them the turn waited for the model EOU or the full 4-5s command window.
             "زیاد", "زیادش", "کم", "کمش", "بیشتر", "بیشترش", "کمتر", "کمترش",
             "بالا", "بالاش", "پایین", "پایینش", "نصف", "کامل", "تنظیم", "تنظیمش",
-            // Sequencing verbs for macros, timers and scenes.
-            "شروع", "توقف", "بذار", "بنداز", "برگردون", "بگردون", "بگردان", "عوض"
+            // Sequencing & colloquial verbs for macros, timers and scenes.
+            "شروع", "توقف", "توقفش", "بذار", "بذارش", "بزار", "بزارش",
+            "بنداز", "برگردون", "برگردونش", "بگردون", "بگردونش", "بگردان",
+            "بیار", "بیارش", "ببر", "ببرش", "عوض", "تغییر", "بشه"
     };
 
     public AlwaysOnOrchestrator(
@@ -574,7 +575,8 @@ public final class AlwaysOnOrchestrator {
 
     private static boolean isActionSuffixToken(String token) {
         return token.equals("کن") || token.equals("کنش") || token.equals("کنید")
-                || token.equals("بکن") || token.equals("بکنش") || token.equals("بکنید")
+                || token.equals("کنین") || token.equals("بکن") || token.equals("بکنش")
+                || token.equals("بکنید") || token.equals("بکنین")
                 || token.equals("بده") || token.equals("بدهش");
     }
 
@@ -1045,7 +1047,9 @@ public final class AlwaysOnOrchestrator {
                             >= COMMAND_UTTERANCE_ENDPOINT_MS * 1_000_000L;
             boolean eouAssistedUtterance = partialQuietNs >= COMMAND_EOU_UTTERANCE_QUIET_MS * 1_000_000L
                     && snap.lastEouProbability() >= COMMAND_EOU_UTTERANCE_THRESHOLD;
-            if (quietWindowMet || eouAssistedUtterance) {
+            boolean partialStableThroughNoise =
+                    partialQuietNs >= COMMAND_UTTERANCE_STABLE_ENDPOINT_MS * 1_000_000L;
+            if (quietWindowMet || eouAssistedUtterance || partialStableThroughNoise) {
                 finalizeCapture(frame.sequenceNumber, frame.timestampNs);
                 return;
             }
@@ -1794,6 +1798,30 @@ public class AlwaysOnOrchestratorTest {
         assertEquals(1, h.asrBackend.finishCalls);
         assertEquals(1, h.sink.count());
         assertEquals("بریم حالت شب", h.sink.lastProposal().commandText());
+    }
+
+    @Test
+    public void tierTwoNoiseResistantFallbackFinishesWithoutCommandWindowTimeout() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(false, "هی خانه", null, 0.65f, 1200L, 6000L, 12)
+        );
+        h.orchestrator.start();
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+        h.asrBackend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"بریم\\",\\"start\\":0.0,\\"end\\":0.2},{\\"text\\":\\"حالت\\",\\"start\\":0.2,\\"end\\":0.4},{\\"text\\":\\"فیلم\\",\\"start\\":0.4,\\"end\\":0.6}]}]";
+
+        // Continuous ambient noise keeps resetting lastLoudFrameNs, and no known action
+        // word appears; tier-two stable-partial fallback must still finish near 950ms
+        // instead of stalling for the 6s command window.
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"بریم حالت فیلم\\",\\"start\\":0.0,\\"end\\":0.6}],\\"tail\\":[]}]";
+        h.orchestrator.processFrame(frame(0L, 0.05f));
+        for (long seq = 1L; seq <= 35L; seq++) {
+            h.orchestrator.processFrame(frame(seq, 0.05f));
+        }
+        assertEquals(1, h.asrBackend.finishCalls);
+        assertEquals(1, h.sink.count());
+        assertEquals("بریم حالت فیلم", h.sink.lastProposal().commandText());
+        assertTrue(h.orchestrator.lastCommandLatencyMs() < 2000L);
     }
 
     @Test
