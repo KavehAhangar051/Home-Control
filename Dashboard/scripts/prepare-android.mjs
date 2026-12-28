@@ -829,9 +829,9 @@ async function prepareOpenWakeWordAssets() {
   const assetDir = path.join(ANDROID_ROOT, "app", "src", "main", "assets", "wakeword");
   const classifierSrc = path.resolve("tools", "voice", "hey_khane.onnx");
   const classifierDst = path.join(assetDir, "hey_khane.onnx");
-  const expectedSha = "4ae1c950a815e2ffada9fc09975009ee7509f7d24f0a7b79f86b391c62cb957d";
+  const expectedSha = "1085c862061baf1e7e5fbff2a551ffb1f1f6ae4604305941ae955651ff93e74c";
 
-  // INT8-quantized MicroDSTCNWakeNet is self-contained (~45 KB); still reject tiny stubs.
+  // INT8-quantized MicroSEWakeNet is self-contained (~57 KB); still reject tiny stubs.
   if (!(await fileExistsNonEmpty(classifierSrc, 10_000))) {
     console.warn("[Android] Wake-word classifier tools/voice/hey_khane.onnx not found; KWS stays inactive.");
     return;

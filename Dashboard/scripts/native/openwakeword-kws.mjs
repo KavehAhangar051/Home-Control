@@ -13,7 +13,7 @@ public final class OpenWakeWordAssets {
     public static final String EMBEDDING_MODEL_ASSET = "wakeword/embedding_model.onnx";
     public static final String CLASSIFIER_MODEL_ASSET = "wakeword/hey_khane.onnx";
     public static final String CLASSIFIER_SHA256 =
-            "4ae1c950a815e2ffada9fc09975009ee7509f7d24f0a7b79f86b391c62cb957d";
+            "1085c862061baf1e7e5fbff2a551ffb1f1f6ae4604305941ae955651ff93e74c";
     public static final float RECOMMENDED_THRESHOLD = 0.55f;
     public static final String BACKEND_ID = "openwakeword-hey-khane";
 
