@@ -80,19 +80,46 @@ export function buildHomeContextBiasPhrases(input: HomeBiasInput): string[] {
     }
   }
 
-  for (const name of input.devices ?? []) {
+  // Reserve minimum room/group slots so large homes never let devices alone
+  // evict every group and room name from the 64-phrase decoder bias list.
+  const devices = input.devices ?? [];
+  const groups = input.groups ?? [];
+  const rooms = input.rooms ?? [];
+  const segments = input.segments ?? [];
+  const totalEntities = devices.length + groups.length + rooms.length + segments.length;
+  const availableForEntities = Math.max(0, entityCap - result.length);
+  const reserveOverflow = totalEntities > availableForEntities;
+  const groupReserve = reserveOverflow ? Math.min(groups.length, 8) : 0;
+  const roomReserve = reserveOverflow ? Math.min(rooms.length, 8) : 0;
+
+  const deviceFirstCap = reserveOverflow
+    ? Math.max(0, entityCap - groupReserve - roomReserve)
+    : entityCap;
+
+  for (const name of devices) {
+    pushCleanWithCap(name, deviceFirstCap);
+  }
+
+  for (const name of groups) {
+    pushCleanWithCap(name, reserveOverflow ? entityCap - roomReserve : entityCap);
+  }
+
+  for (const name of rooms) {
     pushCleanWithCap(name, entityCap);
   }
 
-  for (const name of input.groups ?? []) {
-    pushCleanWithCap(name, entityCap);
+  // Re-offer overflow devices before segments so unused reserve slots stay useful.
+  if (reserveOverflow) {
+    for (const name of devices) {
+      pushCleanWithCap(name, entityCap);
+    }
+
+    for (const name of groups) {
+      pushCleanWithCap(name, entityCap);
+    }
   }
 
-  for (const name of input.rooms ?? []) {
-    pushCleanWithCap(name, entityCap);
-  }
-
-  for (const name of input.segments ?? []) {
+  for (const name of segments) {
     pushCleanWithCap(name, entityCap);
   }
 

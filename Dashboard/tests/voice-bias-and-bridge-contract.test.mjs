@@ -70,6 +70,21 @@ describe("voice bias builder: real home entity phrases", () => {
     assert.ok(phrases.includes("خاموش"), "essential action verb must survive overflow");
     assert.ok(phrases.includes("کن"), "essential action verb must survive overflow");
   });
+
+  it("reserves room and group slots when a large home overflows the 64-phrase budget", () => {
+    const devices = Array.from({ length: 65 }, (_, index) => `چراغ شماره ${index}`);
+    const phrases = buildHomeContextBiasPhrases({
+      wakePhrase: "هی خانه",
+      devices,
+      groups: ["طبقه اول", "حیاط"],
+      rooms: ["آشپزخانه", "اتاق خواب"],
+    });
+
+    assert.equal(phrases.length, 64);
+    assert.ok(phrases.includes("طبقه اول"), "group must survive device overflow");
+    assert.ok(phrases.includes("آشپزخانه"), "room must survive device overflow");
+    assert.ok(phrases.includes("روشن"), "essential verb must survive overflow");
+  });
 });
 
 describe("voice safety default stays locked", () => {

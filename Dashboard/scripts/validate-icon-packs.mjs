@@ -11,8 +11,9 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 /**
  * Two name universes render through this boundary: the dashboard chrome (factory
  * registrations) and the segment icon picker (its own per-pack registries).

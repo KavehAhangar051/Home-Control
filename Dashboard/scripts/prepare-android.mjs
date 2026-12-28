@@ -38,7 +38,7 @@ const ANDROID_ROOT = path.resolve("android");
 const ROOT_GRADLE = path.join(ANDROID_ROOT, "build.gradle");
 const APP_GRADLE = path.join(ANDROID_ROOT, "app", "build.gradle");
 const KOTLIN_VERSION = "2.2.20";
-const WEBKIT_DEPENDENCY = "androidx.webkit:webkit:1.16.0";
+const WEBKIT_DEPENDENCY = "androidx.webkit:webkit:1.17.1";
 const MANIFEST_PATH = path.join(ANDROID_ROOT, "app", "src", "main", "AndroidManifest.xml");
 const NATIVE_PLUGIN_CLASS = "AndroidRuntimePermissionsPlugin";
 const DAILY_ICON_SHORTCUTS_PLUGIN_CLASS = "PersonalizedIconShortcutsPlugin";
@@ -429,8 +429,16 @@ async function prepareAndroidManifestPermissions() {
 async function prepareWebKitDependency() {
   let gradle = await readFile(APP_GRADLE, "utf8");
 
-  if (gradle.includes("androidx.webkit:webkit:")) {
-    console.info("[Android] AndroidX WebKit dependency already exists.");
+  if (gradle.includes(WEBKIT_DEPENDENCY)) {
+    console.info("[Android] AndroidX WebKit dependency already matches " + WEBKIT_DEPENDENCY + ".");
+    return;
+  }
+
+  const existingWebkitPattern = /androidx\.webkit:webkit:[^"']+/;
+  if (existingWebkitPattern.test(gradle)) {
+    gradle = gradle.replace(existingWebkitPattern, WEBKIT_DEPENDENCY);
+    await writeFile(APP_GRADLE, gradle);
+    console.info("[Android] Updated AndroidX WebKit dependency to " + WEBKIT_DEPENDENCY + ".");
     return;
   }
 
