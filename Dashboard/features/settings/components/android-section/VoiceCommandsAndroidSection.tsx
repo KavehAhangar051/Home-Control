@@ -197,7 +197,7 @@ function isFriendlyErrorCode(code: string): code is keyof typeof FRIENDLY_ERRORS
 
 /**
  * Registry entries this panel accepts. Both are Persian TZF3 weights
- * (`en-fa.tzf` and `shenava-rizeh-v1.6.tzf`); the upstream A/B and custom
+ * (Persian Lombalo and Shenava Rizeh v1.6); the upstream A/B and custom
  * slots stay native-only so the picker can never be pointed at them.
  */
 const SELECTABLE_MODEL_IDS = new Set(["persian-lombalo", "shenava-rizeh-v1.6"]);

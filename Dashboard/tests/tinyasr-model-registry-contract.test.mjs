@@ -163,8 +163,8 @@ describe("TinyASR multi-model registry contract", () => {
       const files = await readAll(src);
       const controller = files["TinyAsrSimulationController.java"];
       const plugin = files["TinyAsrSimulationPlugin.java"];
-      assert.match(controller, /readVerifiedBytes\(\s*activeModel\.fileName\(\)/);
-      assert.match(controller, /TinyAsrModelRegistry\.validateAsrBytes\(activeModel, asrBytes\)/);
+      assert.match(controller, /verifyModelFile\(\s*activeModel\.fileName\(\)/);
+      assert.match(controller, /loadVerifiedModelFiles\(asrFile,\s*vadFile,/);
       assert.match(controller, /public synchronized void deleteModel\(String modelId\)/);
       assert.match(plugin, /public void setActiveAsrModel\(PluginCall call\)/);
       assert.match(plugin, /public void deleteAsrModel\(PluginCall call\)/);
