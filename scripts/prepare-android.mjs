@@ -800,12 +800,12 @@ async function prepareOpenWakeWordDependency() {
     "",
     "// Home Control: optional openWakeWord dedicated KWS runtime (falls back cleanly if assets are absent).",
     "dependencies {",
-    '    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.21.0"',
+    '    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.22.0"',
     "}",
     "",
   ].join("\n");
   await writeFile(APP_GRADLE, gradle);
-  console.info("[Android] Added ONNX Runtime Android 1.21.0 for openWakeWord KWS.");
+  console.info("[Android] Added ONNX Runtime Android 1.22.0 for openWakeWord KWS.");
 }
 
 async function fileExistsNonEmpty(filePath, minBytes = 1024) {
