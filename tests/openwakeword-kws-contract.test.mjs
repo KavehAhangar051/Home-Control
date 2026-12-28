@@ -115,5 +115,17 @@ describe("openWakeWord dedicated KWS backend contract", () => {
     assert.match(manager, /OpenWakeWordKwsBackend\.buildBackends\(/);
     assert.match(manager, /OpenWakeWordKwsBackend\.canServe\(/);
   });
+
+  it("reads ORT tensor outputs via FloatBuffer before falling back to boxed arrays", async () => {
+    const { root, files } = await generateSources();
+
+    try {
+      const ort = files.get("OpenWakeWordOrtBackend.java");
+      assert.match(ort, /import ai\.onnxruntime\.OnnxValue;/);
+      assert.match(ort, /\(\(OnnxTensor\) value\)\.getFloatBuffer\(\)/);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
 

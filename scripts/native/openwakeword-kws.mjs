@@ -215,6 +215,7 @@ public final class OpenWakeWordPipeline {
 const OPEN_WAKE_WORD_ORT_BACKEND = `package __PACKAGE__;
 
 import ai.onnxruntime.OnnxTensor;
+import ai.onnxruntime.OnnxValue;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
@@ -333,8 +334,16 @@ final class OpenWakeWordOrtBackend implements OpenWakeWordPipeline.FeatureBacken
     private float[] runFloatTensor(OrtSession session, String inputName, float[] input, long[] shape) {
         try (OnnxTensor tensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), shape);
              OrtSession.Result result = session.run(Collections.singletonMap(inputName, tensor))) {
-            Object raw = result.get(0).getValue();
-            return flattenFloats(raw);
+            OnnxValue value = result.get(0);
+            if (value instanceof OnnxTensor) {
+                FloatBuffer buf = ((OnnxTensor) value).getFloatBuffer();
+                if (buf != null) {
+                    float[] out = new float[buf.remaining()];
+                    buf.get(out);
+                    return out;
+                }
+            }
+            return flattenFloats(value.getValue());
         } catch (OrtException | RuntimeException ignored) {
             return new float[0];
         }
