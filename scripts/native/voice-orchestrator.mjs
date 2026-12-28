@@ -354,6 +354,8 @@ public final class AlwaysOnOrchestrator {
     private boolean decodeLowCpu = false;
     private String[] contextBiasPhrases = new String[0];
     private float contextBiasWeight = 0.0f;
+    private String[] knownCommandPhrases = new String[0];
+    private boolean lastPartialMatchedCommand = false;
     private long maxWakeWindowMs = DEFAULT_MAX_WAKE_WINDOW_MS;
     private long commandWindowMs = WakeWordConfig.DEFAULT_COMMAND_WINDOW_MS;
     private String activeLanguage = TinyAsrModelSpec.DEFAULT_LANGUAGE;
@@ -422,6 +424,13 @@ public final class AlwaysOnOrchestrator {
     // 1000ms (was 800): a slow two-word wake phrase with an inter-word pause must
     // not be cancelled as unmatched noise; noise captures just stream ~200ms longer.
     public static final long WAKE_PARTIAL_QUIET_MS = 1000L;
+
+    // Fast streaming match settle: when the partial transcript already matches a
+    // complete user-defined command phrase (and is not a prefix of a longer command),
+    // finalize quickly instead of waiting for silence or a multi-second timeout.
+    public static final long COMMAND_MATCH_SETTLE_MS = 140L;
+    private static final double KNOWN_COMMAND_FUZZY_THRESHOLD = 0.86d;
+    private static final int MAX_KNOWN_COMMAND_PHRASES = 256;
 
     // Command endpoint: once a partial exists and both the audio and the partial
     // have been quiet this long, finish the turn without waiting for the model EOU
@@ -534,6 +543,130 @@ public final class AlwaysOnOrchestrator {
         this.contextBiasWeight = (Float.isNaN(weight) || Float.isInfinite(weight) || weight <= 0.0f)
                 ? 0.0f
                 : Math.min(10.0f, weight);
+    }
+
+    /**
+     * Supplies normalized multi-word command phrases solely for streaming end-of-command
+     * detection. Matching a partial never dispatches directly: it only triggers
+     * finalizeCapture so the final transcript still passes through every guard.
+     */
+    public synchronized void setKnownCommandPhrases(String[] phrases) {
+        if (phrases == null || phrases.length == 0) {
+            this.knownCommandPhrases = new String[0];
+            this.lastPartialMatchedCommand = false;
+            return;
+        }
+        String normalizedWake = PersianWakePhraseMatcher.normalize(wakeConfig.phrase());
+        java.util.LinkedHashSet<String> cleaned = new java.util.LinkedHashSet<>();
+        for (int i = 0; i < phrases.length && cleaned.size() < MAX_KNOWN_COMMAND_PHRASES; i++) {
+            String raw = phrases[i];
+            if (raw == null) {
+                continue;
+            }
+            String norm = PersianWakePhraseMatcher.normalize(raw);
+            if (norm.isEmpty() || norm.equals(normalizedWake)) {
+                continue;
+            }
+            // Require 2+ words so bare device/room nouns never cut off a longer phrase.
+            if (norm.indexOf(' ') < 0) {
+                continue;
+            }
+            cleaned.add(norm);
+        }
+        this.knownCommandPhrases = cleaned.toArray(new String[0]);
+        this.lastPartialMatchedCommand = false;
+    }
+
+    private boolean matchesCompleteKnownCommand(String transcript) {
+        String[] commands = this.knownCommandPhrases;
+        if (commands.length == 0 || transcript == null) {
+            return false;
+        }
+        String candidate = PersianWakePhraseMatcher.normalize(transcript);
+        if (candidate.isEmpty()) {
+            return false;
+        }
+        if (capturePurpose == CapturePurpose.COMMAND_AFTER_WAKE) {
+            WakeMatchResult stripped = PersianWakePhraseMatcher.match(
+                    transcript,
+                    wakeConfig.phrase(),
+                    wakeConfig.sensitivity(),
+                    true
+            );
+            if (stripped.matched()) {
+                if (stripped.wakeOnly()) {
+                    return false;
+                }
+                candidate = PersianWakePhraseMatcher.normalize(stripped.commandText());
+                if (candidate.isEmpty()) {
+                    return false;
+                }
+            }
+        }
+        if (candidate.indexOf(' ') < 0) {
+            return false;
+        }
+
+        String matched = null;
+        double bestScore = 0.0d;
+        for (int i = 0; i < commands.length; i++) {
+            String phrase = commands[i];
+            if (candidate.equals(phrase)) {
+                matched = phrase;
+                bestScore = 1.0d;
+                break;
+            }
+            if (candidate.length() >= 6 && phrase.length() >= 6) {
+                int maxLen = Math.max(candidate.length(), phrase.length());
+                if (Math.abs(candidate.length() - phrase.length()) <= Math.max(2, maxLen / 5)) {
+                    double score = normalizedSimilarity(candidate, phrase);
+                    if (score >= KNOWN_COMMAND_FUZZY_THRESHOLD && score > bestScore) {
+                        bestScore = score;
+                        matched = phrase;
+                    }
+                }
+            }
+        }
+        if (matched == null) {
+            return false;
+        }
+        // Prefix guard: never cut off early when a longer known command extends this match.
+        String prefix = matched + " ";
+        for (int i = 0; i < commands.length; i++) {
+            if (commands[i].startsWith(prefix)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static double normalizedSimilarity(String a, String b) {
+        int lenA = a.length();
+        int lenB = b.length();
+        int maxLen = Math.max(lenA, lenB);
+        if (maxLen == 0) {
+            return 1.0d;
+        }
+        int[] prev = new int[lenB + 1];
+        int[] curr = new int[lenB + 1];
+        for (int j = 0; j <= lenB; j++) {
+            prev[j] = j;
+        }
+        for (int i = 1; i <= lenA; i++) {
+            curr[0] = i;
+            char ca = a.charAt(i - 1);
+            for (int j = 1; j <= lenB; j++) {
+                int cost = ca == b.charAt(j - 1) ? 0 : 1;
+                int del = prev[j] + 1;
+                int ins = curr[j - 1] + 1;
+                int sub = prev[j - 1] + cost;
+                curr[j] = Math.min(del, Math.min(ins, sub));
+            }
+            int[] tmp = prev;
+            prev = curr;
+            curr = tmp;
+        }
+        return 1.0d - ((double) prev[lenB] / (double) maxLen);
     }
 
     private void notifyStatus(String reason) {
@@ -821,6 +954,7 @@ public final class AlwaysOnOrchestrator {
         lastLoudFrameNs = timestampNs;
         captureLoudFrameCount = 0;
         lastPartialTranscript = "";
+        lastPartialMatchedCommand = false;
         state = VoicePipelineState.CAPTURING;
 
         List<AudioFrame> preRoll = new ArrayList<>();
@@ -931,6 +1065,9 @@ public final class AlwaysOnOrchestrator {
         long prevLastPartialChangeAtNs = lastPartialChangeAtNs;
         if (!lastPartialTranscript.equals(prevPartial)) {
             lastPartialChangeAtNs = frame.timestampNs;
+            lastPartialMatchedCommand = (capturePurpose == CapturePurpose.COMMAND_AFTER_WAKE
+                    || capturePurpose == CapturePurpose.CONTINUOUS_NO_WAKE)
+                    && matchesCompleteKnownCommand(lastPartialTranscript);
         }
 
         // Early wake detection on partial ONLY transitions state; NEVER validates/dispatches partial!
@@ -1009,6 +1146,26 @@ public final class AlwaysOnOrchestrator {
 
         if (!lastPartialTranscript.equals(prevPartial)) {
             notifyStatus("partial");
+        }
+
+        // Streaming known-command fast finish: once the live partial matches a
+        // complete non-prefix user command phrase, finalize after a short settle
+        // window (or immediately on brief quiet/EOU) without waiting for multi-second
+        // timeouts. Never dispatches the partial; finishSession() + guards still run.
+        if (lastPartialMatchedCommand
+                && (capturePurpose == CapturePurpose.COMMAND_AFTER_WAKE
+                        || capturePurpose == CapturePurpose.CONTINUOUS_NO_WAKE)
+                && captureStartedAtNs >= 0L
+                && lastPartialChangeAtNs >= 0L) {
+            boolean settled =
+                    (frame.timestampNs - lastPartialChangeAtNs) >= COMMAND_MATCH_SETTLE_MS * 1_000_000L;
+            boolean briefQuiet = lastLoudFrameNs >= 0L
+                    && (frame.timestampNs - lastLoudFrameNs) >= COMMAND_MATCH_SETTLE_MS * 1_000_000L;
+            boolean eouAssisted = snap.lastEouProbability() >= COMMAND_EOU_ACTION_THRESHOLD;
+            if (settled || briefQuiet || eouAssisted) {
+                finalizeCapture(frame.sequenceNumber, frame.timestampNs);
+                return;
+            }
         }
 
         if ((capturePurpose == CapturePurpose.COMMAND_AFTER_WAKE
@@ -1091,6 +1248,7 @@ public final class AlwaysOnOrchestrator {
         String finalText = finalSnap.finalTranscript();
         lastFinalTranscript = finalText;
         lastPartialTranscript = "";
+        lastPartialMatchedCommand = false;
 
         WakeWordMode mode = wakeWordDetector.activeMode();
         if (completedPurpose == CapturePurpose.AWAITING_CUSTOM_WAKE) {
@@ -1822,6 +1980,50 @@ public class AlwaysOnOrchestratorTest {
         assertEquals(1, h.sink.count());
         assertEquals("بریم حالت فیلم", h.sink.lastProposal().commandText());
         assertTrue(h.orchestrator.lastCommandLatencyMs() < 2000L);
+    }
+
+    @Test
+    public void streamingKnownCommandMatchFinalizesImmediatelyWithoutTimeout() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(false, "هی خانه", null, 0.65f, 1200L, 6000L, 12)
+        );
+        h.orchestrator.setKnownCommandPhrases(new String[] { "حالت سینما" });
+        h.orchestrator.start();
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+        h.asrBackend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"حالت\\",\\"start\\":0.0,\\"end\\":0.2},{\\"text\\":\\"سینما\\",\\"start\\":0.2,\\"end\\":0.5}]}]";
+
+        // Continuous ambient noise keeps resetting lastLoudFrameNs, and no verb token
+        // exists; matching the user's defined command phrase must still finish ~140ms later.
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"حالت سینما\\",\\"start\\":0.0,\\"end\\":0.5}],\\"tail\\":[]}]";
+        h.orchestrator.processFrame(frame(0L, 0.05f));
+        for (long seq = 1L; seq <= 8L; seq++) {
+            h.orchestrator.processFrame(frame(seq, 0.05f));
+        }
+        assertEquals(1, h.asrBackend.finishCalls);
+        assertEquals(1, h.sink.count());
+        assertEquals("حالت سینما", h.sink.lastProposal().commandText());
+        assertTrue(h.orchestrator.lastCommandLatencyMs() <= 300L);
+    }
+
+    @Test
+    public void streamingKnownCommandPrefixGuardWaitsForLongerCommand() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(false, "هی خانه", null, 0.65f, 1200L, 6000L, 12)
+        );
+        h.orchestrator.setKnownCommandPhrases(new String[] { "چراغ اتاق", "چراغ اتاق خواب روشن" });
+        h.orchestrator.start();
+
+        // Matching only the prefix "چراغ اتاق" must NOT finalize early while a longer
+        // command extends it.
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"چراغ اتاق\\",\\"start\\":0.0,\\"end\\":0.4}],\\"tail\\":[]}]";
+        h.orchestrator.processFrame(frame(0L, 0.05f));
+        for (long seq = 1L; seq <= 8L; seq++) {
+            h.orchestrator.processFrame(frame(seq, 0.05f));
+        }
+        assertEquals(0, h.asrBackend.finishCalls);
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
     }
 
     @Test

@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 function withPackage(packageName, source) {
-  return source.replaceAll("__PACKAGE__", packageName);
+    return source.replaceAll("__PACKAGE__", packageName);
 }
 
 const PERFORMANCE_PRESET = `package __PACKAGE__;
@@ -188,6 +188,12 @@ public final class DeviceComputeProfile {
 const DEVICE_COMPUTE_PROFILE_RESOLVER = `package __PACKAGE__;
 
 public final class DeviceComputeProfileResolver {
+    // Speaking windows are strictly safety fuses against a stuck mic or endless TV
+    // broadcast, never a speed/battery dial. Every preset and SoC tier shares the
+    // exact same generous limits so FASTEST never cuts off the user mid-sentence.
+    public static final long UNIFORM_MAX_WAKE_WINDOW_MS = 2500L;
+    public static final long UNIFORM_COMMAND_WINDOW_MS = 6000L;
+
     private DeviceComputeProfileResolver() {
     }
 
@@ -212,8 +218,8 @@ public final class DeviceComputeProfileResolver {
         int alwaysOnBeam = 1;
         int pttBeam = 1;
         boolean lowCpu = false;
-        long maxWakeWindowMs = 2000L;
-        long commandWindowMs = 5000L;
+        long maxWakeWindowMs = UNIFORM_MAX_WAKE_WINDOW_MS;
+        long commandWindowMs = UNIFORM_COMMAND_WINDOW_MS;
 
         if ("flagship".equals(tier)) {
             alwaysOnThreads = Math.min(4, maxSafeThreads);
@@ -221,8 +227,6 @@ public final class DeviceComputeProfileResolver {
             // Beam 2 only costs capture-time decode (episodic); idle stays VAD-gated.
             alwaysOnBeam = 2;
             pttBeam = (preset == PerformancePreset.BALANCED || preset == PerformancePreset.AUTO) ? 2 : 1;
-            maxWakeWindowMs = 2200L;
-            commandWindowMs = 5500L;
         } else if ("midrange".equals(tier)) {
             // Reserve 1 big core for OS/UI/AudioRecord when 4+ big cores exist (e.g. Snapdragon 680 4xA73).
             alwaysOnThreads = usableBig >= 4 ? 3 : Math.min(2, maxSafeThreads);
@@ -232,23 +236,17 @@ public final class DeviceComputeProfileResolver {
             alwaysOnBeam = 2;
             // PTT is user-initiated and short: beam 2 buys accuracy for ~free.
             pttBeam = 2;
-            maxWakeWindowMs = 1900L;
-            commandWindowMs = 4500L;
         } else if ("budget".equals(tier)) {
             alwaysOnThreads = Math.min(2, maxSafeThreads);
             pttThreads = Math.min(3, maxSafeThreads);
             alwaysOnBeam = 1;
             pttBeam = 2;
-            maxWakeWindowMs = 1800L;
-            commandWindowMs = 4000L;
         } else {
             alwaysOnThreads = Math.min(2, maxSafeThreads);
             pttThreads = Math.min(2, maxSafeThreads);
             alwaysOnBeam = 1;
             pttBeam = 1;
             lowCpu = true;
-            maxWakeWindowMs = 1800L;
-            commandWindowMs = 4000L;
         }
 
         // Benchmarked threads are clamped to 1..6 and then to the usable big-core count.
@@ -259,24 +257,18 @@ public final class DeviceComputeProfileResolver {
         }
 
         if (preset == PerformancePreset.FASTEST && !powerConstrained) {
-            // The end-of-turn path already ends the session as soon as speech stops;
-            // the wake and command windows are only backstops for a missed end-of-turn,
-            // so snap them to the orchestrator floor instead of keeping the tier defaults.
+            // Tune decode compute only; never shrink wake/command speaking windows.
             alwaysOnThreads = Math.min(4, maxSafeThreads);
             pttThreads = Math.min(6, maxSafeThreads);
             alwaysOnBeam = 1;
             pttBeam = 1;
             lowCpu = false;
-            maxWakeWindowMs = 1200L;
-            commandWindowMs = 2500L;
         } else if (preset == PerformancePreset.LOW_POWER || powerConstrained) {
             alwaysOnThreads = Math.min(2, maxSafeThreads);
             pttThreads = Math.min(2, maxSafeThreads);
             alwaysOnBeam = 1;
             pttBeam = 1;
             lowCpu = true;
-            maxWakeWindowMs = 1800L;
-            commandWindowMs = 4000L;
         }
 
         return new DeviceComputeProfile(
@@ -643,29 +635,47 @@ public class DeviceComputeProfileTest {
         );
         assertEquals(4, benchOver.alwaysOnThreads());
     }
+
+    @Test
+    public void speakingWindowsStayUniformAcrossAllPresetsAndTiers() {
+        DeviceCapabilities flagship = new DeviceCapabilities(
+                true, true, true, 8, 4, 12288L, false, 0
+        );
+        DeviceCapabilities budget = new DeviceCapabilities(
+                true, false, false, 8, 2, 2048L, false, 0
+        );
+        for (PerformancePreset preset : PerformancePreset.values()) {
+            DeviceComputeProfile f = DeviceComputeProfileResolver.resolve(flagship, preset, 0);
+            DeviceComputeProfile b = DeviceComputeProfileResolver.resolve(budget, preset, 0);
+            assertEquals(DeviceComputeProfileResolver.UNIFORM_MAX_WAKE_WINDOW_MS, f.maxWakeWindowMs());
+            assertEquals(DeviceComputeProfileResolver.UNIFORM_COMMAND_WINDOW_MS, f.commandWindowMs());
+            assertEquals(DeviceComputeProfileResolver.UNIFORM_MAX_WAKE_WINDOW_MS, b.maxWakeWindowMs());
+            assertEquals(DeviceComputeProfileResolver.UNIFORM_COMMAND_WINDOW_MS, b.commandWindowMs());
+        }
+    }
 }
 `;
 
 const COMPUTE_PROFILE_SOURCES = [
-  ["PerformancePreset.java", PERFORMANCE_PRESET],
-  ["DeviceCapabilities.java", DEVICE_CAPABILITIES],
-  ["DeviceComputeProfile.java", DEVICE_COMPUTE_PROFILE],
-  ["DeviceComputeProfileResolver.java", DEVICE_COMPUTE_PROFILE_RESOLVER],
-  ["DeviceHardwareProbe.java", DEVICE_HARDWARE_PROBE],
-  ["DeviceComputeProfileStore.java", DEVICE_COMPUTE_PROFILE_STORE],
+    ["PerformancePreset.java", PERFORMANCE_PRESET],
+    ["DeviceCapabilities.java", DEVICE_CAPABILITIES],
+    ["DeviceComputeProfile.java", DEVICE_COMPUTE_PROFILE],
+    ["DeviceComputeProfileResolver.java", DEVICE_COMPUTE_PROFILE_RESOLVER],
+    ["DeviceHardwareProbe.java", DEVICE_HARDWARE_PROBE],
+    ["DeviceComputeProfileStore.java", DEVICE_COMPUTE_PROFILE_STORE],
 ];
 
 export async function prepareDeviceComputeProfile(sourceDirectory, packageName) {
-  await mkdir(sourceDirectory, { recursive: true });
-  for (const [fileName, template] of COMPUTE_PROFILE_SOURCES) {
-    await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
-  }
+    await mkdir(sourceDirectory, { recursive: true });
+    for (const [fileName, template] of COMPUTE_PROFILE_SOURCES) {
+        await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
+    }
 }
 
 export async function prepareDeviceComputeProfileUnitTests(testDirectory, packageName) {
-  await mkdir(testDirectory, { recursive: true });
-  await writeFile(
-    path.join(testDirectory, "DeviceComputeProfileTest.java"),
-    withPackage(packageName, DEVICE_COMPUTE_PROFILE_TEST),
-  );
+    await mkdir(testDirectory, { recursive: true });
+    await writeFile(
+        path.join(testDirectory, "DeviceComputeProfileTest.java"),
+        withPackage(packageName, DEVICE_COMPUTE_PROFILE_TEST),
+    );
 }

@@ -184,6 +184,7 @@ interface TinyAsrSimulationPluginInterface {
     phrases: string[];
     weight?: number;
   }): Promise<TinyAsrSimulationStatus>;
+  setKnownCommandPhrases?(options: { phrases: string[] }): Promise<TinyAsrSimulationStatus>;
   setActiveAsrModel(options: { modelId: string }): Promise<TinyAsrSimulationStatus>;
   deleteAsrModel(options: { modelId: string }): Promise<TinyAsrSimulationStatus>;
 }
@@ -428,6 +429,22 @@ export async function setTinyAsrContextBiasPhrases(
   return rememberStatus(
     await plugin.setContextBiasPhrases(weight === undefined ? { phrases } : { phrases, weight }),
   );
+}
+
+/**
+ * Syncs read-only defined command phrases used only to detect when a streamed utterance
+ * completes a known command; never authorizes background actuation.
+ */
+export async function setTinyAsrKnownCommandPhrases(
+  phrases: string[],
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin?.setKnownCommandPhrases) {
+    return null;
+  }
+
+  return rememberStatus(await plugin.setKnownCommandPhrases({ phrases }));
 }
 
 export async function setTinyAsrComputePreset(

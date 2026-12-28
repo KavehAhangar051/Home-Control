@@ -30,6 +30,7 @@ const CORE_HOME_VERBS = [
 
 export interface HomeBiasInput {
   wakePhrase?: string;
+  commands?: string[];
   rooms?: string[];
   devices?: string[];
   groups?: string[];
@@ -82,15 +83,28 @@ export function buildHomeContextBiasPhrases(input: HomeBiasInput): string[] {
 
   // Reserve minimum room/group slots so large homes never let devices alone
   // evict every group and room name from the 64-phrase decoder bias list.
+  const commands = input.commands ?? [];
   const devices = input.devices ?? [];
   const groups = input.groups ?? [];
   const rooms = input.rooms ?? [];
   const segments = input.segments ?? [];
-  const totalEntities = devices.length + groups.length + rooms.length + segments.length;
+
+  const totalEntities =
+    commands.length + devices.length + groups.length + rooms.length + segments.length;
+
   const availableForEntities = Math.max(0, entityCap - result.length);
   const reserveOverflow = totalEntities > availableForEntities;
+  const commandReserve = reserveOverflow ? Math.min(commands.length, 8) : 0;
   const groupReserve = reserveOverflow ? Math.min(groups.length, 8) : 0;
   const roomReserve = reserveOverflow ? Math.min(rooms.length, 8) : 0;
+
+  const commandFirstCap = reserveOverflow
+    ? Math.max(0, entityCap - groupReserve - roomReserve)
+    : entityCap;
+
+  for (const name of commands) {
+    pushCleanWithCap(name, commandFirstCap);
+  }
 
   const deviceFirstCap = reserveOverflow
     ? Math.max(0, entityCap - groupReserve - roomReserve)
@@ -108,7 +122,13 @@ export function buildHomeContextBiasPhrases(input: HomeBiasInput): string[] {
     pushCleanWithCap(name, entityCap);
   }
 
-  // Re-offer overflow devices before segments so unused reserve slots stay useful.
+  // Re-offer overflow commands/devices before segments so unused reserve slots stay useful.
+  if (reserveOverflow && commandReserve > 0) {
+    for (const name of commands) {
+      pushCleanWithCap(name, entityCap);
+    }
+  }
+
   if (reserveOverflow) {
     for (const name of devices) {
       pushCleanWithCap(name, entityCap);

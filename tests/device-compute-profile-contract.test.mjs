@@ -99,7 +99,7 @@ describe("Phase 10B: dynamic DeviceComputeProfile contract", () => {
     assert.ok(loopBody.indexOf("if (pendingPinBigCores)") < pinIndex);
   });
 
-  it("generates all 5 JUnit tests in DeviceComputeProfileTest", async () => {
+  it("generates all 6 JUnit tests in DeviceComputeProfileTest", async () => {
     const { root, unitTest } = await generateSources();
     try {
       for (const name of [
@@ -108,6 +108,7 @@ describe("Phase 10B: dynamic DeviceComputeProfile contract", () => {
         "thermalAndPowerSaveOverrideFastestPreset",
         "legacyArm32AndLowRamStayConservative",
         "benchmarkedThreadsApplyWhenSafeAndAreClamped",
+        "speakingWindowsStayUniformAcrossAllPresetsAndTiers",
       ]) {
         assert.match(unitTest, new RegExp(`public void ${name}\\(\\)`));
       }

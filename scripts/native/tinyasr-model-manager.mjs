@@ -489,6 +489,7 @@ public final class TinyAsrSimulationController {
     private volatile int lastEngineVersion = -1;
     private volatile String[] customBiasPhrases = new String[0];
     private volatile float customBiasWeight = DEFAULT_BIAS_WEIGHT;
+    private volatile String[] knownCommandPhrases = new String[0];
     private volatile PttSessionController pttController = null;
     private volatile boolean pttOnlyMode = false;
     // Shared warm models: loaded once on the TinyAsrModelLoad thread and kept resident
@@ -858,6 +859,21 @@ public final class TinyAsrSimulationController {
         }
         if (pttController != null) {
             pttController.setContextBias(merged, this.customBiasWeight);
+        }
+    }
+
+    /** Updates read-only command phrases used solely for streaming end-of-command detection. */
+    public synchronized void updateKnownCommandPhrases(String[] phrases) {
+        if (phrases == null || phrases.length == 0) {
+            this.knownCommandPhrases = new String[0];
+        } else {
+            int len = Math.min(256, phrases.length);
+            String[] copy = new String[len];
+            System.arraycopy(phrases, 0, copy, 0, len);
+            this.knownCommandPhrases = copy;
+        }
+        if (orchestrator != null) {
+            orchestrator.setKnownCommandPhrases(this.knownCommandPhrases);
         }
     }
 
@@ -1429,6 +1445,7 @@ public final class TinyAsrSimulationController {
                 newOrchestrator.setActiveLanguage(activeModel.defaultLanguage());
                 newOrchestrator.setTiming(profile.maxWakeWindowMs(), profile.commandWindowMs());
                 newOrchestrator.setContextBias(buildContextBiasPhrases(wakeConfig), customBiasWeight);
+                newOrchestrator.setKnownCommandPhrases(knownCommandPhrases);
                 newOrchestrator.setStatusListener(reason -> {
                     StatusCallback cb = statusCallback;
                     if (cb != null) {
@@ -2363,6 +2380,9 @@ public final class TinyAsrSimulationPlugin extends Plugin {
                         phraseValues,
                         actionValues
                 );
+                if (phraseValues.length > 0) {
+                    controller.updateKnownCommandPhrases(phraseValues);
+                }
                 call.resolve(buildStatusObject());
             } catch (Exception error) {
                 call.reject(error.getMessage(), "background_routes_failed", error);
@@ -2426,6 +2446,24 @@ public final class TinyAsrSimulationPlugin extends Plugin {
                 call.resolve(buildStatusObject());
             } catch (Exception error) {
                 call.reject(error.getMessage(), "context_bias_failed", error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void setKnownCommandPhrases(PluginCall call) {
+        ioExecutor.execute(() -> {
+            try {
+                JSArray arr = call.getArray("phrases", new JSArray());
+                int len = Math.min(256, arr.length());
+                String[] phrases = new String[len];
+                for (int i = 0; i < len; i++) {
+                    phrases[i] = readRouteValue(arr.opt(i));
+                }
+                controller.updateKnownCommandPhrases(phrases);
+                call.resolve(buildStatusObject());
+            } catch (Exception error) {
+                call.reject(error.getMessage(), "known_commands_failed", error);
             }
         });
     }

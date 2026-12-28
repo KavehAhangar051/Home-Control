@@ -73,6 +73,10 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
       new URL("../scripts/native/voice-orchestrator.mjs", import.meta.url),
       "utf8",
     );
+    assert.match(orch, /COMMAND_MATCH_SETTLE_MS = 140L;/);
+    assert.match(orch, /setKnownCommandPhrases\(/);
+    assert.match(orch, /streamingKnownCommandMatchFinalizesImmediatelyWithoutTimeout/);
+    assert.match(orch, /streamingKnownCommandPrefixGuardWaitsForLongerCommand/);
     assert.match(orch, /COMMAND_SILENCE_ENDPOINT_MS = 280L;/);
     assert.match(orch, /COMMAND_PARTIAL_QUIET_MS = 190L;/);
     assert.match(orch, /COMMAND_UTTERANCE_ENDPOINT_MS = 800L;/);

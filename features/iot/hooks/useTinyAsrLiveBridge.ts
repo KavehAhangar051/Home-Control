@@ -38,6 +38,7 @@ import {
   setTinyAsrBackgroundCommandRoutes,
   setTinyAsrContextBiasPhrases,
   setTinyAsrKeepAliveOnAppClosed,
+  setTinyAsrKnownCommandPhrases,
   setTinyAsrWakeHapticEnabled,
   subscribeTinyAsrCommandProposal,
   subscribeTinyAsrSimulationStatus,
@@ -431,6 +432,7 @@ export function useTinyAsrLiveBridge(): void {
     () =>
       buildHomeContextBiasPhrases({
         wakePhrase: wakePhrase || undefined,
+        commands: voiceCommands.map((cmd) => cmd.phrase),
         devices: authorizedSegments.map((segment) => segment.title),
         groups: [
           ...new Set(
@@ -442,7 +444,7 @@ export function useTinyAsrLiveBridge(): void {
         ],
         rooms: visibleGroups,
       }),
-    [authorizedSegments, visibleGroups, wakePhrase],
+    [authorizedSegments, visibleGroups, voiceCommands, wakePhrase],
   );
 
   useEffect(() => {
@@ -491,6 +493,38 @@ export function useTinyAsrLiveBridge(): void {
       }),
     [authorizedSegments, compositeDevices, safeGroupNames],
   );
+
+  // Read-only streaming end-of-command hints: let native AlwaysOnOrchestrator recognize
+  // when a partial matches a complete defined command even when continueWhenAppClosed is off.
+  const knownCommandPhrases = useMemo(() => {
+    const out = new Set<string>();
+
+    for (const cmd of voiceCommands) {
+      const cleaned = cmd.phrase?.trim();
+
+      if (cleaned) out.add(cleaned);
+    }
+
+    for (const route of backgroundRoutes) {
+      const cleaned = route.phrase?.trim();
+
+      if (cleaned) out.add(cleaned);
+    }
+
+    return [...out].slice(0, 256);
+  }, [backgroundRoutes, voiceCommands]);
+
+  useEffect(() => {
+    if (!isAndroid || !canUseVoice) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      void setTinyAsrKnownCommandPhrases(knownCommandPhrases).catch(() => undefined);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [knownCommandPhrases, canUseVoice, isAndroid]);
 
   // Bounded offline snapshot for simple digital commands after the WebView is destroyed.
   // Empty host/routes or a disabled opt-in clears it; the native side also caps expiry at 8h.
