@@ -1,8 +1,0 @@
-name: actions-failure-review
-description: Review failed AI/automation actions or GitHub Actions runs, identify root causes, and propose safe fixes.
-instructions: |
-  Follow `docs/AI-HARDWARE-ACTION-BOUNDARY.md`, `.ai-architect/architecture-contract.yaml`, and `AGENTS.md` first.
-  1. Inspect exact failure logs, exit codes, and changed files before guessing root causes.
-  2. Distinguish environment/network issues from code, config, or workflow errors.
-  3. Keep changes scoped to the root cause and avoid unconfirmed live hardware or production actions.
-  4. Report what checks ran, their results, and any checks that were not executed.
