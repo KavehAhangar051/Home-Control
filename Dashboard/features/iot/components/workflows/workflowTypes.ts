@@ -121,3 +121,13 @@ export interface WorkflowPaletteDragPayload {
   groupName?: string;
   isCustomGroup?: boolean;
 }
+
+export interface WorkflowGraphEvaluationInput {
+  pinsState: Record<string, boolean>;
+  analogInputPercent?: Record<string, number> | undefined;
+  analogInputRaw?: Record<string, number> | undefined;
+  previousConditionMatches?: ReadonlyMap<string, boolean> | undefined;
+  manualPulseNodeIds?: Set<string> | undefined;
+  timerOutputs?: Map<string, boolean> | undefined;
+  nowDate?: Date | undefined;
+}

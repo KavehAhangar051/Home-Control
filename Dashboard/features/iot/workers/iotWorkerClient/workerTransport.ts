@@ -3,82 +3,36 @@
  * @description Owns the shared IoT compute worker, pending request map and response routing.
  */
 
-import {
-  isJsonNumber,
-  isJsonString,
-} from "@/lib/json";
-import {
-  parseStoredSensorHistory,
-  type SensorHistory,
-} from "../components/analytics/sensorAnalytics";
-import {
-  computeSensorAnalyticsSummary,
-  type SensorAnalyticsComputeInput,
-  type SensorAnalyticsComputeResult,
-} from "../components/analytics/sensorAnalyticsCompute";
-import {
-  createSensorCsv,
-  createSensorCsvRows,
-} from "../components/analytics/sensorCsv";
-import {
-  generateSpatialNodeTextures,
-  type SpatialGeneratedTextures,
-} from "../components/spatial/spatialTextureGenerator";
-import type {
-  Macro,
-} from "../services/config/types";
-import {
-  type ParsedMqttStateMessage,
-  type ParsedMqttStatusMessage,
-  parseMqttStateMessage,
-  parseMqttStatusMessage,
-} from "../services/mqtt/messageParser";
-import type {
-  MacroSegmentSnapshot,
-} from "../utils/conditionValidation";
-import {
-  evaluateMacroExecution,
-} from "../utils/macroEngine.execution";
-import type {
-  MacroEvaluationContext,
-  MacroExecutionPlan,
-} from "../utils/macroEngine.types";
-import type {
-  IotComputeWorkerRequest,
-  IotComputeWorkerResponse,
-  SensorCsvWorkerInput,
-} from "./iotCompute.protocol";
-
 import { isJsonNumber, isJsonString } from "@/lib/json";
 import {
   parseStoredSensorHistory,
   type SensorHistory,
-} from "../components/analytics/sensorAnalytics";
+} from "../../components/analytics/sensorAnalytics";
 import {
   computeSensorAnalyticsSummary,
   type SensorAnalyticsComputeInput,
   type SensorAnalyticsComputeResult,
-} from "../components/analytics/sensorAnalyticsCompute";
-import { createSensorCsv, createSensorCsvRows } from "../components/analytics/sensorCsv";
+} from "../../components/analytics/sensorAnalyticsCompute";
+import { createSensorCsv, createSensorCsvRows } from "../../components/analytics/sensorCsv";
 import {
   generateSpatialNodeTextures,
   type SpatialGeneratedTextures,
-} from "../components/spatial/spatialTextureGenerator";
-import type { Macro } from "../services/config/types";
+} from "../../components/spatial/spatialTextureGenerator";
+import type { Macro } from "../../services/config/types";
 import {
   type ParsedMqttStateMessage,
   type ParsedMqttStatusMessage,
   parseMqttStateMessage,
   parseMqttStatusMessage,
-} from "../services/mqtt/messageParser";
-import type { MacroSegmentSnapshot } from "../utils/conditionValidation";
-import { evaluateMacroExecution } from "../utils/macroEngine.execution";
-import type { MacroEvaluationContext, MacroExecutionPlan } from "../utils/macroEngine.types";
+} from "../../services/mqtt/messageParser";
+import type { MacroSegmentSnapshot } from "../../utils/conditionValidation";
+import { evaluateMacroExecution } from "../../utils/macroEngine.execution";
+import type { MacroEvaluationContext, MacroExecutionPlan } from "../../utils/macroEngine.types";
 import type {
   IotComputeWorkerRequest,
   IotComputeWorkerResponse,
   SensorCsvWorkerInput,
-} from "./iotCompute.protocol";
+} from "../iotCompute.protocol";
 
 export type PendingResolver =
   | {

@@ -37,7 +37,7 @@ export function dispatchWorkerRequest<T>(options: WorkerDispatchOptions<T>): Pro
       kind: options.kind,
       resolve,
       fallback: options.fallback,
-    } as PendingResolver);
+    } as unknown as PendingResolver);
 
     try {
       const transfer = options.transfer?.(message) ?? [];

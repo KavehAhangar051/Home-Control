@@ -4,7 +4,7 @@
  * canvas and workflow workspace.
  */
 
-import type { CanvasViewport } from "../canvasTypes";
+import type { CanvasNodeRect, CanvasViewport } from "../canvasTypes";
 import { clampCanvasZoom } from "./canvasGeometryGrid";
 
 const FIT_DEFAULT_MIN_BOUNDS_WIDTH = 160;

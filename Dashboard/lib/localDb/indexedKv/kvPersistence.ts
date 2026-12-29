@@ -20,6 +20,7 @@ import {
 } from "./kvState";
 import type {
   KvHydrationBackendOptions,
+  KvStorageRecord,
 } from "./kvState";
 
 export function openKvDatabase(factoryOverride?: IDBFactory | null): Promise<IDBDatabase | null> {

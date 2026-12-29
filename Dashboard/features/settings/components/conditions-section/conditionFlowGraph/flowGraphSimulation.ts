@@ -17,7 +17,10 @@ import {
 } from "@/features/iot";
 
 import {
+  type CircuitSimulationInput,
+  type CircuitSimulationResult,
   formatOutputActionSummary,
+  type SimulatedOutputResult,
 } from "../conditionCircuitModel";
 
 import type {

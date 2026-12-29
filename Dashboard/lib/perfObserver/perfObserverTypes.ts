@@ -91,12 +91,12 @@ declare global {
   }
 }
 
-interface LayoutShiftEntry extends PerformanceEntry {
+export interface LayoutShiftEntry extends PerformanceEntry {
   value: number;
   hadRecentInput: boolean;
 }
 
-interface LongAnimationFrameScriptEntry {
+export interface LongAnimationFrameScriptEntry {
   duration: number;
   forcedStyleAndLayoutDuration?: number;
   invoker?: string;
@@ -106,7 +106,7 @@ interface LongAnimationFrameScriptEntry {
   windowAttribution?: string;
 }
 
-interface LongAnimationFrameEntry extends PerformanceEntry {
+export interface LongAnimationFrameEntry extends PerformanceEntry {
   blockingDuration?: number;
   firstUIEventTimestamp?: number;
   renderStart?: number;
@@ -114,11 +114,11 @@ interface LongAnimationFrameEntry extends PerformanceEntry {
   scripts?: readonly LongAnimationFrameScriptEntry[];
 }
 
-interface EventPerformanceObserverInit extends PerformanceObserverInit {
+export interface EventPerformanceObserverInit extends PerformanceObserverInit {
   durationThreshold: number;
 }
 
-interface EventTimingEntry extends PerformanceEntry {
+export interface EventTimingEntry extends PerformanceEntry {
   interactionId?: number;
   processingStart?: number;
   processingEnd?: number;

@@ -9,6 +9,7 @@ import type {
 import type {
   EspConfig,
 } from "@/features/iot/services/config/types";
+import type { LegacyAutomationRecord } from "./cloudflareMapperTypes";
 import {
   normalizeAuxNodeRecord,
 } from "@/features/iot/utils/auxNodeUtils";

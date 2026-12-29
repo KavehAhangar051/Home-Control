@@ -16,6 +16,7 @@ import { resolveHighestStableTrackRelease } from "./otaReleaseResolve";
 import type {
   GitHubReleaseAsset,
   NativeAbi,
+  NativeApkDownload,
   NativeRelease,
   OtaRelease,
 } from "./otaReleaseTypes";

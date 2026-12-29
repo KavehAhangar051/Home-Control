@@ -24,6 +24,11 @@ import {
 import {
   normalizeAnalogRangeRule,
 } from "./segmentAnalogRangeRule";
+import type {
+  LegacyDualTargetRule,
+  LegacySingleTargetRule,
+  RawRuleActionInput,
+} from "./segmentRuleTypes";
 
 export function normalizeRuleAction(action: RawRuleActionInput): RuleAction {
   const rawTargetValue = action.targetValue ?? action.aval;

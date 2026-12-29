@@ -19,6 +19,7 @@ import type {
   AnalogInputInterpretationConfig,
   AnalogInputSource,
   AnalogInterpretationModel,
+  Lm35CalibrationModel,
   Lm35CalibrationPoint,
 } from "./analogTypes";
 import {

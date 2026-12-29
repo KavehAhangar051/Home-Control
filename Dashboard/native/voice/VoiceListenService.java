@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -177,7 +178,7 @@ public class VoiceListenService extends Service {
             TinyAsrJni.nativeSetThreads(models, bigCores > 0 ? bigCores : 2);
 
             int minBuffer = AudioRecord.getMinBufferSize(
-                    SAMPLE_RATE, AudioRecord.CHANNEL_IN_MONO, AudioRecord.ENCODING_PCM_FLOAT);
+                    SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT);
             if (minBuffer <= 0) {
                 emitError("میکروفون دستگاه آماده نیست.");
                 stopSelf();
@@ -186,8 +187,8 @@ public class VoiceListenService extends Service {
             recorder = new AudioRecord(
                     MediaRecorder.AudioSource.VOICE_RECOGNITION,
                     SAMPLE_RATE,
-                    AudioRecord.CHANNEL_IN_MONO,
-                    AudioRecord.ENCODING_PCM_FLOAT,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_FLOAT,
                     minBuffer * 2);
             if (recorder.getState() != AudioRecord.STATE_INITIALIZED) {
                 emitError("باز کردن میکروفون ناموفق بود.");

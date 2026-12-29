@@ -24,9 +24,9 @@ export interface WorkflowPendingActionsHolder {
 
 export interface SegmentEvaluationContext {
   pinsState: Record<string, boolean>;
-  analogInputPercent?: Record<string, number>;
-  analogInputRaw?: Record<string, number>;
-  previousConditionMatches?: ReadonlyMap<string, boolean>;
+  analogInputPercent?: Record<string, number> | undefined;
+  analogInputRaw?: Record<string, number> | undefined;
+  previousConditionMatches?: ReadonlyMap<string, boolean> | undefined;
   resolveConditionOutput: (
     node: CompiledWorkflowNode,
     matches: boolean,

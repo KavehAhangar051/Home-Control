@@ -12,6 +12,7 @@ import {
   ACTION_MODE_CONDITION_ONLY,
   ACTION_MODE_TURN_OFF,
   type CompiledWorkflowGraph,
+  type CompiledWorkflowNode,
   KIND_GROUP,
   KIND_LOGIC_AND,
   KIND_LOGIC_NOT,
@@ -116,7 +117,7 @@ export function runWorkflowEvaluation(
 
     for (let i = 0; i < incomingLen; i++) {
       const srcIdx = incoming[i];
-      const value = srcIdx !== -1 && evalIndex(srcIdx);
+      const value = srcIdx !== undefined && srcIdx !== -1 && evalIndex(srcIdx);
 
       if (i === 0 && value) firstIncomingTrue = true;
 

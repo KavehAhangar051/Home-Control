@@ -10,6 +10,8 @@ import { isJsonBoolean, isJsonNumber } from "@/lib/json";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 import { getPerfumeSnapshot } from "@/lib/perfumeMonitor";
 import type {
+  DashboardLoafAttribution,
+  DashboardLoafScriptAttribution,
   DashboardPerfSnapshot,
   LayoutShiftEntry,
   LongAnimationFrameScriptEntry,

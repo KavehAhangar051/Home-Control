@@ -54,28 +54,44 @@ async function copyNativeVoiceSources({ sourceDirectory, androidRoot }) {
   return cppDir;
 }
 
-/** کپی خروجی بیلد موتور (.a، هدر و VAD) از محل استیج به پروژهٔ اندروید، اگر موجود باشد. */
+/** کپی خروجی بیلد موتور (.so آماده یا .a، هدر و VAD) به پروژهٔ اندروید، اگر موجود باشد. */
 async function copyStagedArtifacts({ androidRoot, cppDir }) {
-  const prebuiltRoot = path.join(cppDir, "prebuilt");
+  let hasPrebuiltSo = false;
+  const jniLibsRoot = path.join(androidRoot, "app", "src", "main", "jniLibs");
   for (const abi of ["arm64-v8a", "armeabi-v7a"]) {
-    const staged = path.join(ARTIFACTS_DIR, "prebuilt", abi, "libtinyasr.a");
+    const stagedSo = path.join(ARTIFACTS_DIR, "jniLibs", abi, "libvoiceasr.so");
     try {
-      await mkdir(path.join(prebuiltRoot, abi), { recursive: true });
-      await copyFile(staged, path.join(prebuiltRoot, abi, "libtinyasr.a"));
-      console.info(`[Android] Staged libtinyasr.a for ${abi}.`);
+      await mkdir(path.join(jniLibsRoot, abi), { recursive: true });
+      await copyFile(stagedSo, path.join(jniLibsRoot, abi, "libvoiceasr.so"));
+      hasPrebuiltSo = true;
+      console.info(`[Android] Staged prebuilt libvoiceasr.so for ${abi}.`);
     } catch {
-      console.info(
-        `[Android] libtinyasr.a for ${abi} is not staged yet; run: node scripts/build-voice-engine.mjs`,
-      );
+      // fallback to static libtinyasr.a + CMake
     }
   }
 
-  const stagedHeader = path.join(ARTIFACTS_DIR, "include", "tinyasr.h");
-  try {
-    await mkdir(path.join(cppDir, "include"), { recursive: true });
-    await copyFile(stagedHeader, path.join(cppDir, "include", "tinyasr.h"));
-  } catch {
-    console.info("[Android] tinyasr.h is not staged yet; the CMake build will fail until it is.");
+  if (!hasPrebuiltSo) {
+    const prebuiltRoot = path.join(cppDir, "prebuilt");
+    for (const abi of ["arm64-v8a", "armeabi-v7a"]) {
+      const staged = path.join(ARTIFACTS_DIR, "prebuilt", abi, "libtinyasr.a");
+      try {
+        await mkdir(path.join(prebuiltRoot, abi), { recursive: true });
+        await copyFile(staged, path.join(prebuiltRoot, abi, "libtinyasr.a"));
+        console.info(`[Android] Staged libtinyasr.a for ${abi}.`);
+      } catch {
+        console.info(
+          `[Android] libtinyasr.a for ${abi} is not staged yet; run: node scripts/build-voice-engine.mjs`,
+        );
+      }
+    }
+
+    const stagedHeader = path.join(ARTIFACTS_DIR, "include", "tinyasr.h");
+    try {
+      await mkdir(path.join(cppDir, "include"), { recursive: true });
+      await copyFile(stagedHeader, path.join(cppDir, "include", "tinyasr.h"));
+    } catch {
+      console.info("[Android] tinyasr.h is not staged yet; the CMake build will fail until it is.");
+    }
   }
 
   const assetsDir = path.join(androidRoot, "app", "src", "main", "assets", "voice");
@@ -89,6 +105,8 @@ async function copyStagedArtifacts({ androidRoot, cppDir }) {
   } catch {
     console.info("[Android] silero_vad.onnx is not staged yet; voice will report it missing.");
   }
+
+  return hasPrebuiltSo;
 }
 
 /** ثبت پلاگین صوتی در MainActivity تولیدشده. */
@@ -195,9 +213,11 @@ export async function prepareVoiceAsrAndroid({
     );
   }
   const cppDir = await copyNativeVoiceSources({ sourceDirectory, androidRoot });
-  await copyStagedArtifacts({ androidRoot, cppDir });
+  const hasPrebuiltSo = await copyStagedArtifacts({ androidRoot, cppDir });
   await registerVoicePlugin(activityPath);
   await prepareVoiceManifest(androidRoot);
-  await prepareVoiceGradle(androidRoot);
+  if (!hasPrebuiltSo) {
+    await prepareVoiceGradle(androidRoot);
+  }
   console.info("[Android] Native offline voice control is ready.");
 }

@@ -7,7 +7,8 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 
-import com.getcapacitor.ActivityResult;
+import androidx.activity.result.ActivityResult;
+
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -91,7 +92,7 @@ public class VoiceAsrPlugin extends Plugin {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.setType("*/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        startActivityForResult(intent, call, "importModelResult");
+        startActivityForResult(call, intent, "importModelResult");
     }
 
     /** نتیجهٔ انتخاب فایل: کپی جریانی به حافظهٔ داخلی + محاسبهٔ SHA-256. */

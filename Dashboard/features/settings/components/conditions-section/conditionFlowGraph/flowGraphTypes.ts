@@ -106,3 +106,36 @@ export interface ConditionFlowGraph {
   nodes: FlowNode[];
   edges: FlowEdge[];
 }
+
+export type FlowSelection =
+  | { kind: "none" }
+  | { kind: "node"; nodeId: string }
+  | { kind: "edge"; edgeId: string };
+
+export type ConditionPaletteDragPayload =
+  | { kind: "input"; segmentId: string }
+  | { kind: "digital_state"; reqHold: number; preferredSide?: "high" | "low" }
+  | { kind: "analog_range" }
+  | { kind: "timer"; actionType: 1 | 2 | 3; delay: number; periodicIntervalSec?: number }
+  | { kind: "guard"; conditionLogic: ConditionLogic }
+  | {
+      kind: "output";
+      actionKind: "segment" | "http" | "notify";
+      targetPin: string;
+      isProportional?: boolean;
+    };
+
+export interface FlowGraphDiagnostics {
+  reachableFromInputIds: Set<string>;
+  completeNodeIds: Set<string>;
+  unwiredNodeIds: Set<string>;
+  danglingNodeIds: Set<string>;
+  edgeBranchById: Map<
+    string,
+    {
+      side?: "high" | "low";
+      analogEdge?: "enter" | "exit" | "proportional";
+      rangeNodeId?: string;
+    }
+  >;
+}
