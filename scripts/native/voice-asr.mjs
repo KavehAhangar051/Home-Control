@@ -148,6 +148,19 @@ async function prepareVoiceManifest(androidRoot) {
     console.info("[Android] Declared microphone and microphone foreground-service permissions.");
   }
 
+  const legacyServicePattern =
+    /\s*<service\b[^>]*android:name="\.TinyAsrForegroundService"[^>]*\/>/gu;
+  if (legacyServicePattern.test(manifest)) {
+    manifest = manifest.replace(legacyServicePattern, "");
+    changed = true;
+    console.info("[Android] Removed obsolete TinyAsrForegroundService declaration.");
+  }
+
+  if (manifest.includes('android:name=".VoiceListenService"') && manifest.includes('android:stopWithTask="false"')) {
+    manifest = manifest.replace('android:stopWithTask="false"', 'android:stopWithTask="true"');
+    changed = true;
+  }
+
   if (!manifest.includes('android:name=".VoiceListenService"')) {
     const closeIndex = manifest.lastIndexOf("</application>");
     if (closeIndex < 0) {
@@ -158,7 +171,7 @@ async function prepareVoiceManifest(androidRoot) {
       '            android:name=".VoiceListenService"',
       '            android:exported="false"',
       '            android:foregroundServiceType="microphone"',
-      '            android:stopWithTask="false" />',
+      '            android:stopWithTask="true" />',
       "",
     ].join("\n");
     manifest = manifest.slice(0, closeIndex) + service + manifest.slice(closeIndex);

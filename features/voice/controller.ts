@@ -174,7 +174,7 @@ export function initVoiceControl(): () => void {
   initialized = true;
 
   if (!isAndroidNativePlatform()) {
-    setSnapshot({ supported: false, error: "کنترل صوتی آفلاین فقط در اپ اندروید فعال است." });
+    setSnapshot({ supported: false, error: "" });
     return () => {
       initialized = false;
     };
