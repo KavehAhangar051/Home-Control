@@ -284,7 +284,7 @@ async function resolveHighestStableTrackRelease(
     const tag = entry.ref.slice(refsTagPrefixLen);
     const parsed = parseSemVer(tag.slice(prefix.length));
 
-    if (parsed !== null && parsed.prerelease.length === 0) {
+    if (parsed !== null && (parsed.prerelease?.length ?? 0) === 0) {
       candidateTags.push(tag);
     }
   }
