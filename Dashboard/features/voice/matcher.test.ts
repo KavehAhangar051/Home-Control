@@ -38,6 +38,7 @@ test("detects wake-only phrase", () => {
 test("matches Persian verb and repetition variants accurately", () => {
   for (const spoken of [
     "هی خانه لامپ آشپزخانه روشن بشه",
+    "هی خونه لامپ آشپزخانه روشن بشه",
     "لامپ آشپزخانه روشن بشود",
     "لامپ آشپزخانه روشن روشن",
     "لامپ آشپزخونه رو روشن کن",

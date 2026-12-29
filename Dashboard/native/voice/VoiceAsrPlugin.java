@@ -4,10 +4,12 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -174,6 +176,11 @@ public class VoiceAsrPlugin extends Plugin {
     @PluginMethod
     public void startListening(PluginCall call) {
         Context context = getContext().getApplicationContext();
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            call.reject("مجوز میکروفون داده نشده است.");
+            return;
+        }
         Intent intent = new Intent(context, VoiceListenService.class);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

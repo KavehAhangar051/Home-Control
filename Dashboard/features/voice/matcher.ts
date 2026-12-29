@@ -52,8 +52,8 @@ function stripWakePrefixFromSpaced(text: string): string {
   const compact = compactVoiceText(trimmed);
   const wake = compactVoiceText(VOICE_WAKE_WORD);
   if (!compact.startsWith(wake)) return trimmed;
-  // حذف کلمات پیشوند «هی خانه» با حفظ فاصلهٔ بقیه کلمات برای تحلیل پرکننده و قطبیت.
-  return trimmed.replace(/^\s*هی\s*خانه\s*/u, "").trim();
+  // حذف کلمات پیشوند «هی خانه» / «هی خونه» با حفظ فاصلهٔ بقیه کلمات برای تحلیل پرکننده و قطبیت.
+  return trimmed.replace(/^\s*هی[\s\u200c]*(?:خانه|خونه)\s*/u, "").trim();
 }
 
 /**

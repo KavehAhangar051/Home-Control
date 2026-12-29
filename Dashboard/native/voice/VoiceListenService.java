@@ -22,28 +22,32 @@ import com.getcapacitor.JSObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.concurrent.ArrayBlockingQueue;
 
 /**
- * سرویس پس‌زمینهٔ شنود آفلاین با Silero VAD زنده و دیکد تک‌مرحله‌ای ContextGraph.
+ * سرویس پس‌زمینهٔ شنود آفلاین با معماری دو-ترده (ضبط + Silero VAD جدا از ترد دیکد).
  *
- * هنگام سکوت فقط Silero VAD روی فریم‌های ۳۲ms اجرا می‌شود (CPU بسیار کم) و بلافاصله
- * پس از ~۲۲۴ms سکوت پایان جمله، کل فرمان یک‌جا با beam=2 و گراف عبارت‌های کاربر دیکد می‌شود.
- * پس از شنیدن «هی خانه» هیچ سکوت/میوت اجباری روی میکروفون اعمال نمی‌شود تا فرمان بلافاصله گرفته شود.
+ * ترد ضبط با اولویت صوتی و بدون تخصیص حافظه در فریم‌های ۳۲ms صدا را می‌خواند تا در زمان دیکد
+ * هیچ سرریز بافر میکروفون رخ ندهد. ترد دیکد روی کلاستر هسته‌های بزرگ چفت می‌شود و
+ * با تنظیمات پیشنهادی tinyasr و Shenava-Rizeh-v1.6 (beam=4, ContextGraph score=1.3) فرمان را
+ * استخراج می‌کند. پس از «هی خانه» هیچ میوت اجباری اعمال نمی‌شود.
  */
 public class VoiceListenService extends Service {
     private static final String CHANNEL_ID = "voice-control";
     private static final int NOTIFICATION_ID = 7912;
     private static final int SAMPLE_RATE = 16000;
     private static final int VAD_CHUNK_SAMPLES = 512; // ۳۲ms: اندازه دقیق فریم Silero VAD
-    private static final int PRE_ROLL_CHUNKS = 13;    // ~۴۱۶ms پیش‌ضبط برای ازدست‌نرفتن اول کلمه
-    private static final int SILENCE_CHUNKS = 7;      // ~۲۲۴ms سکوت واقعی VAD برای پایان جمله
+    private static final int PRE_ROLL_CHUNKS = 8;     // ~۲۵۶ms پیش‌ضبط برای حفظ اول کلمه
+    private static final int SILENCE_CHUNKS = 10;     // ~۳۲۰ms سکوت VAD (هم‌تراز PAUSE=0.32s در tinyasr)
+    private static final int KEEP_TRAILING_CHUNKS = 2; // ۶۴ms دنباله واقعی پیش از TAIL انکودر
+    private static final int MIN_VOICED_CHUNKS = 3;   // حداقل ~۹۶ms گفتار واقعی برای نادیده‌گرفتن تیک/نویز
     private static final int MAX_UTTERANCE_CHUNKS = 220; // سقف ~۷ ثانیه برای یک فرمان
-    private static final int BEAM_WIDTH = 2;          // حداقل ۲ برای فعال‌ماندن ContextGraph
-    private static final float CONTEXT_SCORE = 1.6f;
+    private static final int BEAM_WIDTH = 4;          // مقدار پیشنهادی tinyasr و Shenava-Rizeh-v1.6
+    private static final float CONTEXT_SCORE = 1.3f;  // نقطهٔ بهینهٔ ContextGraph برای beam=4
     private static final long WAKE_WINDOW_MS = 5500;
     private static final long EXEC_COOLDOWN_MS = 250;
+    private static final float[] STOP_SIGNAL = new float[0];
     private static final String WAKE_WORD = "هی خانه";
     private static final String MODEL_NAME = "shenava-rizeh-v1.6.tzf";
     private static final String VAD_NAME = "silero_vad.onnx";
@@ -53,11 +57,12 @@ public class VoiceListenService extends Service {
     private static volatile boolean contextDirty = true;
 
     private Thread audioThread;
-    private AudioRecord recorder;
+    private Thread decodeThread;
+    private volatile AudioRecord recorder;
     private PowerManager.WakeLock wakeLock;
     private ToneGenerator toneGenerator;
-    private long models = 0;
-    private long fastDecoder = 0;
+    private final ArrayBlockingQueue<float[]> decodeQueue = new ArrayBlockingQueue<>(2);
+    private volatile long models = 0;
 
     /** پوشهٔ فایل‌های صوتی داخل حافظهٔ داخلی اپ. */
     public static File voiceDir(Context context) {
@@ -92,7 +97,12 @@ public class VoiceListenService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        startForegroundCompat();
+        if (!startForegroundCompat()) {
+            running = false;
+            emitError("مجوز میکروفون برای سرویس شنود تایید نشده است.");
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (audioThread != null && audioThread.isAlive()) {
             return START_STICKY;
         }
@@ -106,14 +116,20 @@ public class VoiceListenService extends Service {
     @Override
     public void onDestroy() {
         running = false;
-        if (recorder != null) {
+        AudioRecord activeRecorder = recorder;
+        if (activeRecorder != null) {
             try {
-                recorder.stop();
+                activeRecorder.stop();
             } catch (RuntimeException ignored) {
             }
         }
+        decodeQueue.clear();
+        decodeQueue.offer(STOP_SIGNAL);
         if (audioThread != null) {
             audioThread.interrupt();
+        }
+        if (decodeThread != null) {
+            decodeThread.interrupt();
         }
         releaseWakeLock();
         super.onDestroy();
@@ -135,7 +151,7 @@ public class VoiceListenService extends Service {
         manager.createNotificationChannel(channel);
     }
 
-    private void startForegroundCompat() {
+    private boolean startForegroundCompat() {
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
@@ -143,20 +159,24 @@ public class VoiceListenService extends Service {
                 .setContentTitle("دستیار هوش مصنوعی فعال است")
                 .setContentText("بگویید «هی خانه» و فرمان خود را بدهید");
         Notification notification = builder.build();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification,
-                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
-        } else {
-            startForeground(NOTIFICATION_ID, notification);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, notification,
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            } else {
+                startForeground(NOTIFICATION_ID, notification);
+            }
+            return true;
+        } catch (SecurityException error) {
+            return false;
         }
     }
 
-    /** حلقهٔ اصلی صدا: ضبط ۳۲ms، Silero VAD زنده، و دیکد تک‌مرحله‌ای روی سکوت پایان جمله. */
+    /** ترد ضبط صدا: فقط AudioRecord + Silero VAD با بافر ازپیش‌تخصیص‌یافته (بدون GC churn). */
     private void runAudioLoop() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
+        long vadHandle = 0;
         try {
-            int bigCores = TinyAsrJni.isLoaded() ? TinyAsrJni.nativePinBigCores() : 0;
-
             File model = modelFile(this);
             if (!model.isFile()) {
                 emitError("فایل مدل صوتی پیدا نشد؛ ابتدا مدل را وارد کنید.");
@@ -176,16 +196,13 @@ public class VoiceListenService extends Service {
                 return;
             }
             models = loaded;
-            TinyAsrJni.nativeSetThreads(models, Math.max(2, bigCores));
 
-            fastDecoder = TinyAsrJni.nativeFastNew(models, BEAM_WIDTH);
-            if (fastDecoder == 0) {
-                emitError("ساخت دیکودر صوتی ناموفق بود: " + TinyAsrJni.nativeLastError());
+            vadHandle = TinyAsrJni.nativeVadNew(models);
+            if (vadHandle == 0) {
+                emitError("ساخت VAD صوتی ناموفق بود.");
                 stopSelf();
                 return;
             }
-            TinyAsrJni.nativeFastSetContext(fastDecoder, contextPhrases, CONTEXT_SCORE);
-            contextDirty = false;
 
             int minBuffer = AudioRecord.getMinBufferSize(
                     SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT);
@@ -194,39 +211,44 @@ public class VoiceListenService extends Service {
                 stopSelf();
                 return;
             }
-            recorder = new AudioRecord(
+            AudioRecord audioRecord = new AudioRecord(
                     MediaRecorder.AudioSource.VOICE_RECOGNITION,
                     SAMPLE_RATE,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_FLOAT,
                     Math.max(minBuffer * 2, VAD_CHUNK_SAMPLES * 8 * 4));
-            if (recorder.getState() != AudioRecord.STATE_INITIALIZED) {
+            if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
+                audioRecord.release();
                 emitError("باز کردن میکروفون ناموفق بود.");
                 stopSelf();
                 return;
             }
+            recorder = audioRecord;
+
+            decodeQueue.clear();
+            decodeThread = new Thread(this::runDecodeLoop, "VoiceAsrDecode");
+            decodeThread.setDaemon(false);
+            decodeThread.start();
 
             acquireWakeLock();
             emitState(true);
-            recorder.startRecording();
+            audioRecord.startRecording();
 
-            ArrayDeque<float[]> preRoll = new ArrayDeque<>(PRE_ROLL_CHUNKS);
-            ArrayList<float[]> utterance = new ArrayList<>(64);
+            float[] readBuf = new float[VAD_CHUNK_SAMPLES];
             float[] accumulator = new float[VAD_CHUNK_SAMPLES];
+            float[][] preRollRing = new float[PRE_ROLL_CHUNKS][VAD_CHUNK_SAMPLES];
+            float[] utteranceBuf = new float[MAX_UTTERANCE_CHUNKS * VAD_CHUNK_SAMPLES];
+
             int filled = 0;
-            boolean inUtterance = false;
+            int preRollWrite = 0;
+            int preRollCount = 0;
+            int utteranceFrames = 0;
+            int voicedChunks = 0;
             int quietChunks = 0;
-            long awaitingUntil = 0;
-            long cooldownUntil = 0;
+            boolean inUtterance = false;
 
             while (running) {
-                if (contextDirty) {
-                    contextDirty = false;
-                    TinyAsrJni.nativeFastSetContext(fastDecoder, contextPhrases, CONTEXT_SCORE);
-                }
-
-                float[] readBuf = new float[VAD_CHUNK_SAMPLES];
-                int read = recorder.read(readBuf, 0, VAD_CHUNK_SAMPLES, AudioRecord.READ_BLOCKING);
+                int read = audioRecord.read(readBuf, 0, VAD_CHUNK_SAMPLES, AudioRecord.READ_BLOCKING);
                 if (read <= 0) {
                     if (read < 0) break;
                     continue;
@@ -240,58 +262,58 @@ public class VoiceListenService extends Service {
                     offset += take;
                     if (filled < VAD_CHUNK_SAMPLES) continue;
 
-                    float[] frame = accumulator.clone();
                     filled = 0;
-                    long now = SystemClock.elapsedRealtime();
-
-                    if (now < cooldownUntil) {
-                        preRoll.clear();
-                        continue;
-                    }
-
-                    boolean voiced = TinyAsrJni.nativeFastVad(fastDecoder, frame) == 1;
+                    boolean voiced = TinyAsrJni.nativeVadPush(vadHandle, accumulator) == 1;
 
                     if (!inUtterance) {
-                        if (awaitingUntil > 0 && now > awaitingUntil) {
-                            awaitingUntil = 0;
-                        }
-                        preRoll.addLast(frame);
-                        while (preRoll.size() > PRE_ROLL_CHUNKS) preRoll.removeFirst();
+                        System.arraycopy(accumulator, 0, preRollRing[preRollWrite], 0, VAD_CHUNK_SAMPLES);
+                        preRollWrite = (preRollWrite + 1) % PRE_ROLL_CHUNKS;
+                        if (preRollCount < PRE_ROLL_CHUNKS) preRollCount++;
 
                         if (voiced) {
                             inUtterance = true;
+                            voicedChunks = 1;
                             quietChunks = 0;
-                            utterance.clear();
-                            utterance.addAll(preRoll);
+                            utteranceFrames = 0;
+                            int startIdx = (preRollWrite - preRollCount + PRE_ROLL_CHUNKS) % PRE_ROLL_CHUNKS;
+                            for (int i = 0; i < preRollCount; i++) {
+                                float[] slot = preRollRing[(startIdx + i) % PRE_ROLL_CHUNKS];
+                                System.arraycopy(slot, 0, utteranceBuf,
+                                        utteranceFrames * VAD_CHUNK_SAMPLES, VAD_CHUNK_SAMPLES);
+                                utteranceFrames++;
+                            }
+                            preRollCount = 0;
+                            preRollWrite = 0;
                         }
                         continue;
                     }
 
-                    utterance.add(frame);
+                    if (utteranceFrames < MAX_UTTERANCE_CHUNKS) {
+                        System.arraycopy(accumulator, 0, utteranceBuf,
+                                utteranceFrames * VAD_CHUNK_SAMPLES, VAD_CHUNK_SAMPLES);
+                        utteranceFrames++;
+                    }
                     if (voiced) {
+                        voicedChunks++;
                         quietChunks = 0;
                     } else {
                         quietChunks++;
                     }
 
-                    if (quietChunks >= SILENCE_CHUNKS || utterance.size() >= MAX_UTTERANCE_CHUNKS) {
-                        float[] pcm = flattenChunks(utterance);
-                        utterance.clear();
-                        preRoll.clear();
-                        inUtterance = false;
-                        quietChunks = 0;
-                        TinyAsrJni.nativeFastResetVad(fastDecoder);
-
-                        long decodeStart = SystemClock.elapsedRealtime();
-                        String text = TinyAsrJni.nativeFastDecode(fastDecoder, pcm);
-                        long decodeMs = SystemClock.elapsedRealtime() - decodeStart;
-
-                        long prevAwaiting = awaitingUntil;
-                        awaitingUntil = handleCandidate(text, decodeMs, SystemClock.elapsedRealtime(), prevAwaiting);
-                        // فقط بعد از اجرای فرمان یک وقفه بسیار کوتاه بگذار؛ بعد از بیدارباش «هی خانه» مکث نکن!
-                        if (awaitingUntil == 0 && prevAwaiting > 0) {
-                            cooldownUntil = SystemClock.elapsedRealtime() + EXEC_COOLDOWN_MS;
+                    if (quietChunks >= SILENCE_CHUNKS || utteranceFrames >= MAX_UTTERANCE_CHUNKS) {
+                        int trim = Math.max(0, quietChunks - KEEP_TRAILING_CHUNKS);
+                        int sendFrames = Math.max(0, utteranceFrames - trim);
+                        if (voicedChunks >= MIN_VOICED_CHUNKS && sendFrames > 0) {
+                            float[] pcm = Arrays.copyOf(utteranceBuf, sendFrames * VAD_CHUNK_SAMPLES);
+                            enqueueUtterance(pcm);
                         }
+                        inUtterance = false;
+                        utteranceFrames = 0;
+                        voicedChunks = 0;
+                        quietChunks = 0;
+                        preRollCount = 0;
+                        preRollWrite = 0;
+                        TinyAsrJni.nativeVadReset(vadHandle);
                     }
                 }
             }
@@ -299,49 +321,130 @@ public class VoiceListenService extends Service {
             emitError("خطای شنود صوتی: " + error.getMessage());
         } finally {
             running = false;
-            if (recorder != null) {
+            AudioRecord activeRecorder = recorder;
+            recorder = null;
+            if (activeRecorder != null) {
                 try {
-                    recorder.release();
+                    activeRecorder.stop();
                 } catch (RuntimeException ignored) {
                 }
-                recorder = null;
+                try {
+                    activeRecorder.release();
+                } catch (RuntimeException ignored) {
+                }
             }
-            if (fastDecoder != 0) {
-                TinyAsrJni.nativeFastFree(fastDecoder);
-                fastDecoder = 0;
+            if (vadHandle != 0) {
+                TinyAsrJni.nativeVadFree(vadHandle);
             }
-            if (models != 0) {
-                TinyAsrJni.nativeFreeModels(models);
-                models = 0;
+            decodeQueue.clear();
+            decodeQueue.offer(STOP_SIGNAL);
+            if (decodeThread != null) {
+                try {
+                    decodeThread.join(3000);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+                decodeThread = null;
+            }
+            long loadedModels = models;
+            models = 0;
+            if (loadedModels != 0) {
+                TinyAsrJni.nativeFreeModels(loadedModels);
             }
             releaseWakeLock();
             emitState(false);
         }
     }
 
-    private static float[] flattenChunks(ArrayList<float[]> chunks) {
-        int total = chunks.size() * VAD_CHUNK_SAMPLES;
-        float[] out = new float[total];
-        int pos = 0;
-        for (int i = 0; i < chunks.size(); i++) {
-            float[] c = chunks.get(i);
-            System.arraycopy(c, 0, out, pos, c.length);
-            pos += c.length;
+    private void enqueueUtterance(float[] pcm) {
+        if (!decodeQueue.offer(pcm)) {
+            decodeQueue.poll();
+            decodeQueue.offer(pcm);
         }
-        return out;
+    }
+
+    /** ترد محاسباتی دیکد: چفت‌شده به کلاستر هسته‌های بزرگ برای اجرای سریع Zipformer2 + ContextGraph. */
+    private void runDecodeLoop() {
+        long fastDecoder = 0;
+        try {
+            int bigCores = TinyAsrJni.nativePinBigCores();
+            // توصیهٔ رسمی tinyasr.h: تعداد ترد دقیقاً برابر هسته‌های بزرگ کلاستر (یا ۱ در صورت نامشخص‌بودن).
+            TinyAsrJni.nativeSetThreads(models, bigCores > 0 ? bigCores : 1);
+
+            fastDecoder = TinyAsrJni.nativeFastNew(models, BEAM_WIDTH);
+            if (fastDecoder == 0) {
+                emitError("ساخت دیکودر صوتی ناموفق بود: " + TinyAsrJni.nativeLastError());
+                running = false;
+                return;
+            }
+            TinyAsrJni.nativeFastSetContext(fastDecoder, contextPhrases, CONTEXT_SCORE);
+            contextDirty = false;
+
+            long awaitingUntil = 0;
+            long cooldownUntil = 0;
+
+            while (running) {
+                float[] pcm = decodeQueue.take();
+                if (pcm == STOP_SIGNAL || pcm.length == 0) {
+                    break;
+                }
+                long now = SystemClock.elapsedRealtime();
+                if (now < cooldownUntil) {
+                    continue;
+                }
+                if (contextDirty) {
+                    contextDirty = false;
+                    TinyAsrJni.nativeFastSetContext(fastDecoder, contextPhrases, CONTEXT_SCORE);
+                }
+
+                long decodeStart = SystemClock.elapsedRealtime();
+                String text = TinyAsrJni.nativeFastDecode(fastDecoder, pcm);
+                long decodeMs = SystemClock.elapsedRealtime() - decodeStart;
+
+                long prevAwaiting = awaitingUntil;
+                awaitingUntil = handleCandidate(text, decodeMs, SystemClock.elapsedRealtime(), prevAwaiting);
+                if (awaitingUntil == 0 && prevAwaiting > 0) {
+                    cooldownUntil = SystemClock.elapsedRealtime() + EXEC_COOLDOWN_MS;
+                }
+            }
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        } catch (RuntimeException error) {
+            emitError("خطای دیکد صوتی: " + error.getMessage());
+        } finally {
+            if (fastDecoder != 0) {
+                TinyAsrJni.nativeFastFree(fastDecoder);
+            }
+            if (toneGenerator != null) {
+                try {
+                    toneGenerator.release();
+                } catch (RuntimeException ignored) {
+                }
+                toneGenerator = null;
+            }
+        }
     }
 
     /**
-     * گیت بیدارباش «هی خانه»: جمله‌های بی‌ربطِ بدون بیدارباش بیرون از پنجرهٔ ۵٫۵ ثانیه‌ای نادیده گرفته می‌شوند.
+     * گیت بیدارباش «هی خانه»: جمله‌های بی‌ربطِ بدون بیدارباش بیرون از پنجرهٔ ۵٫۵ ثانیه‌ای نادیده گرفته می‌شوند
+     * و در حالت مسلح، تک‌صدای خیلی کوتاه (<۲ کاراکتر) پنجرهٔ انتظار را خراب نمی‌کند.
      */
     private long handleCandidate(String text, long decodeMs, long now, long awaitingUntil) {
-        if (text == null || text.trim().isEmpty()) return awaitingUntil > now ? awaitingUntil : 0;
+        if (text == null || text.trim().isEmpty()) {
+            return awaitingUntil > now ? awaitingUntil : 0;
+        }
         String trimmed = text.trim();
         String compactText = VoiceTextParser.compact(trimmed);
         String compactWake = VoiceTextParser.compact(WAKE_WORD);
-        boolean wakeOnly = compactText.equals(compactWake);
-        boolean hasWake = compactText.startsWith(compactWake);
         boolean armed = now <= awaitingUntil;
+
+        if (compactText.length() < 2) {
+            return armed ? awaitingUntil : 0;
+        }
+
+        int wakeIdx = VoiceTextParser.findWakeIndex(compactText, compactWake);
+        boolean hasWake = wakeIdx >= 0;
+        boolean wakeOnly = hasWake && compactText.substring(wakeIdx).equals(compactWake);
 
         if (!hasWake && !armed) {
             return 0;
@@ -356,8 +459,14 @@ public class VoiceListenService extends Service {
             return now + WAKE_WINDOW_MS;
         }
 
+        String normalizedOut = trimmed;
+        if (hasWake && wakeIdx > 0) {
+            // اگر ابتدای پیش‌ضبط چند هجای اضافه قبل از «هی خانه» گرفته شده باشد، از «هی خانه» به بعد را نگه می‌داریم.
+            normalizedOut = trimmed.replaceFirst("^.*?هی[\\s\\u200c]*(?:خانه|خونه)", "هی خانه").trim();
+        }
+
         JSObject event = new JSObject();
-        event.put("text", trimmed);
+        event.put("text", normalizedOut);
         event.put("decodeMs", decodeMs);
         VoiceAsrPlugin.emitEvent("candidate", event);
         return 0;
@@ -367,9 +476,9 @@ public class VoiceListenService extends Service {
     private void beep() {
         try {
             if (toneGenerator == null) {
-                toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, 75);
+                toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, 65);
             }
-            toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 120);
+            toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 110);
         } catch (RuntimeException ignored) {
         }
     }
