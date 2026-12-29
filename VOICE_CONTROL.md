@@ -312,16 +312,19 @@ cargo build --release --features c-api --target aarch64-linux-android
 
 پس دو حالت ممکن است: (الف) v1.6 بدون head → بستن جمله ۱٫۶s؛ (ب) نسخهٔ پایهٔ تینیاَسآر عوض شده و head دارد → ۴۸۰ms. **حالت (الف) محتمل‌تر است** و همان توضیحی است که کندی نسخهٔ قبلی را کامل می‌کند.
 
-روش قطعی (آفلاین، ~۳۰ ثانیه روی لپ‌تاپ، فقط با `numpy`):
+روش قطعی (آفلاین، ~۳۰ ثانیه روی لپ‌تاپ). روی **ویندوز با PowerShell** و بدون هیچ ابزار اضافه‌ای (مسیر واقعی فایل کاربر: `D:\KAVE\AI\shenava-rizeh-v1.6.tzf`):
 
-```bash
-python training/tzf_io.py shenava-rizeh-v1.6.tzf | head -60   # cfg + نام همهٔ تنسورها + تعداد پارامتر
-python training/tzf_io.py shenava-rizeh-v1.6.tzf | grep -i eou_head
+```powershell
+cd D:\KAVE\AI
+Get-FileHash .\shenava-rizeh-v1.6.tzf -Algorithm SHA256
+$t = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes('D:\KAVE\AI\shenava-rizeh-v1.6.tzf'))
+[regex]::Matches($t, '[ -~]{4,}') | ForEach-Object Value | Where-Object { $_ -like '*eou_head*' }
 ```
 
-- خروجی خط `eou_head` **ندارد** → بدون head؛ «مسیر F1» (بخش ۶.۲) اجباری است نه اختیاری.
-- اگر پایتون نداشتی: `strings shenava-rizeh-v1.6.tzf | grep -i eou_head` (نام تنسورها در هدر به‌صورت رشته آمده‌اند).
-- همین اجرا `cfg` را هم می‌دهد: `chunk` (طول chunk پاس streaming)، `left_context`، `vad_on`/`vad_off` (حساسیت VAD مدل — عددی که برای تنظیم «سکوت» باید بدانی)، `shared`/`lang_size`/`vocab`/`blank`.
+- خط اول: هش باید `df181fd7…` باشد (§۲) → همان فایل مرجع سند.
+- دستور آخر **هیچ خروجی نداشت** → بدون head؛ «مسیر F1» (بخش ۶.۲) اجباری است نه اختیاری. اگر خطی مثل `eou_head.e.0.weight` چاپ شد → head دارد.
+- معادل لینوکس: `sha256sum …` و `strings … | grep -i eou_head` (نام تنسورها در هدر به‌صورت رشته آمده‌اند).
+- **اصلاح:** اجرای مستقیم `training/tzf_io.py` فقط نام تنسورها + `params` + `pieces` را چاپ می‌کند و **`cfg` را چاپ نمی‌کند**؛ `cfg` (`chunk`، `left_context`، `vad_on`/`vad_off`، `shared`/`lang_size`/`vocab`/`blank`) در دیکشنری خروجی `read_tzf` است و باید جداگانه چاپ شود (یا parser هدر-فقط نوشته شود). برای تصمیمِ head لازم نیست: موتور هنگام اجرا همان `cfg` را می‌خواند (`tinyasr_chunk_ms`، §۳.۳).
 
 این کار باید **اولین قدم اسپایک** باشد، قبل از هر کد اندروید.
 
@@ -1221,15 +1224,16 @@ scripts/native/voice/cpp/             // CMakeLists.txt و شیم JNI
 
 قبل از هر چیز، سؤال «head دارد یا نه» را دور از دستگاه جواب بده (§۳.۸):
 
-> **وضعیت ثبت‌شده:** کاربر در ۲۰۲۶-۱۲-۲۹ تأیید کرد فایل `shenava-rizeh-v1.6.tzf` را دانلود دارد؛ فایل در checkout فعلی گیت نیست (و نباید داخل repo هم بیاید: حجم + GPL + طراحیِ «ورود توسط کاربر» در §۱۳). پس کافی است خروجی سه دستور زیر فرستاده شود؛ یا فایل همینجا آپلود شود تا همین‌جا اجرا شود.
+> **وضعیت ثبت‌شده:** کاربر در ۲۰۲۶-۱۲-۲۹ تأیید کرد فایل را دانلود دارد و مسیرش `D:\KAVE\AI\shenava-rizeh-v1.6.tzf` است (ویندوز)؛ فایل در checkout فعلی گیت نیست و نباید داخل repo هم بیاید (حجم + GPL + طراحیِ «ورود توسط کاربر» در §۱۳). پس کافی است خروجی دو دستور PowerShell زیر فرستاده شود؛ یا فایل همینجا آپلود شود تا همین‌جا چک شود.
 
-```bash
-sha256sum shenava-rizeh-v1.6.tzf   # انتظار: df181fd7664592c013d0b8346f41331be16c50ddc7ddea8c38bbc3abe9965fc1
-python training/tzf_io.py shenava-rizeh-v1.6.tzf | head -60
-python training/tzf_io.py shenava-rizeh-v1.6.tzf | grep -i eou_head
+```powershell
+cd D:\KAVE\AI
+Get-FileHash .\shenava-rizeh-v1.6.tzf -Algorithm SHA256   # انتظار: DF181FD7664592C013D0B8346F41331BE16C50DDC7DDEA8C38BBC3ABE9965FC1
+$t = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes('D:\KAVE\AI\shenava-rizeh-v1.6.tzf'))
+[regex]::Matches($t, '[ -~]{4,}') | ForEach-Object Value | Where-Object { $_ -like '*eou_head*' }
 ```
 
-خروجی سه چیز را تعیین می‌کند: (۱) وجود head → تأخیر مرجع ۴۸۰ms یا ۱۶۰۰ms، (۲) `chunk` → طول پنجرهٔ پاس streaming، (۳) `vad_on`/`vad_off` → حساسیت VAD خودِ مدل، که آستانهٔ سکوت ما باید نسبت به آن تنظیم شود.
+خروجی دو چیز را تعیین می‌کند: (۱) تطابق هش → همان فایل مرجع سند؛ (۲) وجود یا نبودِ خط `eou_head` → تأخیر مرجع ۴۸۰ms یا ۱۶۰۰ms (§۳.۸). مقادیر `cfg` (`chunk`، `vad_on`/`vad_off`) از اجرای مستقیم `tzf_io.py` به دست نمی‌آیند (§۳.۸)؛ موتور هنگام اجرا آن‌ها را می‌خواند و در اسپایک دستگاه (§۶.۴، قدم صفر پ) ثبت می‌شوند — برای قدم صفر الف لازم نیستند.
 
 ### قدم صفر ب — بنچمارک روی دسکتاپ (~نیم روز، بدون گوشی)
 
