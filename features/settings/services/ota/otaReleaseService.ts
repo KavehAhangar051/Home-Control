@@ -134,10 +134,10 @@ function isGitHubReleaseAsset(value: unknown): value is GitHubReleaseAsset {
   if (!isJsonObject(value)) return false;
 
   return (
-    isJsonString(value.name) &&
-    isJsonString(value.browser_download_url) &&
-    isNullableJsonString(value.digest) &&
-    isJsonNumber(value.size)
+    isJsonString(value["name"]) &&
+    isJsonString(value["browser_download_url"]) &&
+    isNullableJsonString(value["digest"]) &&
+    isJsonNumber(value["size"])
   );
 }
 
@@ -145,16 +145,16 @@ function isGitHubRelease(value: unknown): value is GitHubRelease {
   if (!isJsonObject(value)) return false;
 
   return (
-    isJsonString(value.tag_name) &&
-    isNullableJsonString(value.name) &&
-    isNullableJsonString(value.body) &&
-    isJsonString(value.html_url) &&
-    isJsonBoolean(value.draft) &&
-    isJsonBoolean(value.prerelease) &&
-    isNullableJsonString(value.published_at) &&
-    isJsonString(value.created_at) &&
-    Array.isArray(value.assets) &&
-    value.assets.every(isGitHubReleaseAsset)
+    isJsonString(value["tag_name"]) &&
+    isNullableJsonString(value["name"]) &&
+    isNullableJsonString(value["body"]) &&
+    isJsonString(value["html_url"]) &&
+    isJsonBoolean(value["draft"]) &&
+    isJsonBoolean(value["prerelease"]) &&
+    isNullableJsonString(value["published_at"]) &&
+    isJsonString(value["created_at"]) &&
+    Array.isArray(value["assets"]) &&
+    value["assets"].every(isGitHubReleaseAsset)
   );
 }
 
@@ -228,7 +228,7 @@ export function summarizeReleaseNotes(notes: string): string {
 }
 
 function isGitTagRefEntry(value: unknown): value is { ref: string } {
-  return isJsonObject(value) && isJsonString(value.ref);
+  return isJsonObject(value) && isJsonString(value["ref"]);
 }
 
 function throwGitHubHttpError(status: number, failureLabel: string): never {
@@ -711,11 +711,11 @@ export async function fetchLatestOtaManifest(
 
   if (
     !isJsonObject(payload) ||
-    payload.schemaVersion !== 1 ||
-    payload.version !== release.version ||
-    !Array.isArray(payload.files) ||
-    payload.files.length === 0 ||
-    payload.files.length > 900
+    payload["schemaVersion"] !== 1 ||
+    payload["version"] !== release.version ||
+    !Array.isArray(payload["files"]) ||
+    payload["files"].length === 0 ||
+    payload["files"].length > 900
   ) {
     throw new Error("نسخه یا ساختار فهرست فایل‌های افزایشی با انتشار مطابقت ندارد.");
   }
@@ -727,24 +727,24 @@ export async function fetchLatestOtaManifest(
   let hasIndex = false;
   let hasNextStatic = false;
 
-  for (const entry of payload.files) {
+  for (const entry of payload["files"]) {
     if (
       !isJsonObject(entry) ||
-      !isJsonString(entry.file_name) ||
-      !isJsonString(entry.file_hash) ||
-      !isJsonString(entry.asset_sha256) ||
-      !isJsonString(entry.download_url) ||
-      !isJsonNumber(entry.download_size) ||
-      !Number.isSafeInteger(entry.download_size) ||
-      entry.download_size < 0 ||
-      !SHA256_HEX_RE.test(entry.file_hash) ||
-      !SHA256_HEX_RE.test(entry.asset_sha256)
+      !isJsonString(entry["file_name"]) ||
+      !isJsonString(entry["file_hash"]) ||
+      !isJsonString(entry["asset_sha256"]) ||
+      !isJsonString(entry["download_url"]) ||
+      !isJsonNumber(entry["download_size"]) ||
+      !Number.isSafeInteger(entry["download_size"]) ||
+      entry["download_size"] < 0 ||
+      !SHA256_HEX_RE.test(entry["file_hash"]) ||
+      !SHA256_HEX_RE.test(entry["asset_sha256"])
     ) {
       throw new Error("یکی از ورودی‌های فهرست فایل‌های افزایشی نامعتبر است.");
     }
 
-    const isBrotli = entry.file_name.endsWith(".br");
-    const targetName = isBrotli ? entry.file_name.slice(0, -3) : entry.file_name;
+    const isBrotli = entry["file_name"].endsWith(".br");
+    const targetName = isBrotli ? entry["file_name"].slice(0, -3) : entry["file_name"];
     const pathParts = targetName.split("/");
 
     if (
@@ -762,7 +762,7 @@ export async function fetchLatestOtaManifest(
 
     seenTargets.add(targetName);
 
-    const url = new URL(entry.download_url);
+    const url = new URL(entry["download_url"]);
     const assetName = url.pathname.slice(expectedPrefix.length);
 
     if (
@@ -778,11 +778,11 @@ export async function fetchLatestOtaManifest(
     hasNextStatic ||= targetName.startsWith("_next/static/");
 
     files.push({
-      file_name: entry.file_name,
-      file_hash: entry.file_hash.toLowerCase(),
-      asset_sha256: entry.asset_sha256.toLowerCase(),
+      file_name: entry["file_name"],
+      file_hash: entry["file_hash"].toLowerCase(),
+      asset_sha256: entry["asset_sha256"].toLowerCase(),
       download_url: url.href,
-      download_size: entry.download_size,
+      download_size: entry["download_size"],
     });
   }
 

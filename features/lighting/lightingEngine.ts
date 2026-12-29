@@ -256,7 +256,7 @@ class LightingEngineController {
   private isDocumentHidden(): boolean {
     if (typeof document === "undefined") return false;
 
-    return document.hidden || document.documentElement.dataset.pageHidden === "true";
+    return document.hidden || document.documentElement.dataset["pageHidden"] === "true";
   }
 
   private handleVisibilityChange = (): void => {

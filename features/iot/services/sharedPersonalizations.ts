@@ -146,8 +146,8 @@ function normalizeGroupConfigs(
 
     if (!config) continue;
 
-    const maxCols = config.maxCols ?? null;
-    const iconValue = config.icon ?? null;
+    const maxCols = config["maxCols"] ?? null;
+    const iconValue = config["icon"] ?? null;
 
     if (!isJsonIntegerInRange(maxCols, 1, 8)) continue;
 
@@ -173,15 +173,15 @@ function normalizeSegmentPersonalizations(
     if (!personalization) continue;
 
     const next: SegmentPersonalization = {};
-    const backgroundColor = safeColor(personalization.backgroundColor);
-    const accentColor = safeColor(personalization.accentColor);
+    const backgroundColor = safeColor(personalization["backgroundColor"]);
+    const accentColor = safeColor(personalization["accentColor"]);
 
     if (backgroundColor) next.backgroundColor = backgroundColor;
 
     if (accentColor) next.accentColor = accentColor;
 
     // `resolveSliderStyle` accepts an unknown string and falls back to the default.
-    const sliderVariant = boundedString(personalization.sliderVariant, 64);
+    const sliderVariant = boundedString(personalization["sliderVariant"], 64);
 
     if (sliderVariant) next.sliderVariant = resolveSliderStyle(sliderVariant);
 
@@ -206,9 +206,9 @@ function normalizeGroupPersonalizations(
     if (!personalization) continue;
 
     const next: GroupPersonalization = {};
-    const backgroundColor = safeColor(personalization.backgroundColor);
-    const accentColor = safeColor(personalization.accentColor);
-    const pattern = personalization.backgroundPattern;
+    const backgroundColor = safeColor(personalization["backgroundColor"]);
+    const accentColor = safeColor(personalization["accentColor"]);
+    const pattern = personalization["backgroundPattern"];
 
     const backgroundPattern = isJsonLiteralMember(pattern, GROUP_BACKGROUND_PATTERNS)
       ? pattern
@@ -252,11 +252,11 @@ function normalizeSavedTrellisLayouts(value: DecodedJson): SavedTrellisLayout[] 
 
     if (!layout) continue;
 
-    const id = boundedString(layout.id, 128);
-    const name = boundedString(layout.name, 80);
-    const preset = boundedString(layout.preset, 64);
-    const updatedAt = layout.updatedAt;
-    const document = asRecord(layout.document);
+    const id = boundedString(layout["id"], 128);
+    const name = boundedString(layout["name"], 80);
+    const preset = boundedString(layout["preset"], 64);
+    const updatedAt = layout["updatedAt"];
+    const document = asRecord(layout["document"]);
 
     if (
       !id ||
@@ -369,24 +369,24 @@ export function readSharedPersonalizationSnapshot(
 ): SharedPersonalizationSnapshot | null {
   const value = asRecord(raw);
 
-  if (!value || value.version !== 1) return null;
+  if (!value || value["version"] !== 1) return null;
 
-  const groupsOrder = boundedStringArray(value.groupsOrder);
-  const segmentOrderByGroup = normalizeStringArrayMap(value.segmentOrderByGroup);
-  const groupConfigs = normalizeGroupConfigs(value.groupConfigs);
-  const themeOverrides = normalizeThemeOverrides(value.themeOverrides);
-  const segmentPersonalizations = normalizeSegmentPersonalizations(value.segmentPersonalizations);
-  const groupPersonalizations = normalizeGroupPersonalizations(value.groupPersonalizations);
-  const savedTrellisLayouts = normalizeSavedTrellisLayouts(value.savedTrellisLayouts);
+  const groupsOrder = boundedStringArray(value["groupsOrder"]);
+  const segmentOrderByGroup = normalizeStringArrayMap(value["segmentOrderByGroup"]);
+  const groupConfigs = normalizeGroupConfigs(value["groupConfigs"]);
+  const themeOverrides = normalizeThemeOverrides(value["themeOverrides"]);
+  const segmentPersonalizations = normalizeSegmentPersonalizations(value["segmentPersonalizations"]);
+  const groupPersonalizations = normalizeGroupPersonalizations(value["groupPersonalizations"]);
+  const savedTrellisLayouts = normalizeSavedTrellisLayouts(value["savedTrellisLayouts"]);
   const canvasWorkspace =
-    value.canvasWorkspace === undefined
+    value["canvasWorkspace"] === undefined
       ? undefined
-      : normalizeSharedCanvasWorkspace(value.canvasWorkspace);
-  const groupsCols = value.groupsCols ?? null;
-  const darkBlackness = value.darkBlackness ?? null;
-  const lightWhiteness = value.lightWhiteness ?? null;
-  const workspaceDisplayMode = value.workspaceDisplayMode ?? null;
-  const themeTransitionVariant = value.themeTransitionVariant ?? null;
+      : normalizeSharedCanvasWorkspace(value["canvasWorkspace"]);
+  const groupsCols = value["groupsCols"] ?? null;
+  const darkBlackness = value["darkBlackness"] ?? null;
+  const lightWhiteness = value["lightWhiteness"] ?? null;
+  const workspaceDisplayMode = value["workspaceDisplayMode"] ?? null;
+  const themeTransitionVariant = value["themeTransitionVariant"] ?? null;
 
   if (
     !groupsOrder ||
@@ -401,53 +401,53 @@ export function readSharedPersonalizationSnapshot(
     !isJsonIntegerInRange(lightWhiteness, 0, 100) ||
     !isJsonLiteralMember(workspaceDisplayMode, WORKSPACE_DISPLAY_MODES) ||
     !isJsonLiteralMember(themeTransitionVariant, THEME_VARIANTS) ||
-    !isJsonBoolean(value.isDark) ||
-    !isJsonBoolean(value.accent4CycleEnabled) ||
-    !isJsonBoolean(value.animationsEnabled) ||
-    !isJsonBoolean(value.showSegmentSettingsMenus) ||
-    !isJsonBoolean(value.isSidebarCollapsed) ||
-    !isJsonBoolean(value.manualSaveMode) ||
-    !isBoundedJsonString(value.themePreset, 120) ||
-    !isBoundedJsonString(value.selectedFont, 64) ||
-    !isBoundedJsonString(value.sliderStyle, 64)
+    !isJsonBoolean(value["isDark"]) ||
+    !isJsonBoolean(value["accent4CycleEnabled"]) ||
+    !isJsonBoolean(value["animationsEnabled"]) ||
+    !isJsonBoolean(value["showSegmentSettingsMenus"]) ||
+    !isJsonBoolean(value["isSidebarCollapsed"]) ||
+    !isJsonBoolean(value["manualSaveMode"]) ||
+    !isBoundedJsonString(value["themePreset"], 120) ||
+    !isBoundedJsonString(value["selectedFont"], 64) ||
+    !isBoundedJsonString(value["sliderStyle"], 64)
   ) {
     return null;
   }
 
-  const accent3 = safeColor(value.accent3);
-  const accent4 = safeColor(value.accent4);
-  const accent4Secondary = safeColor(value.accent4Secondary);
-  const headerTitle = boundedString(value.headerTitle, 120);
+  const accent3 = safeColor(value["accent3"]);
+  const accent4 = safeColor(value["accent4"]);
+  const accent4Secondary = safeColor(value["accent4Secondary"]);
+  const headerTitle = boundedString(value["headerTitle"], 120);
 
   if (!accent3 || !accent4 || !accent4Secondary || !headerTitle) return null;
 
   const normalized: SharedPersonalizationSnapshot = {
     version: 1,
-    updatedAt: isJsonFiniteNumber(value.updatedAt) ? value.updatedAt : Date.now(),
+    updatedAt: isJsonFiniteNumber(value["updatedAt"]) ? value["updatedAt"] : Date.now(),
     groupsOrder,
     segmentOrderByGroup,
     groupConfigs,
     groupsCols,
     workspaceDisplayMode,
-    themePreset: resolveDashboardThemePresetId(value.themePreset),
+    themePreset: resolveDashboardThemePresetId(value["themePreset"]),
     themeOverrides,
-    isDark: value.isDark,
+    isDark: value["isDark"],
     accent3,
     accent4,
     accent4Secondary,
-    accent4CycleEnabled: value.accent4CycleEnabled,
+    accent4CycleEnabled: value["accent4CycleEnabled"],
     darkBlackness,
     lightWhiteness,
-    animationsEnabled: value.animationsEnabled,
-    showSegmentSettingsMenus: value.showSegmentSettingsMenus,
+    animationsEnabled: value["animationsEnabled"],
+    showSegmentSettingsMenus: value["showSegmentSettingsMenus"],
     segmentPersonalizations,
     groupPersonalizations,
     themeTransitionVariant,
     headerTitle,
-    selectedFont: resolveDashboardFontId(value.selectedFont),
-    isSidebarCollapsed: value.isSidebarCollapsed,
-    manualSaveMode: value.manualSaveMode,
-    sliderStyle: resolveSliderStyle(value.sliderStyle),
+    selectedFont: resolveDashboardFontId(value["selectedFont"]),
+    isSidebarCollapsed: value["isSidebarCollapsed"],
+    manualSaveMode: value["manualSaveMode"],
+    sliderStyle: resolveSliderStyle(value["sliderStyle"]),
     savedTrellisLayouts,
     ...(canvasWorkspace ? { canvasWorkspace } : {}),
   };

@@ -248,7 +248,7 @@ const Surface = ({
       e.preventDefault()
       const thumb = thumbs.current[active.current]
       if (thumb) {
-        thumb.dataset.pointer = ""
+        thumb.dataset["pointer"] = ""
         thumb.focus({ preventScroll: true })
       }
     }
@@ -281,7 +281,7 @@ const Surface = ({
   }
 
   const keyDown = (i: number) => (e: KeyboardEvent<HTMLDivElement>) => {
-    delete e.currentTarget.dataset.pointer
+    delete e.currentTarget.dataset["pointer"]
     if (disabled) return
     const v = ends[i]
     const big = (max - min) / 10
@@ -348,7 +348,7 @@ const Surface = ({
               thumbs.current[i] = el
             }}
             {...slider(i)}
-            onBlur={(e) => delete e.currentTarget.dataset.pointer}
+            onBlur={(e) => delete e.currentTarget.dataset["pointer"]}
             className="sr-only"
           />
         ))}

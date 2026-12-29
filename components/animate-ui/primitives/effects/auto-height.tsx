@@ -26,9 +26,9 @@ const HEIGHT_EASE = CSS_EASE_OUT;
 const AUTO_HEIGHT_SETTLED_EVENT = "dashboard:auto-height-settled";
 
 function clearAutoHeightTransitionStyles(outer: HTMLDivElement) {
-  const wasActive = outer.dataset.autoHeightActive === "true";
+  const wasActive = outer.dataset["autoHeightActive"] === "true";
 
-  delete outer.dataset.autoHeightActive;
+  delete outer.dataset["autoHeightActive"];
   outer.style.height = "";
   outer.style.transition = "";
   outer.style.overflow = "";
@@ -133,7 +133,7 @@ function AutoHeight({
     if (durationMs <= 0) return;
 
     isTransitioningRef.current = true;
-    outer.dataset.autoHeightActive = "true";
+    outer.dataset["autoHeightActive"] = "true";
     outer.style.transition = "none";
     outer.style.height = "0px";
     outer.style.overflow = "clip";
@@ -217,7 +217,7 @@ function AutoHeight({
       }
 
       isTransitioningRef.current = true;
-      outer.dataset.autoHeightActive = "true";
+      outer.dataset["autoHeightActive"] = "true";
       outer.style.transition = "none";
       outer.style.height = `${startHeight}px`;
       outer.style.overflow = "clip";

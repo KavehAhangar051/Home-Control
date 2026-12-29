@@ -54,7 +54,7 @@ class FaqPanel extends HTMLElement {
 
     const reduceMotion = {
       get matches() {
-        const dashboardMotion = document.documentElement.dataset.dashboardMotion;
+        const dashboardMotion = document.documentElement.dataset["dashboardMotion"];
 
         return dashboardMotion !== undefined
           ? dashboardMotion === "reduced"

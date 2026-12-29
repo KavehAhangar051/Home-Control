@@ -111,7 +111,7 @@ export default function TrellisWorkspace({
       >
         <ViewType
           id="group"
-          title={(view) => String(view.params.groupName || "گروه")}
+          title={(view) => String(view.params["groupName"] || "گروه")}
           icon={<Layers className="size-3.5" aria-hidden="true" />}
           closable={false}
           minSize={{ width: 240, height: 190 }}
@@ -134,7 +134,7 @@ export default function TrellisWorkspace({
 
         <ViewType
           id="segment"
-          title={(view) => segmentTitleLookup(String(view.params.segmentId || ""))}
+          title={(view) => segmentTitleLookup(String(view.params["segmentId"] || ""))}
           icon={<Cpu className="size-3.5" aria-hidden="true" />}
           closable={preset !== "segments"}
           minSize={{ width: 170, height: 120 }}

@@ -199,8 +199,8 @@ export function parseMqttStatusMessage(payload: Uint8Array): ParsedMqttStatusMes
 
       if (!isParsedJsonObject(parsed)) return { kind: "ignored" };
 
-      const status = parsed.status;
-      const ip = parsed.ip;
+      const status = parsed["status"];
+      const ip = parsed["ip"];
 
       if (status === "online") {
         const ipText = isJsonString(ip) ? ip : "";
@@ -415,8 +415,8 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
             const rawEntry = rawVirtual[key];
 
             if (isParsedJsonObject(rawEntry)) {
-              const node = isJsonNumber(rawEntry.node) ? rawEntry.node : Number(rawEntry.node);
-              const rpin = isJsonNumber(rawEntry.rpin) ? rawEntry.rpin : Number(rawEntry.rpin);
+              const node = isJsonNumber(rawEntry["node"]) ? rawEntry["node"] : Number(rawEntry["node"]);
+              const rpin = isJsonNumber(rawEntry["rpin"]) ? rawEntry["rpin"] : Number(rawEntry["rpin"]);
 
               if (
                 Number.isInteger(node) &&
@@ -443,17 +443,17 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
             if (!isParsedJsonObject(rec)) continue;
 
-            const id = isJsonNumber(rec.id) ? rec.id : Number(rec.id);
+            const id = isJsonNumber(rec["id"]) ? rec["id"] : Number(rec["id"]);
 
             if (!Number.isInteger(id) || id < 1 || id > 16) continue;
 
-            const mac = isJsonString(rec.mac) ? rec.mac.trim().toUpperCase() : "";
+            const mac = isJsonString(rec["mac"]) ? rec["mac"].trim().toUpperCase() : "";
 
             if (mac.length === 0) continue;
 
-            const cap = isJsonNumber(rec.cap) ? rec.cap : Number(rec.cap);
-            const chip = isJsonNumber(rec.chip) ? rec.chip : Number(rec.chip);
-            const name = isJsonString(rec.name) ? rec.name.trim() : "";
+            const cap = isJsonNumber(rec["cap"]) ? rec["cap"] : Number(rec["cap"]);
+            const chip = isJsonNumber(rec["chip"]) ? rec["chip"] : Number(rec["chip"]);
+            const name = isJsonString(rec["name"]) ? rec["name"].trim() : "";
 
             const normalizedNode: ParsedStateSyncNodeEntry = {
               id,
@@ -463,8 +463,8 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
               name,
             };
 
-            if (isJsonBoolean(rec.online)) {
-              normalizedNode.online = rec.online;
+            if (isJsonBoolean(rec["online"])) {
+              normalizedNode.online = rec["online"];
             }
 
             normalizedNodes.push(normalizedNode);
@@ -501,19 +501,19 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
           if (!isParsedJsonObject(item)) continue;
 
           if (
-            !isJsonNumber(item.id) ||
-            !isJsonNumber(item.k) ||
-            !isJsonNumber(item.f) ||
-            !isJsonNumber(item.v)
+            !isJsonNumber(item["id"]) ||
+            !isJsonNumber(item["k"]) ||
+            !isJsonNumber(item["f"]) ||
+            !isJsonNumber(item["v"])
           ) {
             continue;
           }
 
-          const pins = Array.isArray(item.p)
-            ? item.p.slice(0, 4).map((val) => (isJsonNumber(val) ? val : -1))
+          const pins = Array.isArray(item["p"])
+            ? item["p"].slice(0, 4).map((val) => (isJsonNumber(val) ? val : -1))
             : [-1, -1, -1, -1];
 
-          buses.push({ id: item.id, k: item.k, f: item.f, p: pins, v: item.v });
+          buses.push({ id: item["id"], k: item["k"], f: item["f"], p: pins, v: item["v"] });
         }
 
         const codes: ParsedBusSyncSnapshot["codes"] = [];
@@ -522,25 +522,25 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
           if (!isParsedJsonObject(item)) continue;
 
           if (
-            !isJsonNumber(item.id) ||
-            !isJsonNumber(item.b) ||
-            !isJsonNumber(item.d) ||
-            !isJsonNumber(item.e)
+            !isJsonNumber(item["id"]) ||
+            !isJsonNumber(item["b"]) ||
+            !isJsonNumber(item["d"]) ||
+            !isJsonNumber(item["e"])
           ) {
             continue;
           }
 
           codes.push({
-            id: item.id,
-            b: item.b,
-            d: item.d,
-            e: item.e,
-            f: isJsonNumber(item.f) ? item.f : 1,
-            a: isJsonNumber(item.a) ? item.a : 0,
-            r: isJsonNumber(item.r) ? item.r : 0,
-            l: isJsonNumber(item.l) ? item.l : 0,
-            m: isJsonNumber(item.m) ? item.m : 0,
-            h: isJsonString(item.h) ? item.h : "",
+            id: item["id"],
+            b: item["b"],
+            d: item["d"],
+            e: item["e"],
+            f: isJsonNumber(item["f"]) ? item["f"] : 1,
+            a: isJsonNumber(item["a"]) ? item["a"] : 0,
+            r: isJsonNumber(item["r"]) ? item["r"] : 0,
+            l: isJsonNumber(item["l"]) ? item["l"] : 0,
+            m: isJsonNumber(item["m"]) ? item["m"] : 0,
+            h: isJsonString(item["h"]) ? item["h"] : "",
           });
         }
 
@@ -549,12 +549,12 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         for (const item of rawRules) {
           if (!isParsedJsonObject(item)) continue;
 
-          if (!isJsonNumber(item.id) || !isJsonNumber(item.b) || !isJsonNumber(item.c)) continue;
+          if (!isJsonNumber(item["id"]) || !isJsonNumber(item["b"]) || !isJsonNumber(item["c"])) continue;
 
           const cd: Array<[number, number, number, number]> = [];
 
-          if (Array.isArray(item.cd)) {
-            for (const rawCond of item.cd) {
+          if (Array.isArray(item["cd"])) {
+            for (const rawCond of item["cd"]) {
               if (
                 Array.isArray(rawCond) &&
                 rawCond.length >= 4 &&
@@ -569,16 +569,16 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
           }
 
           const ruleEntry: ParsedBusSyncSnapshot["rules"][number] = {
-            id: item.id,
-            b: item.b,
-            c: item.c,
-            f: isJsonNumber(item.f) ? item.f : 1,
-            k: isJsonNumber(item.k) ? item.k : 0,
-            t: isJsonNumber(item.t) ? item.t : 0,
-            v: isJsonNumber(item.v) ? item.v : 0,
-            d: isJsonNumber(item.d) ? item.d : 0,
-            cl: isJsonNumber(item.cl) ? item.cl : 0,
-            cc: isJsonNumber(item.cc) ? item.cc : cd.length,
+            id: item["id"],
+            b: item["b"],
+            c: item["c"],
+            f: isJsonNumber(item["f"]) ? item["f"] : 1,
+            k: isJsonNumber(item["k"]) ? item["k"] : 0,
+            t: isJsonNumber(item["t"]) ? item["t"] : 0,
+            v: isJsonNumber(item["v"]) ? item["v"] : 0,
+            d: isJsonNumber(item["d"]) ? item["d"] : 0,
+            cl: isJsonNumber(item["cl"]) ? item["cl"] : 0,
+            cc: isJsonNumber(item["cc"]) ? item["cc"] : cd.length,
           };
 
           if (cd.length > 0) {

@@ -233,23 +233,23 @@ function readAuxNodes(value: DecodedJson): BleAuxNodeStatus[] {
   const nodes: BleAuxNodeStatus[] = [];
 
   for (const entry of value) {
-    if (!isJsonRecord(entry) || !isJsonFiniteNumber(entry.id)) continue;
+    if (!isJsonRecord(entry) || !isJsonFiniteNumber(entry["id"])) continue;
 
-    const id = Math.round(entry.id);
+    const id = Math.round(entry["id"]);
 
-    if (id >= 1 && id <= 16) nodes.push({ id, online: Boolean(entry.online) });
+    if (id >= 1 && id <= 16) nodes.push({ id, online: Boolean(entry["online"]) });
   }
 
   return nodes;
 }
 
 function readPinUpdateNotification(data: JsonRecord): BlePinUpdateNotification | null {
-  const pin = normalizeManagedPin(String(data.pin ?? ""));
+  const pin = normalizeManagedPin(String(data["pin"] ?? ""));
 
   if (pin === null) return null;
 
-  const value = readPinValue(data.value ?? null);
-  const rawResolution = data.resolution ?? null;
+  const value = readPinValue(data["value"] ?? null);
+  const rawResolution = data["resolution"] ?? null;
 
   const resolution =
     isJsonFiniteNumber(rawResolution) && rawResolution >= 8 && rawResolution <= 12
@@ -258,11 +258,11 @@ function readPinUpdateNotification(data: JsonRecord): BlePinUpdateNotification |
 
   let state: boolean | null = null;
 
-  if (data.state !== undefined) {
+  if (data["state"] !== undefined) {
     state =
-      data.state === 1 || data.state === true
+      data["state"] === 1 || data["state"] === true
         ? true
-        : data.state === 0 || data.state === false
+        : data["state"] === 0 || data["state"] === false
           ? false
           : null;
   } else if (value !== null) {
@@ -322,38 +322,38 @@ export function readBleNotification(bytes: Uint8Array): BleStateNotification | n
 
   if (!isJsonRecord(message)) return null;
 
-  if (message.type === "ble_ack") {
-    return { kind: "ack", accepted: message.accepted !== false };
+  if (message["type"] === "ble_ack") {
+    return { kind: "ack", accepted: message["accepted"] !== false };
   }
 
-  if (message.type === "aux_node_ack") {
-    const id = isJsonFiniteNumber(message.id) ? Math.round(message.id) : null;
+  if (message["type"] === "aux_node_ack") {
+    const id = isJsonFiniteNumber(message["id"]) ? Math.round(message["id"]) : null;
 
     return {
       kind: "aux_node_ack",
-      action: message.action === "delete" ? "delete" : "upsert",
+      action: message["action"] === "delete" ? "delete" : "upsert",
       id,
     };
   }
 
   if (
-    message.type === undefined ||
-    message.type === "pin_update" ||
-    message.type === "command_ack"
+    message["type"] === undefined ||
+    message["type"] === "pin_update" ||
+    message["type"] === "command_ack"
   ) {
-    if (message.state === undefined && message.value === undefined) return null;
+    if (message["state"] === undefined && message["value"] === undefined) return null;
 
     return readPinUpdateNotification(message);
   }
 
-  if (message.type !== "state_sync") return null;
+  if (message["type"] !== "state_sync") return null;
 
   return {
     kind: "state_sync",
-    states: readPinStates(message.states ?? null),
-    values: readPinNumbers(message.values ?? null, "analog"),
-    resolutions: readPinNumbers(message.resolutions ?? null, "resolutions"),
-    timers: readPinNumbers(message.timers ?? null, "timers"),
-    nodes: readAuxNodes(message.nodes ?? null),
+    states: readPinStates(message["states"] ?? null),
+    values: readPinNumbers(message["values"] ?? null, "analog"),
+    resolutions: readPinNumbers(message["resolutions"] ?? null, "resolutions"),
+    timers: readPinNumbers(message["timers"] ?? null, "timers"),
+    nodes: readAuxNodes(message["nodes"] ?? null),
   };
 }

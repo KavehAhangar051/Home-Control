@@ -1,7 +1,7 @@
 import { KOBYO_BLOCKPRINT_ICON_PATHS } from "@/lib/koboyoBlockprintIcons";
 import { KOBYO_INKBRUSH_ICON_PATHS } from "@/lib/koboyoInkbrushIcons";
 
-const DASHBOARD_BASE_PATH = process.env.NEXT_PUBLIC_DASHBOARD_BASE_PATH ?? "";
+const DASHBOARD_BASE_PATH = process.env["NEXT_PUBLIC_DASHBOARD_BASE_PATH"] ?? "";
 
 /**
  * Optical live area of the Koboyo glyphs inside their square box.

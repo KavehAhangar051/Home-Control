@@ -11,7 +11,7 @@ import { createBezierLut } from "@/lib/gpuLut";
 
 /** Reads the explicit dashboard motion preference for imperative animation cores. */
 export const reducedMotion = () =>
-  typeof document !== "undefined" && document.documentElement.dataset.dashboardMotion === "reduced";
+  typeof document !== "undefined" && document.documentElement.dataset["dashboardMotion"] === "reduced";
 
 /** A haptic where the browser has one (Android Chrome). Silent elsewhere and before the first tap. */
 export function vibrate(pattern: number | number[]) {
@@ -95,7 +95,7 @@ function readRootThemeSignature(): string {
 
   return [
     root.className,
-    root.dataset.theme ?? "",
+    root.dataset["theme"] ?? "",
     s.getPropertyValue("--accent3"),
     s.getPropertyValue("--accent4"),
     s.getPropertyValue("--bg-main"),

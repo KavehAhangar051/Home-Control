@@ -56,7 +56,7 @@ function readTransferredBuffer(view: Float64Array): ArrayBuffer | null {
 }
 
 function isDashboardHidden(): boolean {
-  const state = document.documentElement.dataset.pageHidden;
+  const state = document.documentElement.dataset["pageHidden"];
 
   return state === undefined ? document.hidden : state === "true";
 }

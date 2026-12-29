@@ -241,17 +241,17 @@ function decodeSnapshot(raw: string | null): PreferenceSnapshot | null {
   try {
     const parsed: unknown = JSON.parse(raw);
 
-    if (!isJsonObject(parsed) || !isJsonObject(parsed.state)) return null;
-    const revision = parsed.revision ?? 0;
+    if (!isJsonObject(parsed) || !isJsonObject(parsed["state"])) return null;
+    const revision = parsed["revision"] ?? 0;
 
     if (!isJsonNumber(revision) || !Number.isSafeInteger(revision) || revision < 0) return null;
 
-    if (parsed.version !== undefined && !isJsonNumber(parsed.version)) return null;
+    if (parsed["version"] !== undefined && !isJsonNumber(parsed["version"])) return null;
 
     // SAFETY: The Zustand envelope and object state were checked above; older versions still run migrate.
     return {
-      state: parsed.state as Partial<PreferencesStoreState>,
-      version: parsed.version,
+      state: parsed["state"] as Partial<PreferencesStoreState>,
+      version: parsed["version"],
       revision,
     };
   } catch {
@@ -341,56 +341,56 @@ function readPersistedPreferences(raw: DecodedJson): JsonRecord {
   const record = isJsonObject(raw) ? raw : {};
 
   return {
-    groupsOrder: record.groupsOrder,
-    segmentOrderByGroup: record.segmentOrderByGroup,
-    groupConfigs: record.groupConfigs,
-    groupsCols: record.groupsCols,
-    workspaceDisplayMode: record.workspaceDisplayMode,
-    themePreset: record.themePreset,
-    themeOverrides: record.themeOverrides,
-    dashboardTheme: record.dashboardTheme,
-    personaPlace: record.personaPlace,
-    isDark: record.isDark,
-    accent3: record.accent3,
-    accent4: record.accent4,
-    accent4Secondary: record.accent4Secondary,
-    accent4CycleEnabled: record.accent4CycleEnabled,
-    darkBlackness: record.darkBlackness,
-    lightWhiteness: record.lightWhiteness,
-    animationsEnabled: record.animationsEnabled,
-    animationToggleEffect: record.animationToggleEffect,
-    themeTransitionVariant: record.themeTransitionVariant,
-    headerTitle: record.headerTitle,
-    selectedFont: record.selectedFont,
-    headingScale: record.headingScale,
-    bodyScale: record.bodyScale,
-    isSidebarCollapsed: record.isSidebarCollapsed,
-    manualSaveMode: record.manualSaveMode,
-    hapticsEnabled: record.hapticsEnabled,
-    wakeLockEnabled: record.wakeLockEnabled,
-    sliderStyle: record.sliderStyle,
-    dashboardIconStyle: record.dashboardIconStyle ?? record.dockIconStyle,
-    userProfile: record.userProfile,
-    dailyIconAssignmentsByProfile: record.dailyIconAssignmentsByProfile,
-    dailyIconsEnabledByProfile: record.dailyIconsEnabledByProfile,
-    animatedHomeWidgetEnabledByProfile: record.animatedHomeWidgetEnabledByProfile,
-    alwaysOnContinueWhenAppClosed: record.alwaysOnContinueWhenAppClosed,
-    alwaysOnVoiceEnabled: record.alwaysOnVoiceEnabled,
-    voskGrammarBiasEnabled: record.voskGrammarBiasEnabled,
-    alwaysOnWakeWordEnabled: record.alwaysOnWakeWordEnabled,
-    alwaysOnWakeWord: record.alwaysOnWakeWord,
-    alwaysOnWakeFeedbackEnabled: record.alwaysOnWakeFeedbackEnabled,
-    alwaysOnSensitivity: record.alwaysOnSensitivity,
-    alwaysOnFeedbackNotification: record.alwaysOnFeedbackNotification,
-    alwaysOnConversationGuardEnabled: record.alwaysOnConversationGuardEnabled,
-    alwaysOnLowBatteryGuardEnabled: record.alwaysOnLowBatteryGuardEnabled,
-    segmentPersonalizations: record.segmentPersonalizations,
-    groupPersonalizations: record.groupPersonalizations,
-    notificationsMode: record.notificationsMode,
-    showSegmentSettingsMenus: record.showSegmentSettingsMenus,
-    dragDropLockEnabled: record.dragDropLockEnabled,
-    swipeGroupNavigationEnabled: record.swipeGroupNavigationEnabled,
-    savedTrellisLayouts: record.savedTrellisLayouts,
+    groupsOrder: record["groupsOrder"],
+    segmentOrderByGroup: record["segmentOrderByGroup"],
+    groupConfigs: record["groupConfigs"],
+    groupsCols: record["groupsCols"],
+    workspaceDisplayMode: record["workspaceDisplayMode"],
+    themePreset: record["themePreset"],
+    themeOverrides: record["themeOverrides"],
+    dashboardTheme: record["dashboardTheme"],
+    personaPlace: record["personaPlace"],
+    isDark: record["isDark"],
+    accent3: record["accent3"],
+    accent4: record["accent4"],
+    accent4Secondary: record["accent4Secondary"],
+    accent4CycleEnabled: record["accent4CycleEnabled"],
+    darkBlackness: record["darkBlackness"],
+    lightWhiteness: record["lightWhiteness"],
+    animationsEnabled: record["animationsEnabled"],
+    animationToggleEffect: record["animationToggleEffect"],
+    themeTransitionVariant: record["themeTransitionVariant"],
+    headerTitle: record["headerTitle"],
+    selectedFont: record["selectedFont"],
+    headingScale: record["headingScale"],
+    bodyScale: record["bodyScale"],
+    isSidebarCollapsed: record["isSidebarCollapsed"],
+    manualSaveMode: record["manualSaveMode"],
+    hapticsEnabled: record["hapticsEnabled"],
+    wakeLockEnabled: record["wakeLockEnabled"],
+    sliderStyle: record["sliderStyle"],
+    dashboardIconStyle: record["dashboardIconStyle"] ?? record["dockIconStyle"],
+    userProfile: record["userProfile"],
+    dailyIconAssignmentsByProfile: record["dailyIconAssignmentsByProfile"],
+    dailyIconsEnabledByProfile: record["dailyIconsEnabledByProfile"],
+    animatedHomeWidgetEnabledByProfile: record["animatedHomeWidgetEnabledByProfile"],
+    alwaysOnContinueWhenAppClosed: record["alwaysOnContinueWhenAppClosed"],
+    alwaysOnVoiceEnabled: record["alwaysOnVoiceEnabled"],
+    voskGrammarBiasEnabled: record["voskGrammarBiasEnabled"],
+    alwaysOnWakeWordEnabled: record["alwaysOnWakeWordEnabled"],
+    alwaysOnWakeWord: record["alwaysOnWakeWord"],
+    alwaysOnWakeFeedbackEnabled: record["alwaysOnWakeFeedbackEnabled"],
+    alwaysOnSensitivity: record["alwaysOnSensitivity"],
+    alwaysOnFeedbackNotification: record["alwaysOnFeedbackNotification"],
+    alwaysOnConversationGuardEnabled: record["alwaysOnConversationGuardEnabled"],
+    alwaysOnLowBatteryGuardEnabled: record["alwaysOnLowBatteryGuardEnabled"],
+    segmentPersonalizations: record["segmentPersonalizations"],
+    groupPersonalizations: record["groupPersonalizations"],
+    notificationsMode: record["notificationsMode"],
+    showSegmentSettingsMenus: record["showSegmentSettingsMenus"],
+    dragDropLockEnabled: record["dragDropLockEnabled"],
+    swipeGroupNavigationEnabled: record["swipeGroupNavigationEnabled"],
+    savedTrellisLayouts: record["savedTrellisLayouts"],
   };
 }
 
@@ -670,78 +670,78 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             );
 
             const themeTransitionVariant =
-              THEME_VARIANTS.find((variant) => variant === persisted.themeTransitionVariant) ??
+              THEME_VARIANTS.find((variant) => variant === persisted["themeTransitionVariant"]) ??
               DEFAULT_THEME_VARIANT;
 
             const hasLegacyCustomTheme =
-              (isJsonString(persisted.accent3) && persisted.accent3.toUpperCase() !== "#E5E7EB") ||
-              (isJsonString(persisted.accent4) && persisted.accent4.toUpperCase() !== "#3B82F6") ||
-              (persisted.darkBlackness !== undefined && persisted.darkBlackness !== 70) ||
-              (persisted.lightWhiteness !== undefined && persisted.lightWhiteness !== 70);
+              (isJsonString(persisted["accent3"]) && persisted["accent3"].toUpperCase() !== "#E5E7EB") ||
+              (isJsonString(persisted["accent4"]) && persisted["accent4"].toUpperCase() !== "#3B82F6") ||
+              (persisted["darkBlackness"] !== undefined && persisted["darkBlackness"] !== 70) ||
+              (persisted["lightWhiteness"] !== undefined && persisted["lightWhiteness"] !== 70);
 
             const themePreset = resolveDashboardThemePresetId(
-              (isJsonString(persisted.themePreset) ? persisted.themePreset : undefined) ??
+              (isJsonString(persisted["themePreset"]) ? persisted["themePreset"] : undefined) ??
                 (hasLegacyCustomTheme ? "custom" : DEFAULT_THEME_PRESET_ID),
             );
 
-            const themeOverrides = isJsonObject(persisted.themeOverrides)
-              ? persisted.themeOverrides
+            const themeOverrides = isJsonObject(persisted["themeOverrides"])
+              ? persisted["themeOverrides"]
               : {};
 
             const dashboardTheme = resolveDashboardThemeId(
-              isJsonString(persisted.dashboardTheme) ? persisted.dashboardTheme : undefined,
+              isJsonString(persisted["dashboardTheme"]) ? persisted["dashboardTheme"] : undefined,
             );
 
             const personaPlace = resolvePersonaPlace(
-              isJsonString(persisted.personaPlace) ? persisted.personaPlace : undefined,
+              isJsonString(persisted["personaPlace"]) ? persisted["personaPlace"] : undefined,
             );
 
             const workspaceDisplayMode =
-              persisted.workspaceDisplayMode === "grid" ||
-              persisted.workspaceDisplayMode === "trellis" ||
-              persisted.workspaceDisplayMode === "canvas" ||
-              persisted.workspaceDisplayMode === "spatial"
-                ? persisted.workspaceDisplayMode
+              persisted["workspaceDisplayMode"] === "grid" ||
+              persisted["workspaceDisplayMode"] === "trellis" ||
+              persisted["workspaceDisplayMode"] === "canvas" ||
+              persisted["workspaceDisplayMode"] === "spatial"
+                ? persisted["workspaceDisplayMode"]
                 : readSavedDisplayMode();
 
-            const rawProfile = persisted.userProfile;
+            const rawProfile = persisted["userProfile"];
 
             const userProfile: UserProfile = isJsonObject(rawProfile)
               ? {
-                  profileId: isJsonString(rawProfile.profileId) ? rawProfile.profileId : "",
-                  firstName: isJsonString(rawProfile.firstName) ? rawProfile.firstName : "",
-                  lastName: isJsonString(rawProfile.lastName) ? rawProfile.lastName : "",
-                  age: isJsonString(rawProfile.age)
-                    ? rawProfile.age
-                    : isJsonNumber(rawProfile.age)
-                      ? String(rawProfile.age)
+                  profileId: isJsonString(rawProfile["profileId"]) ? rawProfile["profileId"] : "",
+                  firstName: isJsonString(rawProfile["firstName"]) ? rawProfile["firstName"] : "",
+                  lastName: isJsonString(rawProfile["lastName"]) ? rawProfile["lastName"] : "",
+                  age: isJsonString(rawProfile["age"])
+                    ? rawProfile["age"]
+                    : isJsonNumber(rawProfile["age"])
+                      ? String(rawProfile["age"])
                       : "",
                   gender:
-                    rawProfile.gender === "female" ||
-                    rawProfile.gender === "male" ||
-                    rawProfile.gender === "non-binary" ||
-                    rawProfile.gender === "prefer-not-to-say"
-                      ? rawProfile.gender
+                    rawProfile["gender"] === "female" ||
+                    rawProfile["gender"] === "male" ||
+                    rawProfile["gender"] === "non-binary" ||
+                    rawProfile["gender"] === "prefer-not-to-say"
+                      ? rawProfile["gender"]
                       : "",
-                  avatarDataUrl: isJsonString(rawProfile.avatarDataUrl)
-                    ? rawProfile.avatarDataUrl
+                  avatarDataUrl: isJsonString(rawProfile["avatarDataUrl"])
+                    ? rawProfile["avatarDataUrl"]
                     : "",
                 }
               : DEFAULT_USER_PROFILE;
 
             const alwaysOnSensitivity =
-              persisted.alwaysOnSensitivity === "quiet" ||
-              persisted.alwaysOnSensitivity === "balanced" ||
-              persisted.alwaysOnSensitivity === "noisy"
-                ? persisted.alwaysOnSensitivity
+              persisted["alwaysOnSensitivity"] === "quiet" ||
+              persisted["alwaysOnSensitivity"] === "balanced" ||
+              persisted["alwaysOnSensitivity"] === "noisy"
+                ? persisted["alwaysOnSensitivity"]
                 : "balanced";
 
             // Older builds persisted the font only in the standalone
             // `dashboard_font_family` KV entry. Carry that legacy value into the
             // snapshot while the dashboard no longer overwrites the live selection
             // from storage on every render.
-            const selectedFont = isJsonString(persisted.selectedFont)
-              ? resolveDashboardFontId(persisted.selectedFont)
+            const selectedFont = isJsonString(persisted["selectedFont"])
+              ? resolveDashboardFontId(persisted["selectedFont"])
               : getStoredDashboardFont();
 
             // SAFETY: Zustand persist supplies the stored partial snapshot here; merging it over current defaults reconstructs every required PreferencesStoreState field.
@@ -754,37 +754,37 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               themePreset,
               themeOverrides,
               selectedFont,
-              headingScale: resolveDashboardHeadingScale(persisted.headingScale),
-              bodyScale: resolveDashboardBodyScale(persisted.bodyScale),
+              headingScale: resolveDashboardHeadingScale(persisted["headingScale"]),
+              bodyScale: resolveDashboardBodyScale(persisted["bodyScale"]),
               userProfile,
-              dailyIconAssignmentsByProfile: isJsonObject(persisted.dailyIconAssignmentsByProfile)
-                ? persisted.dailyIconAssignmentsByProfile
+              dailyIconAssignmentsByProfile: isJsonObject(persisted["dailyIconAssignmentsByProfile"])
+                ? persisted["dailyIconAssignmentsByProfile"]
                 : {},
-              dailyIconsEnabledByProfile: isJsonObject(persisted.dailyIconsEnabledByProfile)
-                ? persisted.dailyIconsEnabledByProfile
+              dailyIconsEnabledByProfile: isJsonObject(persisted["dailyIconsEnabledByProfile"])
+                ? persisted["dailyIconsEnabledByProfile"]
                 : {},
               animatedHomeWidgetEnabledByProfile: isJsonObject(
-                persisted.animatedHomeWidgetEnabledByProfile,
+                persisted["animatedHomeWidgetEnabledByProfile"],
               )
-                ? persisted.animatedHomeWidgetEnabledByProfile
+                ? persisted["animatedHomeWidgetEnabledByProfile"]
                 : {},
-              alwaysOnContinueWhenAppClosed: persisted.alwaysOnContinueWhenAppClosed !== false,
-              alwaysOnVoiceEnabled: isJsonBoolean(persisted.alwaysOnVoiceEnabled)
-                ? persisted.alwaysOnVoiceEnabled
+              alwaysOnContinueWhenAppClosed: persisted["alwaysOnContinueWhenAppClosed"] !== false,
+              alwaysOnVoiceEnabled: isJsonBoolean(persisted["alwaysOnVoiceEnabled"])
+                ? persisted["alwaysOnVoiceEnabled"]
                 : true,
-              voskGrammarBiasEnabled: isJsonBoolean(persisted.voskGrammarBiasEnabled)
-                ? persisted.voskGrammarBiasEnabled
+              voskGrammarBiasEnabled: isJsonBoolean(persisted["voskGrammarBiasEnabled"])
+                ? persisted["voskGrammarBiasEnabled"]
                 : true,
-              alwaysOnWakeWordEnabled: isJsonBoolean(persisted.alwaysOnWakeWordEnabled)
-                ? persisted.alwaysOnWakeWordEnabled
+              alwaysOnWakeWordEnabled: isJsonBoolean(persisted["alwaysOnWakeWordEnabled"])
+                ? persisted["alwaysOnWakeWordEnabled"]
                 : true,
               alwaysOnWakeWord:
-                isJsonString(persisted.alwaysOnWakeWord) &&
-                persisted.alwaysOnWakeWord.trim().length > 0
-                  ? persisted.alwaysOnWakeWord
+                isJsonString(persisted["alwaysOnWakeWord"]) &&
+                persisted["alwaysOnWakeWord"].trim().length > 0
+                  ? persisted["alwaysOnWakeWord"]
                   : "هی خانه",
-              alwaysOnWakeFeedbackEnabled: isJsonBoolean(persisted.alwaysOnWakeFeedbackEnabled)
-                ? persisted.alwaysOnWakeFeedbackEnabled
+              alwaysOnWakeFeedbackEnabled: isJsonBoolean(persisted["alwaysOnWakeFeedbackEnabled"])
+                ? persisted["alwaysOnWakeFeedbackEnabled"]
                 : true,
               alwaysOnSensitivity,
               ...(version < 16 && {
@@ -793,49 +793,49 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 alwaysOnWakeWord: "هی خانه",
                 alwaysOnSensitivity: "quiet" as const,
               }),
-              alwaysOnFeedbackNotification: isJsonBoolean(persisted.alwaysOnFeedbackNotification)
-                ? persisted.alwaysOnFeedbackNotification
+              alwaysOnFeedbackNotification: isJsonBoolean(persisted["alwaysOnFeedbackNotification"])
+                ? persisted["alwaysOnFeedbackNotification"]
                 : true,
               alwaysOnConversationGuardEnabled: isJsonBoolean(
-                persisted.alwaysOnConversationGuardEnabled,
+                persisted["alwaysOnConversationGuardEnabled"],
               )
-                ? persisted.alwaysOnConversationGuardEnabled
+                ? persisted["alwaysOnConversationGuardEnabled"]
                 : true,
               alwaysOnLowBatteryGuardEnabled: isJsonBoolean(
-                persisted.alwaysOnLowBatteryGuardEnabled,
+                persisted["alwaysOnLowBatteryGuardEnabled"],
               )
-                ? persisted.alwaysOnLowBatteryGuardEnabled
+                ? persisted["alwaysOnLowBatteryGuardEnabled"]
                 : true,
-              segmentPersonalizations: isJsonObject(persisted.segmentPersonalizations)
-                ? persisted.segmentPersonalizations
+              segmentPersonalizations: isJsonObject(persisted["segmentPersonalizations"])
+                ? persisted["segmentPersonalizations"]
                 : {},
-              groupPersonalizations: isJsonObject(persisted.groupPersonalizations)
-                ? persisted.groupPersonalizations
+              groupPersonalizations: isJsonObject(persisted["groupPersonalizations"])
+                ? persisted["groupPersonalizations"]
                 : {},
-              notificationsMode: isNotificationDisplayMode(persisted.notificationsMode)
-                ? persisted.notificationsMode
+              notificationsMode: isNotificationDisplayMode(persisted["notificationsMode"])
+                ? persisted["notificationsMode"]
                 : "all",
-              showSegmentSettingsMenus: isJsonBoolean(persisted.showSegmentSettingsMenus)
-                ? persisted.showSegmentSettingsMenus
+              showSegmentSettingsMenus: isJsonBoolean(persisted["showSegmentSettingsMenus"])
+                ? persisted["showSegmentSettingsMenus"]
                 : true,
-              dragDropLockEnabled: isJsonBoolean(persisted.dragDropLockEnabled)
-                ? persisted.dragDropLockEnabled
+              dragDropLockEnabled: isJsonBoolean(persisted["dragDropLockEnabled"])
+                ? persisted["dragDropLockEnabled"]
                 : true,
-              swipeGroupNavigationEnabled: isJsonBoolean(persisted.swipeGroupNavigationEnabled)
-                ? persisted.swipeGroupNavigationEnabled
+              swipeGroupNavigationEnabled: isJsonBoolean(persisted["swipeGroupNavigationEnabled"])
+                ? persisted["swipeGroupNavigationEnabled"]
                 : false,
               animationToggleEffect:
-                persisted.animationToggleEffect === "grain" ||
-                persisted.animationToggleEffect === "block-fill" ||
-                persisted.animationToggleEffect === "standard"
-                  ? persisted.animationToggleEffect
+                persisted["animationToggleEffect"] === "grain" ||
+                persisted["animationToggleEffect"] === "block-fill" ||
+                persisted["animationToggleEffect"] === "standard"
+                  ? persisted["animationToggleEffect"]
                   : "grain",
               sliderStyle: resolveSliderStyle(
-                isJsonString(persisted.sliderStyle) ? persisted.sliderStyle : undefined,
+                isJsonString(persisted["sliderStyle"]) ? persisted["sliderStyle"] : undefined,
               ),
               dashboardIconStyle: resolveDashboardIconStyle(
-                isJsonString(persisted.dashboardIconStyle)
-                  ? resolveMigratedIconStyle(persisted.dashboardIconStyle, version)
+                isJsonString(persisted["dashboardIconStyle"])
+                  ? resolveMigratedIconStyle(persisted["dashboardIconStyle"], version)
                   : undefined,
               ),
             } as Partial<PreferencesStoreState>;

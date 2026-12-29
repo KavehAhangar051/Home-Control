@@ -15,8 +15,8 @@ function applyDisplayDprToRoot(dpr: number): void {
   const root = document.documentElement;
   const dprStr = String(dpr);
 
-  if (root.dataset.displayDpr !== dprStr) {
-    root.dataset.displayDpr = dprStr;
+  if (root.dataset["displayDpr"] !== dprStr) {
+    root.dataset["displayDpr"] = dprStr;
   }
 
   root.style.setProperty("--display-dpr", dprStr);

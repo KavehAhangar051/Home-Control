@@ -176,9 +176,9 @@ function syncMotionBootFlag(preferencesJson: string, legacyStorage: Storage | nu
   try {
     const parsed: unknown = JSON.parse(preferencesJson);
 
-    if (!isJsonObject(parsed) || !isJsonObject(parsed.state)) return;
+    if (!isJsonObject(parsed) || !isJsonObject(parsed["state"])) return;
 
-    const animationsEnabled = parsed.state.animationsEnabled;
+    const animationsEnabled = parsed["state"]["animationsEnabled"];
 
     if (isJsonBoolean(animationsEnabled)) {
       legacyStorage.setItem(MOTION_BOOT_FLAG_KEY, animationsEnabled ? "1" : "0");

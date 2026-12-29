@@ -40,7 +40,7 @@ class HoldToConfirm extends HTMLElement {
     button.setAttribute("aria-describedby", instructions.id);
 
     const reset = () => {
-      button.dataset.state = "idle";
+      button.dataset["state"] = "idle";
       button.removeAttribute("aria-disabled");
       status.textContent = "";
     };
@@ -53,19 +53,19 @@ class HoldToConfirm extends HTMLElement {
       activeInput = input;
       holdStart = performance.now();
       status.textContent = "";
-      button.dataset.input = type;
-      button.dataset.state = "holding";
+      button.dataset["input"] = type;
+      button.dataset["state"] = "holding";
       holdTimer = setTimeout(confirmHold, HOLD_DURATION);
     };
 
     // Stops the hold but keeps the press: a pointer dragged off the button can come back.
     const disarm = () => {
-      delete button.dataset.pressed;
+      delete button.dataset["pressed"];
       clearTimeout(holdTimer);
 
-      if (button.dataset.state !== "holding") return;
+      if (button.dataset["state"] !== "holding") return;
 
-      button.dataset.state = "idle";
+      button.dataset["state"] = "idle";
 
       if (performance.now() - holdStart > 300) status.textContent = "Cancelled";
     };
@@ -93,7 +93,7 @@ class HoldToConfirm extends HTMLElement {
 
     const confirmHold = () => {
       spent = true;
-      button.dataset.state = "confirmed";
+      button.dataset["state"] = "confirmed";
       button.setAttribute("aria-disabled", "true");
       status.textContent = "Confirmed";
       resetTimer = setTimeout(reset, 1400);
@@ -117,16 +117,16 @@ class HoldToConfirm extends HTMLElement {
           return;
         // Keep Escape available without WebKit's mouse default blurring the button.
         event.preventDefault();
-        button.dataset.pointerFocus = "";
+        button.dataset["pointerFocus"] = "";
         button.focus({ preventScroll: true });
 
-        if (activeInput !== null || button.dataset.state === "confirmed") return;
+        if (activeInput !== null || button.dataset["state"] === "confirmed") return;
 
         spent = false;
         // Capture delivers the release even outside the button; `pointermove` decides whether
         // the pointer is still on it.
         button.setPointerCapture(event.pointerId);
-        button.dataset.pressed = "";
+        button.dataset["pressed"] = "";
         startHold(event.pointerId, "pointer");
         pointerHold = new AbortController();
         // Any ancestor scrolling moves the button out from under the pointer, so it cancels.
@@ -152,8 +152,8 @@ class HoldToConfirm extends HTMLElement {
         const over = isOver(event);
 
         if (armed && !over) disarm();
-        else if (!armed && over && !spent && button.dataset.state === "idle") {
-          button.dataset.pressed = "";
+        else if (!armed && over && !spent && button.dataset["state"] === "idle") {
+          button.dataset["pressed"] = "";
           startHold(event.pointerId, "pointer");
         }
       },
@@ -171,14 +171,14 @@ class HoldToConfirm extends HTMLElement {
     button.addEventListener(
       "contextmenu",
       (event) => {
-        if (button.dataset.state === "holding") event.preventDefault();
+        if (button.dataset["state"] === "holding") event.preventDefault();
       },
       { signal },
     );
     button.addEventListener(
       "blur",
       () => {
-        delete button.dataset.pointerFocus;
+        delete button.dataset["pointerFocus"];
         cancelHold();
       },
       { signal },
@@ -195,9 +195,9 @@ class HoldToConfirm extends HTMLElement {
     button.addEventListener(
       "keydown",
       (event) => {
-        delete button.dataset.pointerFocus;
+        delete button.dataset["pointerFocus"];
 
-        if (event.key === "Escape" && button.dataset.state === "holding") {
+        if (event.key === "Escape" && button.dataset["state"] === "holding") {
           event.preventDefault();
           event.stopPropagation();
           cancelHold();
@@ -211,7 +211,7 @@ class HoldToConfirm extends HTMLElement {
 
         event.preventDefault();
 
-        if (event.repeat || activeInput !== null || button.dataset.state === "confirmed") return;
+        if (event.repeat || activeInput !== null || button.dataset["state"] === "confirmed") return;
         startHold(event.key, "keyboard");
       },
       { signal },
@@ -231,7 +231,7 @@ class HoldToConfirm extends HTMLElement {
     button.addEventListener(
       "click",
       (event) => {
-        if (event.detail !== 0 || activeInput !== null || button.dataset.state === "confirmed")
+        if (event.detail !== 0 || activeInput !== null || button.dataset["state"] === "confirmed")
           return;
 
         status.textContent = "";
@@ -271,7 +271,7 @@ class HoldToConfirm extends HTMLElement {
           return;
         }
 
-        button.dataset.input = "virtual";
+        button.dataset["input"] = "virtual";
         confirmHold();
       },
       { signal },

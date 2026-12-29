@@ -8,5 +8,5 @@ export const FEATURE_FLAGS = {
   debugLogging: true,
   // Destructive configuration reset is strictly opt-in at build time.
   // Keep NEXT_PUBLIC_ENABLE_DEV_RESET unset/false for every industrial release.
-  developerReset: process.env.NEXT_PUBLIC_ENABLE_DEV_RESET === "true",
+  developerReset: process.env["NEXT_PUBLIC_ENABLE_DEV_RESET"] === "true",
 } as const;

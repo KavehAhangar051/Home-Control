@@ -14,7 +14,7 @@ import AndroidDownloadCard from "@/features/settings/public/AndroidDownloadCard"
 
 const DOWNLOAD_TITLE = "دانلود اپلیکیشن اندروید | Home Control";
 const DOWNLOAD_DESCRIPTION = "دانلود و بررسی آخرین فایل نصب رسمی Home Control برای اندروید.";
-const BASE_PATH = process.env.GITHUB_PAGES === "true" ? "/Home-Control-Dashboard" : "";
+const BASE_PATH = process.env["GITHUB_PAGES"] === "true" ? "/Home-Control-Dashboard" : "";
 const SHARE_IMAGE = `${BASE_PATH}/icons/pwa-512x512.png`;
 
 export const metadata: Metadata = {

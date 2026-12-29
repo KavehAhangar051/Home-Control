@@ -143,18 +143,18 @@ export function createSpatialGround(
     const snappedX = Math.round(targetX / MAJOR_CELL_SIZE) * MAJOR_CELL_SIZE;
     const snappedZ = Math.round(targetZ / MAJOR_CELL_SIZE) * MAJOR_CELL_SIZE;
     group.position.set(snappedX, 0, snappedZ);
-    gridMat.uniforms.uFocusXZ.value.set(targetX, targetZ);
+    gridMat.uniforms["uFocusXZ"].value.set(targetX, targetZ);
     const dynamicRadius = Math.max(22, Math.min(76, cameraDistance * 2.6));
-    gridMat.uniforms.uFadeRadius.value = dynamicRadius;
+    gridMat.uniforms["uFadeRadius"].value = dynamicRadius;
   };
 
   const applyTheme = (nextPalette: SpatialThemePalette) => {
-    gridMat.uniforms.uFloorColor.value.copy(nextPalette.floorBase);
-    gridMat.uniforms.uMinorColor.value.copy(nextPalette.gridMinor);
-    gridMat.uniforms.uMajorColor.value.copy(nextPalette.gridMajor);
-    gridMat.uniforms.uAxisColor.value.copy(nextPalette.gridAxis);
-    gridMat.uniforms.uMinorOpacity.value = nextPalette.isDark ? 0.5 : 0.62;
-    gridMat.uniforms.uMajorOpacity.value = nextPalette.isDark ? 0.88 : 0.94;
+    gridMat.uniforms["uFloorColor"].value.copy(nextPalette.floorBase);
+    gridMat.uniforms["uMinorColor"].value.copy(nextPalette.gridMinor);
+    gridMat.uniforms["uMajorColor"].value.copy(nextPalette.gridMajor);
+    gridMat.uniforms["uAxisColor"].value.copy(nextPalette.gridAxis);
+    gridMat.uniforms["uMinorOpacity"].value = nextPalette.isDark ? 0.5 : 0.62;
+    gridMat.uniforms["uMajorOpacity"].value = nextPalette.isDark ? 0.88 : 0.94;
     shadowMat.opacity = nextPalette.isDark ? 0.44 : 0.2;
   };
 

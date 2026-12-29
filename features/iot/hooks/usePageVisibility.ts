@@ -9,7 +9,7 @@ import { dispatchDashboardPageVisibility } from "@/lib/contracts/dashboardEvents
 
 const syncDocumentPageHidden = (isVisible: boolean) => {
   if (typeof document !== "undefined") {
-    document.documentElement.dataset.pageHidden = isVisible ? "false" : "true";
+    document.documentElement.dataset["pageHidden"] = isVisible ? "false" : "true";
     dispatchDashboardPageVisibility(isVisible);
   }
 };

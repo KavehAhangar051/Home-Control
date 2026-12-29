@@ -85,11 +85,11 @@ function parseJournalPayload(raw: string): SegmentRuleJournal | null {
   try {
     const parsed: unknown = JSON.parse(raw);
 
-    if (!isJsonObject(parsed) || !isJsonObject(parsed.rules)) return null;
+    if (!isJsonObject(parsed) || !isJsonObject(parsed["rules"])) return null;
 
     const rules: Record<string, SegmentRule> = {};
 
-    for (const [segmentId, rawRule] of Object.entries(parsed.rules)) {
+    for (const [segmentId, rawRule] of Object.entries(parsed["rules"])) {
       if (!segmentId || !isJsonObject(rawRule)) continue;
 
       // SAFETY: rawRule was checked as a plain JSON object; canonicalizeRule validates all nested fields.

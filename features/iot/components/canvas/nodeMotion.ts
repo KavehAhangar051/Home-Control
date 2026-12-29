@@ -144,7 +144,7 @@ export function clearNodeDragTiltCssVar(element: HTMLElement | null): void {
 export function areSheetAnimationsAllowed(): boolean {
   if (typeof document === "undefined") return false;
 
-  return document.documentElement.dataset.dashboardMotion !== "reduced";
+  return document.documentElement.dataset["dashboardMotion"] !== "reduced";
 }
 
 interface MagneticInputCandidate {

@@ -176,7 +176,7 @@ function IconComponent({ size, ...props }: RouterProps) {
         strokeLinejoin="round"
       />
       <path d="M6 17H10" strokeLinecap="round" strokeLinejoin="round" />
-      <m.g variants={variants.path1} initial="initial" animate={controls}>
+      <m.g variants={variants["path1"]} initial="initial" animate={controls}>
         <path
           d="M9.70761 5.7897C9.42153 6.08925 9.43245 6.564 9.73201 6.85008C10.0316 7.13616 10.5063 7.12524 10.7924 6.82569L10.25 6.30769L9.70761 5.7897Z"
           fill="currentColor"
@@ -202,7 +202,7 @@ function IconComponent({ size, ...props }: RouterProps) {
           strokeLinejoin="round"
         />
       </m.g>
-      <m.g variants={variants.path2} initial="initial" animate={controls}>
+      <m.g variants={variants["path2"]} initial="initial" animate={controls}>
         <path
           d="M16.4576 4.46973C16.7437 4.76928 17.2184 4.7802 17.518 4.49412C17.8175 4.20804 17.8285 3.7333 17.5424 3.43374L17 3.95174L16.4576 4.46973Z"
           fill="currentColor"
@@ -228,7 +228,7 @@ function IconComponent({ size, ...props }: RouterProps) {
           strokeLinejoin="round"
         />
       </m.g>
-      <m.g variants={variants.path3} initial="initial" animate={controls}>
+      <m.g variants={variants["path3"]} initial="initial" animate={controls}>
         <path d="M14.125 17H14" strokeLinecap="round" strokeLinejoin="round" />
         <path
           d="M14.25 17C14.25 17.1381 14.1381 17.25 14 17.25C13.8619 17.25 13.75 17.1381 13.75 17C13.75 16.8619 13.8619 16.75 14 16.75C14.1381 16.75 14.25 16.8619 14.25 17Z"
@@ -236,7 +236,7 @@ function IconComponent({ size, ...props }: RouterProps) {
           strokeLinejoin="round"
         />
       </m.g>
-      <m.g variants={variants.path4} initial="initial" animate={controls}>
+      <m.g variants={variants["path4"]} initial="initial" animate={controls}>
         <path d="M18.125 17H18" strokeLinecap="round" strokeLinejoin="round" />
         <path
           d="M18.25 17C18.25 17.1381 18.1381 17.25 18 17.25C17.8619 17.25 17.75 17.1381 17.75 17C17.75 16.8619 17.8619 16.75 18 16.75C18.1381 16.75 18.25 16.8619 18.25 17Z"

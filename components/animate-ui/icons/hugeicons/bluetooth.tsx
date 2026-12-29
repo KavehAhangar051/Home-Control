@@ -44,7 +44,7 @@ function IconComponent({ size, ...props }: BluetoothProps) {
       strokeWidth={2}
       {...props}
     >
-      <m.g variants={variants.rune} initial="initial" animate={controls}>
+      <m.g variants={variants["rune"]} initial="initial" animate={controls}>
         <path
           d="M12.4742 12L16.2428 9.05534C17.3189 8.21451 17.857 7.79409 17.9716 7.24865C18.0144 7.04517 18.0154 6.83493 17.9748 6.63101C17.8657 6.08438 17.332 5.65832 16.2645 4.8062C14.6552 3.52156 13.8505 2.87924 13.1738 3.01878C12.9267 3.06975 12.6962 3.18351 12.504 3.34942C11.9779 3.80362 11.9779 4.84315 11.9779 6.92221V11.6122"
           strokeLinecap="round"
@@ -61,7 +61,7 @@ function IconComponent({ size, ...props }: BluetoothProps) {
         <path d="M11.9779 12.3877V11.6122" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M11.9779 11.6122L6.00452 6.94494" strokeLinecap="round" strokeLinejoin="round" />
       </m.g>
-      <m.g variants={variants.dots} initial="initial" animate={controls}>
+      <m.g variants={variants["dots"]} initial="initial" animate={controls}>
         <path d="M5.37952 12H5.25452" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M18.8795 12H18.7545" strokeLinecap="round" strokeLinejoin="round" />
         <path

@@ -88,7 +88,7 @@ export default function AuxNodeModal() {
 
   useEffect(() => {
     const root = document.createElement("div");
-    root.dataset.auxNodeModalPortal = "true";
+    root.dataset["auxNodeModalPortal"] = "true";
     document.body.appendChild(root);
     setPortalRoot(root);
 

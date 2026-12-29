@@ -27,7 +27,7 @@ const SENSOR_TREND_MIN_POINTS = 3;
 function isSensorHistoryPoint(point: unknown): point is SensorHistoryPoint {
   if (!isJsonObject(point)) return false;
 
-  return isJsonNumber(point.at) && isJsonNumber(point.value);
+  return isJsonNumber(point["at"]) && isJsonNumber(point["value"]);
 }
 
 function normalizePointList(

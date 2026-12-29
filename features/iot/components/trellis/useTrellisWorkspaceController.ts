@@ -103,7 +103,7 @@ function syncGroupPresetViews(
   }
 
   for (const view of ws.views({ type: "group" })) {
-    const groupName = String(view.params.groupName || "");
+    const groupName = String(view.params["groupName"] || "");
 
     if (!groupSet.has(groupName)) {
       void ws.close(view.id, { force: true });
@@ -111,7 +111,7 @@ function syncGroupPresetViews(
   }
 
   for (const view of ws.views({ type: "segment" })) {
-    const segId = String(view.params.segmentId || "");
+    const segId = String(view.params["segmentId"] || "");
 
     if (!segmentSet.has(segId)) {
       void ws.close(view.id, { force: true });
@@ -165,7 +165,7 @@ function syncSegmentPresetViews(
   }
 
   for (const view of ws.views({ type: "segment" })) {
-    const segId = String(view.params.segmentId || "");
+    const segId = String(view.params["segmentId"] || "");
 
     if (!segmentIds.has(segId)) {
       void ws.close(view.id, { force: true });

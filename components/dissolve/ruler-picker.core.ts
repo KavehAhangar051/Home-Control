@@ -147,7 +147,7 @@ export function createRulerPicker(
   const sc = scope();
   const isReduced = () => p().reducedMotion || dashboardMotionReduced();
 
-  host.dataset.dissolve = "ruler-picker";
+  host.dataset["dissolve"] = "ruler-picker";
   const head = el("div", "dissolve-ruler-head");
   const unitEl = el("span", "dissolve-ruler-unit");
   unitEl.dir = "auto";
@@ -719,7 +719,7 @@ export function createRulerPicker(
       head.remove();
       cv.remove();
       host.removeAttribute("data-disabled");
-      delete host.dataset.dissolve;
+      delete host.dataset["dissolve"];
     },
   };
 }

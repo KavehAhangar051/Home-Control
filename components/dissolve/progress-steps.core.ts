@@ -224,7 +224,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
   const p = () => props.current;
   const sc = scope();
 
-  host.dataset.dissolve = "progress-steps";
+  host.dataset["dissolve"] = "progress-steps";
 
   const row = el("div", "dissolve-steps-row");
   row.setAttribute("aria-hidden", "true");
@@ -466,7 +466,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
 
   function syncSemantics(current: number) {
     const interactive = Boolean(p().onStepPress);
-    host.dataset.interactive = String(interactive);
+    host.dataset["interactive"] = String(interactive);
     host.setAttribute("role", interactive ? "group" : "progressbar");
     host.setAttribute("aria-label", p().ariaLabel?.trim() || (interactive ? "Steps" : "Progress"));
 
@@ -785,8 +785,8 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
   const p = () => props.current;
   const sc = scope();
 
-  host.dataset.dissolve = "progress-steps";
-  host.dataset.variant = "bars";
+  host.dataset["dissolve"] = "progress-steps";
+  host.dataset["variant"] = "bars";
   const wrap = el("div", "dissolve-bars");
   wrap.setAttribute("aria-hidden", "true");
   const cv = el("canvas", "dissolve-bars-dust");
@@ -999,7 +999,7 @@ function createBars(host: HTMLElement, initial: ProgressStepsProps): ProgressSte
 
   const syncAria = (c: number) => {
     const interactive = Boolean(p().onStepPress);
-    host.dataset.interactive = String(interactive);
+    host.dataset["interactive"] = String(interactive);
     host.setAttribute("role", interactive ? "group" : "progressbar");
     host.setAttribute("aria-label", p().ariaLabel?.trim() || (interactive ? "Steps" : "Progress"));
 

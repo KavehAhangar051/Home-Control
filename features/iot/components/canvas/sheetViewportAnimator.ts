@@ -26,19 +26,19 @@ export function setWorldPlaneInteracting(
 ): void {
   if (!worldPlane) return;
 
-  const wasInteracting = worldPlane.dataset.sheetInteracting === "true";
+  const wasInteracting = worldPlane.dataset["sheetInteracting"] === "true";
 
   if (interacting) {
     if (!wasInteracting) {
-      worldPlane.dataset.sheetInteracting = "true";
+      worldPlane.dataset["sheetInteracting"] = "true";
     }
 
     if (worldPlane.style.willChange !== "transform") {
       worldPlane.style.willChange = "transform";
     }
   } else {
-    if (worldPlane.dataset.sheetInteracting !== undefined) {
-      delete worldPlane.dataset.sheetInteracting;
+    if (worldPlane.dataset["sheetInteracting"] !== undefined) {
+      delete worldPlane.dataset["sheetInteracting"];
     }
 
     if (worldPlane.style.willChange) {
@@ -82,8 +82,8 @@ export function applyViewportToDom(
     const gridTransform = getCanvasGridTransform(viewport.x, viewport.y, viewport.zoom);
     const stepKey = String(gridTransform.visualStep);
 
-    if (gridLayer.dataset.gridStep !== stepKey) {
-      gridLayer.dataset.gridStep = stepKey;
+    if (gridLayer.dataset["gridStep"] !== stepKey) {
+      gridLayer.dataset["gridStep"] = stepKey;
       gridLayer.style.backgroundSize = gridTransform.backgroundSize;
     }
 

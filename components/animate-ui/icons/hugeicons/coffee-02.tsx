@@ -118,7 +118,7 @@ function IconComponent({ size, ...props }: Coffee02Props) {
         d="M7.53971 4C7.53971 4 7 4.5 7 5.5"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.steam1}
+        variants={variants["steam1"]}
         initial="initial"
         animate={controls}
       />
@@ -126,7 +126,7 @@ function IconComponent({ size, ...props }: Coffee02Props) {
         d="M11.3089 2.5C10.7622 2.83861 10.0012 4 10.0012 5.5"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.steam2}
+        variants={variants["steam2"]}
         initial="initial"
         animate={controls}
       />
@@ -134,7 +134,7 @@ function IconComponent({ size, ...props }: Coffee02Props) {
         d="M14.0012 4C13.7279 4.1693 13.5 5 13.5 5.5"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.steam3}
+        variants={variants["steam3"]}
         initial="initial"
         animate={controls}
       />

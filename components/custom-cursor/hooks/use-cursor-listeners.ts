@@ -8,7 +8,7 @@ import { lookupCursorLerpAlpha } from "@/lib/gpuLut";
 import { checkClickable, checkHoveringText } from "./utils/cursor-detection";
 
 function readDashboardPageVisibility(): boolean {
-  const dashboardState = document.documentElement.dataset.pageHidden;
+  const dashboardState = document.documentElement.dataset["pageHidden"];
 
   return dashboardState === undefined ? !document.hidden : dashboardState !== "true";
 }

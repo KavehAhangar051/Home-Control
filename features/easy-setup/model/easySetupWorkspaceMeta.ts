@@ -249,34 +249,34 @@ export function parseEasySetupFrames(raw: string | null | undefined): EasySetupF
     for (const item of parsed) {
       if (!isRecord(item)) continue;
       if (
-        typeof item.id !== "string" ||
-        !item.id.trim() ||
-        typeof item.title !== "string" ||
-        !Number.isFinite(item.x) ||
-        !Number.isFinite(item.y) ||
-        !Number.isFinite(item.width) ||
-        !Number.isFinite(item.height)
+        typeof item["id"] !== "string" ||
+        !item["id"].trim() ||
+        typeof item["title"] !== "string" ||
+        !Number.isFinite(item["x"]) ||
+        !Number.isFinite(item["y"]) ||
+        !Number.isFinite(item["width"]) ||
+        !Number.isFinite(item["height"])
       ) {
         continue;
       }
       const color: EasySetupFrameColor =
-        typeof item.color === "string" && VALID_COLORS.has(item.color)
-          ? (item.color as EasySetupFrameColor)
+        typeof item["color"] === "string" && VALID_COLORS.has(item["color"])
+          ? (item["color"] as EasySetupFrameColor)
           : "yellow";
       const lineStyle: EasySetupFrameLineStyle =
-        typeof item.lineStyle === "string" && VALID_LINE_STYLES.has(item.lineStyle)
-          ? (item.lineStyle as EasySetupFrameLineStyle)
+        typeof item["lineStyle"] === "string" && VALID_LINE_STYLES.has(item["lineStyle"])
+          ? (item["lineStyle"] as EasySetupFrameLineStyle)
           : "dashed";
       result.push({
-        id: item.id,
-        title: item.title.trim() || "کادر",
+        id: item["id"],
+        title: item["title"].trim() || "کادر",
         color,
         lineStyle,
-        x: Math.round(Number(item.x)),
-        y: Math.round(Number(item.y)),
-        width: Math.max(MIN_FRAME_WIDTH, Math.round(Number(item.width))),
-        height: Math.max(MIN_FRAME_HEIGHT, Math.round(Number(item.height))),
-        note: typeof item.note === "string" && item.note.trim() ? item.note.trim() : undefined,
+        x: Math.round(Number(item["x"])),
+        y: Math.round(Number(item["y"])),
+        width: Math.max(MIN_FRAME_WIDTH, Math.round(Number(item["width"]))),
+        height: Math.max(MIN_FRAME_HEIGHT, Math.round(Number(item["height"]))),
+        note: typeof item["note"] === "string" && item["note"].trim() ? item["note"].trim() : undefined,
       });
     }
     return result;
@@ -317,33 +317,33 @@ export function parseEasySetupCustomGroups(raw: string | null | undefined): Easy
     for (const item of parsed) {
       if (!isRecord(item)) continue;
       if (
-        typeof item.id !== "string" ||
-        !item.id.trim() ||
-        typeof item.title !== "string" ||
-        !Array.isArray(item.memberSegmentIds)
+        typeof item["id"] !== "string" ||
+        !item["id"].trim() ||
+        typeof item["title"] !== "string" ||
+        !Array.isArray(item["memberSegmentIds"])
       ) {
         continue;
       }
       const memberIds: string[] = [];
       const seen = new Set<string>();
-      for (const id of item.memberSegmentIds) {
+      for (const id of item["memberSegmentIds"]) {
         if (typeof id === "string" && id.trim() && !seen.has(id)) {
           seen.add(id);
           memberIds.push(id);
         }
       }
       const color: EasySetupFrameColor =
-        typeof item.color === "string" && VALID_COLORS.has(item.color)
-          ? (item.color as EasySetupFrameColor)
+        typeof item["color"] === "string" && VALID_COLORS.has(item["color"])
+          ? (item["color"] as EasySetupFrameColor)
           : "yellow";
       result.push({
-        id: item.id,
-        title: item.title.trim() || "گره گروهی",
+        id: item["id"],
+        title: item["title"].trim() || "گره گروهی",
         color,
         memberSegmentIds: memberIds,
         description:
-          typeof item.description === "string" && item.description.trim()
-            ? item.description.trim()
+          typeof item["description"] === "string" && item["description"].trim()
+            ? item["description"].trim()
             : undefined,
       });
     }

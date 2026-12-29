@@ -59,7 +59,7 @@ function IconComponent({ size, ...props }: Clock01Props) {
         cx={12}
         cy={12}
         r={10}
-        variants={variants.face1}
+        variants={variants["face1"]}
         initial="initial"
         animate={controls}
       />
@@ -67,7 +67,7 @@ function IconComponent({ size, ...props }: Clock01Props) {
         d="M12 8L12 12"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.minute}
+        variants={variants["minute"]}
         initial="initial"
         animate={controls}
       />
@@ -75,7 +75,7 @@ function IconComponent({ size, ...props }: Clock01Props) {
         d="M14 14L12 12"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.hour}
+        variants={variants["hour"]}
         initial="initial"
         animate={controls}
       />

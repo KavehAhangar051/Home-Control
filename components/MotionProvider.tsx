@@ -41,7 +41,7 @@ export function MotionProvider({ children }: MotionProviderProps) {
   // hydration we leave the boot script's value untouched so it stays authoritative.
   useLayoutEffect(() => {
     if (!hydrated) return;
-    document.documentElement.dataset.dashboardMotion = !animationsEnabled ? "reduced" : "enabled";
+    document.documentElement.dataset["dashboardMotion"] = !animationsEnabled ? "reduced" : "enabled";
   }, [hydrated, animationsEnabled]);
 
   return (

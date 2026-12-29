@@ -108,11 +108,11 @@ export function useThemeToggle({
 
     if (activeVariant === "rectangle") {
       root.style.setProperty("--beui-vt-from", RECT_FROM[start]);
-      root.dataset.beuiVt = "rect";
+      root.dataset["beuiVt"] = "rect";
     } else {
       const origin = CIRCLE_ORIGIN[start];
       root.style.setProperty("--beui-vt-origin", origin);
-      root.dataset.beuiVt = activeVariant;
+      root.dataset["beuiVt"] = activeVariant;
     }
 
     // SAFETY: startViewTransition existence was verified above in this method

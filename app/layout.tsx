@@ -31,7 +31,7 @@ export const viewport: Viewport = {
   ],
 };
 
-const BASE_PATH = process.env.GITHUB_PAGES === "true" ? "/Home-Control-Dashboard" : "";
+const BASE_PATH = process.env["GITHUB_PAGES"] === "true" ? "/Home-Control-Dashboard" : "";
 
 const APP_TITLE = "سامانه هوشمند اینترنت اشیاء | Smart IoT Dashboard";
 

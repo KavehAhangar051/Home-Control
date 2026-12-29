@@ -82,7 +82,7 @@ class ResizableSidebar extends HTMLElement {
 
     const reduceMotion = {
       get matches() {
-        const dashboardMotion = document.documentElement.dataset.dashboardMotion;
+        const dashboardMotion = document.documentElement.dataset["dashboardMotion"];
 
         return dashboardMotion !== undefined
           ? dashboardMotion === "reduced"
@@ -236,7 +236,7 @@ class ResizableSidebar extends HTMLElement {
 
     // The press look: a wider, darker grip.
     const press = () => {
-      if (drag) handle.dataset.state = "drag";
+      if (drag) handle.dataset["state"] = "drag";
     };
 
     const end = (keep: boolean, event?: PointerEvent) => {
@@ -272,7 +272,7 @@ class ResizableSidebar extends HTMLElement {
       const over =
         type !== "touch" && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 
-      handle.dataset.state = over ? "hover" : "idle";
+      handle.dataset["state"] = over ? "hover" : "idle";
     };
 
     // Hover starts from a mouse that moved over the handle, not from pointerenter: content scrolled under a still
@@ -291,7 +291,7 @@ class ResizableSidebar extends HTMLElement {
     handle.addEventListener(
       "pointerleave",
       () => {
-        if (!drag) handle.dataset.state = "idle";
+        if (!drag) handle.dataset["state"] = "idle";
       },
       { signal },
     );
@@ -355,9 +355,9 @@ class ResizableSidebar extends HTMLElement {
 
         if (drag || event.pointerType !== "mouse") return;
 
-        if (handle.dataset.state === "idle" && !moved(event)) return;
+        if (handle.dataset["state"] === "idle" && !moved(event)) return;
         follow(event);
-        handle.dataset.state = "hover";
+        handle.dataset["state"] = "hover";
       },
       { signal },
     );
@@ -430,7 +430,7 @@ class ResizableSidebar extends HTMLElement {
     handle.addEventListener(
       "focus",
       () => {
-        if (handle.dataset.state === "idle") center();
+        if (handle.dataset["state"] === "idle") center();
       },
       { signal },
     );
@@ -442,7 +442,7 @@ class ResizableSidebar extends HTMLElement {
       handle.setAttribute("aria-valuemax", String(max));
       setWidth(collapsed ? 0 : clamp(drag ? width : preferred, min, max));
 
-      if (handle.dataset.state === "idle") center();
+      if (handle.dataset["state"] === "idle") center();
     };
 
     const observer = new ResizeObserver(([entry]) => {

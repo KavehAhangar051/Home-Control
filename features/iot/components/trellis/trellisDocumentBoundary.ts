@@ -61,10 +61,10 @@ function readNumber(value: DecodedJson): number | null {
 function readRect(value: DecodedJson): Rect | null {
   if (!isJsonRecord(value)) return null;
 
-  const x = readNumber(value.x ?? null);
-  const y = readNumber(value.y ?? null);
-  const w = readNumber(value.w ?? null);
-  const h = readNumber(value.h ?? null);
+  const x = readNumber(value["x"] ?? null);
+  const y = readNumber(value["y"] ?? null);
+  const w = readNumber(value["w"] ?? null);
+  const h = readNumber(value["h"] ?? null);
 
   return x === null || y === null || w === null || h === null ? null : { x, y, w, h };
 }
@@ -72,11 +72,11 @@ function readRect(value: DecodedJson): Rect | null {
 function readPanelNode(value: DecodedJson): PanelNode | null {
   if (!isJsonRecord(value)) return null;
 
-  if (value.kind !== "panel") return null;
+  if (value["kind"] !== "panel") return null;
 
-  const id = readNonEmptyString(value.id ?? null);
-  const selected = readNonEmptyString(value.selected ?? null);
-  const views = value.views ?? null;
+  const id = readNonEmptyString(value["id"] ?? null);
+  const selected = readNonEmptyString(value["selected"] ?? null);
+  const views = value["views"] ?? null;
 
   if (id === null || selected === null || !Array.isArray(views)) return null;
 
@@ -94,13 +94,13 @@ function readPanelNode(value: DecodedJson): PanelNode | null {
 }
 
 function readSplitNode(value: JsonRecord): SplitNode | null {
-  const id = readNonEmptyString(value.id ?? null);
-  const children = value.children ?? null;
-  const weights = value.weights ?? null;
+  const id = readNonEmptyString(value["id"] ?? null);
+  const children = value["children"] ?? null;
+  const weights = value["weights"] ?? null;
 
   if (id === null || !Array.isArray(children) || !Array.isArray(weights)) return null;
 
-  if (value.axis !== "x" && value.axis !== "y") return null;
+  if (value["axis"] !== "x" && value["axis"] !== "y") return null;
 
   const nodes: LayoutNode[] = [];
 
@@ -122,15 +122,15 @@ function readSplitNode(value: JsonRecord): SplitNode | null {
     normalizedWeights.push(parsed);
   }
 
-  return { kind: "split", id, axis: value.axis, weights: normalizedWeights, children: nodes };
+  return { kind: "split", id, axis: value["axis"], weights: normalizedWeights, children: nodes };
 }
 
 function readStageNode(value: JsonRecord): StageNode | null {
-  const id = readNonEmptyString(value.id ?? null);
+  const id = readNonEmptyString(value["id"] ?? null);
 
   if (id === null) return null;
 
-  const child = value.child ?? null;
+  const child = value["child"] ?? null;
 
   if (child === null) return { kind: "stage", id };
 
@@ -143,12 +143,12 @@ function readStageNode(value: JsonRecord): StageNode | null {
 function readLayoutNode(value: DecodedJson): LayoutNode | null {
   if (!isJsonRecord(value)) return null;
 
-  if (value.kind === "panel") return readPanelNode(value);
+  if (value["kind"] === "panel") return readPanelNode(value);
 
-  if (value.kind === "stage") return readStageNode(value);
+  if (value["kind"] === "stage") return readStageNode(value);
 
   // `kind` is not a recognised literal here, so the remaining members are only valid on a split.
-  if (value.kind === "split") return readSplitNode(value);
+  if (value["kind"] === "split") return readSplitNode(value);
 
   return null;
 }
@@ -156,13 +156,13 @@ function readLayoutNode(value: DecodedJson): LayoutNode | null {
 function readRestoreTarget(value: DecodedJson): RestoreTarget | null {
   if (!isJsonRecord(value)) return null;
 
-  const kind = value.kind ?? null;
+  const kind = value["kind"] ?? null;
 
   if (!isOneOf(kind, RESTORE_KINDS)) return null;
 
   if (kind === "floating") {
-    const rect = readRect(value.rect ?? null);
-    const layer = value.layer ?? null;
+    const rect = readRect(value["rect"] ?? null);
+    const layer = value["layer"] ?? null;
 
     if (rect === null || !isOneOf(layer, FLOATING_LAYERS)) return null;
 
@@ -170,16 +170,16 @@ function readRestoreTarget(value: DecodedJson): RestoreTarget | null {
   }
 
   if (kind === "docked") {
-    const beside = readNonEmptyString(value.beside ?? null);
-    const edge = value.edge ?? null;
-    const share = readNumber(value.share ?? null);
+    const beside = readNonEmptyString(value["beside"] ?? null);
+    const edge = value["edge"] ?? null;
+    const share = readNumber(value["share"] ?? null);
 
     if (beside === null || !isOneOf(edge, EDGES) || share === null) return null;
 
     return { kind, beside, edge, share };
   }
 
-  const panel = readNonEmptyString(value.panel ?? null);
+  const panel = readNonEmptyString(value["panel"] ?? null);
 
   return panel === null ? null : { kind, panel };
 }
@@ -187,10 +187,10 @@ function readRestoreTarget(value: DecodedJson): RestoreTarget | null {
 function readFloatingPanel(value: DecodedJson): FloatingPanel | null {
   if (!isJsonRecord(value)) return null;
 
-  const panel = readPanelNode(value.panel ?? null);
-  const rect = readRect(value.rect ?? null);
-  const z = readNumber(value.z ?? null);
-  const layer = value.layer ?? null;
+  const panel = readPanelNode(value["panel"] ?? null);
+  const rect = readRect(value["rect"] ?? null);
+  const z = readNumber(value["z"] ?? null);
+  const layer = value["layer"] ?? null;
 
   if (panel === null || rect === null || z === null || !isOneOf(layer, FLOATING_LAYERS)) {
     return null;
@@ -202,8 +202,8 @@ function readFloatingPanel(value: DecodedJson): FloatingPanel | null {
 function readHiddenPanel(value: DecodedJson): HiddenPanel | null {
   if (!isJsonRecord(value)) return null;
 
-  const panel = readPanelNode(value.panel ?? null);
-  const restore = readRestoreTarget(value.restore ?? null);
+  const panel = readPanelNode(value["panel"] ?? null);
+  const restore = readRestoreTarget(value["restore"] ?? null);
 
   return panel === null || restore === null ? null : { panel, restore };
 }
@@ -211,7 +211,7 @@ function readHiddenPanel(value: DecodedJson): HiddenPanel | null {
 function readViewRecord(value: DecodedJson): ViewRecord | null {
   if (!isJsonRecord(value)) return null;
 
-  const type = readNonEmptyString(value.type ?? null);
+  const type = readNonEmptyString(value["type"] ?? null);
 
   return type === null ? null : { type };
 }
@@ -257,9 +257,9 @@ function readList<T>(value: DecodedJson, read: (item: DecodedJson) => T | null):
 export function readLayoutDocument(value: DecodedJson): LayoutDocument | null {
   if (!isJsonRecord(value)) return null;
 
-  if (value.schema !== 1) return null;
+  if (value["schema"] !== 1) return null;
 
-  const root = value.root ?? null;
+  const root = value["root"] ?? null;
 
   let parsedRoot: LayoutNode | null = null;
 
@@ -269,9 +269,9 @@ export function readLayoutDocument(value: DecodedJson): LayoutDocument | null {
     if (parsedRoot === null) return null;
   }
 
-  const floating = readList(value.floating ?? null, readFloatingPanel);
-  const hidden = readList(value.hidden ?? null, readHiddenPanel);
-  const views = readViewRegistry(value.views ?? null);
+  const floating = readList(value["floating"] ?? null, readFloatingPanel);
+  const hidden = readList(value["hidden"] ?? null, readHiddenPanel);
+  const views = readViewRegistry(value["views"] ?? null);
 
   if (floating === null || hidden === null || views === null) return null;
 
