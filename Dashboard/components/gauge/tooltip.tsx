@@ -2,7 +2,6 @@
 
 import {
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -10,6 +9,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react"
+import { useEffectEvent } from "@/lib/hooks/use-effect-event"
 import { createPortal } from "react-dom"
 
 import { cn } from "@/lib/utils"

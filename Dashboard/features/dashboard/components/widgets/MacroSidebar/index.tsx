@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, m } from "motion/react";
-import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffectEvent } from "@/lib/hooks/use-effect-event";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronDown, Play, Settings2, Zap } from "@/components/ui/hugeicons-groups/shell";
