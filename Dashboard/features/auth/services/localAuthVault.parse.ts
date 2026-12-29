@@ -1,14 +1,7 @@
-import {
-  isJsonBoolean,
-  isJsonNumber,
-  isJsonObject,
-  isJsonString,
-  type JsonValue,
-} from "@/lib/json";
+import * as v from "valibot";
 import type { PasswordHashRecord } from "../core/crypto";
 import { normalizeUsername, normalizeUserPermissions } from "../core/permissions";
 import type {
-  AuditEventAction,
   AuditLogEntry,
   AuthUser,
   UserAccountProfile,
@@ -16,10 +9,89 @@ import type {
   UserPermissions,
   UserPreferencesSnapshot,
   UserRole,
+  WorkspaceAccessView,
 } from "../types";
 
 export const MAX_AUDIT_ENTRIES = 250;
 export const MAX_SESSIONS_PER_USER = 16;
+
+const FiniteNumberSchema = v.pipe(v.number(), v.finite());
+const JsonObjectSchema = v.record(v.string(), v.unknown());
+const StringArraySchema = v.array(v.string());
+
+const UserRoleSchema = v.picklist(["owner", "manager", "member"]);
+const UserAccountStatusSchema = v.picklist(["active", "suspended"]);
+const UserProfileGenderSchema = v.picklist(["female", "male", "non-binary", "prefer-not-to-say"]);
+
+const WorkspaceAccessViewSchema = v.picklist([
+  "home",
+  "easy_setup",
+  "analytics",
+  "modules",
+  "lighting",
+  "automations",
+  "settings",
+]);
+
+const DeviceAccessModeSchema = v.picklist(["all", "allowlist", "denylist"]);
+
+const AuditEventActionSchema = v.picklist([
+  "auth.bootstrap",
+  "auth.login_success",
+  "auth.login_failed",
+  "auth.logout",
+  "auth.password_changed",
+  "user.created",
+  "user.updated",
+  "user.deleted",
+  "user.password_reset",
+  "device.pin_updated",
+  "device.macro_executed",
+  "access.denied",
+]);
+
+const PasswordHashRecordSchema = v.object({
+  algorithm: v.literal("PBKDF2-SHA256"),
+  iterations: FiniteNumberSchema,
+  saltHex: v.string(),
+  hashHex: v.string(),
+});
+
+const LocalSessionSchema = v.object({
+  tokenHash: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  expiresAt: FiniteNumberSchema,
+});
+
+const StoredFailedAttemptSchema = v.object({
+  count: FiniteNumberSchema,
+  lockedUntil: FiniteNumberSchema,
+});
+
+const RawStoredUserSchema = v.looseObject({
+  id: v.string(),
+  username: v.string(),
+  role: UserRoleSchema,
+  status: UserAccountStatusSchema,
+  profile: JsonObjectSchema,
+  passwordHash: PasswordHashRecordSchema,
+  createdAt: FiniteNumberSchema,
+  updatedAt: FiniteNumberSchema,
+});
+
+const RawAuditLogEntrySchema = v.looseObject({
+  id: v.string(),
+  timestamp: FiniteNumberSchema,
+  actorUsername: v.string(),
+  actorDisplayName: v.string(),
+  action: AuditEventActionSchema,
+  target: v.string(),
+  allowed: v.boolean(),
+  detail: v.string(),
+});
+
+const VersionOneEnvelopeSchema = v.looseObject({
+  version: v.literal(1),
+});
 
 export interface StoredVaultUser {
   id: string;
@@ -109,35 +181,7 @@ export function splitDisplayName(displayName: string): SplitDisplayNameResult {
   };
 }
 
-function isValidRole(value: JsonValue | undefined): value is UserRole {
-  return value === "owner" || value === "manager" || value === "member";
-}
-
-function isValidStatus(value: JsonValue | undefined): value is UserAccountStatus {
-  return value === "active" || value === "suspended";
-}
-
-function parsePasswordHashRecord(raw: JsonValue | undefined): PasswordHashRecord | null {
-  if (!isJsonObject(raw)) return null;
-
-  if (
-    raw.algorithm !== "PBKDF2-SHA256" ||
-    !isJsonNumber(raw.iterations) ||
-    !isJsonString(raw.saltHex) ||
-    !isJsonString(raw.hashHex)
-  ) {
-    return null;
-  }
-
-  return {
-    algorithm: "PBKDF2-SHA256",
-    iterations: raw.iterations,
-    saltHex: raw.saltHex,
-    hashHex: raw.hashHex,
-  };
-}
-
-function parseLocalSessions(raw: JsonValue | undefined): StoredLocalSession[] {
+function parseLocalSessions(raw: unknown): StoredLocalSession[] {
   const sessions: StoredLocalSession[] = [];
 
   if (!Array.isArray(raw)) return sessions;
@@ -145,79 +189,105 @@ function parseLocalSessions(raw: JsonValue | undefined): StoredLocalSession[] {
   const now = Date.now();
 
   for (const entry of raw.slice(-MAX_SESSIONS_PER_USER)) {
-    if (
-      isJsonObject(entry) &&
-      isJsonString(entry.tokenHash) &&
-      /^[0-9a-f]{64}$/.test(entry.tokenHash) &&
-      isJsonNumber(entry.expiresAt) &&
-      entry.expiresAt > now
-    ) {
-      sessions.push({ tokenHash: entry.tokenHash, expiresAt: entry.expiresAt });
+    const parsed = v.safeParse(LocalSessionSchema, entry);
+
+    if (parsed.success && parsed.output.expiresAt > now) {
+      sessions.push(parsed.output);
     }
   }
 
   return sessions;
 }
 
-function parseStoredUser(raw: JsonValue): StoredVaultUser | null {
-  if (!isJsonObject(raw)) return null;
+function parsePartialPermissions(raw: unknown): Partial<UserPermissions> | undefined {
+  const obj = v.safeParse(JsonObjectSchema, raw);
 
-  const passwordHash = parsePasswordHashRecord(raw.passwordHash);
+  if (!obj.success) return undefined;
 
-  if (
-    !isJsonString(raw.id) ||
-    !isJsonString(raw.username) ||
-    !isValidRole(raw.role) ||
-    !isValidStatus(raw.status) ||
-    !isJsonObject(raw.profile) ||
-    !passwordHash ||
-    !isJsonNumber(raw.createdAt) ||
-    !isJsonNumber(raw.updatedAt)
-  ) {
-    return null;
+  const parsed: Partial<UserPermissions> = {};
+
+  if (Array.isArray(obj.output.allowedViews)) {
+    parsed.allowedViews = obj.output.allowedViews.filter((view): view is WorkspaceAccessView =>
+      v.safeParse(WorkspaceAccessViewSchema, view).success,
+    );
   }
 
-  const rawProfile = raw.profile;
+  const deviceAccess = v.safeParse(JsonObjectSchema, obj.output.deviceAccess);
 
-  const genderRaw = isJsonString(rawProfile.gender) ? rawProfile.gender : "";
+  if (deviceAccess.success) {
+    const mode = v.safeParse(DeviceAccessModeSchema, deviceAccess.output.mode);
+    const groups = v.safeParse(StringArraySchema, deviceAccess.output.groups);
+    const segmentIds = v.safeParse(StringArraySchema, deviceAccess.output.segmentIds);
+    const compositeDeviceIds = v.safeParse(
+      StringArraySchema,
+      deviceAccess.output.compositeDeviceIds,
+    );
 
-  const gender =
-    genderRaw === "female" ||
-    genderRaw === "male" ||
-    genderRaw === "non-binary" ||
-    genderRaw === "prefer-not-to-say"
-      ? genderRaw
-      : "";
+    parsed.deviceAccess = {
+      mode: mode.success ? mode.output : "all",
+      groups: groups.success ? groups.output : [],
+      segmentIds: segmentIds.success ? segmentIds.output : [],
+      compositeDeviceIds: compositeDeviceIds.success ? compositeDeviceIds.output : [],
+    };
+  }
+
+  const canControlOutputs = v.safeParse(v.boolean(), obj.output.canControlOutputs);
+  if (canControlOutputs.success) parsed.canControlOutputs = canControlOutputs.output;
+
+  const canExecuteMacros = v.safeParse(v.boolean(), obj.output.canExecuteMacros);
+  if (canExecuteMacros.success) parsed.canExecuteMacros = canExecuteMacros.output;
+
+  const canUseVoiceCommands = v.safeParse(v.boolean(), obj.output.canUseVoiceCommands);
+  if (canUseVoiceCommands.success) parsed.canUseVoiceCommands = canUseVoiceCommands.output;
+
+  const canEditHardwareConfig = v.safeParse(v.boolean(), obj.output.canEditHardwareConfig);
+  if (canEditHardwareConfig.success) parsed.canEditHardwareConfig = canEditHardwareConfig.output;
+
+  return parsed;
+}
+
+function parseStoredUser(raw: unknown): StoredVaultUser | null {
+  const parsed = v.safeParse(RawStoredUserSchema, raw);
+
+  if (!parsed.success) return null;
+
+  const user = parsed.output;
+  const rawProfile = user.profile;
+
+  const firstName = v.safeParse(v.string(), rawProfile.firstName);
+  const lastName = v.safeParse(v.string(), rawProfile.lastName);
+  const displayName = v.safeParse(v.string(), rawProfile.displayName);
+  const age = v.safeParse(FiniteNumberSchema, rawProfile.age);
+  const gender = v.safeParse(UserProfileGenderSchema, rawProfile.gender);
+  const avatarDataUrl = v.safeParse(v.string(), rawProfile.avatarDataUrl);
 
   const profile: UserAccountProfile = {
-    firstName: isJsonString(rawProfile.firstName) ? rawProfile.firstName : "",
-    lastName: isJsonString(rawProfile.lastName) ? rawProfile.lastName : "",
-    displayName: isJsonString(rawProfile.displayName) ? rawProfile.displayName : raw.username,
-    age: isJsonNumber(rawProfile.age) ? rawProfile.age : null,
-    gender,
-    avatarDataUrl: isJsonString(rawProfile.avatarDataUrl) ? rawProfile.avatarDataUrl : null,
+    firstName: firstName.success ? firstName.output : "",
+    lastName: lastName.success ? lastName.output : "",
+    displayName: displayName.success ? displayName.output : user.username,
+    age: age.success ? age.output : null,
+    gender: gender.success ? gender.output : "",
+    avatarDataUrl: avatarDataUrl.success ? avatarDataUrl.output : null,
   };
 
-  // SAFETY: raw.permissions has been verified as a JSON object boundary and is normalized immediately below.
-  const rawPermissions = isJsonObject(raw.permissions)
-    ? (raw.permissions as Partial<UserPermissions>)
-    : undefined;
+  const lastLoginAt = v.safeParse(FiniteNumberSchema, user.lastLoginAt);
+  const quickLocalStart = v.safeParse(v.boolean(), user.quickLocalStart);
 
   const storedUser: StoredVaultUser = {
-    id: raw.id,
-    username: normalizeUsername(raw.username),
-    role: raw.role,
-    status: raw.status,
+    id: user.id,
+    username: normalizeUsername(user.username),
+    role: user.role,
+    status: user.status,
     profile,
-    permissions: normalizeUserPermissions(rawPermissions, raw.role),
-    passwordHash,
-    sessions: raw.status === "active" ? parseLocalSessions(raw.sessions) : [],
-    createdAt: raw.createdAt,
-    updatedAt: raw.updatedAt,
-    lastLoginAt: isJsonNumber(raw.lastLoginAt) ? raw.lastLoginAt : null,
+    permissions: normalizeUserPermissions(parsePartialPermissions(user.permissions), user.role),
+    passwordHash: user.passwordHash,
+    sessions: user.status === "active" ? parseLocalSessions(user.sessions) : [],
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+    lastLoginAt: lastLoginAt.success ? lastLoginAt.output : null,
   };
 
-  if (isJsonBoolean(raw.quickLocalStart) && raw.quickLocalStart) {
+  if (quickLocalStart.success && quickLocalStart.output) {
     storedUser.quickLocalStart = true;
   }
 
@@ -228,13 +298,14 @@ export function parseVaultDocument(rawText: string | null): LocalAuthVaultDocume
   if (!rawText) return createEmptyVaultDocument();
 
   try {
-    // SAFETY: localStorage payload from LOCAL_AUTH_VAULT_STORAGE_KEY is verified field-by-field below.
-    const parsed = JSON.parse(rawText) as JsonValue;
+    const rawParsed: unknown = JSON.parse(rawText);
+    const envelope = v.safeParse(VersionOneEnvelopeSchema, rawParsed);
 
-    if (!isJsonObject(parsed) || parsed.version !== 1) {
+    if (!envelope.success) {
       return createEmptyVaultDocument();
     }
 
+    const parsed = envelope.output;
     const users: StoredVaultUser[] = [];
 
     if (Array.isArray(parsed.users)) {
@@ -249,71 +320,66 @@ export function parseVaultDocument(rawText: string | null): LocalAuthVaultDocume
 
     if (Array.isArray(parsed.auditLogs)) {
       for (let i = 0; i < parsed.auditLogs.length; i += 1) {
-        const entry = parsed.auditLogs[i];
+        const entryResult = v.safeParse(RawAuditLogEntrySchema, parsed.auditLogs[i]);
 
-        if (!isJsonObject(entry)) continue;
+        if (!entryResult.success) continue;
 
-        if (
-          isJsonString(entry.id) &&
-          isJsonNumber(entry.timestamp) &&
-          isJsonString(entry.actorUsername) &&
-          isJsonString(entry.actorDisplayName) &&
-          isJsonString(entry.action) &&
-          isJsonString(entry.target) &&
-          isJsonBoolean(entry.allowed) &&
-          isJsonString(entry.detail)
-        ) {
-          const actorRole = isValidRole(entry.actorRole) ? entry.actorRole : "anonymous";
-          // SAFETY: entry.action is validated against known runtime string values produced by this vault.
-          const action = entry.action as AuditEventAction;
+        const entry = entryResult.output;
+        const actorRole = v.safeParse(UserRoleSchema, entry.actorRole);
+        const actorUserId = v.safeParse(v.string(), entry.actorUserId);
 
-          auditLogs.push({
-            id: entry.id,
-            timestamp: entry.timestamp,
-            actorUserId: isJsonString(entry.actorUserId) ? entry.actorUserId : null,
-            actorUsername: entry.actorUsername,
-            actorDisplayName: entry.actorDisplayName,
-            actorRole,
-            action,
-            target: entry.target,
-            allowed: entry.allowed,
-            detail: entry.detail,
-          });
-        }
+        auditLogs.push({
+          id: entry.id,
+          timestamp: entry.timestamp,
+          actorUserId: actorUserId.success ? actorUserId.output : null,
+          actorUsername: entry.actorUsername,
+          actorDisplayName: entry.actorDisplayName,
+          actorRole: actorRole.success ? actorRole.output : "anonymous",
+          action: entry.action,
+          target: entry.target,
+          allowed: entry.allowed,
+          detail: entry.detail,
+        });
       }
     }
 
     const preferencesByUserId: Record<string, UserPreferencesSnapshot> = {};
+    const rawPreferences = v.safeParse(JsonObjectSchema, parsed.preferencesByUserId);
 
-    if (isJsonObject(parsed.preferencesByUserId)) {
-      for (const [userId, prefs] of Object.entries(parsed.preferencesByUserId)) {
-        if (isJsonObject(prefs) && prefs.version === 1) {
+    if (rawPreferences.success) {
+      for (const [userId, prefs] of Object.entries(rawPreferences.output)) {
+        const prefsEnvelope = v.safeParse(VersionOneEnvelopeSchema, prefs);
+
+        if (prefsEnvelope.success) {
           // SAFETY: version-checked snapshot persisted by this vault via JSON.stringify
           preferencesByUserId[userId] = JSON.parse(
-            JSON.stringify(prefs),
+            JSON.stringify(prefsEnvelope.output),
           ) as UserPreferencesSnapshot;
         }
       }
     }
 
     const failedAttempts: Record<string, StoredFailedAttempt> = {};
+    const rawFailedAttempts = v.safeParse(JsonObjectSchema, parsed.failedAttempts);
 
-    if (isJsonObject(parsed.failedAttempts)) {
-      for (const [key, item] of Object.entries(parsed.failedAttempts)) {
-        if (isJsonObject(item) && isJsonNumber(item.count) && isJsonNumber(item.lockedUntil)) {
-          failedAttempts[key] = {
-            count: item.count,
-            lockedUntil: item.lockedUntil,
-          };
+    if (rawFailedAttempts.success) {
+      for (const [key, item] of Object.entries(rawFailedAttempts.output)) {
+        const attempt = v.safeParse(StoredFailedAttemptSchema, item);
+
+        if (attempt.success) {
+          failedAttempts[key] = attempt.output;
         }
       }
     }
 
+    const workspaceNameResult = v.safeParse(v.string(), parsed.workspaceName);
+    const localOnlyResult = v.safeParse(v.boolean(), parsed.localOnly);
+
     const document: LocalAuthVaultDocument = {
       version: 1,
       workspaceName:
-        isJsonString(parsed.workspaceName) && parsed.workspaceName.trim()
-          ? parsed.workspaceName.trim()
+        workspaceNameResult.success && workspaceNameResult.output.trim()
+          ? workspaceNameResult.output.trim()
           : "خانه هوشمند",
       users,
       auditLogs: auditLogs.slice(0, MAX_AUDIT_ENTRIES),
@@ -321,8 +387,8 @@ export function parseVaultDocument(rawText: string | null): LocalAuthVaultDocume
       failedAttempts,
     };
 
-    if (isJsonBoolean(parsed.localOnly)) {
-      document.localOnly = parsed.localOnly;
+    if (localOnlyResult.success) {
+      document.localOnly = localOnlyResult.output;
     }
 
     return document;
