@@ -86,7 +86,6 @@
         "motion": "^15.0.3",
         "mqtt": "^5.18.1",
         "next": "^16.5.3",
-        "perfume.js": "^9.4.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "sonner": "^2.0.8",
@@ -94,7 +93,6 @@
         "three": "^0.188.0",
         "ultra-text": "1.7.0",
         "valibot": "^1.6.0",
-        "web-vitals": "^6.2.3",
         "zustand": "^5.1.1",
       },
       "devDependencies": {
@@ -109,7 +107,6 @@
         "@types/react-dom": "^19.3.0",
         "assemblyscript": "0.28.21",
         "babel-plugin-react-compiler": "^1.0.0",
-        "naga-wasm": "^31.1.0",
         "oxlint": "1.99.0",
         "postcss": "^8.5.35",
         "tailwindcss": "4.3.5",
