@@ -16,7 +16,8 @@ import {
 } from "@/components/ui/dashboard-direct-icons";
 import { AnimatePresence, m } from "motion/react";
 import type React from "react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useEffectEvent } from "@/lib/hooks/use-effect-event";
 import { createPortal } from "react-dom";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";

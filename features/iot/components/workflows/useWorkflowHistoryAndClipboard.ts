@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useEffectEvent } from "react";
+import React, { useEffect } from "react";
+import { useEffectEvent } from "@/lib/hooks/use-effect-event";
 import {
   openJsonWithFilePicker,
   saveJsonWithFilePicker,
