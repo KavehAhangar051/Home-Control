@@ -275,11 +275,17 @@ export default function PermissionsOnboardingModal() {
 
     try {
       const result = await requestSelectedDashboardPermissions(selection, "all");
-      setStatuses(result.statuses);
-      setBlockedIds(result.blockedIds);
+      const nextBlockedIds: DashboardPermissionId[] = [];
+
+      if (selection.notifications && result.notifications.status === "denied") {
+        nextBlockedIds.push("notifications");
+      }
+
+      setStatuses(result);
+      setBlockedIds(nextBlockedIds);
       setHasReviewedOnce(true);
 
-      if (result.blockedIds.length === 0) {
+      if (nextBlockedIds.length === 0) {
         soundManager.playSuccess();
         showToast("دسترسی‌ها تایید و در کوکی داشبورد ذخیره شد.", "success");
         setIsOpen(false);
