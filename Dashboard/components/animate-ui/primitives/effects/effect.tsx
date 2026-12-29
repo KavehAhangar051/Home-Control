@@ -4,10 +4,13 @@ import type { HTMLMotionProps, TargetAndTransition, Transition } from "motion/re
 import { m, useInView } from "motion/react";
 import * as React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { DURATION, EASE_OUT } from "@/lib/ease";
+import { EASE_OUT } from "@/lib/ease";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
-import { isJsonNumber } from "@/lib/json";
 import { cn } from "@/lib/utils";
+import {
+  buildDelayedTransition,
+  resolveScaledExitDuration,
+} from "./transitionTiming";
 
 export type SlideDirection = "up" | "down" | "left" | "right";
 
@@ -54,37 +57,15 @@ const DEFAULT_EFFECT_EXIT_TRANSITION: Transition = {
   ease: EASE_OUT,
 };
 
-interface TransitionTiming {
-  duration?: number | undefined;
-  delay?: number | undefined;
-}
+function resolveEffectExitTransition(transition: Transition | undefined): Transition {
+  const duration = resolveScaledExitDuration(transition);
 
-function parseTransitionTiming(value: Transition | undefined): TransitionTiming {
-  if (value == null) return {};
-
-  const duration = Object.getOwnPropertyDescriptor(value, "duration")?.value;
-  const delay = Object.getOwnPropertyDescriptor(value, "delay")?.value;
+  if (duration === undefined) return DEFAULT_EFFECT_EXIT_TRANSITION;
 
   return {
-    duration: isJsonNumber(duration) ? duration : undefined,
-    delay: isJsonNumber(delay) ? delay : undefined,
+    duration,
+    ease: EASE_OUT,
   };
-}
-
-function resolveEffectExitTransition(transition: Transition | undefined): Transition {
-  const { duration } = parseTransitionTiming(transition);
-
-  if (duration !== undefined) {
-    const scaled = Math.round(duration * DURATION.exitRatio * 1000) * 0.001;
-    const clamped = scaled < 0.06 ? 0.06 : scaled > 0.18 ? 0.18 : scaled;
-
-    return {
-      duration: clamped,
-      ease: EASE_OUT,
-    };
-  }
-
-  return DEFAULT_EFFECT_EXIT_TRANSITION;
 }
 
 function buildEffectTargets(params: {
@@ -174,19 +155,8 @@ function buildEffectTargets(params: {
   };
 }
 
-function getNumericTransitionDelay(value: Transition): number {
-  return parseTransitionTiming(value).delay ?? 0;
-}
-
 function buildEffectTransition(transition: Transition | undefined, delayMs: number): Transition {
-  const base = transition ?? DEFAULT_EFFECT_TRANSITION;
-  const extraDelay = delayMs > 0 ? delayMs / 1000 : 0;
-
-  if (extraDelay === 0) return base;
-
-  const baseDelay = getNumericTransitionDelay(base);
-
-  return { ...base, delay: baseDelay + extraDelay };
+  return buildDelayedTransition(transition, DEFAULT_EFFECT_TRANSITION, delayMs);
 }
 
 function EffectInView({
@@ -322,6 +292,14 @@ function Effect({
     transition,
   });
 
+  const resolvedStyle: EffectProps["style"] = skipMountAnim
+    ? style
+    : {
+        willChange,
+        backfaceVisibility: "hidden",
+        ...style,
+      };
+
   return (
     <m.div
       initial={hidden}
@@ -329,17 +307,7 @@ function Effect({
       exit={exit ?? defaultExit}
       transition={buildEffectTransition(transition, delay)}
       className={cn(className)}
-      {...(skipMountAnim
-        ? style !== undefined
-          ? { style }
-          : {}
-        : {
-            style: {
-              willChange,
-              backfaceVisibility: "hidden" as const,
-              ...style,
-            },
-          })}
+      {...(resolvedStyle !== undefined ? { style: resolvedStyle } : {})}
       {...props}
     >
       {children}

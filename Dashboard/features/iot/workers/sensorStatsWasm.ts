@@ -23,7 +23,7 @@ interface ScratchState {
 /** Narrows a WebAssembly export value to a callable export. */
 function isWasmFunction(
   value: WebAssembly.ExportValue,
-): value is (...args: number[]) => number | void {
+): value is (...args: number[]) => number | undefined {
   return typeof value === "function";
 }
 

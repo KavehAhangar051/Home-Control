@@ -11,6 +11,43 @@ interface CanvasNodeBounds {
   active: boolean;
 }
 
+interface CullBounds {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+function computeCullBounds(
+  viewport: CanvasViewport,
+  containerWidth: number,
+  containerHeight: number,
+): CullBounds {
+  const zoom = Math.max(0.001, viewport.zoom);
+  const width = containerWidth / zoom;
+  const height = containerHeight / zoom;
+  const overscanX = Math.max(180, width * CANVAS_CULL_OVERSCAN);
+  const overscanY = Math.max(180, height * CANVAS_CULL_OVERSCAN);
+
+  return {
+    left: -viewport.x / zoom - overscanX,
+    top: -viewport.y / zoom - overscanY,
+    right: (containerWidth - viewport.x) / zoom + overscanX,
+    bottom: (containerHeight - viewport.y) / zoom + overscanY,
+  };
+}
+
+function isNodeInCullBounds(node: CanvasNodeBounds, bounds: CullBounds): boolean {
+  if (node.active) return true;
+
+  return !(
+    node.x + node.width < bounds.left ||
+    node.x > bounds.right ||
+    node.y + node.height < bounds.top ||
+    node.y > bounds.bottom
+  );
+}
+
 interface CanvasViewportCuller {
   update: (viewport: CanvasViewport) => void;
   prepareAnimation: (start: CanvasViewport, end: CanvasViewport) => boolean;
@@ -148,14 +185,7 @@ function createCanvasViewportCuller(
 
   const hasCullWindowMoved = () => {
     const zoom = Math.max(0.001, latestViewport.zoom);
-    const width = containerWidth / zoom;
-    const height = containerHeight / zoom;
-    const overscanX = Math.max(180, width * CANVAS_CULL_OVERSCAN);
-    const overscanY = Math.max(180, height * CANVAS_CULL_OVERSCAN);
-    const left = -latestViewport.x / zoom - overscanX;
-    const top = -latestViewport.y / zoom - overscanY;
-    const right = (containerWidth - latestViewport.x) / zoom + overscanX;
-    const bottom = (containerHeight - latestViewport.y) / zoom + overscanY;
+    const bounds = computeCullBounds(latestViewport, containerWidth, containerHeight);
 
     const thresholdScreen = Math.min(
       CANVAS_CULL_UPDATE_SCREEN_THRESHOLD_PX,
@@ -166,61 +196,60 @@ function createCanvasViewportCuller(
 
     return (
       !Number.isFinite(lastCullLeft) ||
-      Math.abs(left - lastCullLeft) >= thresholdWorld ||
-      Math.abs(top - lastCullTop) >= thresholdWorld ||
-      Math.abs(right - lastCullRight) >= thresholdWorld ||
-      Math.abs(bottom - lastCullBottom) >= thresholdWorld
+      Math.abs(bounds.left - lastCullLeft) >= thresholdWorld ||
+      Math.abs(bounds.top - lastCullTop) >= thresholdWorld ||
+      Math.abs(bounds.right - lastCullRight) >= thresholdWorld ||
+      Math.abs(bounds.bottom - lastCullBottom) >= thresholdWorld
     );
+  };
+
+  const revealNode = (
+    index: number,
+    bounds: CullBounds,
+    targetSet: Set<number>,
+    onlyIfCulled: boolean,
+  ) => {
+    const node = nodes[index];
+
+    if (!node || (onlyIfCulled && !isNodeCulled(node.element))) return;
+
+    if (!isNodeInCullBounds(node, bounds)) return;
+
+    targetSet.add(index);
+    setNodeCulled(node.element, false);
   };
 
   const apply = (force = false) => {
     if (!spatialIndex || nodes.length === 0) return;
 
     const isInteracting = worldPlane.dataset["sheetInteracting"] === "true";
-    const zoom = Math.max(0.001, latestViewport.zoom);
-    const width = containerWidth / zoom;
-    const height = containerHeight / zoom;
-    const overscanX = Math.max(180, width * CANVAS_CULL_OVERSCAN);
-    const overscanY = Math.max(180, height * CANVAS_CULL_OVERSCAN);
-    const left = -latestViewport.x / zoom - overscanX;
-    const top = -latestViewport.y / zoom - overscanY;
-    const right = (containerWidth - latestViewport.x) / zoom + overscanX;
-    const bottom = (containerHeight - latestViewport.y) / zoom + overscanY;
+    const bounds = computeCullBounds(latestViewport, containerWidth, containerHeight);
 
     if (!force && !hasCullWindowMoved()) return;
 
-    lastCullLeft = left;
-    lastCullTop = top;
-    lastCullRight = right;
-    lastCullBottom = bottom;
+    lastCullLeft = bounds.left;
+    lastCullTop = bounds.top;
+    lastCullRight = bounds.right;
+    lastCullBottom = bounds.bottom;
 
     // While actively panning/pinching, only reveal newly-entered nodes and defer
     // hiding off-screen nodes until interaction finishes to avoid mid-gesture churn.
     if (isInteracting && !force) {
       const revealEntering = (index: number) => {
-        const node = nodes[index];
-
-        if (!node || !isNodeCulled(node.element)) return;
-
-        const visible =
-          node.active ||
-          !(
-            node.x + node.width < left ||
-            node.x > right ||
-            node.y + node.height < top ||
-            node.y > bottom
-          );
-
-        if (!visible) return;
-
-        visibleNodes.add(index);
-        setNodeCulled(node.element, false);
+        revealNode(index, bounds, visibleNodes, true);
       };
 
-      spatialIndex.forEachCandidate(left, top, right, bottom, revealEntering);
+      spatialIndex.forEachCandidate(
+        bounds.left,
+        bounds.top,
+        bounds.right,
+        bounds.bottom,
+        revealEntering,
+      );
 
       for (let index = 0; index < activeNodeIndices.length; index++) {
         const nodeIndex = activeNodeIndices[index];
+
         if (nodeIndex !== undefined) revealEntering(nodeIndex);
       }
 
@@ -230,29 +259,20 @@ function createCanvasViewportCuller(
     nextVisibleNodes.clear();
 
     const revealIfVisible = (index: number) => {
-      const node = nodes[index];
-
-      if (!node) return;
-
-      const visible =
-        node.active ||
-        !(
-          node.x + node.width < left ||
-          node.x > right ||
-          node.y + node.height < top ||
-          node.y > bottom
-        );
-
-      if (!visible) return;
-
-      nextVisibleNodes.add(index);
-      setNodeCulled(node.element, false);
+      revealNode(index, bounds, nextVisibleNodes, false);
     };
 
-    spatialIndex.forEachCandidate(left, top, right, bottom, revealIfVisible);
+    spatialIndex.forEachCandidate(
+      bounds.left,
+      bounds.top,
+      bounds.right,
+      bounds.bottom,
+      revealIfVisible,
+    );
 
     for (let index = 0; index < activeNodeIndices.length; index++) {
       const nodeIndex = activeNodeIndices[index];
+
       if (nodeIndex !== undefined) revealIfVisible(nodeIndex);
     }
 
@@ -276,57 +296,33 @@ function createCanvasViewportCuller(
 
     const { start, end, steps } = animationRange;
 
-    const revealCandidate = (
-      index: number,
-      left: number,
-      top: number,
-      right: number,
-      bottom: number,
-    ) => {
-      const node = nodes[index];
-
-      if (!node) return;
-
-      const visible =
-        node.active ||
-        !(
-          node.x + node.width < left ||
-          node.x > right ||
-          node.y + node.height < top ||
-          node.y > bottom
-        );
-
-      if (!visible) return;
-
-      visibleNodes.add(index);
-      setNodeCulled(node.element, false);
-    };
-
     for (let step = 0; step <= steps; step++) {
       const progress = step / steps;
-      const zoom = Math.max(0.001, start.zoom + (end.zoom - start.zoom) * progress);
-      const x = start.x + (end.x - start.x) * progress;
-      const y = start.y + (end.y - start.y) * progress;
-      const width = containerWidth / zoom;
-      const height = containerHeight / zoom;
-      const overscanX = Math.max(180, width * CANVAS_CULL_OVERSCAN);
-      const overscanY = Math.max(180, height * CANVAS_CULL_OVERSCAN);
-      const left = -x / zoom - overscanX;
-      const top = -y / zoom - overscanY;
-      const right = (containerWidth - x) / zoom + overscanX;
-      const bottom = (containerHeight - y) / zoom + overscanY;
 
-      spatialIndex.forEachCandidate(left, top, right, bottom, (index) => {
-        revealCandidate(index, left, top, right, bottom);
+      const bounds = computeCullBounds(
+        {
+          x: start.x + (end.x - start.x) * progress,
+          y: start.y + (end.y - start.y) * progress,
+          zoom: start.zoom + (end.zoom - start.zoom) * progress,
+        },
+        containerWidth,
+        containerHeight,
+      );
+
+      spatialIndex.forEachCandidate(bounds.left, bounds.top, bounds.right, bounds.bottom, (index) => {
+        revealNode(index, bounds, visibleNodes, false);
       });
     }
 
     for (let index = 0; index < activeNodeIndices.length; index++) {
       const nodeIndex = activeNodeIndices[index];
-      const node = nodeIndex !== undefined ? nodes[nodeIndex] : undefined;
+
+      if (nodeIndex === undefined) continue;
+
+      const node = nodes[nodeIndex];
 
       if (node) {
-        visibleNodes.add(nodeIndex!);
+        visibleNodes.add(nodeIndex);
         setNodeCulled(node.element, false);
       }
     }
@@ -341,7 +337,9 @@ function createCanvasViewportCuller(
 
     for (let index = 0; index < elements.length; index++) {
       const el = elements[index];
+
       if (!el) continue;
+
       const node = readNodeBounds(el);
       syncNodeIntrinsicSize(node);
       nextNodes.push(node);
@@ -357,6 +355,7 @@ function createCanvasViewportCuller(
 
     for (let index = 0; index < nodes.length; index++) {
       const node = nodes[index];
+
       if (node && !isNodeCulled(node.element)) {
         visibleNodes.add(index);
         setNodeCulled(node.element, false);
@@ -365,7 +364,9 @@ function createCanvasViewportCuller(
 
     for (let index = 0; index < previousNodes.length; index++) {
       const prevNode = previousNodes[index];
+
       if (!prevNode) continue;
+
       const element = prevNode.element;
 
       if (!element.isConnected) {
@@ -534,6 +535,7 @@ function createCanvasViewportCuller(
 
       for (let index = 0; index < nodes.length; index++) {
         const node = nodes[index];
+
         if (node) clearNodeCullingStyles(node.element);
       }
 

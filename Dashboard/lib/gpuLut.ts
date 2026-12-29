@@ -419,7 +419,7 @@ export function sampleEqualArcCubicBezier(
   outputSteps = 24,
 ): readonly Point2D[] {
   const totalLength = populateBezierArcSamples(curve);
-  const count = outputSteps > 2 ? outputSteps : 2;
+  const count = Math.max(2, outputSteps);
   const points: Point2D[] = [];
 
   if (totalLength <= 0.001) {
@@ -471,7 +471,7 @@ export function sampleEqualArcCubicBezierInto(
   outputSteps: number,
   output: Float32Array,
 ): void {
-  const count = outputSteps > 2 ? outputSteps : 2;
+  const count = Math.max(2, outputSteps);
   const requiredLength = (count + 1) << 1;
 
   if (output.length < requiredLength) {

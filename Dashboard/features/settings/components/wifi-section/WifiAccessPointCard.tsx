@@ -1,187 +1,24 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
-import { Edit2, Save } from "@/components/ui/hugeicons-groups/controls";
+import { Edit2 } from "@/components/ui/hugeicons-groups/controls";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { persistStoreConfigToCloudflare } from "@/features/iot";
-import type { WifiAccessPointConfig } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
-import { isCloudflareEnabled } from "@/features/iot";
+import {
+  isCloudflareEnabled,
+  persistStoreConfigToCloudflare,
+  useIoTStore,
+  type WifiAccessPointConfig,
+} from "@/features/iot";
 import { soundManager } from "@/lib/audio";
 import { EASE_OUT } from "@/lib/ease";
-import { WifiPasswordInput } from "./WifiPasswordInput";
+import { WifiNetworkEditor } from "./WifiNetworkEditor";
 import {
-  getUtf8ByteLength,
   validateWifiAccessPointCredentials,
   type WifiCredentialErrors,
 } from "./wifiValidation";
-
-interface WifiAccessPointEditorProps {
-  tempSsid: string;
-  setTempSsid: (val: string) => void;
-  tempPassword: string;
-  setTempPassword: (val: string) => void;
-  errors: WifiCredentialErrors;
-  isSaving: boolean;
-  onResetDefault: () => void;
-  onSave: () => void;
-  onCancel: () => void;
-}
-
-function WifiAccessPointEditor({
-  tempSsid,
-  setTempSsid,
-  tempPassword,
-  setTempPassword,
-  errors,
-  isSaving,
-  onResetDefault,
-  onSave,
-  onCancel,
-}: WifiAccessPointEditorProps) {
-  const baseId = useId();
-  const ssidId = `${baseId}-ssid`;
-  const passwordId = `${baseId}-password`;
-  const [showPassword, setShowPassword] = useState(false);
-  const ssidInputRef = useRef<HTMLInputElement>(null);
-  const passwordInputRef = useRef<HTMLInputElement>(null);
-  const ssidBytes = getUtf8ByteLength(tempSsid.trim());
-  const passwordBytes = getUtf8ByteLength(tempPassword);
-
-  useEffect(() => {
-    if (errors.ssid) {
-      ssidInputRef.current?.focus();
-    } else if (errors.password) {
-      passwordInputRef.current?.focus();
-    }
-  }, [errors.ssid, errors.password]);
-
-  return (
-    <div className="@container space-y-4">
-      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h3 className="heading-group">ویرایش اکسس‌پوینت</h3>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={onResetDefault}
-          disabled={isSaving}
-          className="min-h-11 w-full gap-1.5 px-3 text-xs text-text-secondary hover:text-text-primary sm:w-auto"
-        >
-          <RefreshCw className="size-3.5" aria-hidden="true" />
-          بازنشانی به پیش‌فرض دستگاه
-        </Button>
-      </div>
-
-      <div className="grid grid-cols-1 gap-x-6 gap-y-3 @lg:grid-cols-2 @lg:gap-y-5">
-        <div className="min-w-0 space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor={ssidId} className="min-w-0 text-sm font-bold">
-              نام شبکه (SSID) اکسس‌پوینت
-            </Label>
-            <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-text-secondary">
-              {ssidBytes}/32 بایت
-            </span>
-          </div>
-          <Input
-            id={ssidId}
-            ref={ssidInputRef}
-            name={`${baseId}-ssid`}
-            type="text"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={tempSsid}
-            onChange={(event) => setTempSsid(event.target.value)}
-            placeholder="خالی = نام پیش‌فرض دستگاه"
-            className="min-h-11 bg-card-bg-solid text-base sm:text-sm"
-            dir="auto"
-            aria-invalid={Boolean(errors.ssid) || undefined}
-            aria-describedby={errors.ssid ? `${ssidId}-error` : `${ssidId}-help`}
-          />
-          <div>
-            {errors.ssid ? (
-              <p id={`${ssidId}-error`} className="text-xs leading-5 text-destructive" role="alert">
-                {errors.ssid}
-              </p>
-            ) : (
-              <p id={`${ssidId}-help`} className="text-xs leading-5 text-text-secondary">
-                در صورت خالی بودن هر دو فیلد، نام پیش‌فرض مبتنی بر MAC استفاده می‌شود.
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="min-w-0 space-y-2">
-          <div className="flex items-center">
-            <Label htmlFor={passwordId} className="text-sm font-bold">
-              رمز عبور اکسس‌پوینت
-            </Label>
-          </div>
-          <WifiPasswordInput
-            id={passwordId}
-            name={`${baseId}-password`}
-            inputRef={passwordInputRef}
-            value={tempPassword}
-            onChange={(event) => setTempPassword(event.target.value)}
-            showPassword={showPassword}
-            onTogglePassword={() => setShowPassword((visible) => !visible)}
-            maxLength={63}
-            autoComplete="new-password"
-            dir="ltr"
-            placeholder="حداقل 8 کاراکتر"
-            className="min-h-11 bg-card-bg-solid text-base sm:text-sm"
-            {...(errors.password ? { "aria-invalid": true } : {})}
-            aria-describedby={errors.password ? `${passwordId}-error` : `${passwordId}-help`}
-          />
-          <div>
-            {errors.password ? (
-              <p
-                id={`${passwordId}-error`}
-                className="text-xs leading-5 text-destructive"
-                role="alert"
-              >
-                {errors.password}
-              </p>
-            ) : (
-              <p id={`${passwordId}-help`} className="text-xs leading-5 text-text-secondary">
-                برای نام سفارشی، رمز 8 تا 63 بایت الزامی است.
-                <span className="ms-1 tabular-nums">({passwordBytes}/63)</span>
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onCancel}
-          disabled={isSaving}
-          className="min-h-11 w-full sm:w-auto"
-        >
-          لغو
-        </Button>
-        <Button
-          type="button"
-          variant="accent"
-          onClick={onSave}
-          disabled={isSaving}
-          className="min-h-11 w-full sm:w-auto"
-        >
-          <Save className="size-4" aria-hidden="true" />
-          {isSaving ? "در حال ذخیره…" : "ذخیره اکسس‌پوینت"}
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 export function WifiAccessPointCard() {
   const wifiApConfig = useIoTStore((state) => state.wifiApConfig);
@@ -302,7 +139,25 @@ export function WifiAccessPointCard() {
               slide={{ direction: "up", offset: 6 }}
               transition={{ duration: 0.2, ease: EASE_OUT }}
             >
-              <WifiAccessPointEditor
+              <WifiNetworkEditor
+                title="ویرایش اکسس‌پوینت"
+                headerAction={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setTempSsid("");
+                      setTempPassword("");
+                      setErrors({});
+                    }}
+                    disabled={isSaving}
+                    className="min-h-11 w-full gap-1.5 px-3 text-xs text-text-secondary hover:text-text-primary sm:w-auto"
+                  >
+                    <RefreshCw className="size-3.5" aria-hidden="true" />
+                    بازنشانی به پیش‌فرض دستگاه
+                  </Button>
+                }
                 tempSsid={tempSsid}
                 setTempSsid={(val) => {
                   setTempSsid(val);
@@ -310,6 +165,7 @@ export function WifiAccessPointCard() {
                   if (errors.ssid)
                     setErrors((prev) => {
                       const { ssid: _ssid, ...rest } = prev;
+
                       return rest;
                     });
                 }}
@@ -320,18 +176,22 @@ export function WifiAccessPointCard() {
                   if (errors.password)
                     setErrors((prev) => {
                       const { password: _password, ...rest } = prev;
+
                       return rest;
                     });
                 }}
                 errors={errors}
                 isSaving={isSaving}
-                onResetDefault={() => {
-                  setTempSsid("");
-                  setTempPassword("");
-                  setErrors({});
-                }}
                 onSave={handleSave}
                 onCancel={closeEditor}
+                ssidLabel="نام شبکه (SSID) اکسس‌پوینت"
+                ssidPlaceholder="خالی = نام پیش‌فرض دستگاه"
+                ssidHelpText="در صورت خالی بودن هر دو فیلد، نام پیش‌فرض مبتنی بر MAC استفاده می‌شود."
+                passwordLabel="رمز عبور اکسس‌پوینت"
+                passwordPlaceholder="حداقل 8 کاراکتر"
+                passwordHelpText="برای نام سفارشی، رمز 8 تا 63 بایت الزامی است."
+                passwordInputClassName="min-h-11 bg-card-bg-solid text-base sm:text-sm"
+                saveLabel="ذخیره اکسس‌پوینت"
               />
             </Effect>
           ) : (
