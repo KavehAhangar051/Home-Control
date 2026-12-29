@@ -2,10 +2,22 @@ import { createTimeoutSignal } from "@/lib/resilience";
 import type { SensorHistoryPoint, SensorStatistics } from "../components/analytics/sensorAnalytics";
 
 const SENSOR_STATS_WASM_FETCH_TIMEOUT_MS = 15_000;
+const WASM_PAGE_BYTES = 65_536;
+const OUTPUT_SLOTS = 5;
+const OUTPUT_BYTES = OUTPUT_SLOTS * Float64Array.BYTES_PER_ELEMENT;
 
 interface SensorStatsExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
   summarize(valuesPointer: number, length: number, outputPointer: number): void;
+}
+
+interface ScratchState {
+  buffer: ArrayBufferLike | null;
+  inputPointer: number;
+  outputPointer: number;
+  inputCapacity: number;
+  inputView: Float64Array;
+  outputView: Float64Array;
 }
 
 /** Narrows a WebAssembly export value to a callable export. */
@@ -33,6 +45,43 @@ function readSensorStatsExports(exports: WebAssembly.Exports): SensorStatsExport
       summarize(valuesPointer, length, outputPointer);
     },
   };
+}
+
+/**
+ * Ensures linear memory has room for `requiredLength` input f64 values plus the 5-slot output
+ * tail, and refreshes cached typed-array views whenever `memory.buffer` changes reference
+ * (for example after `memory.grow()` detaches the previous ArrayBuffer) or capacity grows.
+ */
+function ensureScratchViews(
+  memory: WebAssembly.Memory,
+  scratch: ScratchState,
+  requiredLength: number,
+): void {
+  const targetCapacity = Math.max(scratch.inputCapacity, requiredLength);
+  const requiredBytes = targetCapacity * Float64Array.BYTES_PER_ELEMENT + OUTPUT_BYTES;
+  const currentBytes = memory.buffer.byteLength;
+
+  if (requiredBytes > currentBytes) {
+    memory.grow(Math.ceil((requiredBytes - currentBytes) / WASM_PAGE_BYTES));
+  }
+
+  const buffer = memory.buffer;
+  const outputPointer = buffer.byteLength - OUTPUT_BYTES;
+  const inputPointer = outputPointer - targetCapacity * Float64Array.BYTES_PER_ELEMENT;
+
+  if (
+    scratch.buffer !== buffer ||
+    scratch.inputPointer !== inputPointer ||
+    scratch.outputPointer !== outputPointer ||
+    scratch.inputCapacity !== targetCapacity
+  ) {
+    scratch.buffer = buffer;
+    scratch.inputPointer = inputPointer;
+    scratch.outputPointer = outputPointer;
+    scratch.inputCapacity = targetCapacity;
+    scratch.inputView = new Float64Array(buffer, inputPointer, targetCapacity);
+    scratch.outputView = new Float64Array(buffer, outputPointer, OUTPUT_SLOTS);
+  }
 }
 
 export type SensorStatsCalculator = (
@@ -79,41 +128,51 @@ export async function createSensorStatsCalculator(): Promise<SensorStatsCalculat
 
   if (!engine) return null;
 
+  const scratch: ScratchState = {
+    buffer: null,
+    inputPointer: 0,
+    outputPointer: 0,
+    inputCapacity: 0,
+    inputView: new Float64Array(0),
+    outputView: new Float64Array(0),
+  };
+
   return (points) => {
-    const validValues: number[] = [];
+    let validCount = 0;
 
     for (let i = 0; i < points.length; i++) {
       const point = points[i];
 
       if (point && Number.isFinite(point.at) && Number.isFinite(point.value)) {
-        validValues.push(point.value);
+        validCount++;
       }
     }
 
-    if (validValues.length === 0) return null;
+    if (validCount === 0) return null;
 
-    const outputBytes = 5 * Float64Array.BYTES_PER_ELEMENT;
-    const requiredBytes = validValues.length * Float64Array.BYTES_PER_ELEMENT + outputBytes;
-    const pageBytes = 65_536;
-    const currentBytes = engine.memory.buffer.byteLength;
+    ensureScratchViews(engine.memory, scratch, validCount);
 
-    if (requiredBytes > currentBytes)
-      engine.memory.grow(Math.ceil((requiredBytes - currentBytes) / pageBytes));
+    let writeIndex = 0;
+    const inputView = scratch.inputView;
 
-    const memory = engine.memory.buffer;
-    const outputPointer = memory.byteLength - outputBytes;
-    const valuesPointer = outputPointer - validValues.length * Float64Array.BYTES_PER_ELEMENT;
-    new Float64Array(memory, valuesPointer, validValues.length).set(validValues);
-    engine.summarize(valuesPointer, validValues.length, outputPointer);
+    for (let i = 0; i < points.length; i++) {
+      const point = points[i];
 
-    const result = new Float64Array(memory, outputPointer, 5);
+      if (point && Number.isFinite(point.at) && Number.isFinite(point.value)) {
+        inputView[writeIndex++] = point.value;
+      }
+    }
+
+    engine.summarize(scratch.inputPointer, validCount, scratch.outputPointer);
+
+    const outputView = scratch.outputView;
 
     return {
-      count: result[0]!,
-      min: result[1]!,
-      max: result[2]!,
-      average: result[3]!,
-      latest: result[4]!,
+      count: outputView[0] ?? 0,
+      min: outputView[1] ?? 0,
+      max: outputView[2] ?? 0,
+      average: outputView[3] ?? 0,
+      latest: outputView[4] ?? 0,
     };
   };
 }
