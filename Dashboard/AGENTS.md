@@ -39,7 +39,7 @@ Read the safety boundary and contract before changing live hardware behavior. Pr
 
 ## Verification
 
-Install from the committed Bun lockfile (`bun ci`) with Bun 1.4.4 — the version pinned by `packageManager` in `package.json`, `BUN_VERSION` in `netlify.toml` and every workflow. Older Bun releases cannot read `bun.lock` (`Unknown lockfile version`). `package-lock.json` is not used and must not be re-added. Use the narrowest relevant checks, then broaden as the change warrants:
+Install from the committed Bun lockfile (`bun ci`) with Bun 1.5.0 — the version pinned by `packageManager` in `package.json`, `BUN_VERSION` in `netlify.toml` and every workflow. Older Bun releases cannot read `bun.lock` (`Unknown lockfile version`). `package-lock.json` is not used and must not be re-added. Use the narrowest relevant checks, then broaden as the change warrants:
 
 ```sh
 bun run typecheck

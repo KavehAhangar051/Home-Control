@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
+import { Vazirmatn } from "next/font/google";
 import { PageTransition } from "@/components/animate-ui/primitives/effects/page-transition";
 import { DissolveProvider } from "@/components/dissolve/dust";
 import { HardwareActionConfirmModal } from "@/components/iot/HardwareActionConfirmModal";
@@ -12,46 +12,11 @@ import DailyIconRuntime from "@/features/settings/public/DailyIconRuntime";
 import { SITE_URL } from "@/lib/siteUrl";
 import "./globals.css"; // Global styles
 
-const dana = localFont({
-  // Every descriptor matches the binary's real OS/2 weight class, so body
-  // copy (400), labels and secondary text (500), H2/H3 and the type roles
-  // (600) and H1 and bold copy (700) each resolve to a distinct Dana face
-  // instead of one file covering a synthetic range. The ladder stops at 700
-  // because nothing in the interface asks for 800 or 900: registering them
-  // cost 53 KB of woff2 that Next preloaded on every page load and no glyph
-  // ever used. The bundle's thin/light/extralight and ultrabold faces stay
-  // unregistered for the same reason.
-  src: [
-    {
-      path: "../public/Fonts/Dana/dana-regular.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../public/Fonts/Dana/dana-medium.woff2",
-      weight: "500",
-      style: "normal",
-    },
-    {
-      path: "../public/Fonts/Dana/dana-demibold.woff2",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../public/Fonts/Dana/dana-bold.woff2",
-      weight: "700",
-      style: "normal",
-    },
-  ],
+const dana = Vazirmatn({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-dana",
   display: "swap",
-  adjustFontFallback: false,
-  declarations: [
-    { prop: "size-adjust", value: "97%" },
-    { prop: "ascent-override", value: "96%" },
-    { prop: "descent-override", value: "35%" },
-    { prop: "line-gap-override", value: "0%" },
-  ],
 });
 
 const FONT_VARIABLES = dana.variable;

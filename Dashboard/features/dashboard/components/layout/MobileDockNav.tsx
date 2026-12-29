@@ -26,7 +26,6 @@ import {
 } from "@/components/ui/hugeicons-groups/navigation";
 import { ChevronLeft, PanelRightClose, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { Workflow } from "@/components/ui/hugeicons-groups/welcome";
-import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { filterFooterMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
@@ -45,7 +44,6 @@ import { isLightingOutputSegment, useBridgeAuthUser, useIoTStore } from "@/featu
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import {
   canBridgeUserEditHardwareConfig,
-  canBridgeUserUseVoice,
   canBridgeUserView,
   filterVisibleBridgeGroups,
 } from "@/lib/authSessionBridge";
@@ -57,7 +55,6 @@ import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import {
   createRetryablePreloader,
-  preloadVoiceQuickButton,
   preloadWorkspaceSection,
   preloadWorkspaceSectionView,
   scheduleFrequentWorkspacePrefetch,
@@ -104,11 +101,6 @@ const LIGHTING_ICON = <Lightbulb className="size-[18px]" strokeWidth={1.75} aria
 const AUTOMATIONS_ICON = <Clock3 className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 const SETTINGS_ICON = <Settings className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 const MACROS_ICON = <Zap className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
-
-const LazyAndroidVoiceButton = createRetryableLazy(
-  () => import("@/features/settings/public/AndroidVoiceButton"),
-  { clientOnly: true },
-);
 
 const preloadMobileDockMacrosPanelOnce = createRetryablePreloader(
   () => import("./MobileDockMacrosPanel"),
@@ -213,7 +205,6 @@ function MobileDockNav() {
   const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
-  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
   const isOwner = bridgeUser?.role === "owner";
 
   const visibleGroupsOrder = useMemo(
@@ -227,12 +218,6 @@ function MobileDockNav() {
   );
 
   const activeSettingsTab = resolveSettingsTabId(rawSettingsTab, isAndroidNative);
-
-  useEffect(() => {
-    if (isAndroidNative && canUseVoice) {
-      preloadVoiceQuickButton();
-    }
-  }, [isAndroidNative, canUseVoice]);
 
   const [openPanel, setOpenPanel] = useState<MobileDockTabId | null>(null);
   const [recentMacroId, setRecentMacroId] = useState<string | null>(null);
@@ -733,9 +718,8 @@ function MobileDockNav() {
       getVisibleSettingsTabs({
         canEditHardware,
         isAndroidNative,
-        canUseVoice,
       }),
-    [canEditHardware, canUseVoice, isAndroidNative],
+    [canEditHardware, isAndroidNative],
   );
 
   const settingsPanelContent = useMemo(
@@ -907,14 +891,6 @@ function MobileDockNav() {
           activeNavId={activeWorkspaceView}
           classNames={MOBILE_DOCK_CLASS_NAMES}
           dir="rtl"
-          trailing={
-            isAndroidNative && canUseVoice ? (
-              <>
-                <span aria-hidden="true" className="mx-0.5 h-6 w-px shrink-0 bg-border-color/70" />
-                <LazyAndroidVoiceButton variant="dock" />
-              </>
-            ) : undefined
-          }
         />
       </div>
     </m.nav>

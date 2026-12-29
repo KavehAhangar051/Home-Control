@@ -5,7 +5,6 @@ import { Cpu, Layers, Lightbulb, Settings2 } from "@/components/ui/hugeicons-gro
 import {
   CheckCircle,
   Menu,
-  Mic,
   Plus,
   Sliders,
   Sun,
@@ -172,7 +171,6 @@ export type SettingsTabId =
   | "audio"
   | "macros"
   | "stability"
-  | "voice"
   | "updates"
   | "android";
 
@@ -236,12 +234,6 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
     icon: Download,
   },
   {
-    id: "voice",
-    title: "دستورات صوتی",
-    compactTitle: "دستورات صوتی",
-    icon: Mic,
-  },
-  {
     id: "android",
     title: "تنظیمات اندروید",
     compactTitle: "اپ اندروید",
@@ -252,7 +244,6 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
 export interface VisibleSettingsTabsOptions {
   canEditHardware: boolean;
   isAndroidNative: boolean;
-  canUseVoice?: boolean;
 }
 
 /**
@@ -262,13 +253,9 @@ export interface VisibleSettingsTabsOptions {
 export function getVisibleSettingsTabs({
   canEditHardware,
   isAndroidNative,
-  canUseVoice,
 }: VisibleSettingsTabsOptions): readonly SettingsTabMeta[] {
   return SETTINGS_TABS.filter((tab) => {
     if (tab.id === "android") return isAndroidNative;
-
-    // Voice AI exists only on native Android and only for users allowed to use voice commands.
-    if (tab.id === "voice") return isAndroidNative && canUseVoice === true;
 
     if (tab.id === "updates") return !isAndroidNative && canEditHardware;
 
@@ -281,8 +268,8 @@ export function getVisibleSettingsTabs({
 }
 
 /**
- * Normalizes legacy or alias settings tab identifiers (e.g. "voice-commands" -> "voice")
- * and maps platform-exclusive tabs cleanly between Web ("updates") and native Android ("android").
+ * Normalizes legacy or alias settings tab identifiers and maps platform-exclusive
+ * tabs cleanly between Web ("updates") and native Android ("android").
  */
 export function resolveSettingsTabId(tab: string, isAndroidNative?: boolean): SettingsTabId {
   if (tab === "android") {
@@ -290,7 +277,7 @@ export function resolveSettingsTabId(tab: string, isAndroidNative?: boolean): Se
   }
 
   if (tab === "voice" || tab === "voice-commands") {
-    return isAndroidNative === true ? "voice" : "layout";
+    return "layout";
   }
 
   if (tab === "updates" && isAndroidNative === true) {

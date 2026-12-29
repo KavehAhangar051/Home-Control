@@ -1,26 +1,6 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { prepareHomeControlMainActivity } from "./native/android-main-activity.mjs";
-import {
-  prepareAudioFoundation,
-  prepareAudioFoundationUnitTests,
-} from "./native/audio-foundation.mjs";
-import { prepareWakeWord, prepareWakeWordUnitTests } from "./native/wake-word.mjs";
-import { prepareSileroVadRust, prepareSileroVadRustUnitTests } from "./native/silero-vad-rust.mjs";
-import { prepareTinyAsrEngine, prepareTinyAsrEngineUnitTests } from "./native/tinyasr-engine.mjs";
-import { prepareVoiceOrchestrator, prepareVoiceOrchestratorUnitTests } from "./native/voice-orchestrator.mjs";
-import {
-  prepareTinyAsrModelManager,
-  prepareTinyAsrModelManagerUnitTests,
-} from "./native/tinyasr-model-manager.mjs";
-import { prepareTinyAsrPtt, prepareTinyAsrPttUnitTests } from "./native/tinyasr-ptt.mjs";
-import { prepareDeviceComputeProfile, prepareDeviceComputeProfileUnitTests } from "./native/device-compute-profile.mjs";
-import { prepareTinyAsrModelRegistry, prepareTinyAsrModelRegistryUnitTests } from "./native/tinyasr-model-registry.mjs";
-import { prepareTinyAsrForegroundService } from "./native/tinyasr-foreground-service.mjs";
-import {
-  prepareTinyAsrBackgroundExecutor,
-  prepareTinyAsrBackgroundExecutorUnitTests,
-} from "./native/background-voice-executor.mjs";
 import { prepareNativePermissionsPlugin } from "./native/android-runtime-permissions.mjs";
 import { prepareAnimatedIconWidget } from "./native/animated-icon-widget.mjs";
 import { prepareAppIconManifestAndAssets, prepareAppIconPlugin } from "./native/app-icon.mjs";
@@ -33,7 +13,7 @@ const ANDROID_ROOT = path.resolve("android");
 const ROOT_GRADLE = path.join(ANDROID_ROOT, "build.gradle");
 const APP_GRADLE = path.join(ANDROID_ROOT, "app", "build.gradle");
 const KOTLIN_VERSION = "2.2.20";
-const WEBKIT_DEPENDENCY = "androidx.webkit:webkit:1.16.0";
+const WEBKIT_DEPENDENCY = "androidx.webkit:webkit:1.17.1";
 const MANIFEST_PATH = path.join(ANDROID_ROOT, "app", "src", "main", "AndroidManifest.xml");
 const NATIVE_PLUGIN_CLASS = "AndroidRuntimePermissionsPlugin";
 const DAILY_ICON_SHORTCUTS_PLUGIN_CLASS = "PersonalizedIconShortcutsPlugin";
@@ -74,57 +54,6 @@ async function prepareMainActivity() {
   }
 
   const packageName = packageMatch[1];
-  await prepareAudioFoundation(path.dirname(activityPath), packageName);
-  await prepareAudioFoundationUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareWakeWord(path.dirname(activityPath), packageName);
-  await prepareWakeWordUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareSileroVadRust(path.dirname(activityPath), packageName);
-  await prepareSileroVadRustUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareTinyAsrEngine(path.dirname(activityPath), packageName);
-  await prepareTinyAsrEngineUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareVoiceOrchestrator(path.dirname(activityPath), packageName);
-  await prepareVoiceOrchestratorUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareTinyAsrModelManager(path.dirname(activityPath), packageName);
-  await prepareTinyAsrModelManagerUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareTinyAsrPtt(path.dirname(activityPath), packageName);
-  await prepareTinyAsrPttUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareDeviceComputeProfile(path.dirname(activityPath), packageName);
-  await prepareDeviceComputeProfileUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareTinyAsrModelRegistry(path.dirname(activityPath), packageName);
-  await prepareTinyAsrForegroundService(path.dirname(activityPath), packageName);
-  await prepareTinyAsrBackgroundExecutor(path.dirname(activityPath), packageName);
-  await prepareTinyAsrBackgroundExecutorUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareTinyAsrModelRegistryUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
   await prepareNativePermissionsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconShortcutsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconAlarmReceiver(path.dirname(activityPath), packageName);
@@ -193,18 +122,6 @@ async function prepareMainActivity() {
     );
   }
 
-  const tinyAsrSimulationPluginRegistration =
-    "        registerPlugin(TinyAsrSimulationPlugin.class);";
-  if (!source.includes(tinyAsrSimulationPluginRegistration)) {
-    if (!source.includes(appIconPluginRegistration)) {
-      throw new Error("MainActivity is missing the app icon plugin registration.");
-    }
-    source = source.replace(
-      appIconPluginRegistration,
-      appIconPluginRegistration + "\n" + tinyAsrSimulationPluginRegistration,
-    );
-  }
-
   await writeFile(activityPath, source);
   console.info(
     "[Android] Native runtime permissions and personalized daily shortcut plugins are registered in MainActivity.",
@@ -219,10 +136,8 @@ async function prepareAndroidManifestPermissions() {
     "android.permission.ACCESS_WIFI_STATE",
     "android.permission.CHANGE_WIFI_MULTICAST_STATE",
     "android.permission.POST_NOTIFICATIONS",
-    "android.permission.RECORD_AUDIO",
     "android.permission.VIBRATE",
     "android.permission.FOREGROUND_SERVICE",
-    "android.permission.FOREGROUND_SERVICE_MICROPHONE",
     "android.permission.WAKE_LOCK",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
     "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -309,9 +224,9 @@ async function prepareAndroidManifestPermissions() {
     .map((permission) => {
       const maxSdk =
         permission === "android.permission.BLUETOOTH" ||
-        permission === "android.permission.BLUETOOTH_ADMIN" ||
-        permission === "android.permission.ACCESS_COARSE_LOCATION" ||
-        permission === "android.permission.ACCESS_FINE_LOCATION"
+          permission === "android.permission.BLUETOOTH_ADMIN" ||
+          permission === "android.permission.ACCESS_COARSE_LOCATION" ||
+          permission === "android.permission.ACCESS_FINE_LOCATION"
           ? ` android:maxSdkVersion="30"`
           : "";
       const scanFlags =
@@ -419,8 +334,16 @@ async function prepareAndroidManifestPermissions() {
 async function prepareWebKitDependency() {
   let gradle = await readFile(APP_GRADLE, "utf8");
 
-  if (gradle.includes("androidx.webkit:webkit:")) {
-    console.info("[Android] AndroidX WebKit dependency already exists.");
+  if (gradle.includes(WEBKIT_DEPENDENCY)) {
+    console.info("[Android] AndroidX WebKit dependency already matches " + WEBKIT_DEPENDENCY + ".");
+    return;
+  }
+
+  const existingWebkitPattern = /androidx\.webkit:webkit:[^"']+/;
+  if (existingWebkitPattern.test(gradle)) {
+    gradle = gradle.replace(existingWebkitPattern, WEBKIT_DEPENDENCY);
+    await writeFile(APP_GRADLE, gradle);
+    console.info("[Android] Updated AndroidX WebKit dependency to " + WEBKIT_DEPENDENCY + ".");
     return;
   }
 
@@ -535,7 +458,7 @@ async function configureReleaseOptimization() {
   optimizedRelease = optimizedRelease.replace(
     proguardSetting[0],
     proguardSetting[1] +
-      "proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
+    "proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
   );
 
   if (optimizedRelease !== releaseBlock[2]) {
@@ -770,21 +693,21 @@ async function configureUnitTestDependency() {
   console.info("[Android] Added JUnit unit-test dependency.");
 }
 
-async function main() {
-  await prepareMainActivity();
-  await prepareAndroidManifestPermissions();
-  await prepareAppIconManifestAndAssets(ANDROID_ROOT);
-  await configureKotlinSupport();
-  await prepareWebKitDependency();
-  await configureUnitTestDependency();
-  await configureAbiSplits();
-  await configurePackagingAndLocaleTrimming();
-  await configureReleaseOptimization();
-  await configureTemporaryReleaseSigning();
-  console.info("[Android] Native Capacitor optimizations are ready.");
-}
+  async function main() {
+    await prepareMainActivity();
+    await prepareAndroidManifestPermissions();
+    await prepareAppIconManifestAndAssets(ANDROID_ROOT);
+    await configureKotlinSupport();
+    await prepareWebKitDependency();
+    await configureUnitTestDependency();
+    await configureAbiSplits();
+    await configurePackagingAndLocaleTrimming();
+    await configureReleaseOptimization();
+    await configureTemporaryReleaseSigning();
+    console.info("[Android] Native Capacitor optimizations are ready.");
+  }
 
-main().catch((error) => {
-  console.error("[Android] Native preparation failed:", error);
-  process.exitCode = 1;
-});
+  main().catch((error) => {
+    console.error("[Android] Native preparation failed:", error);
+    process.exitCode = 1;
+  });

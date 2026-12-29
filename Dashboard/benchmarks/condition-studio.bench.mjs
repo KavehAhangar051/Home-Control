@@ -7,17 +7,11 @@
  *  1. live telemetry subscriptions — how many re-renders a whole-map subscriber causes
  *     versus a subscriber that only watches the pins a canvas draws;
  *  2. pointer coalescing — how many React commits a drag costs when every pointer event
- *     commits versus one commit per animation frame;
- *  3. voice matching — the cost of one utterance, to confirm it is a per-utterance path
- *     and not a per-frame hot path.
+ *     commits versus one commit per animation frame.
  */
 import { performance } from "node:perf_hooks";
 import { shallow } from "zustand/shallow";
 import { useIoTStore } from "../features/iot/hooks/useIoTStore.ts";
-import {
-  executeVoiceCommand,
-  executeVoiceCommandFromCandidates,
-} from "../components/MasterHeader/VoiceCommandButton/utils.ts";
 
 const SEGMENT_COUNT = 24;
 const ANALOG_EVERY = 5;
@@ -145,106 +139,12 @@ function measurePointerCoalescing() {
   return { directCommits, coalescedCommits };
 }
 
-const VOICE_PHRASES = [
-  "چراغ حال را روشن کن",
-  "چراغ حال را خاموش کن",
-  "لامپ آشپزخانه روشن",
-  "لامپ آشپزخانه خاموش",
-  "پنکه اتاق را روشن کن",
-  "پنکه اتاق را خاموش کن",
-  "دکمه شب بخیر",
-  "دکمه صبح بخیر",
-  "همه چراغ‌ها خاموش",
-  "نور حیاط روشن",
-  "پرده را باز کن",
-  "پرده را ببند",
-  "تلویزیون را روشن کن",
-  "تلویزیون را خاموش کن",
-  "بخاری را روشن کن",
-  "بخاری را خاموش کن",
-  "کولر را روشن کن",
-  "کولر را خاموش کن",
-  "چراغ مطالعه روشن",
-  "چراغ مطالعه خاموش",
-];
-
-const voiceContext = {
-  voiceCommands: VOICE_PHRASES.map((phrase, index) => ({
-    id: `voice-${index}`,
-    phrase,
-    matchingMode: index % 3 === 0 ? "exact" : "semantic",
-    actions: [{ targetPin: String(2 + index), actionOn: index % 2 === 0 }],
-  })),
-  macros: Array.from({ length: 12 }, (_, index) => ({
-    id: `macro-${index}`,
-    title: `دکمه ${index}`,
-    icon: "zap",
-    actions: [],
-  })),
-  segments,
-  safeGroupNames: ["حال", "آشپزخانه"],
-  handleExecuteMacro: () => Promise.resolve({ delivered: true }),
-  handleSetPinState: () => true,
-  handleBatchPinState: () => true,
-  showToast: () => {},
-};
-
-const voiceOptions = {
-  mode: "conversational",
-  silentNoMatch: true,
-  strictConversationGuard: true,
-  wakeTriggered: true,
-};
-
-function measure(label, iterations, fn) {
-  for (let index = 0; index < Math.min(iterations, 200); index++) fn(index);
-
-  const startedAt = performance.now();
-
-  for (let index = 0; index < iterations; index++) fn(index);
-
-  const perOp = ((performance.now() - startedAt) / iterations) * 1000;
-
-  return { label, perOp };
-}
-
-function measureVoiceMatching() {
-  return [
-    measure("custom exact hit", 2000, () =>
-      executeVoiceCommand("چراغ حال را روشن کن", voiceContext, voiceOptions),
-    ),
-    measure("custom semantic hit", 2000, () =>
-      executeVoiceCommand("لامپ آشپزخونه رو خاموش کن", voiceContext, voiceOptions),
-    ),
-    measure("output segment hit", 2000, () =>
-      executeVoiceCommand("خروجی 7 رو روشن کن", voiceContext, voiceOptions),
-    ),
-    measure("no match", 500, () =>
-      executeVoiceCommand("امروز هوا خیلی خوب بود و رفتم بیرون", voiceContext, voiceOptions),
-    ),
-    measure("n-best (5 candidates)", 200, () =>
-      executeVoiceCommandFromCandidates(
-        [
-          "چراغ حال را روشن کن",
-          "چراغ حال رو روشن کن",
-          "چراغ سالن را روشن کن",
-          "چراغ حال را روشن",
-          "چراغ حال را رو شن کن",
-        ],
-        voiceContext,
-        voiceOptions,
-      ),
-    ),
-  ];
-}
-
 function formatNumber(value) {
   return new Intl.NumberFormat("en-US").format(value);
 }
 
 const telemetry = measureLiveTelemetry();
 const pointer = measurePointerCoalescing();
-const voice = measureVoiceMatching();
 
 console.log("Condition studio hot paths");
 console.log("");
@@ -264,8 +164,3 @@ console.log("");
 console.log(`pointer drag @ ${POINTER_HZ} Hz — one second`);
 console.log(`  commit per event          ${formatNumber(pointer.directCommits)} React commits`);
 console.log(`  one commit per frame      ${formatNumber(pointer.coalescedCommits)} React commits`);
-console.log("");
-console.log("voice matching (per utterance, nothing here runs per frame)");
-for (const result of voice) {
-  console.log(`  ${result.label.padEnd(24)} ${result.perOp.toFixed(1).padStart(7)} µs`);
-}
