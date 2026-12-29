@@ -220,7 +220,8 @@ function createCanvasViewportCuller(
       spatialIndex.forEachCandidate(left, top, right, bottom, revealEntering);
 
       for (let index = 0; index < activeNodeIndices.length; index++) {
-        revealEntering(activeNodeIndices[index]);
+        const nodeIndex = activeNodeIndices[index];
+        if (nodeIndex !== undefined) revealEntering(nodeIndex);
       }
 
       return;
@@ -251,7 +252,8 @@ function createCanvasViewportCuller(
     spatialIndex.forEachCandidate(left, top, right, bottom, revealIfVisible);
 
     for (let index = 0; index < activeNodeIndices.length; index++) {
-      revealIfVisible(activeNodeIndices[index]);
+      const nodeIndex = activeNodeIndices[index];
+      if (nodeIndex !== undefined) revealIfVisible(nodeIndex);
     }
 
     for (const index of visibleNodes) {
@@ -321,10 +323,10 @@ function createCanvasViewportCuller(
 
     for (let index = 0; index < activeNodeIndices.length; index++) {
       const nodeIndex = activeNodeIndices[index];
-      const node = nodes[nodeIndex];
+      const node = nodeIndex !== undefined ? nodes[nodeIndex] : undefined;
 
       if (node) {
-        visibleNodes.add(nodeIndex);
+        visibleNodes.add(nodeIndex!);
         setNodeCulled(node.element, false);
       }
     }
@@ -338,7 +340,9 @@ function createCanvasViewportCuller(
     const nextActiveNodeIndices: number[] = [];
 
     for (let index = 0; index < elements.length; index++) {
-      const node = readNodeBounds(elements[index]);
+      const el = elements[index];
+      if (!el) continue;
+      const node = readNodeBounds(el);
       syncNodeIntrinsicSize(node);
       nextNodes.push(node);
 
@@ -352,14 +356,17 @@ function createCanvasViewportCuller(
     nextVisibleNodes.clear();
 
     for (let index = 0; index < nodes.length; index++) {
-      if (!isNodeCulled(nodes[index].element)) {
+      const node = nodes[index];
+      if (node && !isNodeCulled(node.element)) {
         visibleNodes.add(index);
-        setNodeCulled(nodes[index].element, false);
+        setNodeCulled(node.element, false);
       }
     }
 
     for (let index = 0; index < previousNodes.length; index++) {
-      const element = previousNodes[index].element;
+      const prevNode = previousNodes[index];
+      if (!prevNode) continue;
+      const element = prevNode.element;
 
       if (!element.isConnected) {
         clearNodeCullingStyles(element);
@@ -526,7 +533,8 @@ function createCanvasViewportCuller(
       }
 
       for (let index = 0; index < nodes.length; index++) {
-        clearNodeCullingStyles(nodes[index].element);
+        const node = nodes[index];
+        if (node) clearNodeCullingStyles(node.element);
       }
 
       nodes = [];

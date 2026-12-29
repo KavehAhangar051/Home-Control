@@ -35,7 +35,7 @@ export const HW_MODULE_KINDS: readonly HwModuleKindMeta[] = [
 ] as const;
 
 export function getHwModuleKindMeta(kind: HwModuleKind): HwModuleKindMeta {
-  return HW_MODULE_KINDS.find((item) => item.kind === kind) ?? HW_MODULE_KINDS[0];
+  return HW_MODULE_KINDS.find((item) => item.kind === kind) ?? HW_MODULE_KINDS[0]!;
 }
 
 export function isModuleChannelSegment(

@@ -110,7 +110,7 @@ export function computeSmartGaugeTickCount(min: number, max: number, unit?: stri
     normalizeLm35Unit(unit) === "°F" ? [1, 2, 5, 10, 20, 25, 50] : [0.5, 1, 2, 5, 10, 20, 25];
 
   for (let i = 0; i < candidates.length; i++) {
-    const count = span / candidates[i];
+    const count = span / candidates[i]!;
 
     if (count >= 12 && count <= 40 && Math.abs(count - Math.round(count)) < 1e-6) {
       return Math.round(count);
@@ -118,7 +118,7 @@ export function computeSmartGaugeTickCount(min: number, max: number, unit?: stri
   }
 
   for (let i = 0; i < candidates.length; i++) {
-    const count = Math.round(span / candidates[i]);
+    const count = Math.round(span / candidates[i]!);
 
     if (count >= 10 && count <= 40) return count;
   }
@@ -171,7 +171,7 @@ export function convertLm35GaugeUnit(
     }))
     .filter((cutoff) => cutoff.value > min && cutoff.value < max)
     .sort((left, right) => left.value - right.value)
-    .filter((cutoff, index, list) => index === 0 || cutoff.value !== list[index - 1].value);
+    .filter((cutoff, index, list) => index === 0 || cutoff.value !== list[index - 1]!.value);
 
   return {
     ...config,
@@ -549,18 +549,18 @@ function interpolateMonotonicLdr(
 
   if (inputIsRaw) {
     // points are guaranteed strictly ascending by rawAdc
-    if (value <= points[0].rawAdc) return points[0].lux;
+    if (value <= points[0]!.rawAdc) return points[0]!.lux;
 
-    const last = points[len - 1];
+    const last = points[len - 1]!;
 
     if (value >= last.rawAdc) return last.lux;
 
     for (let i = 1; i < len; i++) {
-      const upper = points[i];
+      const upper = points[i]!;
 
       if (value > upper.rawAdc) continue;
 
-      const lower = points[i - 1];
+      const lower = points[i - 1]!;
       const ratio = (value - lower.rawAdc) / (upper.rawAdc - lower.rawAdc);
 
       return lower.lux + ratio * (upper.lux - lower.lux);
@@ -571,18 +571,18 @@ function interpolateMonotonicLdr(
 
   // input is lux -> output is rawAdc; points are monotonic ascending or descending in lux
   if (ascending) {
-    if (value <= points[0].lux) return points[0].rawAdc;
+    if (value <= points[0]!.lux) return points[0]!.rawAdc;
 
-    const last = points[len - 1];
+    const last = points[len - 1]!;
 
     if (value >= last.lux) return last.rawAdc;
 
     for (let i = 1; i < len; i++) {
-      const upper = points[i];
+      const upper = points[i]!;
 
       if (value > upper.lux) continue;
 
-      const lower = points[i - 1];
+      const lower = points[i - 1]!;
       const ratio = (value - lower.lux) / (upper.lux - lower.lux);
 
       return lower.rawAdc + ratio * (upper.rawAdc - lower.rawAdc);
@@ -592,24 +592,24 @@ function interpolateMonotonicLdr(
   }
 
   // Descending lux: points[len - 1].lux is min, points[0].lux is max
-  const last = points[len - 1];
+  const last = points[len - 1]!;
 
   if (value <= last.lux) return last.rawAdc;
 
-  if (value >= points[0].lux) return points[0].rawAdc;
+  if (value >= points[0]!.lux) return points[0]!.rawAdc;
 
   for (let i = len - 2; i >= 0; i--) {
-    const upper = points[i];
+    const upper = points[i]!;
 
     if (value > upper.lux) continue;
 
-    const lower = points[i + 1];
+    const lower = points[i + 1]!;
     const ratio = (value - lower.lux) / (upper.lux - lower.lux);
 
     return lower.rawAdc + ratio * (upper.rawAdc - lower.rawAdc);
   }
 
-  return points[0].rawAdc;
+  return points[0]!.rawAdc;
 }
 
 export function normalizeAnalogInputInterpretation(
@@ -746,8 +746,9 @@ export function normalizeAnalogInputInterpretation(
     gaugeCutoffs = [];
 
     for (let i = 0; i < validCutoffs.length && gaugeCutoffs.length < 4; i++) {
-      if (i === 0 || validCutoffs[i].value !== validCutoffs[i - 1].value) {
-        gaugeCutoffs.push(validCutoffs[i]);
+      const cutoff = validCutoffs[i]!;
+      if (i === 0 || cutoff.value !== validCutoffs[i - 1]!.value) {
+        gaugeCutoffs.push(cutoff);
       }
     }
   } else {
@@ -845,6 +846,7 @@ export function fitLm35Calibration(
 
   for (let i = 0; i < points.length; i++) {
     const p = points[i];
+    if (!p) continue;
 
     if (
       Number.isFinite(p.temperatureC) &&
@@ -872,8 +874,8 @@ export function fitLm35Calibration(
   let totalSum = 0;
 
   for (let i = 0; i < count; i++) {
-    const dr = validRaw[i] - meanRaw;
-    const dt = validTemp[i] - meanTemperature;
+    const dr = validRaw[i]! - meanRaw;
+    const dt = validTemp[i]! - meanTemperature;
     variance += dr * dr;
     covariance += dr * dt;
     totalSum += dt * dt;
@@ -889,7 +891,7 @@ export function fitLm35Calibration(
   let residualSum = 0;
 
   for (let i = 0; i < count; i++) {
-    const err = validTemp[i] - (slope * validRaw[i] + offset);
+    const err = validTemp[i]! - (slope * validRaw[i]! + offset);
     residualSum += err * err;
   }
 
@@ -917,6 +919,7 @@ export function fitLdrCalibration(
 
   for (let i = 0; i < points.length; i++) {
     const point = points[i];
+    if (!point) continue;
 
     if (
       Number.isInteger(point.rawAdc) &&
@@ -938,14 +941,14 @@ export function fitLdrCalibration(
     valid.sort((left, right) => left.rawAdc - right.rawAdc);
   }
 
-  const firstDelta = valid[1].lux - valid[0].lux;
+  const firstDelta = valid[1]!.lux - valid[0]!.lux;
 
   if (firstDelta === 0) return null;
   const direction = firstDelta > 0 ? "increasing" : "decreasing";
 
   for (let index = 1; index < valid.length; index++) {
-    if (valid[index].rawAdc <= valid[index - 1].rawAdc) return null;
-    const delta = valid[index].lux - valid[index - 1].lux;
+    if (valid[index]!.rawAdc <= valid[index - 1]!.rawAdc) return null;
+    const delta = valid[index]!.lux - valid[index - 1]!.lux;
 
     if (direction === "increasing" ? delta <= 0 : delta >= 0) return null;
   }
@@ -1155,8 +1158,8 @@ export function getAnalogInputDisplayRange(
 
     if (resolved) {
       const pts = resolved.points;
-      const firstLux = pts[0].lux;
-      const lastLux = pts[pts.length - 1].lux;
+      const firstLux = pts[0]!.lux;
+      const lastLux = pts[pts.length - 1]!.lux;
 
       return {
         min: resolved.ascending ? firstLux : lastLux,

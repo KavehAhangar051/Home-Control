@@ -84,8 +84,8 @@ export default function WorkflowStudio({
       prior.documents.length === workflows.length &&
       workflows.every(
         (workflow, index) =>
-          workflow.id === prior.documents[index].id &&
-          workflow.name === prior.documents[index].name,
+          workflow.id === prior.documents[index]?.id &&
+          workflow.name === prior.documents[index]?.name,
       )
     )
       return;

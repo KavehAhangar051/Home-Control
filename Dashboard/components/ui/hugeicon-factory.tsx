@@ -71,7 +71,8 @@ function setTargetIconsHovered(target: HTMLElement | null, hovered: boolean) {
   const svgs = target.querySelectorAll<SVGSVGElement>("[data-hugeicon-hover]");
 
   for (let i = 0; i < svgs.length; i++) {
-    svgHoverListeners.get(svgs[i])?.(hovered);
+    const svg = svgs[i];
+    if (svg) svgHoverListeners.get(svg)?.(hovered);
   }
 }
 

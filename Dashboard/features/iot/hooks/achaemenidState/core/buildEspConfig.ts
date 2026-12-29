@@ -127,6 +127,7 @@ export function buildEspCfgV2Text(
 
   for (let i = 0; i < auxNodes.length; i++) {
     const node = auxNodes[i];
+    if (!node) continue;
     const chipCode = AUX_CHIP_CODE_MAP[node.chipType] ?? 0;
     const rawName = node.name ? node.name.trim() : "";
 
@@ -146,7 +147,7 @@ export function buildEspCfgV2Text(
   for (let i = 0; i < hwModules.length; i++) {
     const mod = hwModules[i];
 
-    if (mod.kind !== "shift_register_74hc595") continue;
+    if (!mod || mod.kind !== "shift_register_74hc595") continue;
     out += `\nH id=${mod.moduleId} kind=595 ch=${mod.channelCount} p=${mod.pins.data},${mod.pins.clock},${mod.pins.latch}`;
   }
 
@@ -154,9 +155,9 @@ export function buildEspCfgV2Text(
   let segBlock = "";
 
   for (let i = 0; i < rawSegLen; i++) {
-    const seg = rawSegments[i];
+    const seg = rawSegments?.[i];
 
-    if (seg.type === "placeholder") continue;
+    if (!seg || seg.type === "placeholder") continue;
 
     const pin = seg.pin;
 

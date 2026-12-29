@@ -163,7 +163,7 @@ export function resolveAnalogSegmentMacroDispatch(
     runningAnalogByPin.get(targetPin) ??
     clampAnalogValue(
       Object.hasOwn(context.pinsAnalogValue, targetPin)
-        ? context.pinsAnalogValue[targetPin]
+        ? (context.pinsAnalogValue[targetPin] ?? 0)
         : (targetSeg.analogValue ?? 0),
       resolution,
     );
@@ -461,8 +461,10 @@ export function validateHttpMacroAction(
   const actionConditions = getConditions(action);
 
   for (let cIdx = 0; cIdx < actionConditions.length; cIdx++) {
+    const condition = actionConditions[cIdx];
+    if (!condition) continue;
     const condError = validateCondition(
-      actionConditions[cIdx],
+      condition,
       actionConditions.length > 1
         ? `عملیات ${indexLabel} (شرط ${cIdx + 1})`
         : `عملیات ${indexLabel}`,

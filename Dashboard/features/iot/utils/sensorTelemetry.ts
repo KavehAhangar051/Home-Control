@@ -87,7 +87,7 @@ export function recordAnalogInputTelemetry(
 
     const value = values[pin];
 
-    if (!Number.isFinite(value)) continue;
+    if (value === undefined || !Number.isFinite(value)) continue;
 
     telemetryByPin.set(pin, { value, at });
     updated = true;

@@ -49,7 +49,7 @@ const HEX_BYTE_LUT: readonly string[] = Array.from({ length: 256 }, (_, i) =>
 export function byteToHex(value: number): string {
   const idx = value <= 0 ? 0 : value >= 255 ? 255 : Math.round(value);
 
-  return HEX_BYTE_LUT[idx];
+  return HEX_BYTE_LUT[idx] ?? "00";
 }
 
 // ---------------------------------------------------------------------------
@@ -74,9 +74,9 @@ export function lookupRelativeLuminance(r: number, g: number, b: number): number
   const bi = b <= 0 ? 0 : b >= 255 ? 255 : b | 0;
 
   return (
-    0.2126 * SRGB_TO_LINEAR_LUT[ri] +
-    0.7152 * SRGB_TO_LINEAR_LUT[gi] +
-    0.0722 * SRGB_TO_LINEAR_LUT[bi]
+    0.2126 * SRGB_TO_LINEAR_LUT[ri]! +
+    0.7152 * SRGB_TO_LINEAR_LUT[gi]! +
+    0.0722 * SRGB_TO_LINEAR_LUT[bi]!
   );
 }
 
@@ -142,14 +142,14 @@ const LIGHT_PALETTE_LUT: readonly ThemeSurfacePalette[] = Array.from({ length: 1
 export function lookupDarkPalette(blackness = 70): ThemeSurfacePalette {
   const idx = blackness <= 0 ? 0 : blackness >= 100 ? 100 : Math.round(blackness);
 
-  return DARK_PALETTE_LUT[idx];
+  return DARK_PALETTE_LUT[idx]!;
 }
 
 /** O(1) light surface palette lookup for whiteness in 0..100. */
 export function lookupLightPalette(whiteness = 70): ThemeSurfacePalette {
   const idx = whiteness <= 0 ? 0 : whiteness >= 100 ? 100 : Math.round(whiteness);
 
-  return LIGHT_PALETTE_LUT[idx];
+  return LIGHT_PALETTE_LUT[idx]!;
 }
 
 // ---------------------------------------------------------------------------
@@ -187,12 +187,12 @@ export function lookupHsvToRgb(h: number, s: number, v: number): RgbChannels {
   const loIdx = lo * 3;
   const hiIdx = hi * 3;
 
-  const r0 = HUE_RGB_LUT[loIdx];
-  const g0 = HUE_RGB_LUT[loIdx + 1];
-  const b0 = HUE_RGB_LUT[loIdx + 2];
-  const hr = r0 + (HUE_RGB_LUT[hiIdx] - r0) * frac;
-  const hg = g0 + (HUE_RGB_LUT[hiIdx + 1] - g0) * frac;
-  const hb = b0 + (HUE_RGB_LUT[hiIdx + 2] - b0) * frac;
+  const r0 = HUE_RGB_LUT[loIdx]!;
+  const g0 = HUE_RGB_LUT[loIdx + 1]!;
+  const b0 = HUE_RGB_LUT[loIdx + 2]!;
+  const hr = r0 + (HUE_RGB_LUT[hiIdx]! - r0) * frac;
+  const hg = g0 + (HUE_RGB_LUT[hiIdx + 1]! - g0) * frac;
+  const hb = b0 + (HUE_RGB_LUT[hiIdx + 2]! - b0) * frac;
 
   const sat = s * 0.01;
   const val255 = v * 2.55;
@@ -236,11 +236,11 @@ export function lookupWaveCrest(distance: number): number {
   const scaled = d * WAVE_INV_STEP;
   const idx = scaled | 0;
 
-  if (idx >= WAVE_LUT_STEPS) return WAVE_CREST_LUT[WAVE_LUT_STEPS];
+  if (idx >= WAVE_LUT_STEPS) return WAVE_CREST_LUT[WAVE_LUT_STEPS]!;
 
   const frac = scaled - idx;
 
-  return WAVE_CREST_LUT[idx] + (WAVE_CREST_LUT[idx + 1] - WAVE_CREST_LUT[idx]) * frac;
+  return WAVE_CREST_LUT[idx]! + (WAVE_CREST_LUT[idx + 1]! - WAVE_CREST_LUT[idx]!) * frac;
 }
 
 // ---------------------------------------------------------------------------
@@ -270,7 +270,7 @@ export function lookupEaseOutCubic(progress: number): number {
   const idx = scaled | 0;
   const frac = scaled - idx;
 
-  return EASE_OUT_CUBIC_LUT[idx] + (EASE_OUT_CUBIC_LUT[idx + 1] - EASE_OUT_CUBIC_LUT[idx]) * frac;
+  return EASE_OUT_CUBIC_LUT[idx]! + (EASE_OUT_CUBIC_LUT[idx + 1]! - EASE_OUT_CUBIC_LUT[idx]!) * frac;
 }
 
 const DT_MAX_MS = 64;
@@ -313,15 +313,15 @@ const CURSOR_LERP_LUT: Float32Array = (() => {
 })();
 
 function sampleDtTable(table: Float32Array, dtMs: number): number {
-  if (dtMs <= 0) return table[0];
+  if (dtMs <= 0) return table[0]!;
 
-  if (dtMs >= DT_MAX_MS) return table[DT_LUT_STEPS];
+  if (dtMs >= DT_MAX_MS) return table[DT_LUT_STEPS]!;
 
   const scaled = dtMs * DT_INV_STEP;
   const idx = scaled | 0;
   const frac = scaled - idx;
 
-  return table[idx] + (table[idx + 1] - table[idx]) * frac;
+  return table[idx]! + (table[idx + 1]! - table[idx]!) * frac;
 }
 
 /** Frame-rate-independent focal zoom interpolation alpha via O(1) LUT. */
@@ -389,10 +389,10 @@ function populateBezierArcSamples(curve: CubicBezierCurve): number {
 
   for (let i = 1; i <= BEZIER_FINE_SAMPLES; i++) {
     const o = i << 2;
-    const b0 = BEZIER_BASIS_LUT[o];
-    const b1 = BEZIER_BASIS_LUT[o + 1];
-    const b2 = BEZIER_BASIS_LUT[o + 2];
-    const b3 = BEZIER_BASIS_LUT[o + 3];
+    const b0 = BEZIER_BASIS_LUT[o]!;
+    const b1 = BEZIER_BASIS_LUT[o + 1]!;
+    const b2 = BEZIER_BASIS_LUT[o + 2]!;
+    const b3 = BEZIER_BASIS_LUT[o + 3]!;
 
     const px = b0 * sx + b1 * c1x + b2 * c2x + b3 * ex;
     const py = b0 * sy + b1 * c1y + b2 * c2y + b3 * ey;
@@ -441,20 +441,20 @@ export function sampleEqualArcCubicBezier(
 
     while (
       fineCursor < BEZIER_FINE_SAMPLES - 1 &&
-      BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1] < targetDist
+      BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1]! < targetDist
     ) {
       fineCursor += 1;
     }
 
-    const segStart = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor];
-    const segLen = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1] - segStart;
+    const segStart = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor]!;
+    const segLen = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1]! - segStart;
     const alpha = segLen > 0 ? (targetDist - segStart) / segLen : 0;
-    const x0 = BEZIER_SAMPLE_XS[fineCursor];
-    const y0 = BEZIER_SAMPLE_YS[fineCursor];
+    const x0 = BEZIER_SAMPLE_XS[fineCursor]!;
+    const y0 = BEZIER_SAMPLE_YS[fineCursor]!;
 
     points.push({
-      x: Math.round((x0 + (BEZIER_SAMPLE_XS[fineCursor + 1] - x0) * alpha) * 100) * 0.01,
-      y: Math.round((y0 + (BEZIER_SAMPLE_YS[fineCursor + 1] - y0) * alpha) * 100) * 0.01,
+      x: Math.round((x0 + (BEZIER_SAMPLE_XS[fineCursor + 1]! - x0) * alpha) * 100) * 0.01,
+      y: Math.round((y0 + (BEZIER_SAMPLE_YS[fineCursor + 1]! - y0) * alpha) * 100) * 0.01,
     });
   }
 
@@ -501,22 +501,22 @@ export function sampleEqualArcCubicBezierInto(
 
     while (
       fineCursor < BEZIER_FINE_SAMPLES - 1 &&
-      BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1] < targetDistance
+      BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1]! < targetDistance
     ) {
       fineCursor += 1;
     }
 
-    const segmentStart = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor];
-    const segmentLength = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1] - segmentStart;
+    const segmentStart = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor]!;
+    const segmentLength = BEZIER_SAMPLE_ARC_LENGTHS[fineCursor + 1]! - segmentStart;
     const alpha = segmentLength > 0 ? (targetDistance - segmentStart) / segmentLength : 0;
-    const x0 = BEZIER_SAMPLE_XS[fineCursor];
-    const y0 = BEZIER_SAMPLE_YS[fineCursor];
+    const x0 = BEZIER_SAMPLE_XS[fineCursor]!;
+    const y0 = BEZIER_SAMPLE_YS[fineCursor]!;
     const offset = index << 1;
 
     output[offset] =
-      Math.round((x0 + (BEZIER_SAMPLE_XS[fineCursor + 1] - x0) * alpha) * 100) * 0.01;
+      Math.round((x0 + (BEZIER_SAMPLE_XS[fineCursor + 1]! - x0) * alpha) * 100) * 0.01;
     output[offset + 1] =
-      Math.round((y0 + (BEZIER_SAMPLE_YS[fineCursor + 1] - y0) * alpha) * 100) * 0.01;
+      Math.round((y0 + (BEZIER_SAMPLE_YS[fineCursor + 1]! - y0) * alpha) * 100) * 0.01;
   }
 }
 
@@ -548,7 +548,7 @@ export function lookupSinPi(t: number): number {
   const idx = scaled | 0;
   const frac = scaled - idx;
 
-  return SIN_PI_LUT[idx] + (SIN_PI_LUT[idx + 1] - SIN_PI_LUT[idx]) * frac;
+  return SIN_PI_LUT[idx]! + (SIN_PI_LUT[idx + 1]! - SIN_PI_LUT[idx]!) * frac;
 }
 
 const TRIG_STEPS = 1024;
@@ -586,7 +586,7 @@ export function lookupSin(radians: number): number {
   const frac = norm - idx;
   const o = idx << 1;
 
-  return TRIG_UNIT_LUT[o] + (TRIG_UNIT_LUT[o + 2] - TRIG_UNIT_LUT[o]) * frac;
+  return TRIG_UNIT_LUT[o]! + (TRIG_UNIT_LUT[o + 2]! - TRIG_UNIT_LUT[o]!) * frac;
 }
 
 /** O(1) interpolated `cos(radians)` lookup replacing hot-path `Math.cos`. */
@@ -601,7 +601,7 @@ export function lookupCos(radians: number): number {
   const frac = norm - idx;
   const o = (idx << 1) + 1;
 
-  return TRIG_UNIT_LUT[o] + (TRIG_UNIT_LUT[o + 2] - TRIG_UNIT_LUT[o]) * frac;
+  return TRIG_UNIT_LUT[o]! + (TRIG_UNIT_LUT[o + 2]! - TRIG_UNIT_LUT[o]!) * frac;
 }
 
 // ---------------------------------------------------------------------------
@@ -635,11 +635,11 @@ export function lookupRulerWake(distancePx: number): number {
   const scaled = d * RULER_WAKE_INV_STEP;
   const idx = scaled | 0;
 
-  if (idx >= RULER_WAKE_STEPS) return RULER_WAKE_LUT[RULER_WAKE_STEPS];
+  if (idx >= RULER_WAKE_STEPS) return RULER_WAKE_LUT[RULER_WAKE_STEPS]!;
 
   const frac = scaled - idx;
 
-  return RULER_WAKE_LUT[idx] + (RULER_WAKE_LUT[idx + 1] - RULER_WAKE_LUT[idx]) * frac;
+  return RULER_WAKE_LUT[idx]! + (RULER_WAKE_LUT[idx + 1]! - RULER_WAKE_LUT[idx]!) * frac;
 }
 
 /** Precomputed `0.997 ** dt` momentum friction LUT for RulerPicker across 60Hz–360Hz. */
@@ -726,6 +726,6 @@ export function createBezierLut(
     const idx = scaled | 0;
     const frac = scaled - idx;
 
-    return table[idx] + (table[idx + 1] - table[idx]) * frac;
+    return table[idx]! + (table[idx + 1]! - table[idx]!) * frac;
   };
 }

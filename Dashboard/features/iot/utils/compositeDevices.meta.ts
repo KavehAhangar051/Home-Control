@@ -64,12 +64,13 @@ export const RGB_PRESET_COLORS: readonly RgbPresetColor[] = [
 /** Returns metadata for a composite device kind. */
 export function getCompositeDeviceKindMeta(kind: CompositeDeviceKind): CompositeDeviceKindMeta {
   for (let i = 0; i < COMPOSITE_DEVICE_KINDS.length; i++) {
-    if (COMPOSITE_DEVICE_KINDS[i].kind === kind) {
-      return COMPOSITE_DEVICE_KINDS[i];
+    const item = COMPOSITE_DEVICE_KINDS[i];
+    if (item && item.kind === kind) {
+      return item;
     }
   }
 
-  return COMPOSITE_DEVICE_KINDS[0];
+  return COMPOSITE_DEVICE_KINDS[0]!;
 }
 
 /** Creates a unique composite device identifier. */

@@ -616,7 +616,11 @@ export function AnalogRangeActionsEditor({
 
     if (targetIndex < 0 || targetIndex >= actions.length) return;
     const next = [...actions];
-    [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+    const current = next[index];
+    const target = next[targetIndex];
+    if (!current || !target) return;
+    next[index] = target;
+    next[targetIndex] = current;
 
     onChange(next);
   };

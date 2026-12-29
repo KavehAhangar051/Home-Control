@@ -167,7 +167,8 @@ export default function SensorAnalyticsRecorder() {
           const updated = appendSensorHistory(next, segment.id, digital.value, sampleAt);
           if (updated !== next) {
             next = updated;
-            pendingDelta[segment.id] = updated[segment.id];
+            const nextPoints = updated[segment.id];
+            if (nextPoints) pendingDelta[segment.id] = nextPoints;
             lastSampledAtBySensor.set(segment.id, sampleAt);
             hasChanges = true;
           }
@@ -198,7 +199,8 @@ export default function SensorAnalyticsRecorder() {
         const updated = appendSensorHistory(next, segment.id, analog.value, candidateAt);
         if (updated !== next) {
           next = updated;
-          pendingDelta[segment.id] = updated[segment.id];
+          const nextPoints = updated[segment.id];
+          if (nextPoints) pendingDelta[segment.id] = nextPoints;
           lastSampledAtBySensor.set(segment.id, candidateAt);
           hasChanges = true;
         }

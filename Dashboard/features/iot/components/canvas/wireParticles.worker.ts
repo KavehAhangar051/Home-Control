@@ -116,7 +116,9 @@ function setRunningState(nextRunning: boolean): void {
 }
 
 /** Narrow a WebAssembly export value to a callable export. */
-function isWasmFunction(value: WebAssembly.ExportValue): value is (...args: number[]) => number {
+function isWasmFunction(
+  value: WebAssembly.ExportValue | undefined,
+): value is (...args: number[]) => number {
   return typeof value === "function";
 }
 
@@ -262,14 +264,15 @@ function ensureTrack(index: number): WireParticleTrack {
 
 function sampleChangedTracksWithJavaScript(changedCount: number): void {
   for (let changedIndex = 0; changedIndex < changedCount; changedIndex++) {
-    const track = ensureTrack(changedIndicesScratch[changedIndex]);
+    const trackIndex = changedIndicesScratch[changedIndex]!;
+    const track = ensureTrack(trackIndex);
 
     samplePackedWireParticleGeometryInto(
       changedGeometryScratch,
       changedIndex * GEOMETRY_COMPONENTS,
       track.points,
     );
-    updateWireParticleTrackBounds(track, trackBounds[changedIndicesScratch[changedIndex]]);
+    updateWireParticleTrackBounds(track, trackBounds[trackIndex]!);
   }
 }
 
@@ -281,7 +284,7 @@ function sampleChangedTracksWithRust(changedCount: number, engine: CanvasWasmExp
   const input = new Float64Array(engine.memory.buffer, wasmScratch.inputPointer, inputLength);
 
   for (let index = 0; index < inputLength; index++) {
-    input[index] = changedGeometryScratch[index];
+    input[index] = changedGeometryScratch[index]!;
   }
 
   const written = engine.sample_bezier_tracks(
@@ -298,14 +301,15 @@ function sampleChangedTracksWithRust(changedCount: number, engine: CanvasWasmExp
   const output = new Float32Array(engine.memory.buffer, wasmScratch.outputPointer, outputLength);
 
   for (let changedIndex = 0; changedIndex < changedCount; changedIndex++) {
-    const track = ensureTrack(changedIndicesScratch[changedIndex]);
+    const trackIndex = changedIndicesScratch[changedIndex]!;
+    const track = ensureTrack(trackIndex);
     const outputOffset = changedIndex * TRACK_POINT_STRIDE;
 
     for (let pointIndex = 0; pointIndex < TRACK_POINT_STRIDE; pointIndex++) {
-      track.points[pointIndex] = output[outputOffset + pointIndex];
+      track.points[pointIndex] = output[outputOffset + pointIndex]!;
     }
 
-    updateWireParticleTrackBounds(track, trackBounds[changedIndicesScratch[changedIndex]]);
+    updateWireParticleTrackBounds(track, trackBounds[trackIndex]!);
   }
 }
 
@@ -334,7 +338,7 @@ function rebuildTracks(geometries: Float64Array, dpr: number): WireParticleCanva
     const changedOffset = changedCount * GEOMETRY_COMPONENTS;
 
     for (let component = 0; component < GEOMETRY_COMPONENTS; component++) {
-      changedGeometryScratch[changedOffset + component] = geometries[offset + component];
+      changedGeometryScratch[changedOffset + component] = geometries[offset + component]!;
     }
 
     changedCount++;

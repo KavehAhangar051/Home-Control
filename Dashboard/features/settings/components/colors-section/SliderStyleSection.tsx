@@ -55,10 +55,10 @@ export default function SliderStyleSection() {
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span className="font-medium text-text-primary break-words">
-              پیش‌نمایش زنده: {activeOption.title}
+              پیش‌نمایش زنده: {activeOption?.title}
             </span>
             <span className="text-micro text-text-muted shrink-0" dir="ltr">
-              ({activeOption.englishName})
+              ({activeOption?.englishName})
             </span>
           </div>
           <span

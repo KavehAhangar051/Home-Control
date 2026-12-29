@@ -697,6 +697,7 @@ export class SpatialSceneEngine {
 
     for (let i = 0; i < visibleIds.length; i++) {
       const id = visibleIds[i];
+      if (id === undefined) continue;
       const transform = nodes[id];
 
       if (!transform) continue;
@@ -900,9 +901,10 @@ export class SpatialSceneEngine {
     this.raycastHits.length = 0;
     const hits = _raycaster.intersectObjects(this.raycastTargets, false, this.raycastHits);
 
-    if (hits.length === 0) return null;
+    const firstHit = hits[0];
+    if (!firstHit) return null;
 
-    const hitId = hits[0].object.userData["spatialNodeId"];
+    const hitId = firstHit.object.userData["spatialNodeId"];
 
     return isJsonString(hitId) ? hitId : null;
   }

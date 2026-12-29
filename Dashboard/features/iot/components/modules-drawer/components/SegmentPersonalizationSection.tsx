@@ -85,8 +85,9 @@ export default function SegmentPersonalizationSection() {
       return;
     }
 
-    if (!editableSegments.some((segment) => segment.id === selectedSegmentId)) {
-      setSelectedSegmentId(editableSegments[0].id);
+    const firstSegment = editableSegments[0];
+    if (firstSegment && !editableSegments.some((segment) => segment.id === selectedSegmentId)) {
+      setSelectedSegmentId(firstSegment.id);
     }
   }, [editableSegments, selectedSegmentId]);
 

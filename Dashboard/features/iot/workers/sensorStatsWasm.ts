@@ -25,7 +25,7 @@ function readSensorStatsExports(exports: WebAssembly.Exports): SensorStatsExport
   const memory = exports["memory"];
   const summarize = exports["summarize"];
 
-  if (!(memory instanceof WebAssembly.Memory) || !isWasmFunction(summarize)) return null;
+  if (!(memory instanceof WebAssembly.Memory) || !summarize || !isWasmFunction(summarize)) return null;
 
   return {
     memory,
@@ -85,7 +85,9 @@ export async function createSensorStatsCalculator(): Promise<SensorStatsCalculat
     for (let i = 0; i < points.length; i++) {
       const point = points[i];
 
-      if (Number.isFinite(point.at) && Number.isFinite(point.value)) validValues.push(point.value);
+      if (point && Number.isFinite(point.at) && Number.isFinite(point.value)) {
+        validValues.push(point.value);
+      }
     }
 
     if (validValues.length === 0) return null;
@@ -107,11 +109,11 @@ export async function createSensorStatsCalculator(): Promise<SensorStatsCalculat
     const result = new Float64Array(memory, outputPointer, 5);
 
     return {
-      count: result[0],
-      min: result[1],
-      max: result[2],
-      average: result[3],
-      latest: result[4],
+      count: result[0]!,
+      min: result[1]!,
+      max: result[2]!,
+      average: result[3]!,
+      latest: result[4]!,
     };
   };
 }

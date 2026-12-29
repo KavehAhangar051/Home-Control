@@ -4,7 +4,7 @@ const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 export function toAsciiDigits(value: string): string {
   let out = "";
   for (let i = 0; i < value.length; i += 1) {
-    const ch = value[i];
+    const ch = value.charAt(i);
     const faIdx = PERSIAN_DIGITS.indexOf(ch);
     if (faIdx !== -1) {
       out += String(faIdx);

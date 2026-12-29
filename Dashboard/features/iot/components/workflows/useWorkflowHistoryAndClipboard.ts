@@ -119,6 +119,7 @@ export function useWorkflowHistoryAndClipboard({
     if (!bucket || bucket.past.length === 0) return;
 
     const previous = bucket.past[bucket.past.length - 1];
+    if (!previous) return;
 
     const currentSnapshot: GraphSnapshot = {
       nodes: activeWorkflow.nodes.map((n) => ({ ...n })),
@@ -147,6 +148,7 @@ export function useWorkflowHistoryAndClipboard({
     if (!bucket || bucket.future.length === 0) return;
 
     const [nextSnapshot, ...remainingFuture] = bucket.future;
+    if (!nextSnapshot) return;
 
     const currentSnapshot: GraphSnapshot = {
       nodes: activeWorkflow.nodes.map((n) => ({ ...n })),

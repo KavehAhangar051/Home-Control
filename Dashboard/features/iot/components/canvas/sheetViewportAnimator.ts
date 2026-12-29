@@ -109,8 +109,9 @@ export function applyViewportToDom(
 
     if (cachedReadouts && cachedReadouts.length > 0 && cachedReadouts[0]?.isConnected) {
       for (let i = 0; i < cachedReadouts.length; i++) {
-        if (cachedReadouts[i].textContent !== zoomText) {
-          cachedReadouts[i].textContent = zoomText;
+        const readout = cachedReadouts[i];
+        if (readout && readout.textContent !== zoomText) {
+          readout.textContent = zoomText;
         }
       }
 
@@ -120,8 +121,9 @@ export function applyViewportToDom(
     const badges = document.querySelectorAll<HTMLElement>('[data-sheet-zoom-readout="true"]');
 
     for (let i = 0; i < badges.length; i++) {
-      if (badges[i].textContent !== zoomText) {
-        badges[i].textContent = zoomText;
+      const badge = badges[i];
+      if (badge && badge.textContent !== zoomText) {
+        badge.textContent = zoomText;
       }
     }
   }
@@ -190,9 +192,17 @@ function readCompositorViewport(deps: SheetViewportAnimatorDeps): CanvasViewport
 
     const x = values[is3d ? 12 : 4];
     const y = values[is3d ? 13 : 5];
-    const zoom = Math.hypot(values[0], values[1]);
+    const zoom = Math.hypot(values[0] ?? 1, values[1] ?? 0);
 
-    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(zoom)) return null;
+    if (
+      x === undefined ||
+      y === undefined ||
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      !Number.isFinite(zoom)
+    ) {
+      return null;
+    }
 
     return { x, y, zoom: clampCanvasZoom(zoom) };
   }
@@ -280,6 +290,7 @@ export function createSheetViewportAnimator(
 
     for (let index = 0; index < points.length; index++) {
       const point = points[index];
+      if (!point) continue;
       const dx = point.x - start.x;
       const dy = point.y - start.y;
 

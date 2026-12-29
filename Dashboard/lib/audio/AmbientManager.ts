@@ -77,6 +77,7 @@ function findMatchingPlaylistIndex(
 ): number {
   for (let i = 0; i < playlist.length; i++) {
     const item = playlist[i];
+    if (!item) continue;
 
     if (cachedUrl === item.path || cachedUrl.endsWith(`/${item.id}.mp3`)) {
       return i;
@@ -203,13 +204,16 @@ export class AmbientManager {
         const matchedIndex = findMatchingPlaylistIndex(this.playlist, restored.url);
 
         if (matchedIndex >= 0) {
-          this.currentTrackIndex = matchedIndex;
-          this.currentTrack = resolvePlaylistTrack(this.playlist[matchedIndex]);
+          const matchedItem = this.playlist[matchedIndex];
+          if (matchedItem) {
+            this.currentTrackIndex = matchedIndex;
+            this.currentTrack = resolvePlaylistTrack(matchedItem);
 
-          if (this.isAmbientPlaying) await this.playCurrentTrack();
-          this.onTrackUpdateCallback?.(this.currentTrack);
+            if (this.isAmbientPlaying) await this.playCurrentTrack();
+            this.onTrackUpdateCallback?.(this.currentTrack);
 
-          return;
+            return;
+          }
         }
       }
     }
@@ -217,6 +221,7 @@ export class AmbientManager {
     this.advancePlaylistIndex(direction);
 
     const selectedItem = this.playlist[this.currentTrackIndex];
+    if (!selectedItem) return;
     this.currentTrack = resolvePlaylistTrack(selectedItem);
     this.deps.writeCachedTrack(PLAYLIST_SOURCE, this.currentTrack);
 

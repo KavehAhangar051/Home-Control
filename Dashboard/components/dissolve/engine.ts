@@ -534,15 +534,15 @@ function burstOut(
   randomDir: boolean,
 ) {
   return (k: number) => {
-    const dx = d[k] - P.ox,
-      dy = d[k + 1] - P.oy;
+    const dx = d[k]! - P.ox,
+      dy = d[k + 1]! - P.oy;
 
     const dist = Math.sqrt(dx * dx + dy * dy);
     let ux: number;
     let uy: number;
 
     if (dist < 1) {
-      const an = (randomDir ? Math.random() : d[k + 5]) * Math.PI * 2;
+      const an = (randomDir ? Math.random() : d[k + 5]!) * Math.PI * 2;
       ux = Math.cos(an);
       uy = Math.sin(an);
     } else {
@@ -550,8 +550,8 @@ function burstOut(
       uy = dy / dist;
     }
 
-    const push = (30 + d[k + 3] * 110) * strength;
-    const swirl = (d[k + 4] - 0.5) * 30;
+    const push = (30 + d[k + 3]! * 110) * strength;
+    const swirl = (d[k + 4]! - 0.5) * 30;
     d[k + extraIdx] = ux * push - uy * swirl;
     d[k + extraIdx + 1] = uy * push + ux * swirl;
   };
@@ -598,10 +598,10 @@ const dust: GrainVariant = {
   }),
   step(o, t, d, k) {
     const e = t * t;
-    o.cx += (50 + d[k + 3] * 150) * e;
-    o.cy += -(15 + d[k + 4] * 110) * e + lookupSin(t * 7 + d[k + 5] * 6.28) * 5 * t;
+    o.cx += (50 + d[k + 3]! * 150) * e;
+    o.cy += -(15 + d[k + 4]! * 110) * e + lookupSin(t * 7 + d[k + 5]! * 6.28) * 5 * t;
     o.s = 1 - t * 0.55;
-    o.rot = (d[k + 5] - 0.5) * 6 * e;
+    o.rot = (d[k + 5]! - 0.5) * 6 * e;
   },
 };
 
@@ -614,8 +614,8 @@ const sand: GrainVariant = {
   timing: (g, P) => ({ delay: (g.lx / P.w) * 0.5 + g.r1 * 0.15, life: 0.5 }),
   step(o, t, d, k) {
     const e = t * t;
-    o.cx += (d[k + 3] - 0.3) * 30 * e;
-    o.cy += (60 + d[k + 4] * 220) * e;
+    o.cx += (d[k + 3]! - 0.3) * 30 * e;
+    o.cy += (60 + d[k + 4]! * 220) * e;
     o.s = 1 - t * 0.3;
   },
 };
@@ -632,9 +632,9 @@ const ember: GrainVariant = {
   }),
   step(o, t, d, k) {
     const e = t * t;
-    o.cx += (d[k + 3] - 0.5) * 40 * e + lookupSin(t * 5 + d[k + 5] * 6.28) * 8 * t;
-    o.cy += -(40 + d[k + 4] * 140) * e;
-    o.rot = (d[k + 5] - 0.5) * 3 * e;
+    o.cx += (d[k + 3]! - 0.5) * 40 * e + lookupSin(t * 5 + d[k + 5]! * 6.28) * 8 * t;
+    o.cy += -(40 + d[k + 4]! * 140) * e;
+    o.rot = (d[k + 5]! - 0.5) * 3 * e;
     const heat = t < 0.12 ? t / 0.12 : t < 0.35 ? 1 - ((t - 0.12) / 0.23) * 0.6 : 0.4;
     o.k = heat * 0.8;
     o.a = 1; // tint mode: opacity kept, fade by shrinking
@@ -651,8 +651,8 @@ const pixel: GrainVariant = {
   timing: (g) => ({ delay: g.r1 * 0.75, life: 0.32 }),
   step(o, t, d, k) {
     const q = Math.floor(t * 5) / 5;
-    o.cx += (d[k + 3] - 0.5) * 24 * q;
-    o.cy += (d[k + 4] - 0.5) * 24 * q;
+    o.cx += (d[k + 3]! - 0.5) * 24 * q;
+    o.cy += (d[k + 4]! - 0.5) * 24 * q;
     o.s = 1 - q;
     o.a = 1 - q * q;
   },
@@ -669,14 +669,14 @@ const vortex: GrainVariant = {
     return { delay: (1 - Math.sqrt(dx * dx + dy * dy) / P.maxR) * 0.55 + g.r1 * 0.1, life: 0.55 };
   },
   step(o, t, d, k, P) {
-    const dx = d[k] - P.w / 2,
-      dy = d[k + 1] - P.h / 2;
+    const dx = d[k]! - P.w / 2,
+      dy = d[k + 1]! - P.h / 2;
 
     const e = t * t,
       r0 = Math.sqrt(dx * dx + dy * dy),
       an0 = Math.atan2(dy, dx);
 
-    const an = an0 + e * (2.5 + d[k + 3] * 1.5),
+    const an = an0 + e * (2.5 + d[k + 3]! * 1.5),
       rr = r0 * (1 - e);
 
     o.cx = P.x + P.w / 2 + lookupCos(an) * rr;
@@ -705,10 +705,10 @@ const snap: GrainVariant = {
     const u = 1 - t,
       e = 1 - u * u * u;
 
-    o.cx += d[k + 8] * e;
-    o.cy += d[k + 9] * e - 20 * t * t;
+    o.cx += d[k + 8]! * e;
+    o.cy += d[k + 9]! * e - 20 * t * t;
     o.s = 1 - 0.6 * t;
-    o.rot = (d[k + 5] - 0.5) * 4 * e;
+    o.rot = (d[k + 5]! - 0.5) * 4 * e;
   },
 };
 
@@ -740,15 +740,15 @@ const fling: GrainVariant = {
     for (let i = 0; i < count; i++) {
       const o = i * stride;
 
-      const travel = (80 + d[o + 3] * 160) * k,
-        side = (d[o + 4] - 0.5) * 40 * k;
+      const travel = (80 + d[o + 3]! * 160) * k,
+        side = (d[o + 4]! - 0.5) * 40 * k;
 
       d[o + 8] = ux * travel + nx * side;
       d[o + 9] = uy * travel + ny * side;
-      const mom = (msp * ((d[o + 7] * P.sec) / DEFAULT_END)) / 3;
+      const mom = (msp * ((d[o + 7]! * P.sec) / DEFAULT_END)) / 3;
       d[o + 10] = ux * mom;
       d[o + 11] = uy * mom;
-      d[o + 12] = (d[o + 5] - 0.5) * 5 * k;
+      d[o + 12] = (d[o + 5]! - 0.5) * 5 * k;
     }
   },
   step(o, t, d, k) {
@@ -756,10 +756,10 @@ const fling: GrainVariant = {
       u = 1 - t,
       m = 1 - u * u * u;
 
-    o.cx += d[k + 8] * e + d[k + 10] * m;
-    o.cy += d[k + 9] * e + d[k + 11] * m;
+    o.cx += d[k + 8]! * e + d[k + 10]! * m;
+    o.cy += d[k + 9]! * e + d[k + 11]! * m;
     o.s = 1 - 0.5 * t;
-    o.rot = d[k + 12] * e;
+    o.rot = d[k + 12]! * e;
   },
 };
 
@@ -780,11 +780,11 @@ const stream: GrainVariant = {
     for (let i = 0; i < count; i++) {
       const k = i * stride;
 
-      const p0x = P.x + d[k],
-        p0y = P.y + d[k + 1],
-        r2 = d[k + 3],
-        r3 = d[k + 4],
-        r4 = d[k + 5];
+      const p0x = P.x + d[k]!,
+        p0y = P.y + d[k + 1]!,
+        r2 = d[k + 3]!,
+        r3 = d[k + 4]!,
+        r4 = d[k + 5]!;
 
       const ex = P.tx + (r2 - 0.5) * jx,
         ey = P.ty + (r3 - 0.5) * jy;
@@ -813,13 +813,13 @@ const stream: GrainVariant = {
     }
   },
   step(o, t, d, k, P) {
-    const rx = P.x + d[k],
-      ry = P.y + d[k + 1],
-      c1x = d[k + 8],
-      c1y = d[k + 9],
-      ex = d[k + 10],
-      ey = d[k + 11],
-      r4 = d[k + 5];
+    const rx = P.x + d[k]!,
+      ry = P.y + d[k + 1]!,
+      c1x = d[k + 8]!,
+      c1y = d[k + 9]!,
+      ex = d[k + 10]!,
+      ey = d[k + 11]!,
+      r4 = d[k + 5]!;
 
     if (P.dir === 0) {
       const u = ss(t),
@@ -862,8 +862,8 @@ const gather: GrainVariant = {
 
     for (let i = 0; i < count; i++) {
       const k = i * stride,
-        ang = d[k + 3] * Math.PI * 2,
-        dist = (40 + d[k + 4] * 120) * sc;
+        ang = d[k + 3]! * Math.PI * 2,
+        dist = (40 + d[k + 4]! * 120) * sc;
 
       d[k + 8] = Math.cos(ang) * dist;
       d[k + 9] = Math.sin(ang) * dist;
@@ -877,10 +877,10 @@ const gather: GrainVariant = {
     }
 
     const v = 1 - backOut(t);
-    o.cx += d[k + 8] * v;
-    o.cy += d[k + 9] * v;
+    o.cx += d[k + 8]! * v;
+    o.cy += d[k + 9]! * v;
     o.s = 1 - 0.6 * (1 - Math.min(1, t * 1.5));
-    o.rot = (d[k + 5] - 0.5) * 4 * v;
+    o.rot = (d[k + 5]! - 0.5) * 4 * v;
     o.a = ss(Math.min(1, t * 2.5));
   },
 };
@@ -896,8 +896,8 @@ const rain: GrainVariant = {
 
     for (let i = 0; i < count; i++) {
       const k = i * stride;
-      d[k + 8] = (d[k + 3] - 0.5) * 20;
-      d[k + 9] = (120 + d[k + 4] * 200) * sc;
+      d[k + 8] = (d[k + 3]! - 0.5) * 20;
+      d[k + 9] = (120 + d[k + 4]! * 200) * sc;
     }
   },
   step(o, t, d, k) {
@@ -911,11 +911,11 @@ const rain: GrainVariant = {
 
     if (t < LAND) {
       const q = t / LAND;
-      o.cx += d[k + 8] * (1 - q);
-      o.cy -= d[k + 9] * (1 - q * q);
+      o.cx += d[k + 8]! * (1 - q);
+      o.cy -= d[k + 9]! * (1 - q * q);
     } else {
       const q = (t - LAND) / (1 - LAND);
-      o.cy -= lookupSinPi(q) * (1.5 + d[k + 5] * 2.5) * (1 - q);
+      o.cy -= lookupSinPi(q) * (1.5 + d[k + 5]! * 2.5) * (1 - q);
     }
 
     o.a = ss(Math.min(1, t * 4));
@@ -960,8 +960,8 @@ const charge: GrainVariant = {
 
     for (let i = 0; i < count; i++) {
       const k = i * stride,
-        lx = d[k],
-        ly = d[k + 1];
+        lx = d[k]!,
+        ly = d[k + 1]!;
 
       f(k);
 
@@ -969,19 +969,19 @@ const charge: GrainVariant = {
         nx = -1,
         ny = 0;
 
-      if (P.w - lx < edge) {
+      if (P.w - lx < edge!) {
         edge = P.w - lx;
         nx = 1;
         ny = 0;
       }
 
-      if (ly < edge) {
+      if (ly < edge!) {
         edge = ly;
         nx = 0;
         ny = -1;
       }
 
-      if (P.h - ly < edge) {
+      if (P.h - ly < edge!) {
         edge = P.h - ly;
         nx = 0;
         ny = 1;
@@ -989,7 +989,7 @@ const charge: GrainVariant = {
 
       d[k + 10] = nx;
       d[k + 11] = ny;
-      d[k + 12] = Math.max(0, edge);
+      d[k + 12] = Math.max(0, edge!);
     }
   },
   step(o, t, d, k, _P, a0, a1) {
@@ -998,21 +998,21 @@ const charge: GrainVariant = {
     if (c > 0) {
       const c2 = c * c,
         keep = 1 - t,
-        r2 = d[k + 3],
-        r4 = d[k + 5];
+        r2 = d[k + 3]!,
+        r4 = d[k + 5]!;
 
       const A = c2 * 2.5 * keep;
       o.cx += Math.sin(a1 * 0.05 + r4 * 6.28) * A;
       o.cy += Math.cos(a1 * 0.047 + r2 * 6.28) * A;
 
       const band = c * 12,
-        edge = d[k + 12];
+        edge = d[k + 12]!;
 
       if (edge < band) {
         const f = 1 - edge / band;
-        const push = f * c * 6 * d[k + 4] * keep * (0.6 + 0.4 * Math.sin(a1 * 0.013 + r2 * 6.28));
-        o.cx += d[k + 10] * push;
-        o.cy += d[k + 11] * push;
+        const push = f * c * 6 * d[k + 4]! * keep * (0.6 + 0.4 * Math.sin(a1 * 0.013 + r2 * 6.28));
+        o.cx += d[k + 10]! * push;
+        o.cy += d[k + 11]! * push;
         o.a *= 1 - 0.3 * f * c;
       }
 
@@ -1023,10 +1023,10 @@ const charge: GrainVariant = {
       const u = 1 - t,
         e = 1 - u * u * u;
 
-      o.cx += d[k + 8] * e;
-      o.cy += d[k + 9] * e - 20 * t * t;
+      o.cx += d[k + 8]! * e;
+      o.cy += d[k + 9]! * e - 20 * t * t;
       o.s = 1 - 0.6 * t;
-      o.rot = (d[k + 5] - 0.5) * 4 * e;
+      o.rot = (d[k + 5]! - 0.5) * 4 * e;
     }
   },
 };
@@ -1073,8 +1073,8 @@ const peel: GrainVariant = {
       nx /= len;
       ny /= len;
 
-      const lx = d[k],
-        ly = d[k + 1];
+      const lx = d[k]!,
+        ly = d[k + 1]!;
 
       const sd = (lx - (ax + fx) / 2) * nx + (ly - (ay + fy) / 2) * ny;
 
@@ -1246,7 +1246,7 @@ const melt: GrainVariant = {
 
     for (let i = 0; i < count; i++) {
       const k = i * stride,
-        x = d[k];
+        x = d[k]!;
 
       d[k + 8] = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin((x / P.w) * 5.2 + ph));
 
@@ -1254,11 +1254,11 @@ const melt: GrainVariant = {
         off = 0;
 
       for (let j = 0; j < drips; j++) {
-        const g = da[j] * Math.exp(-((x - dx[j]) ** 2) / (2 * dw[j] * dw[j]));
+        const g = da[j]! * Math.exp(-((x - dx[j]!) ** 2) / (2 * dw[j]! * dw[j]!));
 
         if (g > best) {
           best = g;
-          off = dx[j] - x;
+          off = dx[j]! - x;
         }
       }
 
@@ -1267,10 +1267,10 @@ const melt: GrainVariant = {
     }
   },
   step(o, t, d, k, P) {
-    const v = d[k + 1] / P.h,
+    const v = d[k + 1]! / P.h,
       e = t * t * (1.6 - 0.6 * t),
-      sag = d[k + 8],
-      drip = d[k + 9];
+      sag = d[k + 8]!,
+      drip = d[k + 9]!;
 
     const v15 = v * Math.sqrt(v),
       v4 = v * v * v * v;
@@ -1279,7 +1279,7 @@ const melt: GrainVariant = {
       B = (P.h * 1.6 + 160) * drip;
 
     o.cy += e * (A * v15 + B * v4) + 14 * e * sag;
-    o.cx += d[k + 10] * 0.45 * e * drip * v4;
+    o.cx += d[k + 10]! * 0.45 * e * drip * v4;
     o.a = 1;
     // Grow each grain with the local stretch (d dy / d ly) so the flow stays continuous.
     const stretch = 1 + (e * (A * 1.5 * Math.sqrt(v) + B * 4 * v * v * v)) / P.h;
@@ -1304,13 +1304,13 @@ function cellLuminance(src: HTMLCanvasElement, cols: number, rows: number) {
 
   for (let i = 0; i < cols * rows; i++) {
     const j = i * 4;
-    out[i] = ((0.2126 * px[j] + 0.7152 * px[j + 1] + 0.0722 * px[j + 2]) / 255) * (px[j + 3] / 255);
+    out[i] = ((0.2126 * px[j]! + 0.7152 * px[j + 1]! + 0.0722 * px[j + 2]!) / 255) * (px[j + 3]! / 255);
   }
 
   return out;
 }
 
-const sortedCells = (lum: Float32Array) => Array.from(lum.keys()).sort((a, b) => lum[a] - lum[b]);
+const sortedCells = (lum: Float32Array) => Array.from(lum.keys()).sort((a, b) => lum[a]! - lum[b]!);
 
 export type MorphOptions = { grain?: number; duration?: number; reverse?: boolean };
 
@@ -1363,8 +1363,8 @@ export function morph(
     const ra = Math.floor((k * nA) / N),
       rb = Math.floor((k * nB) / N);
 
-    const ia = ordA[ra],
-      ib = ordB[rb];
+    const ia = ordA[ra]!,
+      ib = ordB[rb]!;
 
     ia_[k] = ia;
     ib_[k] = ib;
@@ -1424,24 +1424,24 @@ export function morph(
 
       for (let k = 0; k < N; k++) {
         const j = k * MS;
-        let t = (p - d[j + 6]) / d[j + 7];
+        let t = (p - d[j + 6]!) / d[j + 7]!;
         t = t < 0 ? 0 : t > 1 ? 1 : t;
 
         const u = ss(t),
           v = 1 - u;
 
-        const cx = v * v * d[j] + 2 * v * u * d[j + 4] + u * u * d[j + 2] + offX;
-        const cy = v * v * d[j + 1] + 2 * v * u * d[j + 5] + u * u * d[j + 3] + offY;
+        const cx = v * v * d[j]! + 2 * v * u * d[j + 4]! + u * u * d[j + 2]! + offX;
+        const cy = v * v * d[j + 1]! + 2 * v * u * d[j + 5]! + u * u * d[j + 3]! + offY;
         const s = t === 0 || t === 1 ? 1 : 1 + 0.18 * Math.sin(Math.PI * t);
         const cross = ss(Math.min(1, Math.max(0, (t - 0.3) / 0.4)));
         const hw = (g * s) / 2;
 
-        const alA = d[j + 8] * (1 - cross),
-          alB = d[j + 9] * cross;
+        const alA = d[j + 8]! * (1 - cross),
+          alB = d[j + 9]! * cross;
 
         if (alA > 0.01) {
           ctx.globalAlpha = alA;
-          const ia = ia_[k];
+          const ia = ia_[k]!;
           ctx.drawImage(
             a.source,
             (ia % colsA) * sg,
@@ -1457,7 +1457,7 @@ export function morph(
 
         if (alB > 0.01) {
           ctx.globalAlpha = alB;
-          const ib = ib_[k];
+          const ib = ib_[k]!;
           ctx.drawImage(
             b.source,
             (ib % colsB) * sg,
@@ -1506,8 +1506,8 @@ function clipRect(poly: Point[], w: number, h: number) {
     out = [];
 
     for (let i = 0; i < inp.length; i++) {
-      const a = inp[i],
-        b = inp[(i + 1) % inp.length],
+      const a = inp[i]!,
+        b = inp[(i + 1) % inp.length]!,
         fa = f(a),
         fb = f(b);
 
@@ -1529,8 +1529,8 @@ function centroid(poly: Point[]) {
     cy = 0;
 
   for (let i = 0; i < poly.length; i++) {
-    const a = poly[i],
-      b = poly[(i + 1) % poly.length],
+    const a = poly[i]!,
+      b = poly[(i + 1) % poly.length]!,
       c = a.x * b.y - b.x * a.y;
 
     A += c;
@@ -1540,7 +1540,7 @@ function centroid(poly: Point[]) {
 
   A /= 2;
 
-  if (Math.abs(A) < 1e-9) return { A: 0, x: poly[0].x, y: poly[0].y };
+  if (Math.abs(A) < 1e-9) return { A: 0, x: poly[0]!.x, y: poly[0]!.y };
 
   return { A, x: cx / (6 * A), y: cy / (6 * A) };
 }
@@ -1583,8 +1583,8 @@ function polarShards(
       }
 
       const th = base + j * sector + (last ? 0 : (Math.random() - 0.5) * 0.3 * sector);
-      const r = last ? radii[k] : radii[k] * (1 + (Math.random() - 0.5) * 0.12);
-      row.push({ x: ox + Math.cos(th) * r, y: oy + Math.sin(th) * r });
+      const r = last ? radii[k] : radii[k]! * (1 + (Math.random() - 0.5) * 0.12);
+      row.push({ x: ox + Math.cos(th) * r!, y: oy + Math.sin(th) * r! });
     }
 
     grid.push(row);
@@ -1604,10 +1604,10 @@ function polarShards(
   for (let k = 0; k < rings - 1; k++)
     for (let j = 0; j < S; j++) {
       const j2 = (j + 1) % S,
-        A = grid[k][j],
-        B = grid[k][j2],
-        C = grid[k + 1][j2],
-        D = grid[k + 1][j];
+        A = grid[k]![j]!,
+        B = grid[k]![j2]!,
+        C = grid[k + 1]![j2]!,
+        D = grid[k + 1]![j]!;
 
       const acOk = cross(A, B, C) * cross(A, C, D) > 0,
         bdOk = cross(A, B, D) * cross(B, C, D) > 0;
@@ -1729,9 +1729,9 @@ const shatter: CustomVariant = {
 
     const path = (pts: Float32Array) => {
       ctx.beginPath();
-      ctx.moveTo(pts[0], pts[1]);
+      ctx.moveTo(pts[0]!, pts[1]!);
 
-      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i]!, pts[i + 1]!);
       ctx.closePath();
     };
 
@@ -1760,7 +1760,7 @@ const shatter: CustomVariant = {
         }
 
         for (let shardIndex = 0; shardIndex < M.shards.length; shardIndex += 1) {
-          const s = M.shards[shardIndex];
+          const s = M.shards[shardIndex]!;
           let t = (tn - s.delay) / s.life;
           t = t < 0 ? 0 : t > 1 ? 1 : t;
 
@@ -1960,29 +1960,29 @@ function dominant(canvas: HTMLCanvasElement) {
     sum = new Float32Array(1536);
 
   for (let i = 0; i < px.length; i += 4) {
-    if (px[i + 3] < 128) continue;
+    if (px[i + 3]! < 128) continue;
 
-    const r = px[i],
-      g = px[i + 1],
-      b = px[i + 2];
+    const r = px[i]!,
+      g = px[i + 1]!,
+      b = px[i + 2]!;
 
     const mx = Math.max(r, g, b),
       mn = Math.min(r, g, b);
 
     const wt = 0.15 + (mx ? (mx - mn) / mx : 0);
     const q = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5);
-    count[q] += wt;
-    sum[q * 3] += r * wt;
-    sum[q * 3 + 1] += g * wt;
-    sum[q * 3 + 2] += b * wt;
+    count[q]! += wt;
+    sum[q * 3]! += r * wt;
+    sum[q * 3 + 1]! += g * wt;
+    sum[q * 3 + 2]! += b * wt;
   }
 
   let best = 0;
 
-  for (let q = 1; q < 512; q++) if (count[q] > count[best]) best = q;
+  for (let q = 1; q < 512; q++) if (count[q]! > count[best]!) best = q;
   const n = count[best] || 1;
 
-  return [sum[best * 3] / n, sum[best * 3 + 1] / n, sum[best * 3 + 2] / n];
+  return [sum[best * 3]! / n, sum[best * 3 + 1]! / n, sum[best * 3 + 2]! / n];
 }
 
 function tintLayer(source: HTMLCanvasElement, tint: Tint) {
@@ -2004,7 +2004,7 @@ function tintLayer(source: HTMLCanvasElement, tint: Tint) {
     const lift = (v: number) => Math.round(v + (255 - v) * 0.3);
     const [r, g, b] = dominant(source);
     t.globalCompositeOperation = "source-atop";
-    t.fillStyle = `rgb(${lift(r)}, ${lift(g)}, ${lift(b)})`;
+    t.fillStyle = `rgb(${lift(r!)}, ${lift(g!)}, ${lift(b!)})`;
   } else {
     // modulate: source x color, alpha restored afterwards
     t.globalCompositeOperation = "multiply";
@@ -2369,7 +2369,7 @@ function cascadeField(P: Params, rows: number[] | undefined, end: number) {
     while (lo < hi) {
       const m = (lo + hi) >> 1;
 
-      if (bounds[m] <= y) lo = m + 1;
+      if (bounds[m]! <= y) lo = m + 1;
       else hi = m;
     }
 
@@ -2442,14 +2442,14 @@ function packGrainInstances(
 
   for (let i = 0; i < b.count; i++) {
     const k = i * stride;
-    let t = (p - d[k + 6]) / d[k + 7];
+    let t = (p - d[k + 6]!) / d[k + 7]!;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
     o.a = 1 - t * t * (3 - 2 * t);
 
     if (v.skipInvisibleBaseAlpha && o.a <= 0.01) continue;
 
-    o.cx = P.x + d[k];
-    o.cy = P.y + d[k + 1];
+    o.cx = P.x + d[k]!;
+    o.cy = P.y + d[k + 1]!;
     o.s = 1;
     o.rot = 0;
     o.k = 0;
@@ -2466,8 +2466,8 @@ function packGrainInstances(
     buffer[outIdx + 2] = o.s;
     buffer[outIdx + 3] = o.rot === 0 ? 1 : lookupCos(o.rot);
     buffer[outIdx + 4] = o.rot === 0 ? 0 : lookupSin(o.rot);
-    buffer[outIdx + 5] = (d[k] * srcDpr - halfSg) * invSrcW;
-    buffer[outIdx + 6] = (d[k + 1] * srcDpr - halfSg) * invSrcH;
+    buffer[outIdx + 5] = (d[k]! * srcDpr - halfSg) * invSrcW;
+    buffer[outIdx + 6] = (d[k + 1]! * srcDpr - halfSg) * invSrcH;
     buffer[outIdx + 7] = o.a > 1 ? 1 : o.a;
     buffer[outIdx + 8] = o.k > 1 ? 1 : o.k;
     buffer[outIdx + 9] = o.dark;
@@ -2688,9 +2688,9 @@ function frame(now: number) {
     let identityTransformActive = false;
 
     for (let idx = 0; idx < loopCount; idx++) {
-      let i = active ? active[idx] : idx;
+      let i = active ? active[idx]! : idx;
       const k = i * stride;
-      let t = (p - d[k + 6]) / d[k + 7];
+      let t = (p - d[k + 6]!) / d[k + 7]!;
 
       if (batchResting && t >= 1) {
         const col = i % P.cols,
@@ -2702,7 +2702,7 @@ function frame(now: number) {
         while (i + 1 < rowEnd) {
           const next = (i + 1) * stride;
 
-          if (p - d[next + 6] < d[next + 7]) break;
+          if (p - d[next + 6]! < d[next + 7]!) break;
           i++;
         }
 
@@ -2740,8 +2740,8 @@ function frame(now: number) {
 
       if (skipInvisibleBaseAlpha && o.a <= 0.01) continue;
 
-      o.cx = P.x + d[k];
-      o.cy = P.y + d[k + 1];
+      o.cx = P.x + d[k]!;
+      o.cy = P.y + d[k + 1]!;
       o.s = 1;
       o.rot = 0;
       o.k = 0;
@@ -2753,8 +2753,8 @@ function frame(now: number) {
       if (o.a <= 0.01 || o.s <= 0) continue;
 
       const alpha = o.a > 1 ? 1 : o.a;
-      const sx = d[k] * srcDpr - halfSg;
-      const sy = d[k + 1] * srcDpr - halfSg;
+      const sx = d[k]! * srcDpr - halfSg;
+      const sy = d[k + 1]! * srcDpr - halfSg;
       const worldX = o.cx + offX;
       const worldY = o.cy + offY;
       const isSimple = o.rot === 0 && o.s === 1;

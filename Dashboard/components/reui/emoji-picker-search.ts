@@ -73,6 +73,7 @@ function scoreTerm(index: SearchIndex, term: string) {
 
   for (let item = 0; item < index.shortcodes.length; item += 1) {
     const code = index.shortcodes[item];
+    if (code === undefined) continue;
 
     if (code === term) return 100;
 
@@ -85,7 +86,7 @@ function scoreTerm(index: SearchIndex, term: string) {
 
   if (best < 70) {
     for (let wordIndex = 0; wordIndex < index.words.length; wordIndex += 1) {
-      if (index.words[wordIndex].startsWith(term)) {
+      if (index.words[wordIndex]?.startsWith(term)) {
         best = 70;
         break;
       }
@@ -95,6 +96,7 @@ function scoreTerm(index: SearchIndex, term: string) {
   if (best < 60) {
     for (let tagIndex = 0; tagIndex < index.tags.length; tagIndex += 1) {
       const tag = index.tags[tagIndex];
+      if (tag === undefined) continue;
 
       if (tag === term) {
         best = 60;
@@ -138,7 +140,9 @@ function canNarrow(previous: SearchCursor | undefined, terms: string[]) {
     const previousTerm = previous.terms[index];
     const nextTerm = terms[index];
 
-    if (!nextTerm.startsWith(previousTerm)) return false;
+    if (previousTerm === undefined || nextTerm === undefined || !nextTerm.startsWith(previousTerm)) {
+      return false;
+    }
 
     if (index < previous.terms.length - 1 && nextTerm !== previousTerm) return false;
   }
@@ -181,7 +185,9 @@ export function searchEmojis<T extends EmojiPickerSearchItem>(
 
   for (let at = 0; at < sourceLength; at += 1) {
     const emojiIndex = candidateIndices ? candidateIndices[at] : at;
+    if (emojiIndex === undefined) continue;
     const emoji = emojis[emojiIndex];
+    if (!emoji) continue;
     let score = 0;
 
     if (checkExactEmoji && isEmojiBareMatch(emoji, exactBare)) {
@@ -191,7 +197,9 @@ export function searchEmojis<T extends EmojiPickerSearchItem>(
       let matchesAllTerms = true;
 
       for (let termIndex = 0; termIndex < terms.length; termIndex += 1) {
-        const termScore = scoreTerm(index, terms[termIndex]);
+        const term = terms[termIndex];
+        if (term === undefined) continue;
+        const termScore = scoreTerm(index, term);
 
         if (termScore === 0) {
           matchesAllTerms = false;
@@ -229,7 +237,8 @@ export function searchEmojis<T extends EmojiPickerSearchItem>(
     scored.sort((a, b) => b.score - a.score || a.at - b.at);
 
     for (let index = 0; index < scored.length && ranked.length < limit; index += 1) {
-      ranked.push(scored[index].emoji);
+      const entry = scored[index];
+      if (entry) ranked.push(entry.emoji);
     }
 
     return ranked;

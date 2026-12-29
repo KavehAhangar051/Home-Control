@@ -308,6 +308,7 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
 
   if (visibleMacros.length === 1) {
     const singleMacro = visibleMacros[0];
+    if (!singleMacro) return null;
     const isRunning = recentMacroId === singleMacro.id;
 
     return (

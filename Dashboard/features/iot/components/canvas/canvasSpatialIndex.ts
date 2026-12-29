@@ -37,6 +37,7 @@ export function createCanvasSpatialIndex(
 
   for (let index = 0; index < items.length; index++) {
     const item = items[index];
+    if (!item) continue;
     const minCellX = Math.floor(item.x / cellSize);
     const maxCellX = Math.floor((item.x + item.width) / cellSize);
     const minCellY = Math.floor(item.y / cellSize);
@@ -89,8 +90,7 @@ export function createCanvasSpatialIndex(
 
           for (let bucketIndex = 0; bucketIndex < bucket.length; bucketIndex++) {
             const itemIndex = bucket[bucketIndex];
-
-            if (visited[itemIndex] === visitStamp) continue;
+            if (itemIndex === undefined || visited[itemIndex] === visitStamp) continue;
 
             visited[itemIndex] = visitStamp;
             visit(itemIndex);

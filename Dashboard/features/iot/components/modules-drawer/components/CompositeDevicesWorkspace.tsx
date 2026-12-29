@@ -139,7 +139,9 @@ function SavedCompositeDeviceRow({
     const titles: string[] = [];
 
     for (let i = 0; i < ids.length; i++) {
-      const seg = segmentsById.get(ids[i]);
+      const id = ids[i];
+      if (!id) continue;
+      const seg = segmentsById.get(id);
 
       if (seg) titles.push(seg.title);
     }
@@ -258,15 +260,18 @@ export default function CompositeDevicesWorkspace() {
     const groupSet = new Set<string>();
 
     for (let i = 0; i < groupsOrder.length; i++) {
-      if (groupsOrder[i].trim()) groupSet.add(groupsOrder[i].trim());
+      const group = groupsOrder[i]?.trim();
+      if (group) groupSet.add(group);
     }
 
     for (let i = 0; i < segments.length; i++) {
-      groupSet.add(resolveSegmentGroup(segments[i].group));
+      const seg = segments[i];
+      if (seg) groupSet.add(resolveSegmentGroup(seg.group));
     }
 
     for (let i = 0; i < compositeDevices.length; i++) {
-      if (compositeDevices[i].group.trim()) groupSet.add(compositeDevices[i].group.trim());
+      const group = compositeDevices[i]?.group.trim();
+      if (group) groupSet.add(group);
     }
 
     return Array.from(groupSet).sort((a, b) => a.localeCompare(b, "fa"));
@@ -276,7 +281,8 @@ export default function CompositeDevicesWorkspace() {
     const map = new Map<string, Segment>();
 
     for (let i = 0; i < segments.length; i++) {
-      map.set(segments[i].id, segments[i]);
+      const seg = segments[i];
+      if (seg) map.set(seg.id, seg);
     }
 
     return map;
@@ -293,7 +299,7 @@ export default function CompositeDevicesWorkspace() {
     for (let i = 0; i < segments.length; i++) {
       const seg = segments[i];
 
-      if (seg.type === "placeholder") continue;
+      if (!seg || seg.type === "placeholder") continue;
 
       allActiveSegments.push(seg);
 
@@ -383,7 +389,7 @@ export default function CompositeDevicesWorkspace() {
       !editingDevice &&
       selectedGroup === NEW_GROUP_SENTINEL &&
       !customGroupName.trim() &&
-      availableGroups.length > 0
+      availableGroups[0]
     ) {
       setSelectedGroup(availableGroups[0]);
     }

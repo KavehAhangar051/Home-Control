@@ -326,6 +326,7 @@ function buildDefaultGraphNodes(
 
     for (let i = 0; i < groupSegments.length; i++) {
       const seg = groupSegments[i];
+      if (!seg) continue;
       const col = i % segCols;
       const row = Math.floor(i / segCols);
       const segX = groupX - 80 - (col + 1) * segWidth - col * segGapX;
@@ -367,7 +368,7 @@ function buildDefaultGroupContainerNodes(
     const rows = Math.max(1, Math.ceil(groupSegments.length / internalCols));
     const height = Math.min(640, Math.max(192, 80 + rows * 128));
     const x = originX + col * (colWidth + gapX);
-    const y = colHeights[col];
+    const y = colHeights[col] ?? 48;
 
     nodes[canvasGroupNodeId(groupName)] = {
       x: snapCanvasCoordinate(x, true),
@@ -417,9 +418,11 @@ function buildDefaultFreeSegmentNodes(
     };
 
     if (i < segments.length) {
-      nodes[canvasSegmentNodeId(segments[i].id)] = rect;
+      const seg = segments[i];
+      if (seg) nodes[canvasSegmentNodeId(seg.id)] = rect;
     } else {
-      nodes[canvasMacroNodeId(macros[i - segments.length].id)] = rect;
+      const macro = macros[i - segments.length];
+      if (macro) nodes[canvasMacroNodeId(macro.id)] = rect;
     }
   }
 
@@ -550,6 +553,7 @@ export function computeCenteredFitViewport(
 
   for (let i = 0; i < rects.length; i++) {
     const rect = rects[i];
+    if (!rect) continue;
     const rx = rect.x;
     const ry = rect.y;
     const rx2 = rx + rect.width;
@@ -602,7 +606,8 @@ export function computeFitCanvasViewport(
   let found = false;
 
   for (let i = 0; i < visibleIds.length; i++) {
-    const rect = nodes[visibleIds[i]];
+    const id = visibleIds[i];
+    const rect = id !== undefined ? nodes[id] : undefined;
 
     if (!rect) continue;
 

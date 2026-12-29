@@ -988,7 +988,7 @@ export default function EasySetupWorkspace({
 
             {(selectedNode || selectedEdge || selectedFrame || selectedNodes.length > 1) && (
               <SystemNodeInspector
-                selectedNode={selectedNode}
+                selectedNode={selectedNode ?? null}
                 selectedNodes={selectedNodes}
                 selectedFrame={selectedFrame}
                 selectedFrameEnclosedCount={selectedFrameEnclosedCount}

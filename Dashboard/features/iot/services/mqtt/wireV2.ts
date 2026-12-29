@@ -44,7 +44,7 @@ function writeU16LE(buf: Uint8Array, offset: number, val: number): void {
 }
 
 function readU16LE(buf: Uint8Array, offset: number): number {
-  return buf[offset] | (buf[offset + 1] << 8);
+  return buf[offset]! | (buf[offset + 1]! << 8);
 }
 
 /** Maps a segment type string to the compact 2-bit v2 enum (matches PinEntry.h SegmentType). */
@@ -120,7 +120,7 @@ export function encodeV2BatchSet(
   let hasTimer = false;
 
   for (let i = 0; i < count; i++) {
-    if (clampU16Timer(actions[i].timer) > 0) {
+    if (clampU16Timer(actions[i]!.timer) > 0) {
       hasTimer = true;
       break;
     }
@@ -137,7 +137,7 @@ export function encodeV2BatchSet(
   let offset = GENERATED_PROTOCOL_SIZES.V2_BATCH_HEADER_SIZE;
 
   for (let i = 0; i < count; i++) {
-    const a = actions[i];
+    const a = actions[i]!;
     buf[offset] =
       (a.pin & GENERATED_PROTOCOL_FLAGS.V2_PIN_MASK) |
       (a.state ? GENERATED_PROTOCOL_FLAGS.V2_STATE_BIT : 0);
@@ -287,7 +287,7 @@ function formatMacUpper(bytes: Uint8Array, offset: number): string {
 
   for (let i = 0; i < 6; i++) {
     if (i > 0) out += ":";
-    out += bytes[offset + i].toString(16).padStart(2, "0").toUpperCase();
+    out += bytes[offset + i]!.toString(16).padStart(2, "0").toUpperCase();
   }
 
   return out;
@@ -297,7 +297,7 @@ function formatBytesHexUpper(bytes: Uint8Array, offset: number, len: number): st
   let out = "";
 
   for (let i = 0; i < len; i++) {
-    out += bytes[offset + i].toString(16).padStart(2, "0").toUpperCase();
+    out += bytes[offset + i]!.toString(16).padStart(2, "0").toUpperCase();
   }
 
   return out;
@@ -321,9 +321,9 @@ export function decodeV2UplinkFrame(bytes: Uint8Array): DecodedV2Uplink | null {
   switch (bytes[0]) {
     case GENERATED_MQTT_OPCODES.V2_PIN_STATE: {
       if (len < GENERATED_PROTOCOL_SIZES.V2_PIN_STATE_BASE_SIZE) return null;
-      const b1 = bytes[1];
-      const b2 = bytes[2];
-      const pinId = V2_PIN_ID_STRINGS[b1 & GENERATED_PROTOCOL_FLAGS.V2_PIN_MASK];
+      const b1 = bytes[1]!;
+      const b2 = bytes[2]!;
+      const pinId = V2_PIN_ID_STRINGS[b1 & GENERATED_PROTOCOL_FLAGS.V2_PIN_MASK]!;
       const state = (b1 & GENERATED_PROTOCOL_FLAGS.V2_STATE_BIT) !== 0;
       const origin = ORIGIN_BY_CODE[(b2 >>> 5) & 0x07] ?? "local";
       const hasVal = (b2 & GENERATED_PROTOCOL_FLAGS.V2_STATE_FLAG_HAS_VAL) !== 0;
@@ -347,9 +347,9 @@ export function decodeV2UplinkFrame(bytes: Uint8Array): DecodedV2Uplink | null {
 
     case GENERATED_MQTT_OPCODES.V2_CMD_ACK: {
       if (len < GENERATED_PROTOCOL_SIZES.V2_CMD_ACK_BASE_SIZE) return null;
-      const b1 = bytes[1];
-      const b2 = bytes[2];
-      const pinId = V2_PIN_ID_STRINGS[b1 & GENERATED_PROTOCOL_FLAGS.V2_PIN_MASK];
+      const b1 = bytes[1]!;
+      const b2 = bytes[2]!;
+      const pinId = V2_PIN_ID_STRINGS[b1 & GENERATED_PROTOCOL_FLAGS.V2_PIN_MASK]!;
       const ok = (b1 & GENERATED_PROTOCOL_FLAGS.V2_ACK_OK_BIT) !== 0;
       const state = (b2 & GENERATED_PROTOCOL_FLAGS.V2_STATE_BIT) !== 0;
       const hasVal = (b2 & 0x40) !== 0;
@@ -373,11 +373,11 @@ export function decodeV2UplinkFrame(bytes: Uint8Array): DecodedV2Uplink | null {
 
     case GENERATED_MQTT_OPCODES.V2_FX_STATUS: {
       if (len < GENERATED_PROTOCOL_SIZES.V2_FX_STATUS_SIZE) return null;
-      const flags = bytes[1];
+      const flags = bytes[1]!;
 
       return {
         kind: "lighting_effect",
-        pinId: V2_PIN_ID_STRINGS[bytes[2]],
+        pinId: V2_PIN_ID_STRINGS[bytes[2]!]!,
         active: (flags & GENERATED_PROTOCOL_FLAGS.V2_FX_ACTIVE_BIT) !== 0,
         effect: (flags & GENERATED_PROTOCOL_FLAGS.V2_FX_FADE_BIT) !== 0 ? "fade" : "blink",
       };
@@ -385,7 +385,7 @@ export function decodeV2UplinkFrame(bytes: Uint8Array): DecodedV2Uplink | null {
 
     case GENERATED_MQTT_OPCODES.V2_AUX_ACK: {
       if (len < GENERATED_PROTOCOL_SIZES.V2_AUX_ACK_DELETE_SIZE) return null;
-      const meta = bytes[1];
+      const meta = bytes[1]!;
       const isDel = (meta & GENERATED_PROTOCOL_FLAGS.V2_AUX_ACK_DELETE_BIT) !== 0;
       const ok = (meta & GENERATED_PROTOCOL_FLAGS.V2_AUX_ACK_OK_BIT) !== 0;
       const nodeId = meta & 0x3f;
@@ -409,8 +409,8 @@ export function decodeV2UplinkFrame(bytes: Uint8Array): DecodedV2Uplink | null {
 
     case GENERATED_MQTT_OPCODES.V2_STATE_SYNC: {
       if (len < GENERATED_PROTOCOL_SIZES.V2_STATE_SYNC_HEADER_SIZE) return null;
-      const segCount = bytes[1];
-      const nodeCount = bytes[2];
+      const segCount = bytes[1]!;
+      const nodeCount = bytes[2]!;
       let offset = GENERATED_PROTOCOL_SIZES.V2_STATE_SYNC_HEADER_SIZE;
 
       const states: Record<string, boolean> = {};
@@ -421,9 +421,9 @@ export function decodeV2UplinkFrame(bytes: Uint8Array): DecodedV2Uplink | null {
 
       for (let i = 0; i < segCount; i++) {
         if (offset + 2 > len) return null;
-        const pin = bytes[offset++];
-        const flags = bytes[offset++];
-        const pinId = V2_PIN_ID_STRINGS[pin];
+        const pin = bytes[offset++]!;
+        const flags = bytes[offset++]!;
+        const pinId = V2_PIN_ID_STRINGS[pin]!;
         const state = (flags & GENERATED_PROTOCOL_FLAGS.V2_SYNC_SEG_STATE_BIT) !== 0;
         const hasVal = (flags & GENERATED_PROTOCOL_FLAGS.V2_SYNC_SEG_HAS_VAL_BIT) !== 0;
         const hasTmr = (flags & GENERATED_PROTOCOL_FLAGS.V2_SYNC_SEG_HAS_TMR_BIT) !== 0;
@@ -449,7 +449,7 @@ export function decodeV2UplinkFrame(bytes: Uint8Array): DecodedV2Uplink | null {
 
         if (hasVirt) {
           if (offset + 2 > len) return null;
-          virtual[pinId] = { node: bytes[offset], rpin: bytes[offset + 1] };
+          virtual[pinId] = { node: bytes[offset]!, rpin: bytes[offset + 1]! };
           offset += 2;
         }
       }
@@ -465,9 +465,9 @@ export function decodeV2UplinkFrame(bytes: Uint8Array): DecodedV2Uplink | null {
 
       for (let i = 0; i < nodeCount; i++) {
         if (offset + GENERATED_PROTOCOL_SIZES.V2_STATE_SYNC_NODE_SIZE > len) return null;
-        const id = bytes[offset++];
-        const meta = bytes[offset++];
-        const cap = bytes[offset++];
+        const id = bytes[offset++]!;
+        const meta = bytes[offset++]!;
+        const cap = bytes[offset++]!;
         const mac = formatMacUpper(bytes, offset);
         offset += 6;
         nodes.push({
@@ -485,7 +485,7 @@ export function decodeV2UplinkFrame(bytes: Uint8Array): DecodedV2Uplink | null {
 
     case GENERATED_MQTT_OPCODES.V2_IR_LEARNED: {
       if (len < GENERATED_PROTOCOL_SIZES.V2_IR_LEARNED_HEADER_SIZE) return null;
-      const busId = bytes[1];
+      const busId = bytes[1]!;
       const enc: 4 | 5 = bytes[2] === 5 ? 5 : 4;
       const rawLen = readU16LE(bytes, 3);
 

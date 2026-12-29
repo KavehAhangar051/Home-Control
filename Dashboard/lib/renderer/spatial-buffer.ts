@@ -19,7 +19,7 @@ export class SpatialInstanceBuffer {
     const data = this.data;
 
     for (let i = 0; i < limit; i++) {
-      const n = nodes[i];
+      const n = nodes[i]!;
       const p = i * INSTANCE_FLOAT_STRIDE;
       data[p] = clamp01(n.x);
       data[p + 1] = clamp01(n.y);

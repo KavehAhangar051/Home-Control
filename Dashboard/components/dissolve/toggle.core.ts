@@ -191,7 +191,7 @@ function getToggleGrainPreset(sizeKey: ToggleSize): ToggleGrainPreset {
   const grainJitter = new Float32Array(count);
 
   for (let i = 0; i < count; i++) {
-    const g = grid[i];
+    const g = grid[i]!;
     grainU[i] = g[0] / d;
     grainRun[i] = RUN * (0.85 + 0.3 * hash(i, 9));
     grainScatter[i] = (hash(i, 5) - 0.5) * SCATTER;
@@ -544,8 +544,8 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
           F.set(D);
         } else if (F) {
           for (let i = 0; i < N; i++) {
-            F[i * 4] = thumbX + grid[i][0];
-            F[i * 4 + 1] = inset + grid[i][1];
+            F[i * 4] = thumbX + grid[i]![0];
+            F[i * 4 + 1] = inset + grid[i]![1];
             F[i * 4 + 2] = 1;
             F[i * 4 + 3] = 1;
           }
@@ -666,23 +666,23 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     const tau = Math.PI * 2;
 
     for (let i = 0; i < N; i++) {
-      const g = grid[i];
+      const g = grid[i]!;
       const o = i * 4;
-      const u = grainU[i];
+      const u = grainU[i]!;
       const lead = dir > 0 ? u : 1 - u;
-      const delay = (1 - lead) * staggerBase + grainJitter[i];
-      const e = FLOW(clamp((since - delay) / grainRun[i]));
+      const delay = (1 - lead!) * staggerBase + grainJitter[i]!;
+      const e = FLOW(clamp((since - delay) / grainRun[i]!));
       const bump = lookupSinPi(e);
 
-      D[o] = F[o] + (toX + g[0] - F[o]) * e + grainScatter[i] * bump;
-      D[o + 1] = F[o + 1] + (inset + g[1] - F[o + 1]) * e + grainArc[i] * bump;
-      D[o + 2] = (F[o + 2] + (1 - F[o + 2]) * fadeIn50) * keepOut;
-      D[o + 3] = (F[o + 3] + (1 - F[o + 3]) * e) * (1 - SHRINK * bump);
+      D[o] = F[o]! + (toX + g[0] - F[o]!) * e + grainScatter[i]! * bump;
+      D[o + 1] = F[o + 1]! + (inset + g[1] - F[o + 1]!) * e + grainArc[i]! * bump;
+      D[o + 2] = (F[o + 2]! + (1 - F[o + 2]!) * fadeIn50) * keepOut;
+      D[o + 3] = (F[o + 3]! + (1 - F[o + 3]!) * e) * (1 - SHRINK * bump);
 
-      if (D[o + 2] <= 0.003) continue;
-      activeCtx.globalAlpha = D[o + 2];
+      if (D[o + 2]! <= 0.003) continue;
+      activeCtx.globalAlpha = D[o + 2]!;
       activeCtx.beginPath();
-      activeCtx.arc(D[o] + PAD, D[o + 1] + PAD, halfDot * D[o + 3], 0, tau);
+      activeCtx.arc(D[o]! + PAD, D[o + 1]! + PAD, halfDot * D[o + 3]!, 0, tau);
       activeCtx.fill();
 
       if (hasRim) activeCtx.stroke();

@@ -101,8 +101,9 @@ export default function GroupPersonalizationSection() {
       return;
     }
 
-    if (!groupNames.includes(selectedGroupName)) {
-      setSelectedGroupName(groupNames[0]);
+    const firstGroup = groupNames[0];
+    if (firstGroup && !groupNames.includes(selectedGroupName)) {
+      setSelectedGroupName(firstGroup);
     }
   }, [groupNames, selectedGroupName]);
 

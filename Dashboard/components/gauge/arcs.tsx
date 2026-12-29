@@ -166,7 +166,7 @@ export const GaugeStack = ({
   let total = 0
 
   for (let i = 0; i < parts.length; i += 1) {
-    total += parts[i].weight ?? 0
+    total += parts[i]!.weight ?? 0
   }
 
   const start = from ?? gauge.from
@@ -175,7 +175,7 @@ export const GaugeStack = ({
   let prevEnd = start
 
   for (let i = 0; i < parts.length; i += 1) {
-    const part = parts[i]
+    const part = parts[i]!
     const nextEnd =
       part.to ??
       prevEnd + (total > 0 ? (fill * (part.weight ?? 0)) / total : 0)
@@ -239,7 +239,7 @@ export const GaugeZones = ({
     let prevTo = min
 
     for (let i = 0; i < zones.length; i += 1) {
-      const zone = zones[i]
+      const zone = zones[i]!
       const isFirst = i === 0
       const isLast = i === zones.length - 1
       const fromVal = isFirst ? min : prevTo

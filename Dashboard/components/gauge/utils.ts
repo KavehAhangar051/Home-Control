@@ -42,9 +42,9 @@ export const weightClass: Record<FontWeight, string> = {
 export const zoneColor = (zones: Zone[], value: number, fallback: string) => {
   if (zones.length === 0) return fallback
   for (let i = 0; i < zones.length - 1; i++) {
-    if (value < zones[i].to) return zones[i].color
+    if (value < zones[i]!.to) return zones[i]!.color
   }
-  return zones[zones.length - 1].color
+  return zones[zones.length - 1]!.color
 }
 
 /** Cutoff values that separate neighbouring zones. */

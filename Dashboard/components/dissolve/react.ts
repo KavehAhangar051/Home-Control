@@ -29,7 +29,7 @@ function propsEqual<P extends object>(prev: P, next: P): boolean {
   if (prevKeys.length !== nextKeys.length) return false;
 
   for (let i = 0; i < nextKeys.length; i++) {
-    const key = nextKeys[i];
+    const key = nextKeys[i]!;
 
     if (!Object.hasOwn(prev, key)) return false;
 

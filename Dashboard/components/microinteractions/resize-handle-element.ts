@@ -446,6 +446,7 @@ class ResizableSidebar extends HTMLElement {
     };
 
     const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
       available = entry.contentRect.width;
       fit();
     });

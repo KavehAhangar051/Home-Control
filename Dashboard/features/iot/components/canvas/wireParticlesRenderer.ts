@@ -32,8 +32,8 @@ export function updateWireParticleTrackBounds(
   let maxY = Number.NEGATIVE_INFINITY;
 
   for (let index = 0; index < track.points.length; index += 2) {
-    const x = track.points[index];
-    const y = track.points[index + 1];
+    const x = track.points[index]!;
+    const y = track.points[index + 1]!;
 
     if (x < minX) minX = x;
 
@@ -96,8 +96,8 @@ export function getWireParticleCanvasMetrics(
     const points = track.points;
 
     for (let index = 0; index < points.length; index += 2) {
-      const x = points[index];
-      const y = points[index + 1];
+      const x = points[index]!;
+      const y = points[index + 1]!;
 
       if (x < minX) minX = x;
 
@@ -180,8 +180,8 @@ export function drawWireParticlePhase(
     const offset = index * 2;
     appendParticleArc(
       context,
-      positions[offset],
-      positions[offset + 1],
+      positions[offset]!,
+      positions[offset + 1]!,
       metrics,
       WIRE_PARTICLE_OUTER_RADIUS,
     );
@@ -197,8 +197,8 @@ export function drawWireParticlePhase(
     const offset = index * 2;
     appendParticleArc(
       context,
-      positions[offset],
-      positions[offset + 1],
+      positions[offset]!,
+      positions[offset + 1]!,
       metrics,
       WIRE_PARTICLE_INNER_RADIUS,
     );

@@ -65,7 +65,7 @@ export async function encodeBlobToBase64(blob: Blob): Promise<string> {
     let binary = "";
 
     for (let index = offset; index < end; index += 1) {
-      binary += String.fromCharCode(bytes[index]);
+      binary += String.fromCharCode(bytes[index] ?? 0);
     }
 
     chunks.push(btoa(binary));

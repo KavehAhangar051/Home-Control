@@ -119,7 +119,7 @@ export class BleChunkReassembler {
       bytes[0] === BLE_CHUNK_MAGIC_0 &&
       bytes[1] === BLE_CHUNK_VERSION
     ) {
-      const flags = bytes[2];
+      const flags = bytes[2]!;
       const seq = flags & BLE_CHUNK_SEQ_MASK;
       const slice = bytes.subarray(BLE_CHUNK_HEADER_SIZE);
 
@@ -193,7 +193,7 @@ function readPinStates(value: DecodedJson) {
 
   for (const [rawPin, rawState] of Object.entries(value)) {
     const pin = normalizeManagedPin(rawPin);
-    const state = readBooleanFlag(rawState);
+    const state = readBooleanFlag(rawState ?? null);
 
     if (pin !== null && state !== null) entries.push([pin, state]);
   }
@@ -209,7 +209,7 @@ function readPinNumbers(value: DecodedJson, mode: "analog" | "timers" | "resolut
   for (const [rawPin, rawValue] of Object.entries(value)) {
     const pin = normalizeManagedPin(rawPin);
 
-    if (pin === null || !isJsonFiniteNumber(rawValue)) continue;
+    if (pin === null || rawValue === undefined || !isJsonFiniteNumber(rawValue)) continue;
 
     if (mode === "resolutions") {
       if (rawValue >= 8 && rawValue <= 12) entries.push([pin, Math.round(rawValue)]);
@@ -233,9 +233,9 @@ function readAuxNodes(value: DecodedJson): BleAuxNodeStatus[] {
   const nodes: BleAuxNodeStatus[] = [];
 
   for (const entry of value) {
-    if (!isJsonRecord(entry) || !isJsonFiniteNumber(entry["id"])) continue;
+    if (!isJsonRecord(entry) || !isJsonFiniteNumber(entry["id"] ?? null)) continue;
 
-    const id = Math.round(entry["id"]);
+    const id = Math.round(entry["id"] as number);
 
     if (id >= 1 && id <= 16) nodes.push({ id, online: Boolean(entry["online"]) });
   }
@@ -274,7 +274,7 @@ function readPinUpdateNotification(data: JsonRecord): BlePinUpdateNotification |
 
 /** Parses a complete assembled BLE v2 binary or legacy JSON payload into a typed notification union. */
 export function readBleNotification(bytes: Uint8Array): BleStateNotification | null {
-  if (bytes.length > 0 && isV2UplinkOpcode(bytes[0])) {
+  if (bytes.length > 0 && isV2UplinkOpcode(bytes[0]!)) {
     const frame = decodeV2UplinkFrame(bytes);
 
     if (!frame) return null;
@@ -327,7 +327,7 @@ export function readBleNotification(bytes: Uint8Array): BleStateNotification | n
   }
 
   if (message["type"] === "aux_node_ack") {
-    const id = isJsonFiniteNumber(message["id"]) ? Math.round(message["id"]) : null;
+    const id = isJsonFiniteNumber(message["id"] ?? null) ? Math.round(message["id"] as number) : null;
 
     return {
       kind: "aux_node_ack",

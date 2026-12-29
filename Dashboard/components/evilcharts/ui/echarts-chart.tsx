@@ -65,7 +65,7 @@ export function distributeColors(colors: string[], maxCount: number): string[] {
   for (let i = 0; i < available; i++) {
     const isExtra = i >= available - extraSlots;
     const slots = baseSlots + (isExtra ? 1 : 0);
-    for (let j = 0; j < slots; j++) result.push(colors[i]);
+    for (let j = 0; j < slots; j++) result.push(colors[i]!);
   }
 
   return result;
@@ -112,7 +112,7 @@ export function normalizeColor(value: string): string {
   normalizerCtx.fillStyle = "#000";
   normalizerCtx.fillStyle = raw; // invalid values leave the sentinel in place
   normalizerCtx.fillRect(0, 0, 1, 1);
-  const [r, g, b, a] = normalizerCtx.getImageData(0, 0, 1, 1).data;
+  const [r = 0, g = 0, b = 0, a = 255] = normalizerCtx.getImageData(0, 0, 1, 1).data;
   return `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(3)})`;
 }
 
@@ -122,7 +122,7 @@ export function normalizeColor(value: string): string {
 export function withAlpha(color: string, alpha: number): string {
   const match = color.match(/rgba?\(([^)]+)\)/);
   if (!match) return color;
-  const [r, g, b, a] = match[1].split(",").map((p) => p.trim());
+  const [r, g, b, a] = match[1]!.split(",").map((p) => p.trim());
   const base = a === undefined ? 1 : Number.parseFloat(a) || 0;
   return `rgba(${r}, ${g}, ${b}, ${(base * alpha).toFixed(3)})`;
 }
@@ -200,13 +200,12 @@ export function indicatorBackground(key: string, colorsCount: number): string {
 // tick dots need this: a translucent stroke double-paints where its round caps
 // overlap the line body, which reads as two stacked colors.
 export function flattenColor(color: string, base: string): string {
-  const parse = (value: string) =>
-    value
-      .match(/rgba?\(([^)]+)\)/)?.[1]
-      .split(",")
-      .map((part) => Number.parseFloat(part)) ?? [0, 0, 0, 1];
-  const [r, g, b, a = 1] = parse(color);
-  const [baseR, baseG, baseB] = parse(base);
+  const parse = (value: string) => {
+    const inner = value.match(/rgba?\(([^)]+)\)/)?.[1];
+    return inner ? inner.split(",").map((part) => Number.parseFloat(part)) : [0, 0, 0, 1];
+  };
+  const [r = 0, g = 0, b = 0, a = 1] = parse(color);
+  const [baseR = 0, baseG = 0, baseB = 0] = parse(base);
   const mix = (channel: number, baseChannel: number) =>
     Math.round(channel * a + baseChannel * (1 - a));
   return `rgb(${mix(r, baseR)}, ${mix(g, baseG)}, ${mix(b, baseB)})`;

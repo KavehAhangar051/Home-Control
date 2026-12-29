@@ -600,10 +600,10 @@ export function buildConditionCircuitGraph(
             id: outNodeId,
             kind: "output_action",
             column: 3,
-            x: COL_X[3],
+            x: COL_X[3]!,
             y: childY,
             width: 255,
-            height: h,
+            height: h!,
             blockCode: `${outCode} · PWM`,
             title: targetSeg?.title || (prop.targetPin ? `GPIO ${prop.targetPin}` : "خروجی PWM"),
             subtitle: `تناسبی ${prop.outMin}${unitSuffix} ← ${prop.outMax}${unitSuffix}`,
@@ -614,7 +614,7 @@ export function buildConditionCircuitGraph(
               rangeIndex: rangeIdx,
               propIndex: propIdx,
             },
-            inPorts: [{ id: "in", label: "PWM", offsetY: Math.round(h / 2), tone: "accent" }],
+            inPorts: [{ id: "in", label: "PWM", offsetY: Math.round(h! / 2), tone: "accent" }],
             outPorts: [],
             meta: {
               rangeIndex: rangeIdx,
@@ -720,10 +720,10 @@ export function buildConditionCircuitGraph(
             id: outNodeId,
             kind: "output_action",
             column: 3,
-            x: COL_X[3],
+            x: COL_X[3]!,
             y: childY,
             width: 255,
-            height: h,
+            height: h!,
             blockCode: `${outCode} · ${edgeKind === "enter" ? "ورود" : "خروج"}`,
             title:
               act.actionKind === "http"
@@ -743,7 +743,7 @@ export function buildConditionCircuitGraph(
               {
                 id: "in",
                 label: edgeKind === "enter" ? "ON" : "OFF",
-                offsetY: Math.round(h / 2),
+                offsetY: Math.round(h! / 2),
                 tone: edgeKind === "enter" ? "success" : "warning",
               },
             ],
@@ -780,7 +780,7 @@ export function buildConditionCircuitGraph(
           });
         }
 
-        childY += h + ROW_GAP;
+        childY += h! + ROW_GAP;
       });
 
       cursorY = Math.max(cursorY + rangeHeight + 24, childY + 18);

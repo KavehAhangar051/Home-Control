@@ -160,7 +160,7 @@ export function collectGroupMemberSegmentIds(
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
 
-    if (seg.type !== "placeholder" && resolveSegmentGroup(seg.group) === groupName) {
+    if (seg && seg.type !== "placeholder" && resolveSegmentGroup(seg.group) === groupName) {
       memberSegmentIds.push(seg.id);
     }
   }

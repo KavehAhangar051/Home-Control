@@ -300,7 +300,9 @@ function rollbackBatchPinState(
   setPinsState: SetPinsStateFn,
 ): void {
   for (const [pin, token] of attempts) {
-    rollbackSinglePinState(pin, token, stateUpdates[pin], analogUpdates[pin], setPinsState);
+    const prevState = stateUpdates[pin];
+    if (prevState === undefined) continue;
+    rollbackSinglePinState(pin, token, prevState, analogUpdates[pin], setPinsState);
   }
 }
 
@@ -315,7 +317,8 @@ function findSegmentByPin(
   pin: string,
 ): import("@/features/iot/hooks/store/types").Segment | undefined {
   for (let i = 0; i < segments.length; i++) {
-    if (segments[i].pin === pin) return segments[i];
+    const segment = segments[i];
+    if (segment && segment.pin === pin) return segment;
   }
 
   return undefined;
@@ -337,7 +340,8 @@ function clearActionTimerOverrides(actions: ReadonlyArray<{ targetPin: string }>
   let hasAny = false;
 
   for (let i = 0; i < actions.length; i++) {
-    if (Object.hasOwn(current, actions[i].targetPin)) {
+    const action = actions[i];
+    if (action && Object.hasOwn(current, action.targetPin)) {
       hasAny = true;
       break;
     }
@@ -347,7 +351,8 @@ function clearActionTimerOverrides(actions: ReadonlyArray<{ targetPin: string }>
   const next = { ...current };
 
   for (let i = 0; i < actions.length; i++) {
-    delete next[actions[i].targetPin];
+    const action = actions[i];
+    if (action) delete next[action.targetPin];
   }
 
   store.setAutoOffRemaining(next);
@@ -733,7 +738,8 @@ export async function executeBatchPinUpdate(
     const segmentByPin = new Map<string, (typeof segments)[number]>();
 
     for (let i = 0; i < segments.length; i++) {
-      segmentByPin.set(segments[i].pin, segments[i]);
+      const seg = segments[i];
+      if (seg) segmentByPin.set(seg.pin, seg);
     }
 
     const finalActions = new Map<string, { targetPin: string; actionOn: boolean }>();
@@ -745,6 +751,7 @@ export async function executeBatchPinUpdate(
 
     for (let i = 0; i < actionCount; i++) {
       const action = actions[i];
+      if (!action) continue;
       const pin = action.targetPin;
       const segment = segmentByPin.get(pin);
 
@@ -857,6 +864,7 @@ export async function executeBatchPinUpdate(
 
     for (let i = 0; i < analogActions.length; i++) {
       const action = analogActions[i];
+      if (!action) continue;
       const segment = segmentByPin.get(action.targetPin);
 
       dispatches.push(
@@ -919,10 +927,12 @@ async function executeHttpMacroRequests(
 
         if (reqHeaders) {
           for (let i = 0; i < reqHeaders.length; i++) {
-            const key = reqHeaders[i].key.trim();
+            const header = reqHeaders[i];
+            if (!header) continue;
+            const key = header.key.trim();
 
             if (key) {
-              headers.set(key, reqHeaders[i].value);
+              headers.set(key, header.value);
             }
           }
         }
@@ -1557,6 +1567,7 @@ async function executeMacroActions(
 
     for (let i = 0; i < plan.analogActions.length; i++) {
       const act = plan.analogActions[i];
+      if (!act) continue;
       dispatchPromises.push(
         executeAnalogPinUpdate(
           act.targetPin,
@@ -1608,7 +1619,7 @@ async function executeMacroActions(
   }
 
   if (plan.blockedActions.length === 1) {
-    const msg = plan.blockedActions[0].message.trim();
+    const msg = plan.blockedActions[0]?.message.trim() ?? "";
 
     if (msg) showToast(msg, "error");
   } else if (plan.blockedActions.length > 1) {
@@ -1616,7 +1627,7 @@ async function executeMacroActions(
     const uniqueMessages: string[] = [];
 
     for (let i = 0; i < plan.blockedActions.length; i++) {
-      const msg = plan.blockedActions[i].message.trim();
+      const msg = plan.blockedActions[i]?.message.trim() ?? "";
 
       if (msg && !seen.has(msg)) {
         seen.add(msg);

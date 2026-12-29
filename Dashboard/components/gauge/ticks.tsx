@@ -67,7 +67,7 @@ const CrossLines = ({
     const items: ReactNode[] = []
 
     for (let i = 0; i < values.length; i += 1) {
-      const value = values[i]
+      const value = values[i]!
       const half = (lengthOf ? lengthOf(value) : length) * 0.5
       const pos = positionOf(value)
       const a = scale.point(pos, offset - half)
@@ -218,7 +218,7 @@ export const GaugeTickFill = ({
   const lines: ReactNode[] = []
 
   for (let i = 0; i < values.length; i += 1) {
-    const value = values[i]
+    const value = values[i]!
     const isLit = isNearest
       ? i === nearestHead || i === nearestTail
       : wrap
@@ -324,7 +324,7 @@ export const GaugeTickLabels = ({
     const items: ReactNode[] = []
 
     for (let i = 0; i < values.length; i += 1) {
-      const value = values[i]
+      const value = values[i]!
       const p = scale.point(positionOf(value), offset)
 
       items.push(

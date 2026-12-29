@@ -55,6 +55,7 @@ function collectCompositeMemberSlots(
 
     for (let i = 0; i < device.thermostat.outputs.length; i++) {
       const binding = device.thermostat.outputs[i];
+      if (!binding) continue;
 
       slots.push({
         roleKey: `output-${i}-${binding.segmentId}`,
@@ -200,6 +201,7 @@ export function evaluateCompositeDeviceHealth(params: {
 
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[i];
+    if (!slot) continue;
     const seg = segmentsById.get(slot.segmentId);
 
     if (!seg) {
@@ -422,7 +424,7 @@ export function evaluateCompositeDeviceHealth(params: {
   if (unhealthyCount === 0) {
     headline = `سلامت اعضا: ${healthyCount}/${members.length} سالم`;
   } else if (unhealthyCount === 1) {
-    const fault = unhealthyMembers[0];
+    const fault = unhealthyMembers[0]!;
 
     headline =
       fault.status === "missing" || fault.roleLabel === fault.segmentTitle

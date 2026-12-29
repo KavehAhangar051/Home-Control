@@ -272,9 +272,7 @@ function AutoHeight({
             if (!entry) return;
 
             const rawHeight =
-              entry.borderBoxSize && entry.borderBoxSize.length > 0
-                ? entry.borderBoxSize[0].blockSize
-                : entry.contentRect.height;
+              entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
 
             reconcileHeight(rawHeight);
           })

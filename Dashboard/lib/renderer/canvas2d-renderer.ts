@@ -48,23 +48,23 @@ export class Canvas2DSpatialRenderer {
 
     for (let i = 0; i < buffer.count; i++) {
       const p = i * INSTANCE_FLOAT_STRIDE;
-      const x = ((data[p] - frame.cameraX) * frame.zoom + 0.5) * w;
-      const y = ((data[p + 1] - frame.cameraY) * frame.zoom + 0.5) * h;
+      const x = ((data[p]! - frame.cameraX) * frame.zoom + 0.5) * w;
+      const y = ((data[p + 1]! - frame.cameraY) * frame.zoom + 0.5) * h;
 
       const radius = Math.max(
         1,
-        data[p + 2] *
+        data[p + 2]! *
           min *
           frame.zoom *
-          (1 + 0.14 * Math.sin(frame.timeSec * 2.4 * motion + data[p + 7] * 6.28318)),
+          (1 + 0.14 * Math.sin(frame.timeSec * 2.4 * motion + data[p + 7]! * 6.28318)),
       );
 
-      const alpha = data[p + 3] * frame.globalLuminance;
+      const alpha = data[p + 3]! * frame.globalLuminance;
 
       if (alpha <= 0.005) continue;
-      const r = Math.round(data[p + 4] * 255);
-      const g = Math.round(data[p + 5] * 255);
-      const b = Math.round(data[p + 6] * 255);
+      const r = Math.round(data[p + 4]! * 255);
+      const g = Math.round(data[p + 5]! * 255);
+      const b = Math.round(data[p + 6]! * 255);
       const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
       grad.addColorStop(0, `rgba(255,250,240,${Math.min(1, alpha * 0.92)})`);
       grad.addColorStop(0.28, `rgba(${r},${g},${b},${Math.min(1, alpha * 0.72)})`);

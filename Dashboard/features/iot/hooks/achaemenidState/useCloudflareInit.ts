@@ -87,9 +87,11 @@ function computeNextFiniteAutomationTrigger(
       const parts = auto.time.trim().split(":").map(Number);
       const hours = parts[0];
       const minutes = parts[1];
-      const seconds = Number.isFinite(parts[2]) ? parts[2] : 0;
+      const seconds = parts[2] !== undefined && Number.isFinite(parts[2]) ? parts[2] : 0;
 
       if (
+        hours !== undefined &&
+        minutes !== undefined &&
         Number.isInteger(hours) &&
         Number.isInteger(minutes) &&
         hours >= 0 &&

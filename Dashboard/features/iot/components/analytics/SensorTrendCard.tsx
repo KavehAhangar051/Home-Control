@@ -165,9 +165,11 @@ export const SensorTrendCard = memo(function SensorTrendCard({
 
     for (let i = 0; i < sampled.length; i += 1) {
       const point = sampled[i];
-      if (i > 0 && point.at - sampled[i - 1].at > gapMs) {
+      if (!point) continue;
+      const prev = i > 0 ? sampled[i - 1] : undefined;
+      if (prev && point.at - prev.at > gapMs) {
         rows.push({
-          label: `${TIME_FORMATTER.format((sampled[i - 1].at + point.at) / 2)}*`,
+          label: `${TIME_FORMATTER.format((prev.at + point.at) / 2)}*`,
           value: null,
         });
       }
@@ -219,7 +221,8 @@ export const SensorTrendCard = memo(function SensorTrendCard({
     const start = Math.max(0, points.length - 15);
     const slice = points.slice(start).reverse();
     return slice.map((point, idx) => {
-      const older = idx < slice.length - 1 ? slice[idx + 1] : start > 0 ? points[start - 1] : null;
+      const older =
+        (idx < slice.length - 1 ? slice[idx + 1] : start > 0 ? points[start - 1] : null) ?? null;
       return {
         at: point.at,
         value: point.value,

@@ -124,6 +124,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     const map: Record<string, SensorProfile> = {};
     for (let i = 0; i < allSensors.length; i += 1) {
       const sensor = allSensors[i];
+      if (!sensor) continue;
       map[sensor.id] = resolveSensorProfile(sensor, pinsPwmResolution[sensor.pin.trim()]);
     }
     return map;
@@ -135,6 +136,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     const map: Record<string, AnalogDisplay> = {};
     for (let i = 0; i < allSensors.length; i += 1) {
       const sensor = allSensors[i];
+      if (!sensor) continue;
       map[sensor.id] = resolveAnalogDisplay(sensor, pinsPwmResolution[sensor.pin.trim()]);
     }
     return map;
@@ -306,7 +308,9 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const windowedHistoryBySensor = useMemo(() => {
     const map: Record<string, readonly SensorHistoryPoint[]> = {};
     for (let i = 0; i < allSensors.length; i += 1) {
-      const id = allSensors[i].id;
+      const sensor = allSensors[i];
+      if (!sensor) continue;
+      const id = sensor.id;
       const list = history[id];
       map[id] =
         list && list.length > 0 ? list.filter((p) => p.at >= windowStartFallback) : EMPTY_POINTS;
@@ -327,7 +331,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     let sig = `${selectedSensorIdResolved}:${allPoints.length}:${selectedTail?.at ?? 0}:${selectedTail?.value ?? 0}`;
     for (let i = 0; i < sensorIds.length; i += 1) {
       const id = sensorIds[i];
-      if (id === selectedSensorIdResolved) continue;
+      if (!id || id === selectedSensorIdResolved) continue;
       const list = history[id];
       const tail = list && list.length > 0 ? list[list.length - 1] : null;
       sig += `|${id}:${tail?.at ?? 0}:${tail?.value ?? 0}`;
@@ -409,6 +413,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     const readings: Record<string, string> = {};
     for (let i = 0; i < visibleSensors.length; i += 1) {
       const sensor = visibleSensors[i];
+      if (!sensor) continue;
       const profile = profilesById[sensor.id];
       if (!profile) continue;
       const isSelected = sensor.id === selectedSensor?.id;
@@ -571,7 +576,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             label={selectedSensor.title || `سنسور ${selectedPin}`}
             group={selectedSensor.group}
             pin={selectedPin}
-            display={selectedDisplay ?? displaysById[selectedSensor.id]}
+            display={selectedDisplay ?? resolveAnalogDisplay(selectedSensor, pinsPwmResolution[selectedPin])}
             value={latestValue}
             rawAdcValue={currentReading.rawAdc}
             thresholdMarks={thresholdMarks}
@@ -586,7 +591,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
           />
 
           <SensorTrendCard
-            display={selectedDisplay ?? displaysById[selectedSensor.id]}
+            display={selectedDisplay ?? resolveAnalogDisplay(selectedSensor, pinsPwmResolution[selectedPin])}
             points={chartPoints}
             bars={digitalBars}
             statistics={statistics}
@@ -656,7 +661,8 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
         <div className="grid grid-cols-1 gap-4 @2xl/sensor-analytics:grid-cols-2">
           {visibleSensors.map((sensor) => {
             const profile = profilesById[sensor.id];
-            if (!profile) return null;
+            const display = displaysById[sensor.id];
+            if (!profile || !display) return null;
 
             const windowedPoints = windowedHistoryBySensor[sensor.id] ?? EMPTY_POINTS;
             const liveVal = getLiveSensorValues(sensor).display;
@@ -669,7 +675,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
                 title={sensor.title || `سنسور ${sensor.pin}`}
                 iconKey={sensor.icon}
                 pin={sensor.pin.trim()}
-                display={displaysById[sensor.id]}
+                display={display}
                 value={connectionOnline ? (liveVal ?? fallbackVal) : fallbackVal}
                 points={windowedPoints}
                 threshold={thresholds[sensor.id]}

@@ -416,7 +416,7 @@ export function TabsList({
       for (let i = 0; i < tabs.length; i += 1) {
         const tab = tabs[i];
 
-        if (tab.dataset["tabsValue"] === value) {
+        if (tab && tab.dataset["tabsValue"] === value) {
           target = tab.parentElement;
           break;
         }
@@ -476,7 +476,8 @@ export function TabsList({
 
     if (!indicator || !target || target.dataset["tabsValue"] !== value) {
       for (let i = 0; i < labelNodes.length; i += 1) {
-        labelNodes[i].style.clipPath = "inset(0 100% 0 0)";
+        const node = labelNodes[i];
+        if (node) node.style.clipPath = "inset(0 100% 0 0)";
       }
 
       return;
@@ -492,6 +493,7 @@ export function TabsList({
 
       for (let i = 0; i < labelNodes.length; i += 1) {
         const el = labelNodes[i];
+        if (!el) continue;
         const rect = el.getBoundingClientRect();
         cachedSpans.push({
           el,
@@ -524,14 +526,15 @@ export function TabsList({
       if (tracked) {
         // When icons expand/collapse, re-capture span geometry in a single read pass.
         for (let i = 0; i < cachedSpans.length; i += 1) {
-          const rect = cachedSpans[i].el.getBoundingClientRect();
-          cachedSpans[i].offsetLeft = rect.left - listLeft;
-          cachedSpans[i].width = rect.width;
+          const span = cachedSpans[i]!;
+          const rect = span.el.getBoundingClientRect();
+          span.offsetLeft = rect.left - listLeft;
+          span.width = rect.width;
         }
       }
 
       for (let i = 0; i < cachedSpans.length; i += 1) {
-        const span = cachedSpans[i];
+        const span = cachedSpans[i]!;
         const left = Math.max(0, Math.min(span.width, pillRelLeft - span.offsetLeft));
 
         const right = Math.max(
@@ -544,7 +547,7 @@ export function TabsList({
       }
 
       for (let i = 0; i < cachedSpans.length; i += 1) {
-        const el = cachedSpans[i].el;
+        const el = cachedSpans[i]!.el;
         const nextClip = clips[i];
 
         if (nextClip && el.style.clipPath !== nextClip) {
@@ -606,7 +609,7 @@ export function TabsList({
       for (let i = 0; i < allTabs.length; i += 1) {
         const tab = allTabs[i];
 
-        if (!tab.disabled && tab.closest('[role="tablist"]') === list) {
+        if (tab && !tab.disabled && tab.closest('[role="tablist"]') === list) {
           tabs.push(tab);
         }
       }

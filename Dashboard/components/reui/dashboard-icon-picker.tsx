@@ -290,6 +290,7 @@ export function DashboardIconPicker({
         const element = raw[i];
 
         if (
+          element &&
           element.getClientRects().length > 0 &&
           !element.closest('[hidden], [inert], [aria-hidden="true"]')
         ) {
@@ -315,6 +316,7 @@ export function DashboardIconPicker({
 
       for (let i = 0; i < candidates.length; i += 1) {
         const element = candidates[i];
+        if (!element) continue;
 
         if (!(element instanceof HTMLInputElement) || element.type !== "radio" || !element.name) {
           filtered.push(element);
@@ -377,7 +379,8 @@ export function DashboardIconPicker({
       document.body.style.overflow = previousOverflow;
 
       for (let i = 0; i < inerted.length; i += 1) {
-        inerted[i].element.inert = inerted[i].wasInert;
+        const item = inerted[i];
+        if (item) item.element.inert = item.wasInert;
       }
     };
   }, [isModalActive, closePicker]);

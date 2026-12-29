@@ -176,12 +176,16 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
   const iconRadioGroupName = useId();
   const listId = `${iconRadioGroupName}-list`;
   const [query, setQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState<IconCategoryId>(ICON_CATEGORIES[0].id);
+  const [activeCategory, setActiveCategory] = useState<IconCategoryId>(
+    () => ICON_CATEGORIES[0]?.id ?? "lighting",
+  );
   const [hoveredEntry, setHoveredEntry] = useState<IconCatalogEntry | null>(null);
 
-  const [visibleCategories, setVisibleCategories] = useState<Set<IconCategoryId>>(
-    () => new Set([ICON_CATEGORIES[0].id, ICON_CATEGORIES[1]?.id ?? ICON_CATEGORIES[0].id]),
-  );
+  const [visibleCategories, setVisibleCategories] = useState<Set<IconCategoryId>>(() => {
+    const first = ICON_CATEGORIES[0]?.id;
+    const second = ICON_CATEGORIES[1]?.id;
+    return new Set([first, second].filter((id): id is IconCategoryId => id !== undefined));
+  });
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -224,7 +228,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
         for (let i = 0; i < entries.length; i += 1) {
           const entry = entries[i];
 
-          if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) continue;
+          if (!entry || !entry.isIntersecting || !(entry.target instanceof HTMLElement)) continue;
 
           const categoryId = entry.target.dataset["categoryId"];
 
@@ -241,6 +245,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
 
           for (let i = 0; i < newlyVisible.length; i += 1) {
             const categoryId = newlyVisible[i];
+            if (!categoryId) continue;
 
             if (!current.has(categoryId)) {
               if (!next) next = new Set(current);
@@ -255,7 +260,9 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
     );
 
     for (let i = 0; i < ICON_CATEGORIES.length; i += 1) {
-      const section = sectionRefs.current[ICON_CATEGORIES[i].id];
+      const cat = ICON_CATEGORIES[i];
+      if (!cat) continue;
+      const section = sectionRefs.current[cat.id];
 
       if (section) observer.observe(section);
     }
@@ -318,10 +325,11 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
       if (isSearching) return;
 
       const scrollTop = container.scrollTop + HEADER + 1;
-      let currentId: IconCategoryId = ICON_CATEGORIES[0].id;
+      let currentId: IconCategoryId = ICON_CATEGORIES[0]?.id ?? "lighting";
 
       for (let i = 0; i < ICON_CATEGORIES.length; i += 1) {
         const category = ICON_CATEGORIES[i];
+        if (!category) continue;
         const sectionEl = sectionRefs.current[category.id];
 
         if (sectionEl && sectionEl.offsetTop <= scrollTop) {

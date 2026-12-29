@@ -315,7 +315,7 @@ export function parseAndValidateMac(input: string): MacValidationResult {
     const nibble = hexNibbleFromCode(code);
 
     if (nibble < 0) {
-      if (code > 127 && /\s/.test(input[i])) continue;
+      if (code > 127 && /\s/.test(input.charAt(i))) continue;
 
       return { ok: false, error: MAC_INVALID_ERROR };
     }
@@ -337,12 +337,12 @@ export function parseAndValidateMac(input: string): MacValidationResult {
     return { ok: false, error: MAC_INVALID_ERROR };
   }
 
-  const b0 = bytes[0];
-  const b1 = bytes[1];
-  const b2 = bytes[2];
-  const b3 = bytes[3];
-  const b4 = bytes[4];
-  const b5 = bytes[5];
+  const b0 = bytes[0]!;
+  const b1 = bytes[1]!;
+  const b2 = bytes[2]!;
+  const b3 = bytes[3]!;
+  const b4 = bytes[4]!;
+  const b5 = bytes[5]!;
 
   if ((b0 | b1 | b2 | b3 | b4 | b5) === 0) {
     return { ok: false, error: "آدرس MAC نمی‌تواند تمام صفر (00:00:00:00:00:00) باشد." };
@@ -388,7 +388,9 @@ export function allocateNextAuxNodeId(existing: readonly AuxNodeConfig[]): numbe
   let usedMask = 0;
 
   for (let i = 0; i < existing.length; i++) {
-    const id = existing[i].nodeId;
+    const node = existing[i];
+    if (!node) continue;
+    const id = node.nodeId;
 
     if (id >= 1 && id <= MAX_AUX_NODES) {
       usedMask |= 1 << id;
@@ -411,7 +413,7 @@ export function allocateNextVirtualPin(
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
 
-    if (segment.type === "placeholder") continue;
+    if (!segment || segment.type === "placeholder") continue;
 
     const pin = Number(segment.pin);
 
@@ -476,7 +478,7 @@ export function getAuxNodeActiveSegmentCount(
   for (let i = 0; i < segments.length; i++) {
     const s = segments[i];
 
-    if (s.type !== "placeholder" && s.isVirtual && s.nodeId === nodeId) {
+    if (s && s.type !== "placeholder" && s.isVirtual && s.nodeId === nodeId) {
       count += 1;
     }
   }
@@ -494,6 +496,7 @@ export function getOccupiedRemotePins(
     const s = segments[i];
 
     if (
+      s &&
       s.type !== "placeholder" &&
       s.isVirtual &&
       s.nodeId === nodeId &&
@@ -846,7 +849,7 @@ export function planUpdateAuxNode(params: {
   const nextGroupConfigs = { ...groupConfigs };
 
   if (existing.groupName !== nextGroupName && nextGroupConfigs[existing.groupName]) {
-    nextGroupConfigs[nextGroupName] = nextGroupConfigs[existing.groupName];
+    nextGroupConfigs[nextGroupName] = nextGroupConfigs[existing.groupName]!;
     delete nextGroupConfigs[existing.groupName];
   }
 
@@ -878,6 +881,7 @@ export function planUpdateAuxNode(params: {
 
     for (let i = nextSegments.length - 1; i >= 0; i--) {
       const seg = nextSegments[i];
+      if (!seg) continue;
 
       if (toTrim > 0 && seg.type === "placeholder" && seg.isVirtual && seg.nodeId === nodeId) {
         toTrim -= 1;
@@ -924,7 +928,7 @@ export function planRemoveSegmentWithAuxRestore(params: {
     return { removed: undefined, nextSegments: [...segments], restoredPlaceholder: null };
   }
 
-  const removed = segments[idx];
+  const removed = segments[idx]!;
 
   if (removed.type !== "placeholder" && removed.isVirtual && removed.nodeId !== undefined) {
     const ownerNode = auxNodes.find((n) => n.nodeId === removed.nodeId);

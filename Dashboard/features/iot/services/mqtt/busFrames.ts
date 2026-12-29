@@ -168,7 +168,7 @@ export function parseBusPayload(
         }
       }
 
-      const code = ch.charCodeAt(0);
+      const code = ch ? ch.charCodeAt(0) : 0x3f;
       out.push(code <= 0xff ? code : 0x3f);
     }
 
@@ -331,7 +331,7 @@ export function buildUpsertBusRuleFrame(rule: BusRuleItem): Uint8Array {
 
   for (let i = 0; i < conds.length; i++) {
     const offset = headerSize + i * condSize;
-    const c = conds[i];
+    const c = conds[i]!;
     view.setInt8(offset, c.sourcePin);
     buf[offset + 1] = c.op & 0xff;
     view.setUint16(offset + 2, c.value & 0xffff, true);

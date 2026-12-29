@@ -83,9 +83,9 @@ export function createToggleDitherTrack(initialOn: boolean): ToggleDitherTrack {
         (Math.sin(yn * 0.2 + phase) * 3.5 * act + Math.sin(yn * 0.47 - phase * 1.3) * 1.5 * act) *
         wobScale;
 
-      const bayerRow = BAYER_4X4[j & 3];
-      const y0 = ys[j];
-      const cellH = ys[j + 1] - y0;
+      const bayerRow = BAYER_4X4[j & 3]!;
+      const y0 = ys[j]!;
+      const cellH = ys[j + 1]! - y0;
 
       if (cellH <= 0) continue;
 
@@ -94,9 +94,9 @@ export function createToggleDitherTrack(initialOn: boolean): ToggleDitherTrack {
 
         if (t <= 0) continue;
 
-        if (t >= 1 || t > (bayerRow[i & 3] + 0.5) / 16) {
-          const x0 = xs[i];
-          const cellW = xs[i + 1] - x0;
+        if (t >= 1 || t > (bayerRow[i & 3]! + 0.5) / 16) {
+          const x0 = xs[i]!;
+          const cellW = xs[i + 1]! - x0;
 
           if (cellW > 0) {
             g.fillRect(x0, y0, cellW, cellH);

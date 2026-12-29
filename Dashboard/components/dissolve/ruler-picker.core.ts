@@ -124,14 +124,14 @@ function sample(list: Sample[], x: number) {
   const now = performance.now();
   list.push([now, x]);
 
-  while (list.length > 2 && now - list[0][0] > 80) list.shift();
+  while (list.length > 2 && now - list[0]![0] > 80) list.shift();
 }
 
 function velocity(list: Sample[]) {
   if (list.length < 2) return 0;
 
-  const a = list[0],
-    b = list[list.length - 1],
+  const a = list[0]!,
+    b = list[list.length - 1]!,
     dt = (b[0] - a[0]) / 1000;
 
   return dt > 0 ? (b[1] - a[1]) / dt : 0;

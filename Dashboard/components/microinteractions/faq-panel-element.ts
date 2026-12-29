@@ -76,10 +76,12 @@ class FaqPanel extends HTMLElement {
     // Only missing ids are generated, so ids from the markup or an earlier run stay.
     const id = ++faqId;
     buttons.forEach((button, i) => {
+      const region = regions[i];
+      if (!region) return;
       button.id ||= `faq-panel-${id}-question-${i}`;
-      regions[i].id ||= `faq-panel-${id}-answer-${i}`;
-      button.setAttribute("aria-controls", regions[i].id);
-      regions[i].setAttribute("aria-labelledby", button.id);
+      region.id ||= `faq-panel-${id}-answer-${i}`;
+      button.setAttribute("aria-controls", region.id);
+      region.setAttribute("aria-labelledby", button.id);
     });
 
     // Boxes come back scaled by any transformed ancestor; dividing by the element's scale returns to its own units.
@@ -117,7 +119,9 @@ class FaqPanel extends HTMLElement {
       });
       reserve = closed + Math.max(...regions.map((answer) => box(answer).height));
       regions.forEach((answer, i) => {
-        const [hidden, height] = saved[i];
+        const entry = saved[i];
+        if (!entry) return;
+        const [hidden, height] = entry;
 
         if (hidden === null) answer.removeAttribute("hidden");
         else answer.setAttribute("hidden", hidden);
@@ -149,7 +153,9 @@ class FaqPanel extends HTMLElement {
         return;
       }
 
-      const { y, height } = box(items[open]);
+      const openItem = items[open];
+      if (!openItem) return;
+      const { y, height } = box(openItem);
       panel.style.transform = `translateY(${y}px)`;
       panel.style.height = `${height}px`;
       panel.style.opacity = "";
@@ -179,7 +185,10 @@ class FaqPanel extends HTMLElement {
       const panelStyle = getComputedStyle(panel);
       const shown = Number(panelStyle.opacity) > 0;
       // From nothing open, the panel starts as the chosen question's row.
-      const from = shown ? box(panel) : box(items[index].firstElementChild!);
+      const selectedItem = items[index];
+      const from = shown
+        ? box(panel)
+        : box(selectedItem?.firstElementChild ?? selectedItem ?? this);
       const fromOpacity = Number(panelStyle.opacity);
 
       const heights = regions.map((answer) =>
@@ -218,7 +227,7 @@ class FaqPanel extends HTMLElement {
         place();
 
         // Find in page stays instant; a click under reduced motion still shows which answer changed.
-        if (animate && next >= 0) {
+        if (animate && next >= 0 && texts[next]) {
           moving.push(
             texts[next].animate([{ opacity: 0 }, { opacity: 1 }], {
               duration: FADE,
@@ -232,7 +241,7 @@ class FaqPanel extends HTMLElement {
 
       // Answers that were showing stay visible while they close, but out of reach: their question already reads collapsed.
       regions.forEach((answer, i) => {
-        if (i !== next && heights[i] > 0) {
+        if (i !== next && (heights[i] ?? 0) > 0) {
           answer.removeAttribute("hidden");
           answer.style.height = "0px";
           answer.inert = true;
@@ -240,7 +249,9 @@ class FaqPanel extends HTMLElement {
       });
 
       // Last: the open question's box once every answer has its final height, or the closed question's row.
-      const to = box(items[next >= 0 ? next : index]);
+      const toItem = items[next >= 0 ? next : index];
+      if (!toItem) return;
+      const to = box(toItem);
       const target = regions.map((answer, i) => (i === next ? box(answer).height : 0));
       const direction = to.y < from.y ? -1 : 1;
       place();
@@ -279,9 +290,11 @@ class FaqPanel extends HTMLElement {
       }
 
       regions.forEach((answer, i) => {
-        if (Math.abs(heights[i] - target[i]) < 0.5) return;
+        const h = heights[i] ?? 0;
+        const t = target[i] ?? 0;
+        if (Math.abs(h - t) < 0.5) return;
         moving.push(
-          answer.animate([{ height: `${heights[i]}px` }, { height: `${target[i]}px` }], {
+          answer.animate([{ height: `${h}px` }, { height: `${t}px` }], {
             duration,
             easing,
           }),
@@ -297,19 +310,21 @@ class FaqPanel extends HTMLElement {
 
       const rest = { opacity: 1, transform: "none", filter: "none" };
       texts.forEach((text, i) => {
+        const state = textStates[i];
+        const h = heights[i] ?? 0;
         if (i === next) {
-          const resuming = heights[i] > 0;
+          const resuming = h > 0 && state !== undefined;
           moving.push(
-            text.animate([resuming ? textStates[i] : away(-direction), rest], {
+            text.animate([resuming ? state : away(-direction), rest], {
               duration: TEXT_IN,
               delay: resuming ? 0 : duration - TEXT_IN,
               easing: DECELERATE,
               fill: "backwards",
             }),
           );
-        } else if (heights[i] > 0) {
+        } else if (h > 0 && state) {
           moving.push(
-            text.animate([textStates[i], away(direction)], {
+            text.animate([state, away(direction)], {
               duration: TEXT_OUT,
               easing: DECELERATE,
               fill: "forwards",
@@ -358,7 +373,7 @@ class FaqPanel extends HTMLElement {
 
         if (next === undefined) return;
         event.preventDefault();
-        buttons[next].focus();
+        buttons[next]?.focus();
       },
       { signal },
     );

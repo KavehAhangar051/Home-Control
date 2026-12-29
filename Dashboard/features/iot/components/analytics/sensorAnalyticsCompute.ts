@@ -54,6 +54,7 @@ export function computeSensorAnalyticsSummary(
 
   for (let i = 0; i < selectedPoints.length; i += 1) {
     const point = selectedPoints[i];
+    if (!point) continue;
     const { at, value } = point;
 
     if (at >= windowStart) {

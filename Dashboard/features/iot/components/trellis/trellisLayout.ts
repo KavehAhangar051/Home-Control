@@ -35,25 +35,32 @@ export function sanitizeTrellisDocument(doc: LayoutDocument): LayoutDocument {
 }
 
 function buildBalancedFractal(nodes: LayoutSpec[], primaryAxis: "x" | "y" = "x"): LayoutSpec {
+  const first = nodes[0];
+  if (!first) {
+    throw new Error("buildBalancedFractal requires at least one node");
+  }
+
   if (nodes.length === 1) {
-    return nodes[0];
+    return first;
   }
 
-  if (nodes.length === 2) {
+  const second = nodes[1];
+  if (nodes.length === 2 && second) {
     return primaryAxis === "x"
-      ? L.row([nodes[0], nodes[1]], [1, 1])
-      : L.column([nodes[0], nodes[1]], [1, 1]);
+      ? L.row([first, second], [1, 1])
+      : L.column([first, second], [1, 1]);
   }
 
-  if (nodes.length === 3) {
+  const third = nodes[2];
+  if (nodes.length === 3 && second && third) {
     const sub =
       primaryAxis === "x"
-        ? L.column([nodes[1], nodes[2]], [1, 1])
-        : L.row([nodes[1], nodes[2]], [1, 1]);
+        ? L.column([second, third], [1, 1])
+        : L.row([second, third], [1, 1]);
 
     return primaryAxis === "x"
-      ? L.row([nodes[0], sub], [1.1, 1])
-      : L.column([nodes[0], sub], [1.1, 1]);
+      ? L.row([first, sub], [1.1, 1])
+      : L.column([first, sub], [1.1, 1]);
   }
 
   const midpoint = Math.ceil(nodes.length / 2);
@@ -111,10 +118,14 @@ export function buildWallPanelDocument(groupsOrder: string[], segments: Segment[
   }
 
   let primaryGroup = groupsOrder[0];
+  if (!primaryGroup) {
+    return emptyDocument();
+  }
   let maxCount = counts.get(primaryGroup) ?? 0;
 
   for (let i = 1; i < groupsOrder.length; i++) {
     const candidate = groupsOrder[i];
+    if (!candidate) continue;
     const candidateCount = counts.get(candidate) ?? 0;
 
     if (candidateCount > maxCount) {
@@ -143,7 +154,9 @@ export function buildWallPanelDocument(groupsOrder: string[], segments: Segment[
     );
   }
 
-  const secondaryStack = secondaryViews.length === 1 ? secondaryViews[0] : L.column(secondaryViews);
+  const firstSecondary = secondaryViews[0];
+  const secondaryStack =
+    secondaryViews.length === 1 && firstSecondary ? firstSecondary : L.column(secondaryViews);
 
   // Trellis workspace host is dir="ltr", so index 1 sits on the RTL visual start (right side).
   const rootTree = L.row([secondaryStack, primaryView], [0.38, 0.62]);

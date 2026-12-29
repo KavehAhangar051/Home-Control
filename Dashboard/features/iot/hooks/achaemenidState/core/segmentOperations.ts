@@ -138,6 +138,7 @@ function findActiveSegmentByPin(
     const segment = segments[i];
 
     if (
+      segment &&
       segment.type !== "placeholder" &&
       (segment.pin === targetPin || segment.pin.trim() === targetPin)
     ) {
@@ -154,7 +155,7 @@ function buildActiveSegmentPinMap(segments: readonly Segment[]): Map<string, Seg
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
 
-    if (segment.type === "placeholder") continue;
+    if (!segment || segment.type === "placeholder") continue;
     const pin = segment.pin.trim();
 
     if (!map.has(pin)) {
@@ -171,7 +172,7 @@ function hasEnabledTimeRangeCondition(conditions?: readonly RuleGuardCondition[]
   for (let i = 0; i < conditions.length; i++) {
     const condition = conditions[i];
 
-    if (condition.enabled !== false && condition.parameter === "time_range") {
+    if (condition && condition.enabled !== false && condition.parameter === "time_range") {
       return true;
     }
   }
@@ -206,7 +207,7 @@ export function planAddSegment(params: {
 
   if (targetPlaceholderId) {
     for (let i = 0; i < segments.length; i++) {
-      if (segments[i].id === targetPlaceholderId) {
+      if (segments[i]?.id === targetPlaceholderId) {
         targetPlaceholderIndex = i;
         break;
       }
@@ -223,7 +224,7 @@ export function planAddSegment(params: {
     let activeCount = 0;
 
     for (let i = 0; i < segments.length; i++) {
-      if (segments[i].type !== "placeholder") activeCount++;
+      if (segments[i]?.type !== "placeholder") activeCount++;
     }
 
     if (activeCount >= MAX_TOTAL_SEGMENTS) {
@@ -250,8 +251,9 @@ export function planAddSegment(params: {
 
     if (auxNodes) {
       for (let i = 0; i < auxNodes.length; i++) {
-        if (auxNodes[i].nodeId === resolvedNodeId) {
-          ownerNode = auxNodes[i];
+        const candidate = auxNodes[i];
+        if (candidate && candidate.nodeId === resolvedNodeId) {
+          ownerNode = candidate;
           break;
         }
       }
@@ -293,7 +295,7 @@ export function planAddSegment(params: {
     for (let i = 0; i < segments.length; i++) {
       const s = segments[i];
 
-      if (s.type === "placeholder") continue;
+      if (!s || s.type === "placeholder") continue;
 
       if (s.isVirtual && s.nodeId === resolvedNodeId && s.remotePin === resolvedRemotePin) {
         return {
@@ -468,9 +470,9 @@ export function planAddSegment(params: {
   const nextSegments = segments.slice();
   let replacedPlaceholder = false;
 
-  if (targetPlaceholderIndex !== -1) {
+  if (targetPlaceholderIndex !== -1 && nextSegments[targetPlaceholderIndex]) {
     newSegment.group =
-      ownerNode?.groupName || resolveSegmentGroup(nextSegments[targetPlaceholderIndex].group);
+      ownerNode?.groupName || resolveSegmentGroup(nextSegments[targetPlaceholderIndex]!.group);
     nextSegments[targetPlaceholderIndex] = newSegment;
     replacedPlaceholder = true;
   } else {
@@ -523,7 +525,7 @@ export function planRemoveGroup(params: {
   for (let i = 0; i < params.segments.length; i++) {
     const s = params.segments[i];
 
-    if (resolveSegmentGroup(s.group) === params.groupId) continue;
+    if (!s || resolveSegmentGroup(s.group) === params.groupId) continue;
 
     if (Array.isArray(s.extraGroups) && s.extraGroups.includes(params.groupId)) {
       nextSegments.push({
@@ -609,6 +611,7 @@ export function validateRuleActionList(
 
   for (let i = 0; i < actions.length; i++) {
     const action = actions[i];
+    if (!action) continue;
     const conditions = action.conditions;
 
     const needsWorker = action.actionKind === "http" || hasEnabledTimeRangeCondition(conditions);
@@ -642,7 +645,7 @@ export function validateRuleActionList(
         for (let c = 0; c < conditions.length; c++) {
           const condition = conditions[c];
 
-          if (condition.enabled === false || condition.parameter === "time_range") continue;
+          if (!condition || condition.enabled === false || condition.parameter === "time_range") continue;
 
           const error = validateConditionEntry(condition, label, segments, inputPin);
 
@@ -700,8 +703,10 @@ export function validateRuleActionList(
         const label = `عملیات ${i + 1}`;
 
         for (let c = 0; c < conditions.length; c++) {
+          const cond = conditions[c];
+          if (!cond) continue;
           const condErr = validateConditionEntry(
-            conditions[c],
+            cond,
             `${label} (شرط ${c + 1})`,
             segments,
             inputPin,
@@ -857,8 +862,10 @@ export function validateRuleActionList(
 
       if (segments) {
         for (let c = 0; c < conditions.length; c++) {
+          const cond = conditions[c];
+          if (!cond) continue;
           const condErr = validateConditionEntry(
-            conditions[c],
+            cond,
             `عملیات ${i + 1} (شرط ${c + 1})`,
             segments,
             inputPin,
@@ -897,6 +904,7 @@ export function validateAnalogRangeRuleList(
 
   for (let i = 0; i < ranges.length; i++) {
     const range = ranges[i];
+    if (!range) continue;
     const indexLabel = i + 1;
 
     if (
@@ -921,6 +929,7 @@ export function validateAnalogRangeRuleList(
 
     for (let edgeIdx = 0; edgeIdx < 2; edgeIdx++) {
       const edgeEntry = ANALOG_RANGE_EDGES[edgeIdx];
+      if (!edgeEntry) continue;
       const edge = edgeEntry[0];
       const label = edgeEntry[1];
       const actions = getAnalogRangeActions(range, edge);
@@ -931,6 +940,7 @@ export function validateAnalogRangeRuleList(
 
       for (let actionIndex = 0; actionIndex < actions.length; actionIndex++) {
         const action = actions[actionIndex];
+        if (!action) continue;
 
         if (action.actionKind === "http") {
           const request = normalizeMacroHttpRequest(action.httpRequest);
@@ -1138,6 +1148,7 @@ export function validateAnalogRangeRuleList(
 
       for (let propIndex = 0; propIndex < range.proportionalActions.length; propIndex++) {
         const prop = range.proportionalActions[propIndex];
+        if (!prop) continue;
         const propLabel = `بازه ${indexLabel}، نسبت و تناسب ${propIndex + 1}`;
         const targetPin = String(prop.targetPin ?? "").trim();
 
@@ -1196,8 +1207,10 @@ export function validateAnalogRangeRuleList(
 
       if (segments) {
         for (let conditionIndex = 0; conditionIndex < range.conditions.length; conditionIndex++) {
+          const cond = range.conditions[conditionIndex];
+          if (!cond) continue;
           const condErr = validateConditionEntry(
-            range.conditions[conditionIndex],
+            cond,
             `بازه ${indexLabel} (شرط ${conditionIndex + 1})`,
             segments,
             normalizedInputPin,

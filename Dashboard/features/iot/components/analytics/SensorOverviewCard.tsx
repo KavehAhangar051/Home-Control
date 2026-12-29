@@ -89,9 +89,11 @@ export const SensorOverviewCard = memo(function SensorOverviewCard({
 
     for (let i = 0; i < sampled.length; i += 1) {
       const point = sampled[i];
-      if (!isDigital && i > 0 && point.at - sampled[i - 1].at > profile.gapThresholdMs) {
+      if (!point) continue;
+      const prev = i > 0 ? sampled[i - 1] : undefined;
+      if (!isDigital && prev && point.at - prev.at > profile.gapThresholdMs) {
         rows.push({
-          label: `${TIME_FORMATTER.format((sampled[i - 1].at + point.at) / 2)}*`,
+          label: `${TIME_FORMATTER.format((prev.at + point.at) / 2)}*`,
           value: null,
         });
       }
@@ -108,7 +110,7 @@ export const SensorOverviewCard = memo(function SensorOverviewCard({
     return rows;
   }, [isDigital, points, profile.decimals, profile.gapThresholdMs]);
 
-  const newestAt = points.length > 0 ? points[points.length - 1].at : null;
+  const newestAt = points[points.length - 1]?.at ?? null;
   const isFresh = isOnline && newestAt !== null && Date.now() - newestAt <= LIVE_GRACE_MS;
   const statusLabel = isFresh ? "زنده" : points.length > 0 ? "تاریخچه" : "آفلاین";
 

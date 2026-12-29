@@ -28,7 +28,7 @@ export function findContainingGroupNode(
   for (let i = allNodes.length - 1; i >= 0; i--) {
     const candidateGroup = allNodes[i];
 
-    if (candidateGroup.id === candidateNode.id || candidateGroup.kind !== "group") {
+    if (!candidateGroup || candidateGroup.id === candidateNode.id || candidateGroup.kind !== "group") {
       continue;
     }
 
@@ -302,10 +302,11 @@ export function parseImportedWorkflowsPayload(
   if (Array.isArray(raw)) {
     rawCandidates.push(...raw);
   } else if (isObjectRecord(raw)) {
-    if (Array.isArray(raw["workflows"])) {
-      rawCandidates.push(...raw["workflows"]);
-    } else if (isObjectRecord(raw["workflows"]) && Array.isArray(raw["workflows"]["workflows"])) {
-      rawCandidates.push(...raw["workflows"]["workflows"]);
+    const workflowsField = raw["workflows"];
+    if (Array.isArray(workflowsField)) {
+      rawCandidates.push(...workflowsField);
+    } else if (workflowsField !== undefined && isObjectRecord(workflowsField) && Array.isArray(workflowsField["workflows"])) {
+      rawCandidates.push(...workflowsField["workflows"]);
     } else if (Array.isArray(raw["nodes"]) && Array.isArray(raw["edges"])) {
       rawCandidates.push(raw);
     }

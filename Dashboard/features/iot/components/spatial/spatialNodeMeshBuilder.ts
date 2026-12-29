@@ -433,7 +433,7 @@ export function createSpatialNodeResourcePool(
     anodizedBumpTexture?.dispose();
 
     for (let i = 0; i < ownedBitmaps.length; i += 1) {
-      ownedBitmaps[i].close();
+      ownedBitmaps[i]!.close();
     }
 
     ownedBitmaps.length = 0;

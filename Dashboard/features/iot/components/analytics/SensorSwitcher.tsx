@@ -81,7 +81,8 @@ export function SensorSwitcher({
 
     event.preventDefault();
     nextIndex = (nextIndex + sensors.length) % sensors.length;
-    onSelect(sensors[nextIndex].id);
+    const nextSensor = sensors[nextIndex];
+    if (nextSensor) onSelect(nextSensor.id);
 
     const buttons =
       event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button");

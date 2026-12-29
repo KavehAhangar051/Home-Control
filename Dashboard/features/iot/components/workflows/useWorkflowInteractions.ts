@@ -216,17 +216,22 @@ export function useWorkflowInteractions({
         lastAppliedX = nextX;
         lastAppliedY = nextY;
 
-        transientEntries[0].x = nextX;
-        transientEntries[0].y = nextY;
+        const firstTransient = transientEntries[0];
+        if (firstTransient) {
+          firstTransient.x = nextX;
+          firstTransient.y = nextY;
+        }
         applyCanvasNodePositionToDom(nodeElement, nextX, nextY);
 
         for (let i = 0; i < childStartEntries.length; i++) {
           const childStart = childStartEntries[i];
+          const childTransient = transientEntries[i + 1];
+          if (!childStart || !childTransient) continue;
           const childX = snapCanvasCoordinate(childStart.x + snappedDx, snapToGrid);
           const childY = snapCanvasCoordinate(childStart.y + snappedDy, snapToGrid);
-          transientEntries[i + 1].x = childX;
-          transientEntries[i + 1].y = childY;
-          applyCanvasNodePositionToDom(childElements[i], childX, childY);
+          childTransient.x = childX;
+          childTransient.y = childY;
+          applyCanvasNodePositionToDom(childElements[i] ?? null, childX, childY);
         }
 
         transientGeometry.publishPositions(transientEntries, nodesById);
@@ -299,7 +304,8 @@ export function useWorkflowInteractions({
           positionById = new Map<string, WorkflowTransientPosition>();
 
           for (let i = 0; i < transientEntries.length; i += 1) {
-            positionById.set(transientEntries[i].id, transientEntries[i]);
+            const entry = transientEntries[i];
+            if (entry) positionById.set(entry.id, entry);
           }
         }
 

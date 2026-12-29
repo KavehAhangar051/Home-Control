@@ -478,6 +478,7 @@ export function useSpatialController({
 
           for (let i = 0; i < resolved.changedIds.length; i++) {
             const pushedId = resolved.changedIds[i];
+            if (pushedId === undefined) continue;
             frameChangedIds.add(pushedId);
             touchedIds.add(pushedId);
           }
@@ -752,6 +753,7 @@ export function useSpatialController({
 
         for (let i = 0; i < resolved.changedIds.length; i++) {
           const pushedId = resolved.changedIds[i];
+          if (pushedId === undefined) continue;
           const pushedTransform = liveNodesMap[pushedId];
 
           if (pushedTransform) {

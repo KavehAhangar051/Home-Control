@@ -181,7 +181,7 @@ export function normalizeUserPermissions(
   for (let i = 0; i < rawViews.length; i += 1) {
     const candidate = rawViews[i];
 
-    if (VALID_VIEWS_SET.has(candidate)) {
+    if (candidate !== undefined && VALID_VIEWS_SET.has(candidate)) {
       viewsSet.add(candidate);
     }
   }
@@ -191,7 +191,7 @@ export function normalizeUserPermissions(
   for (let i = 0; i < ALL_WORKSPACE_ACCESS_VIEWS.length; i += 1) {
     const view = ALL_WORKSPACE_ACCESS_VIEWS[i];
 
-    if (viewsSet.has(view)) {
+    if (view !== undefined && viewsSet.has(view)) {
       allowedViews.push(view);
     }
   }
@@ -331,7 +331,7 @@ export function canControlPinForUser(
   for (let i = 0; i < segments.length; i += 1) {
     const seg = segments[i];
 
-    if (seg.pin !== pin) continue;
+    if (!seg || seg.pin !== pin) continue;
 
     matchedAnySegment = true;
 
@@ -341,6 +341,7 @@ export function canControlPinForUser(
 
     for (let j = 0; j < compositeDevices.length; j += 1) {
       const device = compositeDevices[j];
+      if (!device) continue;
       const bindings = getCompositeDeviceMemberIds(device);
 
       if (bindings.includes(seg.id) && !canControlCompositeDevice(user, device)) {
@@ -366,6 +367,7 @@ export function canExecuteMacroForUser(
 
   for (let i = 0; i < macro.actions.length; i += 1) {
     const action = macro.actions[i];
+    if (!action) continue;
 
     if (action.actionKind === "http") {
       if (!user.permissions.canEditHardwareConfig) return false;
@@ -398,26 +400,30 @@ export function filterVisibleGroupsForUser(
   const visibleGroups = new Set<string>();
 
   for (let i = 0; i < segments.length; i += 1) {
-    if (canViewSegment(user, segments[i])) {
-      const segGroups = getPermissionSegmentGroups(segments[i]);
+    const seg = segments[i];
+    if (seg && canViewSegment(user, seg)) {
+      const segGroups = getPermissionSegmentGroups(seg);
 
       for (let g = 0; g < segGroups.length; g += 1) {
-        visibleGroups.add(segGroups[g]);
+        const groupName = segGroups[g];
+        if (groupName !== undefined) visibleGroups.add(groupName);
       }
     }
   }
 
   for (let i = 0; i < compositeDevices.length; i += 1) {
-    if (canViewCompositeDevice(user, compositeDevices[i])) {
-      visibleGroups.add(resolveSegmentGroup(compositeDevices[i].group));
+    const device = compositeDevices[i];
+    if (device && canViewCompositeDevice(user, device)) {
+      visibleGroups.add(resolveSegmentGroup(device.group));
     }
   }
 
   const out: string[] = [];
 
   for (let i = 0; i < groupsOrder.length; i += 1) {
-    if (visibleGroups.has(groupsOrder[i])) {
-      out.push(groupsOrder[i]);
+    const groupName = groupsOrder[i];
+    if (groupName !== undefined && visibleGroups.has(groupName)) {
+      out.push(groupName);
     }
   }
 

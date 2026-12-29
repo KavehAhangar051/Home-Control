@@ -289,7 +289,8 @@ function useWorkflowNodeSegments(
     if (!isSegmentNode || !node.segmentId) return undefined;
 
     for (let i = 0; i < segments.length; i += 1) {
-      if (segments[i].id === node.segmentId) return segments[i];
+      const seg = segments[i];
+      if (seg && seg.id === node.segmentId) return seg;
     }
 
     return undefined;
@@ -306,7 +307,8 @@ function useWorkflowNodeSegments(
     const segmentById = new Map<string, Segment>();
 
     for (let i = 0; i < segments.length; i += 1) {
-      segmentById.set(segments[i].id, segments[i]);
+      const seg = segments[i];
+      if (seg) segmentById.set(seg.id, seg);
     }
 
     const memberSet = new Set<string>();
@@ -315,6 +317,7 @@ function useWorkflowNodeSegments(
     if (memberIds) {
       for (let i = 0; i < memberIds.length; i += 1) {
         const id = memberIds[i];
+        if (id === undefined) continue;
         memberSet.add(id);
         const seg = segmentById.get(id);
 
@@ -327,7 +330,7 @@ function useWorkflowNodeSegments(
     for (let i = 0; i < segments.length; i += 1) {
       const seg = segments[i];
 
-      if (seg.type !== "placeholder" && !memberSet.has(seg.id)) {
+      if (seg && seg.type !== "placeholder" && !memberSet.has(seg.id)) {
         available.push(seg);
       }
     }

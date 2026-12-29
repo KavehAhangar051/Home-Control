@@ -176,7 +176,7 @@ export default function FlasherStudioPanel({
   };
 
   const activeEffectMeta =
-    FLASHER_EFFECT_META.find((item) => item.id === config.effectId) ?? FLASHER_EFFECT_META[0];
+    FLASHER_EFFECT_META.find((item) => item.id === config.effectId) ?? FLASHER_EFFECT_META[0]!;
 
   return (
     <div className="@container/flasher-studio min-w-0 space-y-fluid-md @3xl/flasher-studio:space-y-fluid-lg">

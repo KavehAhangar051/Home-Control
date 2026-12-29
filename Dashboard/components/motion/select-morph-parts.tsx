@@ -249,7 +249,7 @@ export function MorphSelectContent({
       for (let offset = 0; offset < enabledRows.length; offset += 1) {
         const row = enabledRows[(from + offset) % enabledRows.length];
 
-        if (row.label.toLocaleLowerCase().startsWith(query)) {
+        if (row && row.label.toLocaleLowerCase().startsWith(query)) {
           focusOption(row.id);
           break;
         }

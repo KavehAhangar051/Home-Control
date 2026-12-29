@@ -77,7 +77,8 @@ function collectWorkflowReferencedPins(
       segmentById = new Map<string, Segment>();
 
       for (let i = 0; i < segments.length; i += 1) {
-        segmentById.set(segments[i].id, segments[i]);
+        const seg = segments[i];
+        if (seg) segmentById.set(seg.id, seg);
       }
     }
 
@@ -86,6 +87,7 @@ function collectWorkflowReferencedPins(
 
   for (let i = 0; i < nodes.length; i += 1) {
     const node = nodes[i];
+    if (!node) continue;
 
     if (node.kind === "segment" && node.segmentId) {
       const pin = getSegmentById().get(node.segmentId)?.pin;
@@ -96,7 +98,8 @@ function collectWorkflowReferencedPins(
         const lookup = getSegmentById();
 
         for (let j = 0; j < node.memberSegmentIds.length; j += 1) {
-          const pin = lookup.get(node.memberSegmentIds[j])?.pin;
+          const memberId = node.memberSegmentIds[j];
+          const pin = memberId !== undefined ? lookup.get(memberId)?.pin : undefined;
 
           if (pin) pins.add(pin);
         }
@@ -104,7 +107,7 @@ function collectWorkflowReferencedPins(
         for (let j = 0; j < segments.length; j += 1) {
           const seg = segments[j];
 
-          if (seg.pin && seg.group === node.groupName) {
+          if (seg && seg.pin && seg.group === node.groupName) {
             pins.add(seg.pin);
           }
         }
@@ -275,6 +278,7 @@ export function useWorkflowRuntime({
         const resolution = state.pinsPwmResolution[pin] ?? segment.adcResolution;
         if (
           Object.hasOwn(state.pinsAnalogValue, pin) &&
+          sample !== undefined &&
           Number.isFinite(sample) &&
           sample >= 0 &&
           sample <= getAdcMaxValue(resolution)
@@ -296,6 +300,7 @@ export function useWorkflowRuntime({
         const sample = state.pinsAnalogValue[pin];
         if (
           Object.hasOwn(state.pinsAnalogValue, pin) &&
+          sample !== undefined &&
           Number.isInteger(sample) &&
           sample >= 0 &&
           sample <= getAdcMaxValue(resolution)
@@ -495,6 +500,7 @@ export function useWorkflowRuntime({
             if (!changed) {
               for (let i = 0; i < countdownUpdates.length; i += 1) {
                 const update = countdownUpdates[i];
+                if (!update) continue;
 
                 if (update.remaining === null) {
                   if (base.has(update.nodeId)) {
@@ -514,6 +520,7 @@ export function useWorkflowRuntime({
 
             for (let i = 0; i < countdownUpdates.length; i += 1) {
               const update = countdownUpdates[i];
+              if (!update) continue;
 
               if (update.remaining === null) {
                 next.delete(update.nodeId);
@@ -530,7 +537,7 @@ export function useWorkflowRuntime({
           updateScopedMap(setTimerOutputsState, currentWorkflowId, (next) => {
             for (let i = 0; i < outputUpdates.length; i++) {
               const update = outputUpdates[i];
-              next.set(update.nodeId, update.value);
+              if (update) next.set(update.nodeId, update.value);
             }
           });
         }
@@ -541,7 +548,8 @@ export function useWorkflowRuntime({
 
             updateScopedMap(setTimerOutputsState, currentWorkflowId, (next) => {
               for (let i = 0; i < completedDelayIds.length; i++) {
-                next.delete(completedDelayIds[i]);
+                const id = completedDelayIds[i];
+                if (id !== undefined) next.delete(id);
               }
             });
           }, DELAY_OUTPUT_PULSE_MS);

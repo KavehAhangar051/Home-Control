@@ -25,6 +25,7 @@ export function useLivePinValues(pins: readonly string[]): {
 
     for (let index = 0; index < pins.length; index++) {
       const pin = pins[index];
+      if (pin === undefined) continue;
 
       pinsState[pin] = Boolean(liveState[pin]);
       pinsAnalogValue[pin] = liveAnalog[pin] ?? 0;
