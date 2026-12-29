@@ -238,7 +238,9 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   const handleUpdateRange = (index: number, updates: Partial<AnalogRangeRule>) => {
     const next = normalizedRanges.map((range, i) => {
       if (i !== index) return range;
-      const merged = { ...displayRanges[i], ...updates };
+      const displayRange = displayRanges[i];
+      if (!displayRange) return range;
+      const merged = { ...displayRange, ...updates };
       const convertedMin = toRaw(merged.minValue);
       const convertedMax = toRaw(merged.maxValue);
       const rawMin = Math.min(convertedMin, convertedMax);
@@ -321,7 +323,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
           {keyedRanges.map(({ pos, rowKey }) => {
             const r = displayRanges[pos];
 
-            if (r.enabled === false) return null;
+            if (!r || r.enabled === false) return null;
             const lo = Math.min(r.minValue, r.maxValue);
             const hi = Math.max(r.minValue, r.maxValue);
             const isActive = displayLiveValue >= lo && displayLiveValue <= hi;
@@ -390,23 +392,27 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
         </div>
       ) : (
         <div className="space-y-2.5 sm:space-y-1.5">
-          {keyedRanges.map(({ pos, rowKey }) => (
-            <AnalogRangeRuleCard
-              key={rowKey}
-              rule={displayRanges[pos]}
-              index={pos}
-              inputPin={segment.pin}
-              minAdcValue={displayRange.min}
-              maxAdcValue={displayRange.max}
-              liveValue={displayLiveValue}
-              valueUnit={displayRange.unit}
-              valuePrecision={displayRange.precision}
-              maxHysteresis={maxHysteresisDisplay}
-              outputSegments={outputSegments}
-              onUpdate={(updates) => handleUpdateRange(pos, updates)}
-              onRemove={() => handleRemoveRange(pos)}
-            />
-          ))}
+          {keyedRanges.map(({ pos, rowKey }) => {
+            const rule = displayRanges[pos];
+            if (!rule) return null;
+            return (
+              <AnalogRangeRuleCard
+                key={rowKey}
+                rule={rule}
+                index={pos}
+                inputPin={segment.pin}
+                minAdcValue={displayRange.min}
+                maxAdcValue={displayRange.max}
+                liveValue={displayLiveValue}
+                valueUnit={displayRange.unit}
+                valuePrecision={displayRange.precision}
+                maxHysteresis={maxHysteresisDisplay}
+                outputSegments={outputSegments}
+                onUpdate={(updates) => handleUpdateRange(pos, updates)}
+                onRemove={() => handleRemoveRange(pos)}
+              />
+            );
+          })}
         </div>
       )}
     </div>

@@ -69,7 +69,7 @@ export function createAndroidBackStack(): AndroidBackStack {
     });
 
     for (let i = 0; i < ordered.length; i += 1) {
-      if (ordered[i].handler()) {
+      if (ordered[i]?.handler()) {
         return "handled";
       }
     }

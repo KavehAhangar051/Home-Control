@@ -148,7 +148,7 @@ export function toBooleanPinState(value: RawPinStateValue): boolean {
 function resolveMqttPinId(rawPin: string | number): string {
   if (isJsonNumber(rawPin)) {
     return rawPin >= 0 && rawPin < 256 && (rawPin | 0) === rawPin
-      ? PIN_ID_STRINGS[rawPin]
+      ? (PIN_ID_STRINGS[rawPin] ?? String(rawPin))
       : String(rawPin);
   }
 
@@ -231,7 +231,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
   }
 
   try {
-    const cmdType = payload[0];
+    const cmdType = payload[0]!;
 
     // Fast path: Achaemenid Wire v2 binary uplink (0x90..0x96) — zero TextDecoder / JSON.parse
     if (isV2UplinkOpcode(cmdType)) {
@@ -326,6 +326,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
         for (let i = 0; i < stateKeys.length; i++) {
           const key = stateKeys[i];
+          if (key === undefined) continue;
           normalizedStates[key] = toBooleanPinState(rawStates[key]);
           normalizedTimers[key] = 0;
         }
@@ -339,6 +340,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
           for (let i = 0; i < timerKeys.length; i++) {
             const key = timerKeys[i];
+            if (key === undefined) continue;
             const seconds = toFiniteNumber(rawTimers[key]);
             normalizedTimers[key] =
               normalizedStates[key] === true && Number.isFinite(seconds) && seconds > 0
@@ -356,6 +358,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
           for (let i = 0; i < valueKeys.length; i++) {
             const key = valueKeys[i];
+            if (key === undefined) continue;
             const num = toFiniteNumber(rawValues[key]);
 
             if (Number.isFinite(num)) {
@@ -374,6 +377,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
           for (let i = 0; i < resolutionKeys.length; i++) {
             const key = resolutionKeys[i];
+            if (key === undefined) continue;
             const res = toFiniteNumber(rawResolutions[key]);
 
             if (Number.isFinite(res) && res >= 8 && res <= 12) {
@@ -391,6 +395,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
           for (let i = 0; i < idKeys.length; i++) {
             const key = idKeys[i];
+            if (key === undefined) continue;
             const idVal = rawIds[key];
 
             if (isJsonString(idVal)) {
@@ -412,6 +417,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
           for (let i = 0; i < virtualKeys.length; i++) {
             const key = virtualKeys[i];
+            if (key === undefined) continue;
             const rawEntry = rawVirtual[key];
 
             if (isParsedJsonObject(rawEntry)) {

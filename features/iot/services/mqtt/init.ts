@@ -277,7 +277,7 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
     if (cbLen > 0) {
       for (const [pinId, patch] of processingStateUpdates) {
         for (let i = 0; i < cbLen; i++) {
-          callbacks[i](pinId, patch.state);
+          callbacks[i]?.(pinId, patch.state);
         }
       }
     }
@@ -564,7 +564,7 @@ export function createMqttMessageHandler(
           for (const pin in syncedValues) {
             const val = syncedValues[pin];
 
-            if (val > 0 && prev[pin] !== val) {
+            if (val !== undefined && val > 0 && prev[pin] !== val) {
               if (!changed) {
                 next = { ...prev };
                 changed = true;

@@ -106,10 +106,12 @@ function areCanvasNodeRectsEqual(
 
   for (let i = 0; i < leftIds.length; i++) {
     const id = leftIds[i];
+    if (id === undefined) continue;
     const a = left[id];
     const b = right[id];
 
     if (
+      !a ||
       !b ||
       a.x !== b.x ||
       a.y !== b.y ||
@@ -487,7 +489,7 @@ export function useCanvasController({
 
     const firstId = visibleNodeIds[0];
 
-    if (!nodes[firstId]) return;
+    if (!firstId || !nodes[firstId]) return;
 
     if (!hasInitialFitRef.current) {
       hasInitialFitRef.current = true;

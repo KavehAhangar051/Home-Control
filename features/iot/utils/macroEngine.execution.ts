@@ -42,6 +42,7 @@ export function evaluateMacroExecution(
 
   for (let i = 0; i < actions.length; i++) {
     const rawAction = actions[i];
+    if (!rawAction) continue;
 
     const actionType = rawAction.actionType ?? 0;
 

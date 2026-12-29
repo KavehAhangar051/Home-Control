@@ -113,7 +113,9 @@ export function readStoredSpatialLayout(
     const entries = Object.entries(parsed["nodes"]);
 
     for (let i = 0; i < entries.length; i++) {
-      const [id, rawNode] = entries[i];
+      const entry = entries[i];
+      if (!entry) continue;
+      const [id, rawNode] = entry;
 
       if (!isJsonObject(rawNode)) continue;
 
@@ -286,7 +288,9 @@ export function reconcileSpatialNodes({
 
   for (let i = 0; i < defaultIds.length; i++) {
     const id = defaultIds[i];
+    if (id === undefined) continue;
     const defNode = defaults[id];
+    if (!defNode) continue;
     const existing = prevNodes[id] ?? storedNodes[id] ?? migratedNodes[id];
 
     if (existing) {

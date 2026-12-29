@@ -681,8 +681,9 @@ export default function BoardWorkflowEditor({
         if (worldX !== undefined && worldY !== undefined) {
           commitGraphEdit(activeSegment, activeFlowGraph, activeRule, (draft) => {
             const rootIdx = draft.nodes.findIndex((n) => n.kind === "input");
-            if (rootIdx >= 0) {
-              draft.nodes[rootIdx] = { ...draft.nodes[rootIdx], x: worldX, y: worldY };
+            const existingRoot = rootIdx >= 0 ? draft.nodes[rootIdx] : undefined;
+            if (existingRoot) {
+              draft.nodes[rootIdx] = { ...existingRoot, x: worldX, y: worldY };
             } else {
               const root = createFlowNodeFromPayload(
                 payload,
@@ -789,6 +790,7 @@ export default function BoardWorkflowEditor({
         const idx = draft.nodes.findIndex((n) => n.id === nodeId);
         if (idx < 0) return null;
         const target = draft.nodes[idx];
+        if (!target) return null;
         draft.nodes[idx] = {
           ...target,
           data: updater(target),
@@ -862,11 +864,12 @@ export default function BoardWorkflowEditor({
           });
 
           const dstIdx = draft.nodes.findIndex((n) => n.id === targetNodeId);
-          if (dstIdx >= 0 && draft.nodes[dstIdx].kind === "output") {
-            const outData = draft.nodes[dstIdx].data as FlowOutputData;
+          const dstNode = dstIdx >= 0 ? draft.nodes[dstIdx] : undefined;
+          if (dstNode && dstNode.kind === "output") {
+            const outData = dstNode.data as FlowOutputData;
             if (sourcePortId === "out-prop") {
               draft.nodes[dstIdx] = {
-                ...draft.nodes[dstIdx],
+                ...dstNode,
                 data: {
                   ...outData,
                   isProportional: true,
@@ -877,7 +880,7 @@ export default function BoardWorkflowEditor({
               };
             } else if (outData.isProportional) {
               draft.nodes[dstIdx] = {
-                ...draft.nodes[dstIdx],
+                ...dstNode,
                 data: {
                   ...outData,
                   isProportional: false,
@@ -1326,8 +1329,11 @@ export default function BoardWorkflowEditor({
 
     if (nextIndex === null) return;
 
+    const nextTabId = tabIds[nextIndex];
+    if (!nextTabId) return;
+
     event.preventDefault();
-    setViewMode(tabIds[nextIndex]);
+    setViewMode(nextTabId);
     viewTabRefs.current[nextIndex]?.focus();
   };
 
@@ -1430,6 +1436,7 @@ export default function BoardWorkflowEditor({
         const index = draft.nodes.findIndex((node) => node.id === localId);
         if (index < 0) return null;
         const target = draft.nodes[index];
+        if (!target) return null;
         draft.nodes[index] = { ...target, data: updater(target) };
         return draft;
       });

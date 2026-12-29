@@ -31,7 +31,7 @@ const BEATS: readonly (readonly [number, string])[] = [
 ];
 
 function beatLabelAt(t: number): string {
-  let label = BEATS[0][1];
+  let label = BEATS[0]![1];
 
   for (const [start, text] of BEATS) {
     if (t >= start) label = text;
@@ -60,7 +60,7 @@ export function SheetFilm({ sceneKind, label }: SheetFilmProps) {
   const [playing, setPlaying] = useState(false);
   const [ended, setEnded] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [beat, setBeat] = useState<string>(BEATS[0][1]);
+  const [beat, setBeat] = useState<string>(BEATS[0]![1]);
 
   const sceneFactory = useMemo(
     () => (sceneKind === "dialog" ? createDialogScene : createSegmentScene),

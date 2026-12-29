@@ -338,7 +338,8 @@ function normalizeAnalogRangeRule(
     const enterActions: AnalogRangeAction[] = [];
 
     for (let i = 0; i < enterLen; i++) {
-      enterActions.push(normalizeAnalogRangeAction(raw.onEnterActions[i]));
+      const item = raw.onEnterActions[i];
+      if (item) enterActions.push(normalizeAnalogRangeAction(item));
     }
 
     normalizedRange.onEnterActions = enterActions;
@@ -349,7 +350,8 @@ function normalizeAnalogRangeRule(
     const exitActions: AnalogRangeAction[] = [];
 
     for (let i = 0; i < exitLen; i++) {
-      exitActions.push(normalizeAnalogRangeAction(raw.onExitActions[i]));
+      const item = raw.onExitActions[i];
+      if (item) exitActions.push(normalizeAnalogRangeAction(item));
     }
 
     normalizedRange.onExitActions = exitActions;
@@ -360,7 +362,8 @@ function normalizeAnalogRangeRule(
     const proportionalActions: AnalogRangeProportionalAction[] = [];
 
     for (let i = 0; i < propLen; i++) {
-      proportionalActions.push(normalizeAnalogRangeProportionalAction(raw.proportionalActions[i]));
+      const item = raw.proportionalActions[i];
+      if (item) proportionalActions.push(normalizeAnalogRangeProportionalAction(item));
     }
 
     normalizedRange.proportionalActions = proportionalActions;
@@ -508,7 +511,8 @@ export function normalizeSegmentRule(
     const len = Math.min(rule.highActions.length, MAX_RULE_ACTIONS_PER_SIDE);
 
     for (let i = 0; i < len; i++) {
-      highActions.push(normalizeRuleAction(rule.highActions[i]));
+      const item = rule.highActions[i];
+      if (item) highActions.push(normalizeRuleAction(item));
     }
   }
 
@@ -518,7 +522,8 @@ export function normalizeSegmentRule(
     const len = Math.min(rule.lowActions.length, MAX_RULE_ACTIONS_PER_SIDE);
 
     for (let i = 0; i < len; i++) {
-      lowActions.push(normalizeRuleAction(rule.lowActions[i]));
+      const item = rule.lowActions[i];
+      if (item) lowActions.push(normalizeRuleAction(item));
     }
   }
 
@@ -529,7 +534,8 @@ export function normalizeSegmentRule(
     analogRanges = [];
 
     for (let i = 0; i < len; i++) {
-      analogRanges.push(normalizeAnalogRangeRule(rule.analogRanges[i], adcResolution));
+      const item = rule.analogRanges[i];
+      if (item) analogRanges.push(normalizeAnalogRangeRule(item, adcResolution));
     }
   }
 

@@ -75,7 +75,8 @@ function CompositeDeviceCard({
     const map = new Map<string, Segment>();
 
     for (let i = 0; i < segments.length; i++) {
-      map.set(segments[i].id, segments[i]);
+      const seg = segments[i];
+      if (seg) map.set(seg.id, seg);
     }
 
     return map;

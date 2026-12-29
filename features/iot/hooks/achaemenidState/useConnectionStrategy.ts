@@ -61,7 +61,7 @@ function parseIpv4Int(host: string): number | null {
   for (let i = 0; i < 4; i++) {
     const part = parts[i];
 
-    if (!/^(0|[1-9]\d{0,2})$/.test(part)) return null;
+    if (part === undefined || !/^(0|[1-9]\d{0,2})$/.test(part)) return null;
     const octet = Number(part);
 
     if (octet < 0 || octet > 255) return null;
@@ -95,7 +95,7 @@ function normalizeLocalWsHost(value: string | null | undefined): string | null {
 
   if (host.toLowerCase().startsWith("ws://")) host = host.slice(5);
   else if (host.toLowerCase().startsWith("wss://")) host = host.slice(6);
-  host = host.split("/")[0].replace(/:81$/, "");
+  host = (host.split("/")[0] ?? "").replace(/:81$/, "");
 
   return /^[a-z0-9.-]+$/i.test(host) ? host : null;
 }
@@ -629,6 +629,10 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
     const hostIndex = candidateIndex % candidates.length;
     const host = candidates[hostIndex];
+    if (!host) {
+      deps.requestMqttFallbackSync?.();
+      return;
+    }
     candidateIndex = (hostIndex + 1) % candidates.length;
     activeHost = host;
     debugLog.info("LocalWS", `Probing ESP32 at ws://${host}:81`);

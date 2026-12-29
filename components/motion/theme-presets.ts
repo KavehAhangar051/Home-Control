@@ -185,5 +185,5 @@ export function resolveDashboardThemePresetId(value: string | undefined): Dashbo
 }
 
 export function getDashboardThemePreset(id: DashboardThemePresetId): DashboardThemePreset {
-  return DASHBOARD_THEME_PRESETS.find((preset) => preset.id === id) ?? DASHBOARD_THEME_PRESETS[0];
+  return DASHBOARD_THEME_PRESETS.find((preset) => preset.id === id) ?? DASHBOARD_THEME_PRESETS[0]!;
 }

@@ -947,7 +947,7 @@ function indexAt(items: Array<{ top: number }>, offset: number) {
   while (low <= high) {
     const middle = (low + high) >> 1;
 
-    if (items[middle].top <= offset) {
+    if ((items[middle]?.top ?? Infinity) <= offset) {
       found = middle;
       low = middle + 1;
     } else {
@@ -1329,6 +1329,7 @@ export function EmojiPicker(props: EmojiPickerProps) {
 
     for (let i = 0; i < list.length; i += 1) {
       const emoji = list[i];
+      if (!emoji) continue;
 
       if (emoji.version > support.version) continue;
 
@@ -1365,12 +1366,14 @@ export function EmojiPicker(props: EmojiPickerProps) {
     const indexList = (list: readonly EmojiPickerEmoji[]) => {
       for (let i = 0; i < list.length; i += 1) {
         const emoji = list[i];
+        if (!emoji) continue;
         map.set(bare(getEmojiValue(emoji)), emoji);
         const skins = emoji.skins;
 
         if (skins) {
           for (let s = 0; s < skins.length; s += 1) {
-            map.set(bare(skins[s]), emoji);
+            const skin = skins[s];
+            if (skin !== undefined) map.set(bare(skin), emoji);
           }
         }
       }
@@ -1502,7 +1505,7 @@ export function EmojiPicker(props: EmojiPickerProps) {
   }
 
   const activeEmoji = activePosition
-    ? layout.rows[activePosition.row].cells[activePosition.col]
+    ? (layout.rows[activePosition.row]?.cells[activePosition.col] ?? null)
     : null;
 
   const selected = useMemo(() => new Set(values.map(bare)), [values]);
@@ -1601,7 +1604,7 @@ export function EmojiPicker(props: EmojiPickerProps) {
       const offset = (listRef.current?.scrollTop ?? 0) + tokens.header - 1;
       row = indexAt(rows, offset);
 
-      if (rows[row].top < offset && row + 1 < rows.length) row++;
+      if ((rows[row]?.top ?? Infinity) < offset && row + 1 < rows.length) row++;
       goalColumn.current = null;
     } else if (at && to !== "first" && to !== "last") {
       row = at.row;
@@ -1611,11 +1614,12 @@ export function EmojiPicker(props: EmojiPickerProps) {
       if (vertical) col = goalColumn.current ?? col;
 
       if (to === "next") {
-        if (col + 1 < rows[row].cells.length) col++;
+        const currentCells = rows[row]?.cells ?? [];
+        if (col + 1 < currentCells.length) col++;
         else if (row + 1 < rows.length) [row, col] = [row + 1, 0];
       } else if (to === "prev") {
         if (col > 0) col--;
-        else if (row > 0) [row, col] = [row - 1, rows[row - 1].cells.length - 1];
+        else if (row > 0) [row, col] = [row - 1, (rows[row - 1]?.cells.length ?? 1) - 1];
       } else if (to === "down") row = Math.min(row + 1, rows.length - 1);
       else if (to === "pageDown") row = Math.min(row + pageRows.current, rows.length - 1);
       else if (to === "pageUp") row = Math.max(row - pageRows.current, 0);
@@ -1631,18 +1635,21 @@ export function EmojiPicker(props: EmojiPickerProps) {
       }
 
       goalColumn.current = vertical ? col : null;
-      col = Math.min(col, rows[row].cells.length - 1);
+      col = Math.min(col, (rows[row]?.cells.length ?? 1) - 1);
     } else if (to === "last") {
       row = rows.length - 1;
-      col = rows[row].cells.length - 1;
+      col = (rows[row]?.cells.length ?? 1) - 1;
       goalColumn.current = null;
     } else {
       goalColumn.current = null;
     }
 
-    const cell = rows[row].cells[col];
+    const activeRow = rows[row];
+    const cell = activeRow?.cells[col];
+    const sectionEntry = activeRow ? layout.sections[activeRow.section] : undefined;
+    if (!cell || !sectionEntry) return;
     setActive({
-      section: layout.sections[rows[row].section].section.id,
+      section: sectionEntry.section.id,
       id: cell.id,
       source: "keyboard",
     });
@@ -2805,6 +2812,7 @@ function EmojiPickerList({
                   </div>
                   {rows.map((rowIndex) => {
                     const row = layout.rows[rowIndex];
+                    if (!row) return null;
                     const first = (rowIndex - section.firstRow) * context.columnCount;
 
                     return (

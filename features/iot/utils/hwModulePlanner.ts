@@ -50,7 +50,7 @@ function allocateFreeVirtualPins(segments: readonly Segment[], count: number): n
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
 
-    if (seg.type === "placeholder") continue;
+    if (!seg || seg.type === "placeholder") continue;
     const pinNum = Number(seg.pin);
 
     if (isVirtualPin(pinNum)) {
@@ -87,7 +87,7 @@ function validateShiftRegisterPins(params: {
   for (let i = 0; i < params.segments.length; i++) {
     const seg = params.segments[i];
 
-    if (seg.type === "placeholder" || seg.isVirtual || isModuleChannelSegment(seg)) continue;
+    if (!seg || seg.type === "placeholder" || seg.isVirtual || isModuleChannelSegment(seg)) continue;
     const num = Number(seg.pin);
 
     if (Number.isInteger(num) && num >= 0 && num <= 39) {
@@ -281,6 +281,7 @@ export function planSaveHwModule(params: {
 
   for (let i = 0; i < nextSegments.length; i++) {
     const seg = nextSegments[i];
+    if (!seg) continue;
 
     if (isModuleChannelSegment(seg) && seg.moduleId === moduleId) {
       const ch = seg.moduleChannel ?? 0;
@@ -313,11 +314,14 @@ export function planSaveHwModule(params: {
     }
 
     for (let i = 0; i < missingChannels.length; i++) {
+      const channel = missingChannels[i];
+      const virtualPin = allocatedVpins[i];
+      if (channel === undefined || virtualPin === undefined) continue;
       remainingSegments.push(
         buildModuleChannelSegment({
           moduleId,
-          channel: missingChannels[i],
-          virtualPin: allocatedVpins[i],
+          channel,
+          virtualPin,
           moduleTitle: trimmedTitle,
           groupName: resolvedGroupName,
           createId,
@@ -351,7 +355,7 @@ export function planSaveHwModule(params: {
     existing.groupName !== resolvedGroupName &&
     nextGroupConfigs[existing.groupName]
   ) {
-    nextGroupConfigs[resolvedGroupName] = nextGroupConfigs[existing.groupName];
+    nextGroupConfigs[resolvedGroupName] = nextGroupConfigs[existing.groupName]!;
     delete nextGroupConfigs[existing.groupName];
   } else if (!nextGroupConfigs[resolvedGroupName]) {
     nextGroupConfigs[resolvedGroupName] = { maxCols: 3 };

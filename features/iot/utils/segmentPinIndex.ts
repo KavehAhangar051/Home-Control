@@ -7,6 +7,7 @@ function buildPinIndex(segments: readonly Segment[]): Map<string, Segment> {
 
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
+    if (!segment) continue;
     const pin = segment.pin;
 
     if (!index.has(pin)) {

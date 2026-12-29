@@ -185,25 +185,25 @@ function useActiveSubsectionMeta(view: WorkspaceSectionView, isAndroidNative: bo
   if (view === "modules") {
     const found = MODULES_TAB_MAP.get(activeModulesTab) ?? MODULES_TABS[0];
 
-    return { title: found.title };
+    return { title: found?.title ?? WORKSPACE_VIEW_META.modules.title };
   }
 
   if (view === "lighting") {
     const found = LIGHTING_TAB_MAP.get(activeLightingTab) ?? LIGHTING_TABS[0];
 
-    return { title: found.title };
+    return { title: found?.title ?? WORKSPACE_VIEW_META.lighting.title };
   }
 
   if (view === "automations") {
     const found = AUTOMATIONS_TAB_MAP.get(activeAutomationsTab) ?? AUTOMATIONS_TABS[0];
 
-    return { title: found.title };
+    return { title: found?.title ?? WORKSPACE_VIEW_META.automations.title };
   }
 
   const resolvedSettingsTab = resolveSettingsTabId(rawActiveSettingsTab, isAndroidNative);
   const found = SETTINGS_TAB_MAP.get(resolvedSettingsTab) ?? SETTINGS_TABS[0];
 
-  return { title: found.title };
+  return { title: found?.title ?? WORKSPACE_VIEW_META.settings.title };
 }
 
 export default function WorkspaceSection({ view }: { view: WorkspaceSectionView }) {
@@ -289,8 +289,9 @@ function SubsectionTabs<T extends string>({
   const handleValueChange = useCallback(
     (nextId: string) => {
       for (let i = 0; i < items.length; i += 1) {
-        if (items[i].id === nextId) {
-          onSelect(items[i].id);
+        const item = items[i];
+        if (item && item.id === nextId) {
+          onSelect(item.id);
 
           return;
         }
@@ -850,7 +851,7 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
 
       <div className="min-w-0 sm:bezel-shell">
         <Card
-          aria-label={activeSettings.title}
+          aria-label={activeSettings?.title ?? "تنظیمات"}
           className="bezel-core min-w-0 !gap-0 !overflow-visible !py-0 !ring-0"
         >
           <CardContent className="@container/settings-card min-w-0 p-(--surface-padding)">

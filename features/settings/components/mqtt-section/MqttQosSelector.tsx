@@ -91,7 +91,7 @@ export function MqttQosSelector({ qos, setQos }: MqttQosSelectorProps) {
       </div>
 
       <p id={descriptionId} aria-live="polite" className="text-xs leading-5 text-text-secondary">
-        {activeOption.description}
+        {activeOption?.description}
       </p>
     </fieldset>
   );

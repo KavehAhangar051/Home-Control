@@ -124,6 +124,7 @@ function ThermostatCardBody({
 
       for (let i = 0; i < nextEval.commands.length; i++) {
         const cmd = nextEval.commands[i];
+        if (!cmd) continue;
         const currentOn = Boolean(freshState.pinsState[cmd.pin]);
 
         if (currentOn === cmd.desiredOn) continue;
@@ -165,6 +166,7 @@ function ThermostatCardBody({
 
     for (let i = 0; i < evaluation.commands.length; i++) {
       const cmd = evaluation.commands[i];
+      if (!cmd) continue;
       const currentOn = Boolean(freshState.pinsState[cmd.pin]);
 
       if (currentOn === cmd.desiredOn) continue;

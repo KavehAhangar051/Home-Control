@@ -19,7 +19,7 @@ export function createLazyIconRegistry<T>(
   loaders: Record<string, IconLoader<T>>,
   fallbackKey: string,
 ): LazyIconRegistry<T> {
-  const fallback = staticIcons[fallbackKey];
+  const fallback = staticIcons[fallbackKey]!;
   const fallbackPromise = Promise.resolve(fallback);
   const resolved = new Map<string, T>();
   const resolvedPromises = new Map<string, Promise<T>>();
@@ -29,7 +29,7 @@ export function createLazyIconRegistry<T>(
 
   for (const key in staticIcons) {
     if (Object.hasOwn(staticIcons, key)) {
-      const icon = staticIcons[key];
+      const icon = staticIcons[key]!;
       resolved.set(key, icon);
       knownNames.add(key);
       availableNames.push(key);
@@ -38,7 +38,9 @@ export function createLazyIconRegistry<T>(
 
   for (const key in loaders) {
     if (Object.hasOwn(loaders, key)) {
-      loaderMap.set(key, loaders[key]);
+      const loader = loaders[key];
+      if (!loader) continue;
+      loaderMap.set(key, loader);
 
       if (!knownNames.has(key)) {
         knownNames.add(key);
@@ -118,7 +120,7 @@ export function createLazyIconRegistry<T>(
     for (let i = 0; i < names.length; i++) {
       const name = names[i];
 
-      if (loaderMap.has(name) && !resolved.has(name) && !inFlight.has(name)) {
+      if (name && loaderMap.has(name) && !resolved.has(name) && !inFlight.has(name)) {
         void loadIcon(name);
       }
     }

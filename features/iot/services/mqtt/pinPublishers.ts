@@ -81,10 +81,11 @@ export const buildBatchPinCommandFrame = (
   const mapped: Array<{ pin: number; state: boolean; timer?: number }> = new Array(count);
 
   for (let i = 0; i < count; i++) {
+    const action = actions[i]!;
     mapped[i] = {
-      pin: Number(actions[i].pin) | 0,
-      state: actions[i].state,
-      timer: actions[i].timer,
+      pin: Number(action.pin) | 0,
+      state: action.state,
+      timer: action.timer,
     };
   }
 

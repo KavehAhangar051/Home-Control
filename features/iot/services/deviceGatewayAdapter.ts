@@ -387,6 +387,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     for (let i = 0; i < actions.length; i++) {
       const action = actions[i];
+      if (!action) continue;
       const segment = segmentMap.get(action.targetPin);
       mqttActions.push({
         pin: action.targetPin,

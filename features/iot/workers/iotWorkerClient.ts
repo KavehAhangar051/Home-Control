@@ -104,7 +104,8 @@ function resolveAllPendingWithFallback(): void {
   pendingRequests.clear();
 
   for (let i = 0; i < entries.length; i++) {
-    resolvePendingFallback(entries[i]);
+    const entry = entries[i];
+    if (entry) resolvePendingFallback(entry);
   }
 }
 
@@ -243,6 +244,7 @@ function toSegmentSnapshots(segments: readonly MacroSegmentSnapshot[]): MacroSeg
 
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
+    if (!seg) continue;
     snapshots.push({
       id: seg.id,
       pin: seg.pin,

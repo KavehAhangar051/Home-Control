@@ -179,7 +179,7 @@ const Surface = ({
   const range = typeof value !== "number"
   const ends: number[] = range ? [...value] : [value]
   const emit = (next: number[]) =>
-    onChange(range ? [next[0], next[1]] : next[0])
+    onChange(range ? [next[0]!, next[1]!] : next[0]!)
 
   const element = useRef<HTMLDivElement>(null)
   const pressed = useRef(false)
@@ -198,7 +198,7 @@ const Surface = ({
   const setEnd = (i: number, next: number) => {
     let v = settle(next)
     if (range && !wrap) {
-      v = i === 0 ? Math.min(v, ends[1]) : Math.max(v, ends[0])
+      v = i === 0 ? Math.min(v, ends[1]!) : Math.max(v, ends[0]!)
     }
     emit(ends.map((e, j) => (j === i ? v : e)))
   }
@@ -220,11 +220,11 @@ const Surface = ({
 
   const nearest = (at: number, under: number) => {
     if (!range) return 0
-    const [a, b] = ends.map((e) =>
+    const [a = 0, b = 0] = ends.map((e) =>
       linear ? Math.abs(at - positionOf(e)) : turnBetween(at, positionOf(e))
     )
     if (a !== b) return a < b ? 0 : 1
-    return under > ends[1] ? 1 : 0
+    return under > ends[1]! ? 1 : 0
   }
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -283,7 +283,7 @@ const Surface = ({
   const keyDown = (i: number) => (e: KeyboardEvent<HTMLDivElement>) => {
     delete e.currentTarget.dataset["pointer"]
     if (disabled) return
-    const v = ends[i]
+    const v = ends[i]!
     const big = (max - min) / 10
     const moves: Record<string, number> = {
       ArrowUp: v + step,
@@ -295,9 +295,10 @@ const Surface = ({
       Home: min,
       End: max,
     }
-    if (e.key in moves) {
+    const move = moves[e.key]
+    if (move !== undefined) {
       e.preventDefault()
-      setEnd(i, moves[e.key])
+      setEnd(i, move)
     } else if ((e.key === "Enter" || e.key === " ") && onPress) {
       e.preventDefault()
       onPress()

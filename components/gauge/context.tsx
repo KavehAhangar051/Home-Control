@@ -161,12 +161,12 @@ const useGaugeReading = ({
           ? ends(initialValue)
           : [undefined, settle(initialValue[1])]
 
-  const shown = useAnimatedValue(target, transition, {
+  const shown = useAnimatedValue(target!, transition, {
     span,
     initial: initialTo,
     wrap,
   })
-  const shownFrom = useAnimatedValue(targetFrom, transition, {
+  const shownFrom = useAnimatedValue(targetFrom!, transition, {
     span,
     initial: range ? initialFrom : undefined,
     wrap,
@@ -174,9 +174,9 @@ const useGaugeReading = ({
 
   return {
     value: wrap ? fold(shown) : shown,
-    target,
+    target: target!,
     from: range && wrap ? fold(shownFrom) : shownFrom,
-    targetFrom,
+    targetFrom: targetFrom!,
     range,
     wrap,
     min,

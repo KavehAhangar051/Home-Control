@@ -200,7 +200,7 @@ export function summarizeReleaseNotes(notes: string): string {
   for (let i = 0; i < NOTE_HIGHLIGHT_RULES.length; i += 1) {
     const rule = NOTE_HIGHLIGHT_RULES[i];
 
-    if (rule[0].test(text)) {
+    if (rule && rule[0].test(text)) {
       highlights.push(rule[1]);
 
       if (highlights.length === 4) break;
@@ -213,7 +213,9 @@ export function summarizeReleaseNotes(notes: string): string {
   const persianLines: string[] = [];
 
   for (let i = 0; i < lines.length; i += 1) {
-    const normalized = lines[i].replace(LIST_PREFIX_RE, "").replace(BOLD_MARK_RE, "").trim();
+    const line = lines[i];
+    if (line === undefined) continue;
+    const normalized = line.replace(LIST_PREFIX_RE, "").replace(BOLD_MARK_RE, "").trim();
 
     if (!normalized || !PERSIAN_CHAR_RE.test(normalized) || CHANGELOG_NOISE_RE.test(normalized)) {
       continue;
@@ -379,7 +381,7 @@ export async function fetchLatestOtaRelease(signal?: AbortSignal): Promise<OtaRe
     notes: release.body ?? "",
     releaseUrl: release.html_url,
     downloadUrl: downloadUrl.href,
-    sha256: digestMatch[1].toLowerCase(),
+    sha256: (digestMatch[1] ?? "").toLowerCase(),
     size: asset.size,
     publishedAt: release.published_at,
     manifestBase64,
@@ -447,7 +449,7 @@ export async function fetchLatestNativeRelease(
     return {
       downloadUrl: url.href,
       size: asset.size,
-      sha256: digestMatch[1].toLowerCase(),
+      sha256: (digestMatch[1] ?? "").toLowerCase(),
     };
   };
 
@@ -456,7 +458,7 @@ export async function fetchLatestNativeRelease(
   for (let i = 0; i < release.assets.length; i += 1) {
     const item = release.assets[i];
 
-    if (!assetsByName.has(item.name)) {
+    if (item && !assetsByName.has(item.name)) {
       assetsByName.set(item.name, item);
     }
   }
@@ -490,7 +492,9 @@ export async function fetchLatestNativeRelease(
   const abiDownloads: Partial<Record<NativeAbi, NativeApkDownload>> = {};
 
   for (let i = 0; i < ABI_ASSETS.length; i += 1) {
-    const [abi, name] = ABI_ASSETS[i];
+    const entry = ABI_ASSETS[i];
+    if (!entry) continue;
+    const [abi, name] = entry;
     const verified = validateApkAsset(assetsByName.get(name), name);
 
     if (verified) abiDownloads[abi] = verified;
@@ -680,7 +684,7 @@ export async function fetchLatestOtaManifest(
   let actualHash = "";
 
   for (let i = 0; i < digestBytes.length; i += 1) {
-    actualHash += HEX_BYTES[digestBytes[i]];
+    actualHash += HEX_BYTES[digestBytes[i]!]!;
   }
 
   if (actualHash !== release.manifestSha256) {

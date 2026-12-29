@@ -255,8 +255,8 @@ export function migrateCanvasNodesToSpatial(
   const result: Record<string, SpatialNodeTransform> = {};
 
   for (let i = 0; i < count; i++) {
-    const id = ids[i];
-    const rect = rects[i];
+    const id = ids[i]!;
+    const rect = rects[i]!;
     const kind = resolveSpatialNodeKind(id);
     const cx = rect.x + rect.width * 0.5;
     const cy = rect.y + rect.height * 0.5;
@@ -301,11 +301,11 @@ export function buildDefaultSpatialNodes(
     const segmentCounts = new Map<string, number>();
 
     for (let i = 0; i < groupsOrder.length; i++) {
-      segmentCounts.set(groupsOrder[i], 0);
+      segmentCounts.set(groupsOrder[i]!, 0);
     }
 
     for (let i = 0; i < segments.length; i++) {
-      const key = resolveSegmentGroup(segments[i].group);
+      const key = resolveSegmentGroup(segments[i]!.group);
       segmentCounts.set(key, (segmentCounts.get(key) ?? 0) + 1);
     }
 
@@ -337,7 +337,7 @@ export function buildDefaultSpatialNodes(
       const rowEnd = rowBase + cols < count ? rowBase + cols : count;
 
       for (let idx = rowBase; idx < rowEnd; idx++) {
-        const h = groupDims[idx].height;
+        const h = groupDims[idx]!.height;
 
         if (h > maxH) maxH = h;
       }
@@ -350,7 +350,7 @@ export function buildDefaultSpatialNodes(
     const strideX = cellW + gapX;
 
     for (let r = 0; r < rowCount; r++) {
-      const rowH = rowMaxHeights[r];
+      const rowH = rowMaxHeights[r]!;
       const rowCenterY = snapSpatialCoordinate(cursorY + rowH * 0.5, true);
       const rowBase = r * cols;
       const colsInRow = count - rowBase < cols ? count - rowBase : cols;
@@ -358,10 +358,10 @@ export function buildDefaultSpatialNodes(
 
       for (let c = 0; c < colsInRow; c++) {
         const idx = rowBase + c;
-        const dims = groupDims[idx];
+        const dims = groupDims[idx]!;
         const x = (c - halfSpan) * strideX;
 
-        nodes[spatialGroupNodeId(groupNames[idx])] = {
+        nodes[spatialGroupNodeId(groupNames[idx]!)] = {
           x: snapSpatialCoordinate(x, true),
           y: rowCenterY,
           z: 0,
@@ -391,7 +391,7 @@ export function buildDefaultSpatialNodes(
   const halfRows = (rows - 1) * 0.5;
 
   for (let i = 0; i < count; i++) {
-    const seg = segments[i];
+    const seg = segments[i]!;
     const row = (i / cols) | 0;
     const col = i - row * cols;
     const remaining = count - row * cols;
@@ -437,7 +437,7 @@ function computeSpatialBounds(
   let found = 0;
 
   for (let i = 0; i < visibleIds.length; i++) {
-    const node = nodes[visibleIds[i]];
+    const node = nodes[visibleIds[i]!];
 
     if (!node) continue;
 
@@ -659,7 +659,7 @@ export function resolveSpatialFloorCollisions({
   let anchorIndex = -1;
 
   for (let i = 0; i < visLen; i++) {
-    const id = visibleIds[i];
+    const id = visibleIds[i]!;
     const node = nodes[id];
 
     if (!node) continue;
@@ -697,24 +697,24 @@ export function resolveSpatialFloorCollisions({
     let tail = 1;
 
     while (head < tail) {
-      const a = queue[head++];
-      const ax = xs[a];
-      const ay = ys[a];
-      const ahw = halfWs[a] + SPATIAL_COLLISION_GAP;
-      const ahh = halfHs[a] + SPATIAL_COLLISION_GAP;
+      const a = queue[head++]!;
+      const ax = xs[a]!;
+      const ay = ys[a]!;
+      const ahw = halfWs[a]! + SPATIAL_COLLISION_GAP;
+      const ahh = halfHs[a]! + SPATIAL_COLLISION_GAP;
 
       for (let b = 0; b < count; b++) {
         if (b === a || visited[b]) continue;
 
-        const minDistX = ahw + halfWs[b];
-        const dx = xs[b] - ax;
+        const minDistX = ahw + halfWs[b]!;
+        const dx = xs[b]! - ax;
         const absDx = dx >= 0 ? dx : -dx;
         const overlapX = minDistX - absDx;
 
         if (overlapX <= 0.0005) continue;
 
-        const minDistY = ahh + halfHs[b];
-        const dy = ys[b] - ay;
+        const minDistY = ahh + halfHs[b]!;
+        const dy = ys[b]! - ay;
         const absDy = dy >= 0 ? dy : -dy;
         const overlapY = minDistY - absDy;
 
@@ -741,20 +741,20 @@ export function resolveSpatialFloorCollisions({
     let hadOverlap = false;
 
     for (let i = 0; i < count; i++) {
-      const ihw = halfWs[i] + SPATIAL_COLLISION_GAP;
-      const ihh = halfHs[i] + SPATIAL_COLLISION_GAP;
+      const ihw = halfWs[i]! + SPATIAL_COLLISION_GAP;
+      const ihh = halfHs[i]! + SPATIAL_COLLISION_GAP;
       const iFixed = i === anchorIndex;
 
       for (let j = i + 1; j < count; j++) {
-        const minDistX = ihw + halfWs[j];
-        const dx = xs[j] - xs[i];
+        const minDistX = ihw + halfWs[j]!;
+        const dx = xs[j]! - xs[i]!;
         const absDx = dx >= 0 ? dx : -dx;
         const overlapX = minDistX - absDx;
 
         if (overlapX <= 0.0005) continue;
 
-        const minDistY = ihh + halfHs[j];
-        const dy = ys[j] - ys[i];
+        const minDistY = ihh + halfHs[j]!;
+        const dy = ys[j]! - ys[i]!;
         const absDy = dy >= 0 ? dy : -dy;
         const overlapY = minDistY - absDy;
 
@@ -767,25 +767,25 @@ export function resolveSpatialFloorCollisions({
           const sign = choosePushSign(dx, moveDirX, i, j);
 
           if (iFixed) {
-            xs[j] = clampFloorCoord(xs[i] + sign * minDistX, maxFloorExtent);
+            xs[j] = clampFloorCoord(xs[i]! + sign * minDistX, maxFloorExtent);
           } else if (jFixed) {
-            xs[i] = clampFloorCoord(xs[j] - sign * minDistX, maxFloorExtent);
+            xs[i] = clampFloorCoord(xs[j]! - sign * minDistX, maxFloorExtent);
           } else {
             const shift = sign * overlapX * 0.5;
-            xs[i] = clampFloorCoord(xs[i] - shift, maxFloorExtent);
-            xs[j] = clampFloorCoord(xs[j] + shift, maxFloorExtent);
+            xs[i] = clampFloorCoord(xs[i]! - shift, maxFloorExtent);
+            xs[j] = clampFloorCoord(xs[j]! + shift, maxFloorExtent);
           }
         } else {
           const sign = choosePushSign(dy, moveDirY, i, j);
 
           if (iFixed) {
-            ys[j] = clampFloorCoord(ys[i] + sign * minDistY, maxFloorExtent);
+            ys[j] = clampFloorCoord(ys[i]! + sign * minDistY, maxFloorExtent);
           } else if (jFixed) {
-            ys[i] = clampFloorCoord(ys[j] - sign * minDistY, maxFloorExtent);
+            ys[i] = clampFloorCoord(ys[j]! - sign * minDistY, maxFloorExtent);
           } else {
             const shift = sign * overlapY * 0.5;
-            ys[i] = clampFloorCoord(ys[i] - shift, maxFloorExtent);
-            ys[j] = clampFloorCoord(ys[j] + shift, maxFloorExtent);
+            ys[i] = clampFloorCoord(ys[i]! - shift, maxFloorExtent);
+            ys[j] = clampFloorCoord(ys[j]! + shift, maxFloorExtent);
           }
         }
       }
@@ -798,18 +798,18 @@ export function resolveSpatialFloorCollisions({
   let nextNodes: Record<string, SpatialNodeTransform> | null = null;
 
   for (let i = 0; i < count; i++) {
-    const nextX = roundSpatial(xs[i]);
-    const nextY = roundSpatial(ys[i]);
-    const diffX = nextX - origXs[i];
-    const diffY = nextY - origYs[i];
+    const nextX = roundSpatial(xs[i]!);
+    const nextY = roundSpatial(ys[i]!);
+    const diffX = nextX - origXs[i]!;
+    const diffY = nextY - origYs[i]!;
 
     if (diffX > 0.0005 || diffX < -0.0005 || diffY > 0.0005 || diffY < -0.0005) {
       if (nextNodes === null) {
         nextNodes = { ...nodes };
       }
 
-      const id = collisionActiveIds[i];
-      const prev = nodes[id];
+      const id = collisionActiveIds[i]!;
+      const prev = nodes[id]!;
       nextNodes[id] = {
         x: nextX,
         y: nextY,

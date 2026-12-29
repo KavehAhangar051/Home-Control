@@ -45,7 +45,7 @@ export const SEGMENT_TYPE_OPTIONS: readonly SegmentTypeOption[] = [
 ];
 
 export function getSegmentTypeMeta(selectedType: string): SegmentTypeOption {
-  return SEGMENT_TYPE_OPTIONS.find((opt) => opt.value === selectedType) ?? SEGMENT_TYPE_OPTIONS[0];
+  return SEGMENT_TYPE_OPTIONS.find((opt) => opt.value === selectedType) ?? SEGMENT_TYPE_OPTIONS[0]!;
 }
 
 export function formatPwmFrequency(hz: number): string {

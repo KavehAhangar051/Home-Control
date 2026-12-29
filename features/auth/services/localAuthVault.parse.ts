@@ -172,11 +172,11 @@ export function splitDisplayName(displayName: string): SplitDisplayNameResult {
   }
 
   if (parts.length === 1) {
-    return { firstName: parts[0], lastName: "" };
+    return { firstName: parts[0] ?? "", lastName: "" };
   }
 
   return {
-    firstName: parts[0],
+    firstName: parts[0] ?? "",
     lastName: parts.slice(1).join(" "),
   };
 }

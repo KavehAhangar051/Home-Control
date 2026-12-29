@@ -212,7 +212,7 @@ export function createVisibleGroupSegmentIdsSelector(
     for (let i = 0; i < baseIds.length; i++) {
       const segId = baseIds[i];
 
-      if (hiddenIds?.has(segId)) continue;
+      if (!segId || hiddenIds?.has(segId)) continue;
 
       if (bridgeUser && !isSegmentVisibleForBridgeUser(bridgeUser, segId, groupName)) {
         continue;

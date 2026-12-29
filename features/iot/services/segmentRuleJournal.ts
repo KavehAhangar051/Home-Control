@@ -167,7 +167,7 @@ export function saveSegmentRuleEdits(edits: readonly SegmentRuleEditInput[]): bo
   for (let i = 0; i < edits.length; i++) {
     const edit = edits[i];
 
-    if (!edit.segmentId) continue;
+    if (!edit || !edit.segmentId) continue;
 
     nextRules[edit.segmentId] = canonicalizeRule(edit.rule, edit.adcResolution);
   }

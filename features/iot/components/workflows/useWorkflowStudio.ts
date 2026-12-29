@@ -41,6 +41,7 @@ function patchWorkflowById(
 
   for (let i = 0; i < workflows.length; i++) {
     const wf = workflows[i];
+    if (!wf) continue;
 
     if (wf.id === targetId) {
       nextWorkflows.push({

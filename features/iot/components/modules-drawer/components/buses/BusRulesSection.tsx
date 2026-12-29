@@ -134,11 +134,11 @@ export default function BusRulesSection({
 
     if (isBusTx && !effectiveTxCode) return;
 
-    const targetId = isBusTx
+    const targetId = isBusTx && effectiveTxCode
       ? effectiveTxCode.busId
       : Number.parseInt(toAsciiDigits(targetPin), 10) || 0;
 
-    const actionParam = isBusTx
+    const actionParam = isBusTx && effectiveTxCode
       ? effectiveTxCode.codeId
       : Number.parseInt(toAsciiDigits(targetState), 10) || 0;
 
@@ -385,6 +385,7 @@ export default function BusRulesSection({
             const opMeta =
               CONDITION_OP_OPTIONS.find((o) => o.value === String(cond.op)) ??
               CONDITION_OP_OPTIONS[0];
+            if (!opMeta) return null;
 
             // Condition rows are positional and fully controlled: the rule model has no
             // per-condition id, and deriving one from the editable op/pin would remount the

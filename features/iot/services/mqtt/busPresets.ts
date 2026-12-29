@@ -57,7 +57,7 @@ export function buildBusPreset(
   if (presetId === "sim800") {
     const cIds = allocator.nextCodeIds(6);
 
-    if (cIds.some((id) => id < 0)) return null;
+    if (cIds.length < 6 || cIds.some((id) => id < 0)) return null;
 
     const ruleId = allocator.nextRuleId();
 
@@ -73,7 +73,7 @@ export function buildBusPreset(
 
     const codes: BusCodeItem[] = [
       {
-        codeId: cIds[0],
+        codeId: cIds[0]!,
         busId,
         label: "بررسی ماژول (AT)",
         direction: 1,
@@ -87,7 +87,7 @@ export function buildBusPreset(
         payloadText: "AT\\r\\n",
       },
       {
-        codeId: cIds[1],
+        codeId: cIds[1]!,
         busId,
         label: "حالت متنی SMS",
         direction: 1,
@@ -101,7 +101,7 @@ export function buildBusPreset(
         payloadText: "AT+CMGF=1\\r\\n",
       },
       {
-        codeId: cIds[2],
+        codeId: cIds[2]!,
         busId,
         label: "قطع تماس (ATH)",
         direction: 1,
@@ -115,7 +115,7 @@ export function buildBusPreset(
         payloadText: "ATH\\r\\n",
       },
       {
-        codeId: cIds[3],
+        codeId: cIds[3]!,
         busId,
         label: "دریافت زنگ (RING)",
         direction: 0,
@@ -129,7 +129,7 @@ export function buildBusPreset(
         payloadText: "RING",
       },
       {
-        codeId: cIds[4],
+        codeId: cIds[4]!,
         busId,
         label: "پاسخ OK",
         direction: 0,
@@ -143,7 +143,7 @@ export function buildBusPreset(
         payloadText: "OK",
       },
       {
-        codeId: cIds[5],
+        codeId: cIds[5]!,
         busId,
         label: "پاسخ ERROR",
         direction: 0,
@@ -165,7 +165,7 @@ export function buildBusPreset(
               ruleId,
               label: "هشدار تماس ورودی SIM800",
               busId,
-              codeId: cIds[3],
+              codeId: cIds[3]!,
               enabled: false,
               actionKind: 0,
               targetId: 2,
@@ -183,7 +183,7 @@ export function buildBusPreset(
   if (presetId === "dfplayer") {
     const cIds = allocator.nextCodeIds(5);
 
-    if (cIds.some((id) => id < 0)) return null;
+    if (cIds.length < 5 || cIds.some((id) => id < 0)) return null;
 
     const bus: BusConfigItem = {
       busId,
@@ -197,7 +197,7 @@ export function buildBusPreset(
 
     const codes: BusCodeItem[] = [
       {
-        codeId: cIds[0],
+        codeId: cIds[0]!,
         busId,
         label: "پخش ترک 1",
         direction: 1,
@@ -211,7 +211,7 @@ export function buildBusPreset(
         payloadText: "7E FF 06 03 00 00 01 FE F7 EF",
       },
       {
-        codeId: cIds[1],
+        codeId: cIds[1]!,
         busId,
         label: "توقف موقت (Pause)",
         direction: 1,
@@ -225,7 +225,7 @@ export function buildBusPreset(
         payloadText: "7E FF 06 0E 00 00 00 FE ED EF",
       },
       {
-        codeId: cIds[2],
+        codeId: cIds[2]!,
         busId,
         label: "ترک بعدی (Next)",
         direction: 1,
@@ -239,7 +239,7 @@ export function buildBusPreset(
         payloadText: "7E FF 06 01 00 00 00 FE FA EF",
       },
       {
-        codeId: cIds[3],
+        codeId: cIds[3]!,
         busId,
         label: "ولوم متوسط (20)",
         direction: 1,
@@ -253,7 +253,7 @@ export function buildBusPreset(
         payloadText: "7E FF 06 06 00 00 14 FE E1 EF",
       },
       {
-        codeId: cIds[4],
+        codeId: cIds[4]!,
         busId,
         label: "پایان پخش ترک",
         direction: 0,
@@ -274,7 +274,7 @@ export function buildBusPreset(
   // PCF8574 I2C 8-bit expander
   const cIds = allocator.nextCodeIds(3);
 
-  if (cIds.some((id) => id < 0)) return null;
+  if (cIds.length < 3 || cIds.some((id) => id < 0)) return null;
 
   const bus: BusConfigItem = {
     busId,
@@ -288,7 +288,7 @@ export function buildBusPreset(
 
   const codes: BusCodeItem[] = [
     {
-      codeId: cIds[0],
+      codeId: cIds[0]!,
       busId,
       label: "روشن کردن همه خروجی‌ها",
       direction: 1,
@@ -302,7 +302,7 @@ export function buildBusPreset(
       payloadText: "00",
     },
     {
-      codeId: cIds[1],
+      codeId: cIds[1]!,
       busId,
       label: "خاموش کردن همه خروجی‌ها",
       direction: 1,
@@ -316,7 +316,7 @@ export function buildBusPreset(
       payloadText: "FF",
     },
     {
-      codeId: cIds[2],
+      codeId: cIds[2]!,
       busId,
       label: "Polling ورودی بیت 0",
       direction: 0,

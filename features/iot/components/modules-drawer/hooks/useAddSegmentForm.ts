@@ -99,7 +99,7 @@ export function useAddSegmentForm(
   const [inactiveStateLabel, setInactiveStateLabel] = useState("");
 
   const [groupName, setGroupName] = useState(
-    () => targetPlaceholder?.group || (groupsOrder.length > 0 ? groupsOrder[0] : "Test"),
+    () => targetPlaceholder?.group || groupsOrder[0] || "Test",
   );
 
   const [segmentIcon, setSegmentIcon] = useState("");
@@ -574,7 +574,7 @@ export function useAddSegmentForm(
     setInactiveStateLabel("");
     setOutputCategoryState("");
     setInvertOutput(false);
-    setGroupName(groupsOrder.length > 0 ? groupsOrder[0] : "Test");
+    setGroupName(groupsOrder[0] ?? "Test");
     setTargetPinState("");
     setRemotePinState("");
     setSegmentIcon("");

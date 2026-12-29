@@ -13,7 +13,7 @@ function mergeChangedValues<T>(
     const source = next ?? current;
     const value = updates[key];
 
-    if (source[key] === value) continue;
+    if (value === undefined || source[key] === value) continue;
 
     next ??= { ...current };
     next[key] = value;
@@ -101,16 +101,17 @@ export const createSegmentsSlice: StateCreator<IoTStoreState, [], [], SegmentsSl
       let targetIdx = -1;
 
       for (let i = 0; i < segments.length; i++) {
-        if (segments[i].id === id) {
+        if (segments[i]?.id === id) {
           targetIdx = i;
           break;
         }
       }
 
-      if (targetIdx === -1 || segments[targetIdx].mode === mode) return state;
+      const target = targetIdx === -1 ? undefined : segments[targetIdx];
+      if (!target || target.mode === mode) return state;
 
       const updated = segments.slice();
-      updated[targetIdx] = { ...segments[targetIdx], mode };
+      updated[targetIdx] = { ...target, mode };
 
       return { segments: updated };
     });
@@ -122,16 +123,17 @@ export const createSegmentsSlice: StateCreator<IoTStoreState, [], [], SegmentsSl
       let targetIdx = -1;
 
       for (let i = 0; i < segments.length; i++) {
-        if (segments[i].id === id) {
+        if (segments[i]?.id === id) {
           targetIdx = i;
           break;
         }
       }
 
-      if (targetIdx === -1 || segments[targetIdx].rule === rule) return state;
+      const target = targetIdx === -1 ? undefined : segments[targetIdx];
+      if (!target || target.rule === rule) return state;
 
       const updated = segments.slice();
-      updated[targetIdx] = { ...segments[targetIdx], rule };
+      updated[targetIdx] = { ...target, rule };
 
       return { segments: updated };
     });

@@ -87,7 +87,7 @@ export function ConditionActionsList({
       : preferredHold !== undefined
         ? preferredHold
         : actions.length > 0
-          ? actions[actions.length - 1].reqHold
+          ? (actions[actions.length - 1]?.reqHold ?? 0)
           : 0;
 
     const defaultOutput = segments.find(
@@ -132,7 +132,9 @@ export function ConditionActionsList({
 
   const updateAction = (index: number, updates: Partial<ConditionAction>) => {
     const next = [...actions];
-    next[index] = { ...next[index], ...updates };
+    const current = next[index];
+    if (!current) return;
+    next[index] = { ...current, ...updates };
     onUpdate(next);
   };
 

@@ -31,7 +31,7 @@ export function validateMacroDraft(
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
 
-    if (!isControllableMacroOutput(segment)) continue;
+    if (!segment || !isControllableMacroOutput(segment)) continue;
     const pin = segment.pin.trim();
 
     if (!controllableByPin.has(pin)) {
@@ -41,6 +41,7 @@ export function validateMacroDraft(
 
   for (let i = 0; i < actions.length; i++) {
     const action = actions[i];
+    if (!action) continue;
     const indexLabel = i + 1;
 
     const actionType = action.actionType ?? 0;
@@ -82,8 +83,10 @@ export function validateMacroDraft(
       const notifyConditions = getMacroActionConditions(action);
 
       for (let cIdx = 0; cIdx < notifyConditions.length; cIdx++) {
+        const condition = notifyConditions[cIdx];
+        if (!condition) continue;
         const conditionError = validateConditionEntry(
-          notifyConditions[cIdx],
+          condition,
           `عملیات ${indexLabel} (شرط ${cIdx + 1})`,
           segments,
         );
@@ -157,8 +160,10 @@ export function validateMacroDraft(
     }
 
     for (let cIdx = 0; cIdx < actionConditions.length; cIdx++) {
+      const condition = actionConditions[cIdx];
+      if (!condition) continue;
       const condError = validateConditionEntry(
-        actionConditions[cIdx],
+        condition,
         actionConditions.length > 1
           ? `عملیات ${indexLabel} (شرط ${cIdx + 1})`
           : `عملیات ${indexLabel}`,

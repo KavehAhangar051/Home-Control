@@ -2240,7 +2240,7 @@ function shimmerWindowStops(center: number, color: string, peak: number) {
 
   const stops: { offset: number; color: string }[] = [];
   for (const offset of offsets) {
-    if (stops.length === 0 || offset - stops[stops.length - 1].offset > 1e-4) {
+    if (stops.length === 0 || offset - stops[stops.length - 1]!.offset > 1e-4) {
       stops.push({ offset, color: withAlpha(color, alphaAt(offset)) });
     }
   }

@@ -30,7 +30,7 @@ export function packWireParticleGeometriesInto(
   }
 
   for (let index = 0; index < geometries.length; index++) {
-    const geometry = geometries[index];
+    const geometry = geometries[index]!;
     const offset = index * GEOMETRY_COMPONENTS;
     packed[offset] = geometry.startX;
     packed[offset + 1] = geometry.startY;
@@ -71,14 +71,14 @@ export function samplePackedWireParticleGeometryInto(
   offset: number,
   output: Float32Array,
 ): void {
-  packedGeometryScratch.startX = packed[offset];
-  packedGeometryScratch.startY = packed[offset + 1];
-  packedGeometryScratch.control1X = packed[offset + 2];
-  packedGeometryScratch.control1Y = packed[offset + 3];
-  packedGeometryScratch.control2X = packed[offset + 4];
-  packedGeometryScratch.control2Y = packed[offset + 5];
-  packedGeometryScratch.endX = packed[offset + 6];
-  packedGeometryScratch.endY = packed[offset + 7];
+  packedGeometryScratch.startX = packed[offset]!;
+  packedGeometryScratch.startY = packed[offset + 1]!;
+  packedGeometryScratch.control1X = packed[offset + 2]!;
+  packedGeometryScratch.control1Y = packed[offset + 3]!;
+  packedGeometryScratch.control2X = packed[offset + 4]!;
+  packedGeometryScratch.control2Y = packed[offset + 5]!;
+  packedGeometryScratch.endX = packed[offset + 6]!;
+  packedGeometryScratch.endY = packed[offset + 7]!;
   sampleEqualArcCubicBezierInto(packedGeometryScratch, WIRE_PARTICLE_SAMPLE_STEPS, output);
 }
 
@@ -138,10 +138,10 @@ export function sampleWireParticleTrackInto(
   if (lowerIndex >= lastSegment) lowerIndex = lastSegment - 1;
   const mix = scaled - lowerIndex;
   const lowerOffset = lowerIndex << 1;
-  const lowerX = points[lowerOffset];
-  const lowerY = points[lowerOffset + 1];
-  output.x = lowerX + (points[lowerOffset + 2] - lowerX) * mix;
-  output.y = lowerY + (points[lowerOffset + 3] - lowerY) * mix;
+  const lowerX = points[lowerOffset]!;
+  const lowerY = points[lowerOffset + 1]!;
+  output.x = lowerX + (points[lowerOffset + 2]! - lowerX) * mix;
+  output.y = lowerY + (points[lowerOffset + 3]! - lowerY) * mix;
   output.opacity = getWireParticleOpacity(wrappedProgress);
 
   return output;
@@ -169,7 +169,7 @@ export function sampleWireParticleTracksInto(
   let opacity = 1;
 
   for (let index = 0; index < tracks.length; index++) {
-    const points = tracks[index].points;
+    const points = tracks[index]!.points;
     const pointCount = points.length >> 1;
     const offset = index * 2;
 
@@ -187,10 +187,10 @@ export function sampleWireParticleTracksInto(
     if (lowerIndex >= lastSegment) lowerIndex = lastSegment - 1;
     const mix = scaled - lowerIndex;
     const lowerOffset = lowerIndex << 1;
-    const lowerX = points[lowerOffset];
-    const lowerY = points[lowerOffset + 1];
-    positions[offset] = lowerX + (points[lowerOffset + 2] - lowerX) * mix;
-    positions[offset + 1] = lowerY + (points[lowerOffset + 3] - lowerY) * mix;
+    const lowerX = points[lowerOffset]!;
+    const lowerY = points[lowerOffset + 1]!;
+    positions[offset] = lowerX + (points[lowerOffset + 2]! - lowerX) * mix;
+    positions[offset + 1] = lowerY + (points[lowerOffset + 3]! - lowerY) * mix;
     opacity = phaseOpacity;
   }
 

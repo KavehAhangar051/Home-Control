@@ -214,7 +214,7 @@ export function findSegmentByPin(
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
 
-    if (seg.pin.trim() === pin) {
+    if (seg && seg.pin.trim() === pin) {
       return seg;
     }
   }
@@ -229,6 +229,7 @@ export function buildSegmentPinIndex(
 
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
+    if (!seg) continue;
     const pin = seg.pin.trim();
 
     if (pin.length > 0 && !index.has(pin)) {

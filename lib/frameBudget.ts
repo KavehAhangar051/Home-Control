@@ -31,7 +31,7 @@ function sortedPercentile(sorted: Float64Array, length: number, quantile: number
   const rawIndex = Math.ceil(length * quantile) - 1;
   const index = rawIndex < 0 ? 0 : rawIndex >= length ? length - 1 : rawIndex;
 
-  return sorted[index];
+  return sorted[index] ?? null;
 }
 
 /**
@@ -52,7 +52,7 @@ export class FrameBudgetTracker {
     if (!Number.isFinite(durationMs) || durationMs <= 0 || durationMs > 1000) return;
 
     if (this.count === FRAME_BUDGET_SAMPLE_LIMIT) {
-      this.runningSum -= this.samples[this.cursor];
+      this.runningSum -= this.samples[this.cursor]!;
     } else {
       this.count += 1;
     }
@@ -112,7 +112,7 @@ export class FrameBudgetTracker {
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;
 
-      if (sortedView[mid] <= droppedThreshold) {
+      if (sortedView[mid]! <= droppedThreshold) {
         lo = mid + 1;
       } else {
         hi = mid;
@@ -122,12 +122,12 @@ export class FrameBudgetTracker {
     let droppedFrameCount = 0;
 
     for (let i = lo; i < sampleCount; i++) {
-      const missed = Math.round(sortedView[i] * invNominal) - 1;
+      const missed = Math.round(sortedView[i]! * invNominal) - 1;
       droppedFrameCount += missed > 1 ? missed : 1;
     }
 
     const p95 = sortedPercentile(sortedView, sampleCount, 0.95);
-    const worst = sortedView[sampleCount - 1];
+    const worst = sortedView[sampleCount - 1] ?? 0;
 
     this.cachedSnapshot = {
       sampleCount,

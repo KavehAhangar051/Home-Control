@@ -148,8 +148,9 @@ function CompositeDeviceKindFields({
       const next: ThermostatOutputBinding[] = [];
 
       for (let i = 0; i < draft.thermostatOutputs.length; i++) {
-        if (draft.thermostatOutputs[i].segmentId !== segmentId) {
-          next.push(draft.thermostatOutputs[i]);
+        const item = draft.thermostatOutputs[i];
+        if (item && item.segmentId !== segmentId) {
+          next.push(item);
         }
       }
 
@@ -164,7 +165,7 @@ function CompositeDeviceKindFields({
 
       for (let i = 0; i < draft.thermostatOutputs.length; i++) {
         const item = draft.thermostatOutputs[i];
-
+        if (!item) continue;
         next.push(item.segmentId === segmentId ? { ...item, role } : item);
       }
 
@@ -186,8 +187,9 @@ function CompositeDeviceKindFields({
       const next: string[] = [];
 
       for (let i = 0; i < draft.bundleMemberIds.length; i++) {
-        if (draft.bundleMemberIds[i] !== segmentId) {
-          next.push(draft.bundleMemberIds[i]);
+        const memberId = draft.bundleMemberIds[i];
+        if (memberId !== undefined && memberId !== segmentId) {
+          next.push(memberId);
         }
       }
 
@@ -427,8 +429,9 @@ function CompositeDeviceKindFields({
     const lockCandidates: Segment[] = [];
 
     for (let i = 0; i < digitalOutputs.length; i++) {
-      if (digitalOutputs[i].id !== draft.doorActuatorId) {
-        lockCandidates.push(digitalOutputs[i]);
+      const candidate = digitalOutputs[i];
+      if (candidate && candidate.id !== draft.doorActuatorId) {
+        lockCandidates.push(candidate);
       }
     }
 

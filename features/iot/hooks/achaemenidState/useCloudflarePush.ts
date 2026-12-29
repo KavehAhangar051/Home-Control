@@ -70,6 +70,7 @@ function areSegmentsConfigEqual(previous: Segment[], next: Segment[]): boolean {
     const nextSegment = next[index];
 
     if (previousSegment === nextSegment) continue;
+    if (!previousSegment || !nextSegment) return false;
 
     for (const field of CONFIG_SEGMENT_FIELDS) {
       if (!Object.is(previousSegment[field], nextSegment[field])) return false;

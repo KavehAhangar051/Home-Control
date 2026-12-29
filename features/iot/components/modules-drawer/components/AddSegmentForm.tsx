@@ -257,7 +257,7 @@ export default function AddSegmentForm({
                       key="add-segment-step-0"
                       slideOffset={slideOffset}
                       reduceMotion={reduceMotion}
-                      label={STEP_LABELS[0]}
+                      label={STEP_LABELS[0] ?? ""}
                     >
                       <AddSegmentTypeStep
                         selectedType={selectedType}
@@ -276,7 +276,7 @@ export default function AddSegmentForm({
                       key="add-segment-step-1"
                       slideOffset={slideOffset}
                       reduceMotion={reduceMotion}
-                      label={STEP_LABELS[1]}
+                      label={STEP_LABELS[1] ?? ""}
                       focusTargetId={focusTargetId}
                     >
                       <Suspense fallback={<StepLoadingFallback label="تنظیمات سخت‌افزاری" />}>
@@ -335,9 +335,9 @@ export default function AddSegmentForm({
                       key="add-segment-step-2"
                       slideOffset={slideOffset}
                       reduceMotion={reduceMotion}
-                      label={STEP_LABELS[2]}
+                      label={STEP_LABELS[2] ?? ""}
                     >
-                      <Suspense fallback={<StepLoadingFallback label={STEP_LABELS[2]} />}>
+                      <Suspense fallback={<StepLoadingFallback label={STEP_LABELS[2] ?? ""} />}>
                         <TooltipProvider delay={110}>
                           <LazyDetailsStep
                             selectedType={selectedType}
@@ -347,7 +347,7 @@ export default function AddSegmentForm({
                             setActiveStateLabel={setActiveStateLabel}
                             inactiveStateLabel={inactiveStateLabel}
                             setInactiveStateLabel={setInactiveStateLabel}
-                            groupName={groupName}
+                            groupName={groupName ?? ""}
                             setGroupName={setGroupName}
                             segmentIcon={segmentIcon}
                             setSegmentIcon={setSegmentIcon}

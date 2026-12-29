@@ -135,7 +135,7 @@ function readAllHistoryFromDb(db: IDBDatabase): Promise<{
         for (let i = 0; i < count; i++) {
           const rawKey = keys[i];
 
-          if (!isStringKey(rawKey) || !rawKey.trim()) continue;
+          if (rawKey === undefined || !isStringKey(rawKey) || !rawKey.trim()) continue;
 
           const rawVal = vals[i];
 
@@ -175,7 +175,7 @@ function writeHistoryEntriesToDb(db: IDBDatabase, entries: SensorHistory): Promi
       for (let i = 0; i < sensorIds.length; i++) {
         const sensorId = sensorIds[i];
 
-        if (!sensorId.trim()) continue;
+        if (!sensorId || !sensorId.trim()) continue;
 
         const points = entries[sensorId];
 

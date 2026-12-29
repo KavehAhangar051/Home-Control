@@ -223,8 +223,10 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
     }
 
     for (let i = 0; i < segmentConditions.length; i++) {
+      const cond = segmentConditions[i];
+      if (!cond) continue;
       const condErr = validateConditionEntry(
-        segmentConditions[i],
+        cond,
         segmentConditions.length > 1 ? `شرط قطعه ${i + 1}` : "شرط قطعه",
         segments,
       );

@@ -58,7 +58,7 @@ export function scheduleIdleTask(callback: () => void, timeoutMs = 1500): () => 
   if (typeof window === "undefined") {
     callback();
 
-    return () => {};
+    return () => { };
   }
 
   let active = true;
@@ -137,7 +137,9 @@ function flushIdleStorageWrites(): void {
   pendingStorageWrites.clear();
 
   for (let i = 0; i < entries.length; i++) {
-    const [key, entry] = entries[i];
+    const pair = entries[i];
+    if (!pair) continue;
+    const [key, entry] = pair;
     entry.cancelIdle();
     writeStorageKeyNow(key, entry.serialize, entry.onError);
   }

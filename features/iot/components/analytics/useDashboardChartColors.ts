@@ -37,9 +37,10 @@ function readTokenColor(token: string, fallback: string): string {
  */
 function ensureSeriesContrast(color: string, isDark: boolean, fallback: string): string {
   const match = /^#([0-9a-f]{6})$/i.exec(color.trim());
-  if (!match) return fallback;
+  const hex = match?.[1];
+  if (!hex) return fallback;
 
-  const value = Number.parseInt(match[1], 16);
+  const value = Number.parseInt(hex, 16);
   const red = ((value >> 16) & 255) / 255;
   const green = ((value >> 8) & 255) / 255;
   const blue = (value & 255) / 255;

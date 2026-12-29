@@ -197,7 +197,7 @@ export function rgbOf(color: string): [number, number, number, number] {
   probe.fillStyle = color;
   probe.fillRect(0, 0, 1, 1);
   const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
-  const tuple: [number, number, number, number] = [r, g, b, a / 255];
+  const tuple: [number, number, number, number] = [r!, g!, b!, a! / 255];
 
   if (rgbCache.size >= RGB_CACHE_LIMIT) {
     const oldestKey = rgbCache.keys().next().value;
@@ -460,7 +460,7 @@ function onScreen(sc: Scope, node: Element, onChange?: (on: boolean) => void) {
   };
 
   const io = new IntersectionObserver(([e]) => {
-    st.on = e.isIntersecting;
+    st.on = e!.isIntersecting;
 
     if (st.on) {
       waiting.forEach((res) => {

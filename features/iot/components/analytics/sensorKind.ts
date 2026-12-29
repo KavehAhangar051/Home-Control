@@ -112,22 +112,26 @@ export function buildAnalogAverageBuckets(
 
   for (let i = 0; i < points.length; i += 1) {
     const point = points[i];
-    if (!Number.isFinite(point.at) || !Number.isFinite(point.value)) continue;
+    if (!point || !Number.isFinite(point.at) || !Number.isFinite(point.value)) continue;
     if (point.at < windowStart || point.at > windowStart + spanMs) continue;
 
     const idx = Math.min(safeBuckets - 1, Math.floor((point.at - windowStart) / bucketMs));
     if (idx < 0) continue;
 
-    sums[idx] += point.value;
-    counts[idx] += 1;
+    sums[idx] = (sums[idx] ?? 0) + point.value;
+    counts[idx] = (counts[idx] ?? 0) + 1;
   }
 
-  return Array.from({ length: safeBuckets }, (_, idx) => ({
-    startAt: windowStart + idx * bucketMs,
-    endAt: windowStart + (idx + 1) * bucketMs,
-    average: counts[idx] > 0 ? Math.round((sums[idx] / counts[idx]) * 100) / 100 : null,
-    count: counts[idx],
-  }));
+  return Array.from({ length: safeBuckets }, (_, idx) => {
+    const count = counts[idx] ?? 0;
+    const sum = sums[idx] ?? 0;
+    return {
+      startAt: windowStart + idx * bucketMs,
+      endAt: windowStart + (idx + 1) * bucketMs,
+      average: count > 0 ? Math.round((sum / count) * 100) / 100 : null,
+      count,
+    };
+  });
 }
 
 /** Counts disconnected recording gaps longer than `gapMs` so figures stay honest about missing data. */
@@ -138,7 +142,9 @@ export function countTimelineGaps(
   let gaps = 0;
 
   for (let i = 1; i < points.length; i += 1) {
-    if (points[i].at - points[i - 1].at > gapMs) gaps += 1;
+    const curr = points[i];
+    const prev = points[i - 1];
+    if (curr && prev && curr.at - prev.at > gapMs) gaps += 1;
   }
 
   return gaps;
@@ -159,7 +165,7 @@ export function isAnalyzableSensor(segment: Segment): boolean {
 /** Formats a numeric reading using Persian digits and clamped decimal precision. */
 export function formatSensorNumber(value: number, decimals = 1): string {
   const index = Math.min(3, Math.max(0, Math.round(decimals)));
-  return VALUE_FORMATTERS[index].format(value);
+  return (VALUE_FORMATTERS[index] ?? VALUE_FORMATTERS[0]!).format(value);
 }
 
 /** Converts a raw ADC threshold/bound into the segment's display unit. */
@@ -454,7 +460,7 @@ export function computeDigitalAnalytics(
 
   for (let i = 0; i < points.length; i += 1) {
     const point = points[i];
-    if (!Number.isFinite(point.at) || !Number.isFinite(point.value)) continue;
+    if (!point || !Number.isFinite(point.at) || !Number.isFinite(point.value)) continue;
     if (point.at > safeNow) continue;
 
     const isOn = point.value >= 0.5;
@@ -527,13 +533,14 @@ export function buildDigitalEventBuckets(
 
   for (let i = 0; i < points.length; i += 1) {
     const point = points[i];
-    if (!Number.isFinite(point.at) || !Number.isFinite(point.value)) continue;
+    if (!point || !Number.isFinite(point.at) || !Number.isFinite(point.value)) continue;
     const isOn = point.value >= 0.5;
     const isActivation = isOn && (prevState === false || prevState === null);
 
     if (isActivation && point.at >= windowStart && point.at <= windowStart + spanMs) {
       const idx = Math.min(safeBuckets - 1, Math.floor((point.at - windowStart) / bucketMs));
-      if (idx >= 0) buckets[idx].count += 1;
+      const bucket = buckets[idx];
+      if (bucket) bucket.count += 1;
     }
 
     prevState = isOn;

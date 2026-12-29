@@ -55,9 +55,10 @@ function normalizeHexColor(color: string): string | null {
 
   if (shortMatch) {
     const rgb = shortMatch[1];
+    if (!rgb) return null;
     const alpha = shortMatch[2] ? `${shortMatch[2]}${shortMatch[2]}` : "";
 
-    return `#${rgb[0]}${rgb[0]}${rgb[1]}${rgb[1]}${rgb[2]}${rgb[2]}${alpha}`;
+    return `#${rgb.charAt(0)}${rgb.charAt(0)}${rgb.charAt(1)}${rgb.charAt(1)}${rgb.charAt(2)}${rgb.charAt(2)}${alpha}`;
   }
 
   const fullMatch = HEX_6_OR_8_REGEX.exec(trimmed);
@@ -249,9 +250,9 @@ function withTokenAlpha(color: string, alphaHex: string, fallbackOpaqueHex: stri
 function getContrastingForeground(hexColor: string, fallback: string): string {
   const match = HEX_6_OR_8_REGEX.exec(hexColor.trim());
 
-  if (!match) return fallback;
+  const hex = match?.[1];
+  if (!hex) return fallback;
 
-  const hex = match[1];
   const r = parseTwoHexDigits(hex, 0);
   const g = parseTwoHexDigits(hex, 2);
   const b = parseTwoHexDigits(hex, 4);
@@ -330,9 +331,9 @@ function computeAccentHoverHex(
 
   const match = HEX_6_OR_8_REGEX.exec(opaqueHex.trim());
 
-  if (!match) return fallback;
+  const hex = match?.[1];
+  if (!hex) return fallback;
 
-  const hex = match[1];
   const r = parseTwoHexDigits(hex, 0);
   const g = parseTwoHexDigits(hex, 2);
   const b = parseTwoHexDigits(hex, 4);

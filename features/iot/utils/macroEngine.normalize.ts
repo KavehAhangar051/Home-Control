@@ -214,6 +214,7 @@ export function normalizeMacroRecord(raw: Macro): Macro {
   if (Array.isArray(raw.actions)) {
     for (let i = 0; i < raw.actions.length; i++) {
       const action = raw.actions[i];
+      if (!action) continue;
 
       const normalizedExtended = normalizeExtendedMacroAction(
         action,

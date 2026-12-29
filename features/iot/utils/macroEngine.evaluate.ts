@@ -241,7 +241,7 @@ function evaluateMacroConditionInternal(
       );
 
       const rawValue = Object.hasOwn(context.pinsAnalogValue, pin)
-        ? context.pinsAnalogValue[pin]
+        ? (context.pinsAnalogValue[pin] ?? 0)
         : (segment?.analogValue ?? 0);
 
       const unit: MacroValueUnit = condition.unit ?? "percent";
@@ -306,7 +306,7 @@ function evaluateMacroConditionInternal(
       );
 
       const rawDuty = Object.hasOwn(context.pinsAnalogValue, pin)
-        ? context.pinsAnalogValue[pin]
+        ? (context.pinsAnalogValue[pin] ?? 0)
         : (segment?.analogValue ?? 0);
 
       const isOn = Object.hasOwn(context.pinsState, pin)
@@ -400,7 +400,7 @@ export function evaluateMacroConditionList(
     for (let i = 0; i < condCount; i++) {
       const cond = conditions[i];
 
-      if (!cond.enabled) continue;
+      if (!cond || !cond.enabled) continue;
       enabledCount++;
 
       const res = evaluateMacroConditionInternal(cond, context, segmentByPin);
@@ -432,7 +432,7 @@ export function evaluateMacroConditionList(
   for (let i = 0; i < condCount; i++) {
     const cond = conditions[i];
 
-    if (!cond.enabled) continue;
+    if (!cond || !cond.enabled) continue;
     enabledCount++;
 
     const res = evaluateMacroConditionInternal(cond, context, segmentByPin);

@@ -123,6 +123,7 @@ export function evaluateThermostatState(params: {
 
   for (let i = 0; i < outputs.length; i++) {
     const binding = outputs[i];
+    if (!binding) continue;
     const targetSeg = segmentsById.get(binding.segmentId);
 
     if (!targetSeg?.pin) continue;
@@ -217,6 +218,7 @@ export function buildThermostatHardwareRule(params: {
 
   for (let i = 0; i < outputs.length; i++) {
     const binding = outputs[i];
+    if (!binding) continue;
     const targetSeg = segmentsById.get(binding.segmentId);
 
     if (!targetSeg?.pin) continue;

@@ -123,15 +123,18 @@ export function appendSensorHistory(
   }
 
   const len = current.length;
+  const lastPoint = current[len - 1];
 
-  if (at <= current[len - 1].at) return history;
+  if (!lastPoint || at <= lastPoint.at) return history;
 
   const oldestAllowed = at - SENSOR_HISTORY_MAX_AGE_MS;
   let firstKeep = -1;
   let hasExpiredAfterKeep = false;
 
   for (let i = 0; i < len; i++) {
-    if (current[i].at >= oldestAllowed) {
+    const sample = current[i];
+    if (!sample) continue;
+    if (sample.at >= oldestAllowed) {
       if (firstKeep === -1) firstKeep = i;
     } else if (firstKeep !== -1) {
       hasExpiredAfterKeep = true;
@@ -157,7 +160,7 @@ export function appendSensorHistory(
   for (let i = firstKeep; i < len; i++) {
     const point = current[i];
 
-    if (point.at >= oldestAllowed) retained.push(point);
+    if (point && point.at >= oldestAllowed) retained.push(point);
   }
 
   retained.push({ at, value });
@@ -191,6 +194,7 @@ export function getSensorStatistics(
 
   for (let i = 0; i < points.length; i++) {
     const point = points[i];
+    if (!point) continue;
     const value = point.value;
 
     if (!Number.isFinite(point.at) || !Number.isFinite(value)) continue;
@@ -262,6 +266,7 @@ export function getSensorFreshness(
 
   for (let i = 0; i < points.length; i++) {
     const point = points[i];
+    if (!point) continue;
     const at = point.at;
 
     if (!Number.isFinite(at) || !Number.isFinite(point.value)) continue;
@@ -339,6 +344,7 @@ export function getSensorTrend(points: readonly SensorHistoryPoint[]): SensorTre
 
   for (let i = 0; i < points.length; i++) {
     const point = points[i];
+    if (!point) continue;
     const at = point.at;
     const value = point.value;
 
@@ -388,6 +394,7 @@ export function getRangeSummary(
 
   for (let i = 0; i < points.length; i++) {
     const point = points[i];
+    if (!point) continue;
     const at = point.at;
     const value = point.value;
 
@@ -450,10 +457,14 @@ export function downsampleSensorPoints(
 
   if (len <= safeMax) return points;
 
+  const firstPoint = points[0];
+  const lastPoint = points[len - 1];
+  if (!firstPoint || !lastPoint) return points;
+
   const interiorCount = len - 2;
   const bucketCount = Math.max(1, Math.floor((safeMax - 2) / 2));
   const bucketSize = interiorCount / bucketCount;
-  const result: SensorHistoryPoint[] = [points[0]];
+  const result: SensorHistoryPoint[] = [firstPoint];
 
   for (let b = 0; b < bucketCount; b += 1) {
     const start = 1 + Math.floor(b * bucketSize);
@@ -461,13 +472,18 @@ export function downsampleSensorPoints(
 
     if (start >= end) continue;
 
+    const startPoint = points[start];
+    if (!startPoint) continue;
+
     let minIdx = start;
     let maxIdx = start;
-    let minVal = points[start].value;
+    let minVal = startPoint.value;
     let maxVal = minVal;
 
     for (let i = start + 1; i < end; i += 1) {
-      const val = points[i].value;
+      const sample = points[i];
+      if (!sample) continue;
+      const val = sample.value;
 
       if (val < minVal) {
         minVal = val;
@@ -478,16 +494,20 @@ export function downsampleSensorPoints(
       }
     }
 
+    const minPoint = points[minIdx];
+    const maxPoint = points[maxIdx];
+    if (!minPoint || !maxPoint) continue;
+
     if (minIdx === maxIdx) {
-      result.push(points[minIdx]);
+      result.push(minPoint);
     } else if (minIdx < maxIdx) {
-      result.push(points[minIdx], points[maxIdx]);
+      result.push(minPoint, maxPoint);
     } else {
-      result.push(points[maxIdx], points[minIdx]);
+      result.push(maxPoint, minPoint);
     }
   }
 
-  result.push(points[len - 1]);
+  result.push(lastPoint);
 
   return result;
 }

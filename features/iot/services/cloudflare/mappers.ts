@@ -86,7 +86,8 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
     const cleanExtra: string[] = [];
 
     for (let i = 0; i < segment.extraGroups.length; i++) {
-      const candidate = isJsonString(segment.extraGroups[i]) ? segment.extraGroups[i].trim() : "";
+      const rawExtra = segment.extraGroups[i];
+      const candidate = isJsonString(rawExtra) ? rawExtra.trim() : "";
 
       if (candidate && candidate !== normalized.group && !cleanExtra.includes(candidate)) {
         cleanExtra.push(candidate);
@@ -427,7 +428,9 @@ export function serializeToCloudflare(config: Partial<EspConfig>): CloudflareSer
   const segmentsDefinition: Segment[] = [];
 
   for (let i = 0; i < segLen; i++) {
-    const normalized = normalizeSegmentRecord(srcSegments![i]);
+    const seg = srcSegments?.[i];
+    if (!seg) continue;
+    const normalized = normalizeSegmentRecord(seg);
 
     if (normalized.rule) {
       normalized.rule.active = isSegmentRuleActive(normalized.rule);
@@ -441,7 +444,9 @@ export function serializeToCloudflare(config: Partial<EspConfig>): CloudflareSer
   const automations: NonNullable<EspConfig["automations"]>[number][] = [];
 
   for (let i = 0; i < autoLen; i++) {
-    automations.push(normalizeAutomationRecord(srcAutos![i]));
+    const auto = srcAutos?.[i];
+    if (!auto) continue;
+    automations.push(normalizeAutomationRecord(auto));
   }
 
   const srcMacros = config.macros;
@@ -449,7 +454,9 @@ export function serializeToCloudflare(config: Partial<EspConfig>): CloudflareSer
   const macros: NonNullable<EspConfig["macros"]>[number][] = [];
 
   for (let i = 0; i < macroLen; i++) {
-    macros.push(normalizeMacroRecord(srcMacros![i]));
+    const macro = srcMacros?.[i];
+    if (!macro) continue;
+    macros.push(normalizeMacroRecord(macro));
   }
 
   return {
@@ -480,7 +487,9 @@ export function deserializeFromCloudflare(cfData: CloudflareRawPayload): EspConf
   const segments: Segment[] = [];
 
   for (let i = 0; i < segLen; i++) {
-    segments.push(normalizeSegmentRecord(rawSegments![i]));
+    const seg = rawSegments?.[i];
+    if (!seg) continue;
+    segments.push(normalizeSegmentRecord(seg));
   }
 
   const srcAutos = cfData.automations;
@@ -488,7 +497,9 @@ export function deserializeFromCloudflare(cfData: CloudflareRawPayload): EspConf
   const automations: NonNullable<EspConfig["automations"]>[number][] = [];
 
   for (let i = 0; i < autoLen; i++) {
-    automations.push(normalizeAutomationRecord(srcAutos![i]));
+    const auto = srcAutos?.[i];
+    if (!auto) continue;
+    automations.push(normalizeAutomationRecord(auto));
   }
 
   const srcMacros = cfData.macros;
@@ -496,7 +507,9 @@ export function deserializeFromCloudflare(cfData: CloudflareRawPayload): EspConf
   const macros: NonNullable<EspConfig["macros"]>[number][] = [];
 
   for (let i = 0; i < macroLen; i++) {
-    macros.push(normalizeMacroRecord(srcMacros![i]));
+    const macro = srcMacros?.[i];
+    if (!macro) continue;
+    macros.push(normalizeMacroRecord(macro));
   }
 
   return {

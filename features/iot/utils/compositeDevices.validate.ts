@@ -25,7 +25,9 @@ export function validateCompositeDeviceDraft(
   const byId = new Map<string, Segment>();
 
   for (let i = 0; i < segments.length; i++) {
-    byId.set(segments[i].id, segments[i]);
+    const seg = segments[i];
+    if (!seg) continue;
+    byId.set(seg.id, seg);
   }
 
   if (device.kind === "thermostat") {
@@ -46,7 +48,9 @@ export function validateCompositeDeviceDraft(
     }
 
     for (let i = 0; i < device.thermostat.outputs.length; i++) {
-      const target = byId.get(device.thermostat.outputs[i].segmentId);
+      const output = device.thermostat.outputs[i];
+      if (!output) continue;
+      const target = byId.get(output.segmentId);
 
       if (!target || !isOutputSegmentType(target.type)) {
         return {
@@ -151,7 +155,9 @@ export function validateCompositeDeviceDraft(
   }
 
   for (let i = 0; i < device.customBundle.memberSegmentIds.length; i++) {
-    const member = byId.get(device.customBundle.memberSegmentIds[i]);
+    const memberId = device.customBundle.memberSegmentIds[i];
+    if (!memberId) continue;
+    const member = byId.get(memberId);
 
     if (!member || member.type === "placeholder") {
       return {

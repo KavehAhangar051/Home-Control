@@ -7,7 +7,9 @@ export function getCompositeDeviceMemberIds(device: CompositeDevice): string[] {
     const ids: string[] = [device.thermostat.sensorSegmentId];
 
     for (let i = 0; i < device.thermostat.outputs.length; i++) {
-      const id = device.thermostat.outputs[i].segmentId;
+      const output = device.thermostat.outputs[i];
+      if (!output) continue;
+      const id = output.segmentId;
 
       if (!ids.includes(id)) ids.push(id);
     }
@@ -55,12 +57,13 @@ export function collectHiddenCompositeSegmentIds(
   for (let i = 0; i < devices.length; i++) {
     const device = devices[i];
 
-    if (!device.hideMemberSegments) continue;
+    if (!device || !device.hideMemberSegments) continue;
 
     const memberIds = getCompositeDeviceMemberIds(device);
 
     for (let j = 0; j < memberIds.length; j++) {
-      hidden.add(memberIds[j]);
+      const memberId = memberIds[j];
+      if (memberId !== undefined) hidden.add(memberId);
     }
   }
 
@@ -75,8 +78,9 @@ export function getCompositeDevicesForGroup(
   const result: CompositeDevice[] = [];
 
   for (let i = 0; i < devices.length; i++) {
-    if (resolveCompositeGroupName(devices[i].group) === groupName) {
-      result.push(devices[i]);
+    const device = devices[i];
+    if (device && resolveCompositeGroupName(device.group) === groupName) {
+      result.push(device);
     }
   }
 
@@ -91,10 +95,12 @@ export function buildSegmentCompositeUsageMap(
 
   for (let i = 0; i < devices.length; i++) {
     const device = devices[i];
+    if (!device) continue;
     const memberIds = getCompositeDeviceMemberIds(device);
 
     for (let j = 0; j < memberIds.length; j++) {
       const segId = memberIds[j];
+      if (segId === undefined) continue;
       const list = usage.get(segId);
 
       if (list) {

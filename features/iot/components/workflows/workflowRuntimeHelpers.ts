@@ -17,6 +17,7 @@ export function createWorkflowPinsStateSelector(referencedPins: readonly string[
 
       for (let i = 0; i < referencedPins.length; i++) {
         const pin = referencedPins[i];
+        if (pin === undefined) continue;
 
         if (previous[pin] !== Boolean(state.pinsState[pin])) {
           unchanged = false;
@@ -31,7 +32,7 @@ export function createWorkflowPinsStateSelector(referencedPins: readonly string[
 
     for (let i = 0; i < referencedPins.length; i++) {
       const pin = referencedPins[i];
-      next[pin] = Boolean(state.pinsState[pin]);
+      if (pin !== undefined) next[pin] = Boolean(state.pinsState[pin]);
     }
 
     previous = next;
@@ -63,7 +64,7 @@ export function buildWorkflowNodeMap(nodes: readonly WorkflowNode[]): Map<string
 
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
-    nodeById.set(node.id, node);
+    if (node) nodeById.set(node.id, node);
   }
 
   return nodeById;
@@ -75,7 +76,7 @@ export function collectTriggerNodeIds(nodes: readonly WorkflowNode[]): Set<strin
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
 
-    if (node.kind === "trigger_manual" || node.kind === "trigger_schedule") {
+    if (node && (node.kind === "trigger_manual" || node.kind === "trigger_schedule")) {
       triggerIds.add(node.id);
     }
   }
@@ -95,7 +96,8 @@ export function scheduleUnlatchedTimers(
   let hasUnlatchedTimer = false;
 
   for (let i = 0; i < triggeredTimerIds.length; i++) {
-    if (!latchedTimerInputs.has(triggeredTimerIds[i])) {
+    const timerNodeId = triggeredTimerIds[i];
+    if (timerNodeId !== undefined && !latchedTimerInputs.has(timerNodeId)) {
       hasUnlatchedTimer = true;
       break;
     }
@@ -108,7 +110,7 @@ export function scheduleUnlatchedTimers(
   for (let i = 0; i < triggeredTimerIds.length; i++) {
     const timerNodeId = triggeredTimerIds[i];
 
-    if (latchedTimerInputs.has(timerNodeId)) continue;
+    if (timerNodeId === undefined || latchedTimerInputs.has(timerNodeId)) continue;
 
     const node = nodeById.get(timerNodeId);
 
@@ -143,6 +145,7 @@ export function dispatchPendingWorkflowActions(
 
   for (let i = 0; i < pendingActions.length; i++) {
     const action = pendingActions[i];
+    if (!action) continue;
 
     if (action.actionMode === "toggle") {
       nextActiveToggles.add(action.nodeId);
@@ -173,6 +176,7 @@ export function dispatchPendingWorkflowActions(
     const action = pendingActions[i];
 
     if (
+      action &&
       action.actionMode !== "toggle" &&
       Boolean(pinsState[action.targetPin]) !== action.actionOn
     ) {

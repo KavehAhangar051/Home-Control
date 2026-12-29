@@ -119,6 +119,10 @@ export const validateEsp32Pin = (pinStr: string, type: string): PinValidationRes
 
   const flags = PIN_FLAGS[pin];
 
+  if (flags === undefined) {
+    return RESULT_OUT_OF_RANGE;
+  }
+
   if ((flags & FLAG_UNAVAILABLE) !== 0) {
     return RESULT_UNAVAILABLE_S3;
   }

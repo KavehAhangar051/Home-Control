@@ -234,6 +234,7 @@ function buildSegmentsByPinMap(
 
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
+    if (!seg) continue;
     map.set(seg.pin.trim(), seg);
   }
 
@@ -289,7 +290,7 @@ function encodeConditionListForWire(
   ) {
     const c = conditions[i];
 
-    if (c.enabled === false) continue;
+    if (!c || c.enabled === false) continue;
 
     const rawSource = c.sourcePin;
 
@@ -392,7 +393,7 @@ function writeRuleActionChunk(
   buf[offset++] = len;
 
   for (let i = 0; i < len; i++) {
-    const a = actions[i];
+    const a = actions[i]!;
     const pinNum = a.targetPin ? Number(a.targetPin) : -1;
     buf[offset++] = (pinNum | 0) & 0xff;
     writeInt32LE(buf, offset, a.reqHold ?? 0);
@@ -416,7 +417,7 @@ function writeRuleAnalogActionChunk(
   buf[offset++] = len;
 
   for (let i = 0; i < len; i++) {
-    const a = actions[i];
+    const a = actions[i]!;
 
     const isExplicitSet =
       (a.analogMode === undefined || a.analogMode === "set") &&
@@ -489,17 +490,17 @@ export const buildUpdateRuleAnalogFrame = (
   let bufSize = 4 + (hiLen + loLen) * RULE_ANALOG_ACTION_SIZE;
 
   for (let i = 0; i < hiLen; i++) {
-    if (highActions[i].analogMode === "effect") bufSize += RULE_EFFECT_TRAILER_SIZE;
+    if (highActions[i]!.analogMode === "effect") bufSize += RULE_EFFECT_TRAILER_SIZE;
 
-    if (highActions[i].actionType === RULE_ACTION_TYPE_PERIODIC) {
+    if (highActions[i]!.actionType === RULE_ACTION_TYPE_PERIODIC) {
       bufSize += RULE_PERIODIC_TRAILER_SIZE;
     }
   }
 
   for (let i = 0; i < loLen; i++) {
-    if (lowActions[i].analogMode === "effect") bufSize += RULE_EFFECT_TRAILER_SIZE;
+    if (lowActions[i]!.analogMode === "effect") bufSize += RULE_EFFECT_TRAILER_SIZE;
 
-    if (lowActions[i].actionType === RULE_ACTION_TYPE_PERIODIC) {
+    if (lowActions[i]!.actionType === RULE_ACTION_TYPE_PERIODIC) {
       bufSize += RULE_PERIODIC_TRAILER_SIZE;
     }
   }
@@ -521,7 +522,7 @@ function hasEnabledGuardConditions(conditions?: readonly RuleGuardCondition[]): 
   for (let i = 0; i < conditions.length; i++) {
     const c = conditions[i];
 
-    if (c.enabled !== false && String(c.sourcePin ?? "").trim().length > 0) {
+    if (c && c.enabled !== false && String(c.sourcePin ?? "").trim().length > 0) {
       return true;
     }
   }
@@ -540,8 +541,8 @@ function writeConditionalRuleSide(
   buf[offset++] = len;
 
   for (let i = 0; i < len; i++) {
-    const a = actions[i];
-    const cond = conds[i];
+    const a = actions[i]!;
+    const cond = conds[i]!;
 
     const isExplicitSet =
       (a.analogMode === undefined || a.analogMode === "set") &&
@@ -564,7 +565,7 @@ function writeConditionalRuleSide(
     const items = cond.items;
 
     for (let c = 0; c < items.length; c++) {
-      const item = items[c];
+      const item = items[c]!;
       buf[offset++] = item.sourcePin & 0xff;
       buf[offset++] = item.opCode & 0xff;
       writeUint16LE(buf, offset, item.value);
@@ -607,7 +608,7 @@ export const buildUpdateRuleConditionalFrame = (
   let totalBytes = 4 + (hiLen + loLen) * RULE_CONDITIONAL_ACTION_BASE_SIZE;
 
   for (let i = 0; i < hiLen; i++) {
-    const a = highActions[i];
+    const a = highActions[i]!;
     const cond = encodeConditionListForWire(a.conditions, a.conditionLogic, segmentsByPin);
     hiConds[i] = cond;
     totalBytes += cond.items.length * RULE_CONDITION_SIZE;
@@ -618,7 +619,7 @@ export const buildUpdateRuleConditionalFrame = (
   }
 
   for (let i = 0; i < loLen; i++) {
-    const a = lowActions[i];
+    const a = lowActions[i]!;
     const cond = encodeConditionListForWire(a.conditions, a.conditionLogic, segmentsByPin);
     loConds[i] = cond;
     totalBytes += cond.items.length * RULE_CONDITION_SIZE;
@@ -649,8 +650,8 @@ function writeRuleSideV2(
   buf[offset++] = len;
 
   for (let i = 0; i < len; i++) {
-    const a = actions[i];
-    const cond = conds[i];
+    const a = actions[i]!;
+    const cond = conds[i]!;
     const isExplicitSet =
       (a.analogMode === undefined || a.analogMode === "set") &&
       hasExplicitAnalogTargetValue(a.targetValue);
@@ -683,7 +684,7 @@ function writeRuleSideV2(
     buf[offset++] = cond.metaByte;
 
     for (let c = 0; c < cond.items.length; c++) {
-      const item = cond.items[c];
+      const item = cond.items[c]!;
       buf[offset++] = item.sourcePin & 0xff;
       buf[offset++] = item.opCode & 0xff;
       writeUint16LE(buf, offset, item.value);
@@ -725,7 +726,7 @@ export const buildUpdateRuleV2Frame = (
   let totalBytes = 4 + (hiLen + loLen) * GENERATED_PROTOCOL_SIZES.V2_RULE_ACTION_BASE_SIZE;
 
   for (let i = 0; i < hiLen; i++) {
-    const a = highActions[i];
+    const a = highActions[i]!;
     const cond = encodeConditionListForWire(a.conditions, a.conditionLogic, segmentsByPin);
     hiConds[i] = cond;
     totalBytes += cond.items.length * RULE_CONDITION_SIZE;
@@ -734,7 +735,7 @@ export const buildUpdateRuleV2Frame = (
   }
 
   for (let i = 0; i < loLen; i++) {
-    const a = lowActions[i];
+    const a = lowActions[i]!;
     const cond = encodeConditionListForWire(a.conditions, a.conditionLogic, segmentsByPin);
     loConds[i] = cond;
     totalBytes += cond.items.length * RULE_CONDITION_SIZE;
@@ -783,8 +784,9 @@ export const encodeUpdateAnalogRangeRulesFrame = (
   const activeRanges: AnalogRangeRule[] = [];
 
   for (let i = 0; i < ranges.length && activeRanges.length < MAX_ANALOG_RANGE_RULES; i++) {
-    if (ranges[i].enabled !== false) {
-      activeRanges.push(ranges[i]);
+    const range = ranges[i];
+    if (range && range.enabled !== false) {
+      activeRanges.push(range);
     }
   }
 
@@ -799,7 +801,7 @@ export const encodeUpdateAnalogRangeRulesFrame = (
   let offset = ANALOG_RANGE_HEADER_SIZE;
 
   for (let i = 0; i < activeRanges.length; i++) {
-    const r = activeRanges[i];
+    const r = activeRanges[i]!;
     const loBound = Math.min(r.minValue, r.maxValue);
     const hiBound = Math.max(r.minValue, r.maxValue);
 
@@ -947,7 +949,7 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
   for (let i = 0; i < ranges.length && activeRanges.length < MAX_ANALOG_RANGE_RULES; i++) {
     const range = ranges[i];
 
-    if (range.enabled === false) continue;
+    if (!range || range.enabled === false) continue;
 
     if (range.conditions && range.conditions.length > 0 && segmentsByPin === undefined) {
       segmentsByPin = buildSegmentsByPinMap(segments);
@@ -978,17 +980,17 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     }
 
     for (let j = 0; j < enterLen; j++) {
-      if (enterActions[j].analogMode === "effect") totalSize += RULE_EFFECT_TRAILER_SIZE;
+      if (enterActions[j]!.analogMode === "effect") totalSize += RULE_EFFECT_TRAILER_SIZE;
 
-      if (enterActions[j].actionType === RULE_ACTION_TYPE_PERIODIC) {
+      if (enterActions[j]!.actionType === RULE_ACTION_TYPE_PERIODIC) {
         totalSize += RULE_PERIODIC_TRAILER_SIZE;
       }
     }
 
     for (let j = 0; j < exitLen; j++) {
-      if (exitActions[j].analogMode === "effect") totalSize += RULE_EFFECT_TRAILER_SIZE;
+      if (exitActions[j]!.analogMode === "effect") totalSize += RULE_EFFECT_TRAILER_SIZE;
 
-      if (exitActions[j].actionType === RULE_ACTION_TYPE_PERIODIC) {
+      if (exitActions[j]!.actionType === RULE_ACTION_TYPE_PERIODIC) {
         totalSize += RULE_PERIODIC_TRAILER_SIZE;
       }
     }
@@ -1012,7 +1014,7 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
   let offset: number = ANALOG_RANGE_HEADER_SIZE;
 
   for (let i = 0; i < activeRanges.length; i++) {
-    const entry = activeRanges[i];
+    const entry = activeRanges[i]!;
     const range = entry.range;
     const loBound = Math.min(range.minValue, range.maxValue);
     const hiBound = Math.max(range.minValue, range.maxValue);
@@ -1036,7 +1038,7 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     const condItems = entry.conditions.items;
 
     for (let c = 0; c < condItems.length; c++) {
-      const condition = condItems[c];
+      const condition = condItems[c]!;
       buffer[offset++] = condition.sourcePin & 0xff;
       buffer[offset++] = condition.opCode & 0xff;
       writeUint16LE(buffer, offset, condition.value);
@@ -1046,18 +1048,18 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     }
 
     for (let j = 0; j < entry.enterLen; j++) {
-      offset = writeAnalogRangeV3Action(buffer, offset, entry.enterActions[j]);
+      offset = writeAnalogRangeV3Action(buffer, offset, entry.enterActions[j]!);
     }
 
     for (let j = 0; j < entry.exitLen; j++) {
-      offset = writeAnalogRangeV3Action(buffer, offset, entry.exitActions[j]);
+      offset = writeAnalogRangeV3Action(buffer, offset, entry.exitActions[j]!);
     }
 
     if (entry.propLen > 0) {
       buffer[offset++] = entry.propLen;
 
       for (let j = 0; j < entry.propLen; j++) {
-        const prop = entry.proportionalActions[j];
+        const prop = entry.proportionalActions[j]!;
 
         const parsedPin = isJsonNumber(prop.targetPin)
           ? prop.targetPin
@@ -1116,7 +1118,8 @@ const buildStartLightingEffectFrame = (params: {
     i < params.pins.length && validPins.length < GENERATED_PROTOCOL_BOUNDS.MAX_LIGHTING_EFFECT_PINS;
     i++
   ) {
-    if (isValidManagedPin(params.pins[i])) validPins.push(params.pins[i]);
+    const pin = params.pins[i];
+    if (pin !== undefined && isValidManagedPin(pin)) validPins.push(pin);
   }
 
   if (validPins.length === 0) {
@@ -1147,7 +1150,7 @@ const buildStartLightingEffectFrame = (params: {
   buf[11] = validPins.length & 0xff;
 
   for (let i = 0; i < validPins.length; i++) {
-    buf[startHeaderSize + i] = validPins[i] & 0xff;
+    buf[startHeaderSize + i] = validPins[i]! & 0xff;
   }
 
   return buf;
@@ -1165,7 +1168,8 @@ const buildStopLightingEffectFrame = (
     i < pins.length && validPins.length < GENERATED_PROTOCOL_BOUNDS.MAX_LIGHTING_EFFECT_PINS;
     i++
   ) {
-    if (isValidManagedPin(pins[i])) validPins.push(pins[i]);
+    const pin = pins[i];
+    if (pin !== undefined && isValidManagedPin(pin)) validPins.push(pin);
   }
 
   const stopHeaderSize = GENERATED_PROTOCOL_SIZES.LIGHTING_EFFECT_STOP_HEADER_SIZE;
@@ -1177,7 +1181,7 @@ const buildStopLightingEffectFrame = (
   buf[3] = validPins.length & 0xff;
 
   for (let i = 0; i < validPins.length; i++) {
-    buf[stopHeaderSize + i] = validPins[i] & 0xff;
+    buf[stopHeaderSize + i] = validPins[i]! & 0xff;
   }
 
   return buf;

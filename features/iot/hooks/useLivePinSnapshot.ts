@@ -47,6 +47,7 @@ export function useLivePinSnapshot(
 
       for (let index = 0; index < count; index++) {
         const pin = pins[index];
+        if (!pin) continue;
 
         selected[index] = includeState ? state.pinsState[pin] : undefined;
         selected[count + index] = includeAnalog ? state.pinsAnalogValue[pin] : undefined;

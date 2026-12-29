@@ -85,7 +85,7 @@ export function buildZoneLadder(
 
   for (let i = 0; i < covers.length; i += 1) {
     const range = covers[i];
-    if (range.max <= cursor) continue;
+    if (!range || range.max <= cursor) continue;
     const from = Math.max(cursor, range.min);
     if (from > cursor) zones.push({ to: from, color: ZONE_GAP_PAINT });
     zones.push({ to: range.max, color: resolveGaugeToneColor(range.tone) });
@@ -125,6 +125,7 @@ function buildCutoffLadder(min: number, max: number, cutoffs: readonly number[])
 
   for (let i = 0; i < sorted.length; i += 1) {
     const to = sorted[i];
+    if (to === undefined) continue;
     const tone = CUTOFF_TONES[Math.min(CUTOFF_TONES.length - 1, i)] ?? "accent";
     ranges.push({ min: from, max: to, tone });
     from = to;

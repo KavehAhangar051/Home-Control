@@ -236,6 +236,7 @@ export function reconcileCanvasNodes({
 
   for (let i = 0; i < defaultIds.length; i++) {
     const id = defaultIds[i];
+    if (!id) continue;
     const defRect = defaults[id];
     const existing = prevNodes[id] ?? storedNodes[id];
 
@@ -254,7 +255,7 @@ export function reconcileCanvasNodes({
 
       next[id] = resolved;
       maxZ = Math.max(maxZ, Number.isFinite(resolved.zIndex) ? resolved.zIndex : 1);
-    } else {
+    } else if (defRect) {
       next[id] = defRect;
       maxZ = Math.max(maxZ, Number.isFinite(defRect.zIndex) ? defRect.zIndex : 1);
       shouldPersist = true;

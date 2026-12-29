@@ -42,6 +42,7 @@ export function createWorkflowConnectionValidator(
 
   for (let i = 0; i < edges.length; i++) {
     const edge = edges[i];
+    if (!edge) continue;
     const incoming = incomingByNode.get(edge.targetId);
 
     if (incoming) incoming.push(edge.sourceId);
@@ -60,6 +61,7 @@ export function createWorkflowConnectionValidator(
 
   while (head < queue.length) {
     const currentId = queue[head++];
+    if (currentId === undefined) continue;
     const incoming = incomingByNode.get(currentId);
 
     if (!incoming) continue;
@@ -67,7 +69,7 @@ export function createWorkflowConnectionValidator(
     for (let i = 0; i < incoming.length; i++) {
       const prevId = incoming[i];
 
-      if (visitedAncestors.has(prevId)) continue;
+      if (prevId === undefined || visitedAncestors.has(prevId)) continue;
       visitedAncestors.add(prevId);
       blockedTargets.add(prevId);
       queue.push(prevId);
@@ -79,7 +81,7 @@ export function createWorkflowConnectionValidator(
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
 
-    if (!node.id || isTriggerWorkflowNodeKind(node.kind) || blockedTargets.has(node.id)) {
+    if (!node || !node.id || isTriggerWorkflowNodeKind(node.kind) || blockedTargets.has(node.id)) {
       continue;
     }
 
@@ -240,7 +242,7 @@ function parseScheduleMetadata(node: WorkflowNode): ParsedScheduleMetadata {
   for (let i = 0; i < scheduleDays.length; i++) {
     const day = scheduleDays[i];
 
-    if (day >= 0 && day <= 6 && (day | 0) === day) {
+    if (day !== undefined && day >= 0 && day <= 6 && (day | 0) === day) {
       dayMask |= 1 << day;
     } else {
       return { valid: true, hour, minute, dayMask: 0, fallbackDays: scheduleDays };
@@ -275,14 +277,15 @@ export function createWorkflowGraphEvaluator(
   const nodeIndexById = new Map<string, number>();
 
   for (let i = 0; i < nodeCount; i++) {
-    nodeIndexById.set(nodes[i].id, i);
+    const node = nodes[i];
+    if (node) nodeIndexById.set(node.id, i);
   }
 
   const segmentMap = new Map<string, Segment>();
 
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
-    segmentMap.set(segment.id, segment);
+    if (segment) segmentMap.set(segment.id, segment);
   }
 
   const incomingLists: (number[] | undefined)[] = [];
@@ -290,6 +293,7 @@ export function createWorkflowGraphEvaluator(
 
   for (let i = 0; i < edges.length; i++) {
     const edge = edges[i];
+    if (!edge) continue;
     const sourceIdx = nodeIndexById.get(edge.sourceId);
     const resolvedSourceIdx = sourceIdx === undefined ? -1 : sourceIdx;
 
@@ -312,6 +316,7 @@ export function createWorkflowGraphEvaluator(
 
   for (let i = 0; i < nodeCount; i++) {
     const node = nodes[i];
+    if (!node) continue;
     const kindCode = resolveKindCode(node.kind);
     const rawIncoming = incomingLists[i];
     const incomingIndices = rawIncoming ?? EMPTY_NUMBERS;
@@ -380,7 +385,8 @@ export function createWorkflowGraphEvaluator(
       const dispatchKeys: string[] = [];
 
       for (let m = 0; m < memberIds.length; m++) {
-        const matched = segmentMap.get(memberIds[m]);
+        const memberId = memberIds[m];
+        const matched = memberId !== undefined ? segmentMap.get(memberId) : undefined;
 
         if (!matched || matched.type === "placeholder") continue;
 
@@ -487,6 +493,10 @@ export function createWorkflowGraphEvaluator(
 
       nodeState[idx] = NODE_VISITING;
       const compiled = compiledNodes[idx];
+      if (!compiled) {
+        nodeState[idx] = NODE_FALSE;
+        return false;
+      }
       const incoming = compiled.incomingIndices;
       const incomingLen = incoming.length;
 
@@ -496,7 +506,7 @@ export function createWorkflowGraphEvaluator(
 
       for (let i = 0; i < incomingLen; i++) {
         const srcIdx = incoming[i];
-        const value = srcIdx !== -1 && evalIndex(srcIdx);
+        const value = srcIdx !== undefined && srcIdx !== -1 && evalIndex(srcIdx);
 
         if (i === 0 && value) firstIncomingTrue = true;
 
@@ -704,9 +714,12 @@ export function createWorkflowGraphEvaluator(
               const dispatchKeys = compiled.groupDispatchKeys;
 
               for (let m = 0; m < dispatchPins.length; m++) {
-                pendingActionsHolder.map.set(dispatchKeys[m], {
+                const dispatchKey = dispatchKeys[m];
+                const dispatchPin = dispatchPins[m];
+                if (dispatchKey === undefined || dispatchPin === undefined) continue;
+                pendingActionsHolder.map.set(dispatchKey, {
                   nodeId: compiled.id,
-                  targetPin: dispatchPins[m],
+                  targetPin: dispatchPin,
                   actionMode: compiled.actionMode,
                   actionOn: desired,
                 });
@@ -724,7 +737,8 @@ export function createWorkflowGraphEvaluator(
 
               if (allOn) {
                 for (let m = 0; m < memberPins.length; m++) {
-                  if (!pinsState[memberPins[m]]) {
+                  const memberPin = memberPins[m];
+                  if (memberPin === undefined || !pinsState[memberPin]) {
                     allOn = false;
                     break;
                   }
@@ -736,7 +750,8 @@ export function createWorkflowGraphEvaluator(
               let anyOn = false;
 
               for (let m = 0; m < memberPins.length; m++) {
-                if (pinsState[memberPins[m]]) {
+                const memberPin = memberPins[m];
+                if (memberPin !== undefined && pinsState[memberPin]) {
                   anyOn = true;
                   break;
                 }
@@ -767,7 +782,7 @@ export function createWorkflowGraphEvaluator(
     for (let i = 0; i < compiledEdges.length; i++) {
       const edge = compiledEdges[i];
 
-      if (nodeState[edge.sourceIdx] === NODE_TRUE) {
+      if (edge && nodeState[edge.sourceIdx] === NODE_TRUE) {
         activeEdgeIds.add(edge.id);
       }
     }

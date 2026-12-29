@@ -406,7 +406,7 @@ export function createSegmentScene(): DwSceneDef {
         const camK = (from: readonly number[], to: readonly number[], s: number, e: number) => {
           const p = eio(seg(t, s, e));
 
-          return [0, 1, 2, 3].map((i) => lerp(from[i], to[i], p));
+          return [0, 1, 2, 3].map((i) => lerp(from[i]!, to[i]!, p));
         };
 
         let C: readonly number[] = CAM.A.map((v) => v);
@@ -416,8 +416,8 @@ export function createSegmentScene(): DwSceneDef {
         else if (t < 5.2) C = camK(CAM.B, CAM.C, 3.0, 5.2);
         else if (t < 6.8) C = camK(CAM.C, CAM.D, 5.2, 6.8);
         else C = CAM.D.map((v) => v);
-        const ox = 960 - C[2] * C[0];
-        const oy = 540 - C[3] * C[0];
+        const ox = 960 - C[2]! * C[0]!;
+        const oy = 540 - C[3]! * C[0]!;
         cam.setAttribute("transform", `translate(${ox},${oy}) scale(${C[0]},${C[1]})`);
 
         cam.querySelectorAll("*").forEach((el) => {

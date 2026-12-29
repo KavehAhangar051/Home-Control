@@ -42,6 +42,7 @@ function collectCascadeGroupChildren(
 
   for (let i = 0; i < groupSegments.length; i++) {
     const segment = groupSegments[i];
+    if (!segment) continue;
     const childId = canvasSegmentNodeId(segment.id);
     const rect = nodesMap[childId];
 
@@ -125,7 +126,8 @@ export function useCanvasNodeDragInteractions({
       const nodeElements: Array<HTMLElement | null> = [nodeElement];
 
       for (let i = 0; i < childInitialRects.length; i++) {
-        nodeElements.push(findCanvasNodeElement(childInitialRects[i].id));
+        const child = childInitialRects[i];
+        if (child) nodeElements.push(findCanvasNodeElement(child.id));
       }
 
       const applyPointerMove = (moveEvent: PointerEvent) => {
@@ -158,7 +160,8 @@ export function useCanvasNodeDragInteractions({
 
         for (let i = 0; i < entries.length; i++) {
           const entry = entries[i];
-          applyCanvasNodePositionToDom(nodeElements[i], entry.x, entry.y);
+          if (!entry) continue;
+          applyCanvasNodePositionToDom(nodeElements[i] ?? null, entry.x, entry.y);
         }
 
         transientNodeGeometry.publishPositions(entries, nodesRef.current);

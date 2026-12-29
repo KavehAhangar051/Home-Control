@@ -120,7 +120,8 @@ export function isTrackedLocalKvKey(key: string): boolean {
   if (TRACKED_EXACT_KEYS.has(key)) return true;
 
   for (let i = 0; i < TRACKED_PREFIXES.length; i++) {
-    if (key.startsWith(TRACKED_PREFIXES[i])) return true;
+    const prefix = TRACKED_PREFIXES[i];
+    if (prefix && key.startsWith(prefix)) return true;
   }
 
   return false;
@@ -130,7 +131,8 @@ function shouldMirrorKeyToOpfs(key: string, byteLength: number): boolean {
   if (byteLength >= 4096 || OPFS_MIRRORED_EXACT_KEYS.has(key)) return true;
 
   for (let i = 0; i < OPFS_MIRRORED_PREFIXES.length; i++) {
-    if (key.startsWith(OPFS_MIRRORED_PREFIXES[i])) return true;
+    const prefix = OPFS_MIRRORED_PREFIXES[i];
+    if (prefix && key.startsWith(prefix)) return true;
   }
 
   return false;
@@ -484,6 +486,7 @@ export async function hydrateLocalStorageVault(
 
       for (let i = 0; i < records.length; i++) {
         const rec = records[i];
+        if (!rec) continue;
 
         if (
           isJsonString(rec.key) &&
@@ -509,7 +512,9 @@ export async function hydrateLocalStorageVault(
       const opfsEntries = await readAllOpfsEntries(options?.opfsDirectory);
 
       for (let i = 0; i < opfsEntries.length; i++) {
-        const [key, value] = opfsEntries[i];
+        const entry = opfsEntries[i];
+        if (!entry) continue;
+        const [key, value] = entry;
 
         if (
           !memoryKvCache.has(key) &&
@@ -559,7 +564,9 @@ export async function hydrateLocalStorageVault(
       }
 
       for (let i = 0; i < legacyKeysToMigrate.length; i++) {
-        const [key, value] = legacyKeysToMigrate[i];
+        const pair = legacyKeysToMigrate[i];
+        if (!pair) continue;
+        const [key, value] = pair;
         memoryKvCache.set(key, value);
         const persisted = await persistRecordToBackends(key, value, options);
 

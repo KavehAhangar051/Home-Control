@@ -409,20 +409,20 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       });
 
     nodes.forEach((t, i) => {
-      box(t.ring, X[i], outer);
-      box(t.hollow, X[i], d);
-      box(t.solid, X[i], d);
+      box(t.ring, X[i]!, outer);
+      box(t.hollow, X[i]!, d);
+      box(t.solid, X[i]!, d);
       t.ring.style.borderWidth = `${RING_W}px`;
       t.hollow.style.fontSize = t.solid.style.fontSize = `${s.font}px`;
     });
     const lines = row.querySelectorAll<HTMLElement>(".dissolve-steps-line");
 
     for (let k = 0; k < n - 1; k++) {
-      const leftX = rtl ? X[k + 1] + d / 2 + GAP : X[k] + d / 2 + GAP;
+      const leftX = rtl ? X[k + 1]! + d / 2 + GAP : X[k]! + d / 2 + GAP;
       const w = Math.max(0, col - d - GAP * 2);
 
       for (const l of [lines[k * 2], lines[k * 2 + 1]]) {
-        Object.assign(l.style, {
+        Object.assign(l!.style, {
           left: `${leftX}px`,
           top: `${cy - s.line / 2}px`,
           width: `${w}px`,
@@ -430,7 +430,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
         });
       }
 
-      fills[k].style.transformOrigin = rtl ? "right center" : "left center";
+      fills[k]!.style.transformOrigin = rtl ? "right center" : "left center";
     }
 
     dpr = getDisplayDpr();
@@ -527,19 +527,19 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
         F.set(D);
         let cx = 0;
 
-        for (let i = 0; i < M; i++) cx += D[i * 4];
+        for (let i = 0; i < M; i++) cx += D[i * 4]!;
         cx /= Math.max(1, M);
         origin = X.reduce(
-          (best, x, i) => (Math.abs(x - cx) < Math.abs(X[best] - cx) ? i : best),
+          (best, x, i) => (Math.abs(x - cx) < Math.abs(X[best]! - cx) ? i : best),
           0,
         );
       } else {
         // The cloud starts on the disc the stream leaves.
-        const ax0 = X[Math.min(n - 1, origin)];
+        const ax0 = X[Math.min(n - 1, origin)]!;
 
         for (let i = 0; i < M; i++) {
-          F[i * 4] = ax0 + grid[i][0];
-          F[i * 4 + 1] = grid[i][1];
+          F[i * 4] = ax0 + grid[i]![0];
+          F[i * 4 + 1] = grid[i]![1];
           F[i * 4 + 2] = origin < n ? 1 : 0;
           F[i * 4 + 3] = 1;
         }
@@ -550,8 +550,8 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     }
 
     const a = origin,
-      ax = X[Math.min(n - 1, a)],
-      bx = X[Math.min(n - 1, b)];
+      ax = X[Math.min(n - 1, a)]!,
+      bx = X[Math.min(n - 1, b)]!;
 
     const run = RUN + HOP * (Math.max(1, Math.abs(b - a)) - 1);
     const total = STAGGER + run * 1.15 + FADE;
@@ -559,7 +559,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     const goal = levelsFor(n, b);
 
     if (dashboardMotionDisabled) {
-      for (let i = 0; i < L.length; i++) L[i] = goal[i];
+      for (let i = 0; i < L.length; i++) L[i] = goal[i]!;
       flying = false;
       origin = b;
 
@@ -573,7 +573,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       // Plain: no grains, everything cross fades; all done (b = n) has no disc to stream to.
       const k = FLOW(clamp(since / PLAIN));
 
-      for (let i = 0; i < L.length; i++) L[i] = LF[i] + (goal[i] - LF[i]) * k;
+      for (let i = 0; i < L.length; i++) L[i] = LF[i]! + (goal[i]! - LF[i]!) * k;
 
       if (since >= PLAIN) {
         flying = false;
@@ -596,7 +596,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       let k = 1;
 
       if (i >= lo && i <= hi) {
-        const at = Math.abs(X[i] - ax) / (Math.abs(bx - ax) + 1e-3);
+        const at = Math.abs(X[i]! - ax) / (Math.abs(bx - ax) + 1e-3);
         k =
           i === b
             ? clamp((since - (STAGGER * 0.5 + run - LAND)) / LAND)
@@ -604,7 +604,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       }
 
       for (let f = 0; f < SF; f++)
-        L[i * SF + f] = LF[i * SF + f] + (goal[i * SF + f] - LF[i * SF + f]) * k;
+        L[i * SF + f] = LF[i * SF + f]! + (goal[i * SF + f]! - LF[i * SF + f]!) * k;
     }
 
     // Lines between the two discs fill (or empty) right behind the front.
@@ -614,18 +614,18 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       const o = n * SF + k;
 
       if (k < lo || k >= hi) {
-        L[o] = goal[o];
+        L[o] = goal[o]!;
         continue;
       }
 
       if (rtl) {
-        const xStart = X[k] - s.disc / 2 - GAP,
-          xEnd = X[k + 1] + s.disc / 2 + GAP;
+        const xStart = X[k]! - s.disc / 2 - GAP,
+          xEnd = X[k + 1]! + s.disc / 2 + GAP;
 
         L[o] = clamp((xStart - front) / (xStart - xEnd + 1e-3));
       } else {
-        const x0 = X[k] + s.disc / 2 + GAP,
-          x1 = X[k + 1] - s.disc / 2 - GAP;
+        const x0 = X[k]! + s.disc / 2 + GAP,
+          x1 = X[k + 1]! - s.disc / 2 - GAP;
 
         L[o] = clamp((front - x0) / (x1 - x0 + 1e-3));
       }
@@ -636,7 +636,7 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
     ctx.fillStyle = active;
 
     for (let i = 0; i < M; i++) {
-      const g = grid[i],
+      const g = grid[i]!,
         o = i * 4;
 
       const u = (g[0] / s.disc + 0.5) * dir;
@@ -645,16 +645,16 @@ function createNumbers(host: HTMLElement, initial: ProgressStepsProps): Progress
       const e = FLOW(clamp((since - delay) / (run * (0.85 + 0.3 * hash(i, 9))))),
         bump = lookupSinPi(e);
 
-      D[o] = F[o] + (bx + g[0] - F[o]) * e;
+      D[o] = F[o]! + (bx + g[0] - F[o]!) * e;
       D[o + 1] =
-        (F[o + 1] + (g[1] - F[o + 1]) * e) * (1 - FLATTEN * bump) + (g[3] - 0.5) * s.line * bump;
-      D[o + 2] = (F[o + 2] + (1 - F[o + 2]) * clamp(since / 60)) * (1 - out);
-      D[o + 3] = (F[o + 3] + (1 - F[o + 3]) * e) * (1 - SHRINK * bump);
+        (F[o + 1]! + (g[1] - F[o + 1]!) * e) * (1 - FLATTEN * bump) + (g[3] - 0.5) * s.line * bump;
+      D[o + 2] = (F[o + 2]! + (1 - F[o + 2]!) * clamp(since / 60)) * (1 - out);
+      D[o + 3] = (F[o + 3]! + (1 - F[o + 3]!) * e) * (1 - SHRINK * bump);
 
-      if (D[o + 2] <= 0.003) continue;
-      ctx.globalAlpha = D[o + 2];
+      if (D[o + 2]! <= 0.003) continue;
+      ctx.globalAlpha = D[o + 2]!;
       ctx.beginPath();
-      ctx.arc(D[o], D[o + 1] + cy, (dot * D[o + 3]) / 2, 0, Math.PI * 2);
+      ctx.arc(D[o]!, D[o + 1]! + cy, (dot * D[o + 3]!) / 2, 0, Math.PI * 2);
       ctx.fill();
     }
 

@@ -706,7 +706,7 @@ function shimmerWindowStops(center: number, color: string, peak: number) {
 
   const stops: { offset: number; color: string }[] = [];
   for (const offset of offsets) {
-    if (stops.length === 0 || offset - stops[stops.length - 1].offset > 1e-4) {
+    if (stops.length === 0 || offset - stops[stops.length - 1]!.offset > 1e-4) {
       stops.push({ offset, color: withAlpha(color, alphaAt(offset)) });
     }
   }
@@ -1451,7 +1451,7 @@ function resolveAreaAtPixel(
 ): string | null {
   if (keys.length < 2) return null;
   if (!chart.containPixel({ gridIndex: 0 }, [x, y])) return null;
-  const [rawIndex] = chart.convertFromPixel({ gridIndex: 0 }, [x, y]);
+  const rawIndex = chart.convertFromPixel({ gridIndex: 0 }, [x, y])[0]!;
   const index = Math.round(rawIndex);
 
   let nearest: string | null = null;
@@ -1461,7 +1461,7 @@ function resolveAreaAtPixel(
   for (const key of keys) {
     const value = tops[key]?.[index];
     if (value == null) continue;
-    const pixelY = chart.convertToPixel({ gridIndex: 0 }, [index, value])[1];
+    const pixelY = chart.convertToPixel({ gridIndex: 0 }, [index, value])[1]!;
     const dist = Math.abs(pixelY - y);
     if (dist < nearestDist) {
       nearestDist = dist;
@@ -1998,7 +1998,7 @@ export function EChartsAreaChart<TData extends Record<string, unknown>>({
         clearReveal();
         return;
       }
-      const raw = chart.convertFromPixel({ gridIndex: 0 }, [x, y])[0];
+      const raw = chart.convertFromPixel({ gridIndex: 0 }, [x, y])[0]!;
       const idx = Math.max(0, Math.min(len - 1, Math.round(raw)));
       if (idx === live.revealIndex) return;
       live.revealIndex = idx;

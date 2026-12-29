@@ -393,17 +393,21 @@ const ICON_SEARCH_INDEX: readonly IndexedIconEntry[] = (() => {
 
   for (let c = 0; c < ICON_CATEGORIES.length; c += 1) {
     const category = ICON_CATEGORIES[c];
+    if (!category) continue;
     const categoryLabelLower = category.label.toLowerCase();
 
     for (let i = 0; i < category.items.length; i += 1) {
       const item = category.items[i];
+      if (!item) continue;
       let keywordsJoinedLower = "";
 
       for (let k = 0; k < item.keywords.length; k += 1) {
+        const keyword = item.keywords[k];
+        if (!keyword) continue;
         keywordsJoinedLower =
           k === 0
-            ? item.keywords[k].toLowerCase()
-            : `${keywordsJoinedLower} ${item.keywords[k].toLowerCase()}`;
+            ? keyword.toLowerCase()
+            : `${keywordsJoinedLower} ${keyword.toLowerCase()}`;
       }
 
       index.push({
@@ -445,6 +449,7 @@ export function searchIconCatalog(query: string): IconCatalogEntry[] {
 
   for (let i = 0; i < ICON_SEARCH_INDEX.length; i += 1) {
     const entryItem = ICON_SEARCH_INDEX[i];
+    if (!entryItem) continue;
     let score = 0;
     let matchedAll = true;
 
@@ -483,7 +488,8 @@ export function searchIconCatalog(query: string): IconCatalogEntry[] {
   const result: IconCatalogEntry[] = [];
 
   for (let i = 0; i < scored.length; i += 1) {
-    result.push(scored[i].item);
+    const scoredItem = scored[i];
+    if (scoredItem) result.push(scoredItem.item);
   }
 
   return result;

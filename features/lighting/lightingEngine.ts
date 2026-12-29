@@ -96,7 +96,8 @@ function computeFlasherFrameEntries(params: {
       const percent = on ? highPct : 0;
 
       for (let i = 0; i < count; i += 1) {
-        entries.push({ segment: segments[i], state: on, percent });
+        const segment = segments[i];
+        if (segment) entries.push({ segment, state: on, percent });
       }
 
       return entries;
@@ -105,7 +106,8 @@ function computeFlasherFrameEntries(params: {
     case "chase": {
       if (count === 1) {
         const on = tickIndex % 2 === 0;
-        entries.push({ segment: segments[0], state: on, percent: on ? highPct : 0 });
+        const first = segments[0];
+        if (first) entries.push({ segment: first, state: on, percent: on ? highPct : 0 });
 
         return entries;
       }
@@ -113,8 +115,10 @@ function computeFlasherFrameEntries(params: {
       const activeIdx = tickIndex % count;
 
       for (let i = 0; i < count; i += 1) {
+        const segment = segments[i];
+        if (!segment) continue;
         const on = i === activeIdx;
-        entries.push({ segment: segments[i], state: on, percent: on ? highPct : 0 });
+        entries.push({ segment, state: on, percent: on ? highPct : 0 });
       }
 
       return entries;
@@ -123,7 +127,8 @@ function computeFlasherFrameEntries(params: {
     case "pingpong": {
       if (count === 1) {
         const on = tickIndex % 2 === 0;
-        entries.push({ segment: segments[0], state: on, percent: on ? highPct : 0 });
+        const first = segments[0];
+        if (first) entries.push({ segment: first, state: on, percent: on ? highPct : 0 });
 
         return entries;
       }
@@ -133,8 +138,10 @@ function computeFlasherFrameEntries(params: {
       const activeIdx = pos < count ? pos : period - pos;
 
       for (let i = 0; i < count; i += 1) {
+        const segment = segments[i];
+        if (!segment) continue;
         const on = i === activeIdx;
-        entries.push({ segment: segments[i], state: on, percent: on ? highPct : 0 });
+        entries.push({ segment, state: on, percent: on ? highPct : 0 });
       }
 
       return entries;
@@ -143,7 +150,8 @@ function computeFlasherFrameEntries(params: {
     case "alternate": {
       if (count === 1) {
         const on = tickIndex % 2 === 0;
-        entries.push({ segment: segments[0], state: on, percent: on ? highPct : 0 });
+        const first = segments[0];
+        if (first) entries.push({ segment: first, state: on, percent: on ? highPct : 0 });
 
         return entries;
       }
@@ -151,8 +159,10 @@ function computeFlasherFrameEntries(params: {
       const flipParity = tickIndex % 2 === 0 ? 0 : 1;
 
       for (let i = 0; i < count; i += 1) {
+        const segment = segments[i];
+        if (!segment) continue;
         const on = i % 2 === flipParity;
-        entries.push({ segment: segments[i], state: on, percent: on ? highPct : 0 });
+        entries.push({ segment, state: on, percent: on ? highPct : 0 });
       }
 
       return entries;
@@ -168,6 +178,7 @@ function computeFlasherFrameEntries(params: {
 
       for (let i = 0; i < count; i += 1) {
         const segment = segments[i];
+        if (!segment) continue;
 
         if (isAnalogOutputSegment(segment)) {
           entries.push({ segment, state: analogOn, percent: analogPercent });
@@ -185,6 +196,7 @@ function computeFlasherFrameEntries(params: {
 
       for (let i = 0; i < count; i += 1) {
         const segment = segments[i];
+        if (!segment) continue;
         const norm = (Math.sin(basePhase + i * phaseStep) + 1) * 0.5;
         const percent = Math.round(lowPct + spanPct * norm);
 
@@ -204,7 +216,8 @@ function computeFlasherFrameEntries(params: {
       const percent = on ? highPct : 0;
 
       for (let i = 0; i < count; i += 1) {
-        entries.push({ segment: segments[i], state: on, percent });
+        const segment = segments[i];
+        if (segment) entries.push({ segment, state: on, percent });
       }
 
       return entries;
@@ -213,6 +226,7 @@ function computeFlasherFrameEntries(params: {
     default: {
       for (let i = 0; i < count; i += 1) {
         const segment = segments[i];
+        if (!segment) continue;
         const previous = prevRandomByPin.get(segment.id) ?? false;
         const toggleChance = count === 1 ? !previous : Math.random() >= 0.45;
         prevRandomByPin.set(segment.id, toggleChance);
@@ -319,7 +333,8 @@ class LightingEngineController {
     this.activeSegmentIdSet.clear();
 
     for (let i = 0; i < ids.length; i += 1) {
-      this.activeSegmentIdSet.add(ids[i]);
+      const id = ids[i];
+      if (id !== undefined) this.activeSegmentIdSet.add(id);
     }
   }
 
@@ -351,7 +366,7 @@ class LightingEngineController {
       for (let i = 0; i < storeSegments.length; i += 1) {
         const segment = storeSegments[i];
 
-        if (isLightingOutputSegment(segment)) {
+        if (segment && isLightingOutputSegment(segment)) {
           this.cachedLightingById.set(segment.id, segment);
         }
       }
@@ -360,7 +375,9 @@ class LightingEngineController {
     const targetSegments: Segment[] = [];
 
     for (let i = 0; i < selectedIds.length; i += 1) {
-      const segment = this.cachedLightingById.get(selectedIds[i]);
+      const id = selectedIds[i];
+      if (id === undefined) continue;
+      const segment = this.cachedLightingById.get(id);
 
       if (segment) targetSegments.push(segment);
     }

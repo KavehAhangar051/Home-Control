@@ -212,7 +212,7 @@ export function UsersManagementWorkspace() {
   };
 
   const editorState = useUsersManagementEditor({
-    user: resolvedSelectedUser,
+    user: resolvedSelectedUser ?? null,
     onDeleted: handleDeletedUser,
   });
 
@@ -372,7 +372,7 @@ export function UsersManagementWorkspace() {
                 </Button>
               </div>
               <UsersManagementUserEditor
-                user={resolvedSelectedUser}
+                user={resolvedSelectedUser ?? null}
                 formId={formId}
                 headingRef={userDetailHeadingRef}
                 availableGroups={availableGroups}

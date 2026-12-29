@@ -2,7 +2,6 @@ import type { SharedCanvasWorkspace } from "@/features/auth/public/AuthTypes";
 import { clampCanvasNodeSize } from "@/features/iot/components/canvas/canvasGeometry";
 import {
   isJsonBoolean,
-  isJsonFiniteNumber,
   isJsonRecord,
   type DecodedJson,
   type JsonRecord,
@@ -23,7 +22,7 @@ function parseCanvasNodes(
   const output: NonNullable<SharedCanvasWorkspace["nodes"]["groups"]> = {};
 
   for (let index = 0; index < entries.length && index < MAX_CANVAS_NODES; index++) {
-    const [id, candidate] = entries[index];
+    const [id, candidate] = entries[index]!;
 
     if (
       id.length > 128 ||
@@ -37,15 +36,20 @@ function parseCanvasNodes(
     const { x, y, width, height, zIndex } = candidate;
 
     if (
-      !isJsonFiniteNumber(x) ||
+      typeof x !== "number" ||
+      !Number.isFinite(x) ||
       Math.abs(x) > MAX_CANVAS_COORDINATE ||
-      !isJsonFiniteNumber(y) ||
+      typeof y !== "number" ||
+      !Number.isFinite(y) ||
       Math.abs(y) > MAX_CANVAS_COORDINATE ||
-      !isJsonFiniteNumber(width) ||
+      typeof width !== "number" ||
+      !Number.isFinite(width) ||
       width <= 0 ||
-      !isJsonFiniteNumber(height) ||
+      typeof height !== "number" ||
+      !Number.isFinite(height) ||
       height <= 0 ||
-      !isJsonFiniteNumber(zIndex)
+      typeof zIndex !== "number" ||
+      !Number.isFinite(zIndex)
     ) {
       continue;
     }
@@ -67,25 +71,27 @@ function parseCanvasNodes(
 
 /** Validates the portable, presentation-only portion of a shared free-canvas layout. */
 export function normalizeSharedCanvasWorkspace(value: DecodedJson): SharedCanvasWorkspace | null {
-  if (!isJsonRecord(value) || !isJsonRecord(value["settings"])) return null;
+  const settingsVal = isJsonRecord(value) ? value["settings"] : undefined;
+  if (!isJsonRecord(value) || !isJsonRecord(settingsVal ?? null)) return null;
 
-  const settings: JsonRecord = value["settings"];
+  const settings = settingsVal as JsonRecord;
   const subMode = settings["subMode"];
 
   if (subMode !== "groups" && subMode !== "segments") return null;
 
-  const nodes: JsonRecord = isJsonRecord(value["nodes"]) ? value["nodes"] : {};
+  const nodesVal = value["nodes"];
+  const nodes: JsonRecord = isJsonRecord(nodesVal ?? null) ? (nodesVal as JsonRecord) : {};
 
   return {
     settings: {
       subMode,
-      snapToGrid: isJsonBoolean(settings["snapToGrid"]) ? settings["snapToGrid"] : true,
-      cascadeGroupDrag: isJsonBoolean(settings["cascadeGroupDrag"]) ? settings["cascadeGroupDrag"] : true,
-      compactView: isJsonBoolean(settings["compactView"]) ? settings["compactView"] : false,
+      snapToGrid: isJsonBoolean(settings["snapToGrid"] ?? null) ? Boolean(settings["snapToGrid"]) : true,
+      cascadeGroupDrag: isJsonBoolean(settings["cascadeGroupDrag"] ?? null) ? Boolean(settings["cascadeGroupDrag"]) : true,
+      compactView: isJsonBoolean(settings["compactView"] ?? null) ? Boolean(settings["compactView"]) : false,
     },
     nodes: {
-      groups: parseCanvasNodes(nodes["groups"], subMode),
-      segments: parseCanvasNodes(nodes["segments"], subMode),
+      groups: parseCanvasNodes(nodes["groups"] ?? null, subMode),
+      segments: parseCanvasNodes(nodes["segments"] ?? null, subMode),
     },
   };
 }

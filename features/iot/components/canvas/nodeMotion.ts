@@ -178,7 +178,7 @@ export function createMagneticInputPortFinder(
   for (let order = 0; order < nodes.length; order++) {
     const node = nodes[order];
 
-    if (node.id === sourceId || isTriggerWorkflowNodeKind(node.kind)) continue;
+    if (!node || node.id === sourceId || isTriggerWorkflowNodeKind(node.kind)) continue;
 
     const anchorX = node.x;
     const anchorY = Math.round(node.y + node.height * 0.5);
@@ -219,6 +219,7 @@ export function createMagneticInputPortFinder(
 
         for (let i = 0; i < bucket.length; i++) {
           const candidate = bucket[i];
+          if (!candidate) continue;
           const dx = pointerWorldX - candidate.anchorX;
           const dy = pointerWorldY - candidate.anchorY;
           const distSq = dx * dx + dy * dy;

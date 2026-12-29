@@ -220,7 +220,7 @@ export const GaugeTooltip = ({
       py = pt.y
     } else if (position !== "center") {
       const b = gauge.scale.box(offset)
-      const spot = boxPoints[position]
+      const spot = boxPoints[position]!
       px = b.x + b.width * spot.x
       py = b.y + b.height * spot.y
     }
@@ -238,7 +238,7 @@ export const GaugeTooltip = ({
     if (position === "center") return sides.center
 
     if (position !== "value") {
-      const spot = boxPoints[position]
+      const spot = boxPoints[position]!
       return { x: spot.x * 2 - 1, y: spot.y * 2 - 1 }
     }
 
@@ -275,7 +275,7 @@ export const GaugeTooltip = ({
       }
 
       for (let i = 0; i < AXES.length; i += 1) {
-        const axis = AXES[i]
+        const axis = AXES[i]!
         const axisDir = axis === "x" ? dx : dy
         const before = spill(pos.x, pos.y, axis)
         if (before === 0 || axisDir === 0) continue

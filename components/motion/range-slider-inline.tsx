@@ -48,14 +48,14 @@ function mapBetweenStops(stops: Stop[], point: number, from: keyof Stop, to: key
   let upperIndex = len - 1;
 
   for (let i = 0; i < len; i += 1) {
-    if (stops[i][from] >= point) {
+    if (stops[i]![from] >= point) {
       upperIndex = i;
       break;
     }
   }
 
-  const upper = stops[upperIndex];
-  const lower = stops[upperIndex > 0 ? upperIndex - 1 : 0];
+  const upper = stops[upperIndex]!;
+  const lower = stops[upperIndex > 0 ? upperIndex - 1 : 0]!;
   const span = upper[from] - lower[from];
 
   if (span === 0) return upper[to];
@@ -64,11 +64,11 @@ function mapBetweenStops(stops: Stop[], point: number, from: keyof Stop, to: key
 }
 
 function nearestStop(stops: Stop[], x: number) {
-  let nearest = stops[0];
+  let nearest = stops[0]!;
   let bestDist = Math.abs(nearest.x - x);
 
   for (let i = 1; i < stops.length; i += 1) {
-    const candidate = stops[i];
+    const candidate = stops[i]!;
     const dist = Math.abs(candidate.x - x);
 
     if (dist < bestDist) {
@@ -217,7 +217,7 @@ export function InlineSlider({
 
     for (let index = 0; index < count; index += 1) {
       result.push({
-        value: uniqueValues[index],
+        value: uniqueValues[index]!,
         x: count === 1 ? HANDLE_START : HANDLE_START + (index / (count - 1)) * xSpan,
       });
     }
@@ -300,7 +300,7 @@ export function InlineSlider({
     const visible: number[] = [];
 
     for (let i = 0; i < stops.length; i += 1) {
-      const x = stops[i].x;
+      const x = stops[i]!.x;
       const hitsLabel = x + 2 >= labelStart && x - 2 <= labelEnd;
       const hitsReadout = x + 2 >= readoutStart && x - 2 <= readoutEnd;
 
@@ -370,6 +370,7 @@ export function InlineSlider({
 
         if (snapToStops) {
           const stop = nearestStop(stops, x);
+          if (!stop) return;
           const committed = commit(stop.value);
           options.onValueCommit?.(committed);
           settleTo(options.value === undefined ? stop.x : restingX);
@@ -428,8 +429,9 @@ export function InlineSlider({
             nextValue = max;
 
             for (let i = 0; i < stops.length; i += 1) {
-              if (stops[i].value > current) {
-                nextValue = stops[i].value;
+              const s = stops[i];
+              if (s && s.value > current) {
+                nextValue = s.value;
                 break;
               }
             }
@@ -444,8 +446,9 @@ export function InlineSlider({
             nextValue = min;
 
             for (let i = stops.length - 1; i >= 0; i -= 1) {
-              if (stops[i].value < current) {
-                nextValue = stops[i].value;
+              const s = stops[i];
+              if (s && s.value < current) {
+                nextValue = s.value;
                 break;
               }
             }

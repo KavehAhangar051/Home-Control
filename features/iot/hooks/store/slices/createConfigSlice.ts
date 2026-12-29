@@ -76,7 +76,7 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
       for (let i = 0; i < nodes.length; i++) {
         const entry = nodes[i];
 
-        if (entry.online !== undefined) {
+        if (entry && entry.online !== undefined) {
           statusById.set(entry.id, entry.online);
         }
       }
@@ -286,7 +286,7 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
     for (let i = 0; i < normalizedSegments.length; i++) {
       const seg = normalizedSegments[i];
 
-      if (!seg.pin) continue;
+      if (!seg || !seg.pin) continue;
 
       if (isAnalogOutputSegment(seg)) {
         const res = clampPwmResolution(seg.pwmResolution);

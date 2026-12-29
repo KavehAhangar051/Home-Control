@@ -607,7 +607,7 @@ function shimmerWindowStops(center: number, color: string, peak: number) {
 
   const stops: { offset: number; color: string }[] = [];
   for (const offset of offsets) {
-    if (stops.length === 0 || offset - stops[stops.length - 1].offset > 1e-4) {
+    if (stops.length === 0 || offset - stops[stops.length - 1]!.offset > 1e-4) {
       stops.push({ offset, color: withAlpha(color, alphaAt(offset)) });
     }
   }
@@ -1788,7 +1788,7 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
         clearReveal();
         return;
       }
-      const raw = chart.convertFromPixel({ gridIndex: 0 }, [x, y])[0];
+      const raw = chart.convertFromPixel({ gridIndex: 0 }, [x, y])[0]!;
       const idx = Math.max(0, Math.min(len - 1, Math.round(raw)));
       if (idx === live.revealIndex) return;
       live.revealIndex = idx;

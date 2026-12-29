@@ -39,6 +39,7 @@ export function createCanvasNodePositionDraft(
 
   for (let i = 0; i < childCount; i++) {
     const child = children[i];
+    if (!child) continue;
     const rect = child.rect;
     entries.push({
       id: child.id,
@@ -68,6 +69,7 @@ export function updateCanvasNodePositionDraft(
   if (count === 0) return false;
 
   const primary = entries[0];
+  if (!primary) return false;
   const nextX = snapCanvasCoordinate(primary.startX + deltaX, snapToGrid);
   const nextY = snapCanvasCoordinate(primary.startY + deltaY, snapToGrid);
   const appliedDx = nextX - primary.startX;
@@ -83,6 +85,7 @@ export function updateCanvasNodePositionDraft(
   if (snapToGrid) {
     for (let i = 1; i < count; i++) {
       const entry = entries[i];
+      if (!entry) continue;
       const entryX = Math.round((entry.startX + appliedDx) * 0.0625) * 16;
       const entryY = Math.round((entry.startY + appliedDy) * 0.0625) * 16;
 
@@ -95,6 +98,7 @@ export function updateCanvasNodePositionDraft(
   } else {
     for (let i = 1; i < count; i++) {
       const entry = entries[i];
+      if (!entry) continue;
       const entryX = Math.round(entry.startX + appliedDx);
       const entryY = Math.round(entry.startY + appliedDy);
 
@@ -126,6 +130,7 @@ export function commitCanvasNodePositionDraft(
 
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
+    if (!entry) continue;
     const id = entry.id;
     const current = nextNodes[id];
 

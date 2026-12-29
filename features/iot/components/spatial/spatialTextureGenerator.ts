@@ -146,7 +146,7 @@ function renderContactShadowRgbaCpu(size = SPATIAL_CONTACT_SHADOW_SIZE): Uint8Cl
         }
 
         const idx = (py * size + px) * 4 + 3;
-        const prevA = data[idx] / 255;
+        const prevA = data[idx]! / 255;
         const nextA = alpha + prevA * (1 - alpha);
         data[idx] = Math.min(255, Math.round(nextA * 255));
       }

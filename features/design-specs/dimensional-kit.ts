@@ -252,11 +252,12 @@ export function createDimensionalKit(svg: SVGElement, sheetWidth = 1700): Dimens
     all.forEach((row, i) => {
       let cx = x;
       row.forEach((cell, j) => {
-        mk("rect", { x: cx, y: y + i * rowH, width: widths[j], height: rowH, class: "thin" });
-        tx(cx + (j ? widths[j] / 2 : 6), y + i * rowH + 12, cell, i ? "tc" : "th", {
+        const w = widths[j] ?? 88;
+        mk("rect", { x: cx, y: y + i * rowH, width: w, height: rowH, class: "thin" });
+        tx(cx + (j ? w / 2 : 6), y + i * rowH + 12, cell, i ? "tc" : "th", {
           "text-anchor": j ? "middle" : "start",
         });
-        cx += widths[j];
+        cx += w;
       });
     });
 

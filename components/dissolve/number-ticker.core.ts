@@ -137,19 +137,19 @@ function toCells(v: number, decimals: number, group: string, decimal: string): C
   if (safe < 0 && Number(fixed) !== 0)
     cells.push({ key: "sign", char: MINUS, kind: "sym", order: -1e6 });
 
-  for (let i = 0; i < int.length; i++) {
-    const place = int.length - 1 - i;
+  for (let i = 0; i < int!.length; i++) {
+    const place = int!.length - 1 - i;
 
-    if (group && place < int.length - 1 && (place + 1) % 3 === 0)
+    if (group && place < int!.length - 1 && (place + 1) % 3 === 0)
       cells.push({ key: `g${place + 1}`, char: group, kind: "sym", order: -(place + 1) * 2 + 1 });
-    cells.push({ key: `i${place}`, char: int[i], kind: "digit", order: -place * 2 });
+    cells.push({ key: `i${place}`, char: int![i]!, kind: "digit", order: -place * 2 });
   }
 
   if (decimals > 0) {
     cells.push({ key: "dec", char: decimal, kind: "sym", order: 1 });
 
     for (let i = 0; i < frac.length; i++)
-      cells.push({ key: `f${i}`, char: frac[i], kind: "digit", order: 2 + i });
+      cells.push({ key: `f${i}`, char: frac[i]!, kind: "digit", order: 2 + i });
   }
 
   return cells.sort((a, b) => a.order - b.order);
@@ -192,8 +192,8 @@ export function createNumberTicker(
   function measure() {
     const { fontSize, tabular, locale, separator, decimalSeparator, affixClassName } = p();
     const seps = separatorsFor(locale);
-    group = separator ?? seps.group;
-    decimal = decimalSeparator ?? seps.decimal;
+    group = separator ?? seps.group ?? "";
+    decimal = decimalSeparator ?? seps.decimal ?? ".";
     lh = Math.round(fontSize * 1.22);
     Object.assign(host.style, {
       fontSize: fontSize + "px",
@@ -214,7 +214,7 @@ export function createNumberTicker(
     }
 
     probe.remove();
-    digitW = Math.max(...DIGITS.map((d) => width[d]));
+    digitW = Math.max(...DIGITS.map((d) => width[d] ?? 0));
   }
 
   function makeCol(c: Cell, fresh: boolean): Column {
@@ -228,7 +228,7 @@ export function createNumberTicker(
 
     for (const d of c.kind === "digit" ? WHEEL : [c.char]) {
       const g = el("span", "dissolve-ticker-cell");
-      g.textContent = d;
+      g.textContent = d ?? "";
       g.style.cssText = `width:${cw + SLACK}px;margin-left:${-SLACK / 2}px;height:${lh}px`;
       roll.append(g);
     }
@@ -255,7 +255,7 @@ export function createNumberTicker(
         const on = i >= a && i <= b,
           was = i >= lo && i <= hi;
 
-        if (on !== was || lo < 0) cells[i].style.visibility = on ? "" : "hidden";
+        if (on !== was || lo < 0) cells[i]!.style.visibility = on ? "" : "hidden";
       }
 
       lo = a;
@@ -317,9 +317,9 @@ export function createNumberTicker(
     let rank = 0;
 
     for (let i = items.length - 1; i >= 0; i--) {
-      delays[items[i].key] = Math.min(rank, 8) * effectiveStagger;
+      delays[items[i]!.key] = Math.min(rank, 8) * effectiveStagger;
 
-      if (items[i].kind === "digit") rank++;
+      if (items[i]!.kind === "digit") rank++;
     }
 
     for (const it of items) {

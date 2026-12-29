@@ -319,7 +319,7 @@ export function resolveDashboardFontId(value?: string | null): DashboardFontId {
 function getDashboardFontOption(id?: string | null): DashboardFontOption {
   const resolvedId = resolveDashboardFontId(id);
 
-  return DASHBOARD_FONTS.find((font) => font.id === resolvedId) ?? DASHBOARD_FONTS[0];
+  return DASHBOARD_FONTS.find((font) => font.id === resolvedId) ?? DASHBOARD_FONTS[0]!;
 }
 
 /**

@@ -160,7 +160,7 @@ export function buildValidatedAutomationDraft(
 
   for (let index = 0; index < input.actions.length; index += 1) {
     const action = input.actions[index];
-    if (action.actionKind !== "notify") continue;
+    if (!action || action.actionKind !== "notify") continue;
 
     const message = typeof action.notifyMessage === "string" ? action.notifyMessage.trim() : "";
     if (!message) {
@@ -342,8 +342,10 @@ export function useAutomationForm() {
     const currentSegments = useIoTStore.getState().segments;
 
     for (let i = 0; i < segmentConditions.length; i++) {
+      const cond = segmentConditions[i];
+      if (!cond) continue;
       const condErr = validateConditionEntry(
-        segmentConditions[i],
+        cond,
         segmentConditions.length > 1 ? `شرط سگمنت ${i + 1}` : "شرط سگمنت",
         currentSegments,
       );

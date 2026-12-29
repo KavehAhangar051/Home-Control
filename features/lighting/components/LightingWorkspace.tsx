@@ -46,7 +46,8 @@ export default function LightingWorkspace() {
     let count = 0;
 
     for (let i = 0; i < lightingSegments.length; i++) {
-      if (s.pinsState[lightingSegments[i].pin]) count += 1;
+      const seg = lightingSegments[i];
+      if (seg && s.pinsState[seg.pin]) count += 1;
     }
 
     return count;

@@ -156,7 +156,7 @@ function compositeIncludesSegment(device: BridgeCompositeDeviceLike, segmentId: 
     if (device.thermostat.sensorSegmentId === segmentId) return true;
 
     for (let i = 0; i < device.thermostat.outputs.length; i += 1) {
-      if (device.thermostat.outputs[i].segmentId === segmentId) return true;
+      if (device.thermostat.outputs[i]?.segmentId === segmentId) return true;
     }
   }
 
@@ -352,6 +352,7 @@ export function canBridgeUserControlPin(
 
   for (let i = 0; i < segments.length; i += 1) {
     const seg = segments[i];
+    if (!seg) continue;
 
     if (seg.pin !== pin) continue;
 
@@ -363,6 +364,7 @@ export function canBridgeUserControlPin(
 
     for (let j = 0; j < compositeDevices.length; j += 1) {
       const device = compositeDevices[j];
+      if (!device) continue;
 
       if (
         compositeIncludesSegment(device, seg.id) &&
@@ -390,6 +392,7 @@ export function canBridgeUserExecuteMacro(
 
   for (let i = 0; i < macro.actions.length; i += 1) {
     const action = macro.actions[i];
+    if (!action) continue;
 
     // Guest sessions can run local pin actions and dashboard notifications, but not HTTP actions.
     if (user.role === "guest") {
@@ -432,6 +435,7 @@ export function filterVisibleBridgeGroups(
 
   for (let i = 0; i < segments.length; i += 1) {
     const seg = segments[i];
+    if (!seg) continue;
     const groupName = normalizeBridgeGroup(seg.group);
 
     if (isSegmentVisibleForBridgeUser(user, seg.id, groupName)) {
@@ -450,9 +454,11 @@ export function filterVisibleBridgeGroups(
   }
 
   for (let i = 0; i < compositeDevices.length; i += 1) {
-    const groupName = normalizeBridgeGroup(compositeDevices[i].group);
+    const device = compositeDevices[i];
+    if (!device) continue;
+    const groupName = normalizeBridgeGroup(device.group);
 
-    if (isCompositeVisibleForBridgeUser(user, compositeDevices[i].id, groupName)) {
+    if (isCompositeVisibleForBridgeUser(user, device.id, groupName)) {
       visibleGroups.add(groupName);
     }
   }
@@ -460,8 +466,9 @@ export function filterVisibleBridgeGroups(
   const out: string[] = [];
 
   for (let i = 0; i < groupsOrder.length; i += 1) {
-    if (visibleGroups.has(groupsOrder[i])) {
-      out.push(groupsOrder[i]);
+    const groupName = groupsOrder[i];
+    if (groupName !== undefined && visibleGroups.has(groupName)) {
+      out.push(groupName);
     }
   }
 

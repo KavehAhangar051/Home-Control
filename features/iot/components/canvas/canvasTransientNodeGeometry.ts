@@ -141,6 +141,7 @@ export function createCanvasTransientNodeGeometryStore(): CanvasTransientNodeGeo
 
       for (let i = 0; i < entries.length; i++) {
         const entry = entries[i];
+        if (!entry) continue;
         const id = entry.id;
         const current = nodes[id];
 

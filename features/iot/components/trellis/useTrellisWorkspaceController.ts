@@ -85,7 +85,8 @@ function syncGroupPresetViews(
   const segmentSet = new Set<string>();
 
   for (let i = 0; i < segments.length; i++) {
-    segmentSet.add(segments[i].id);
+    const seg = segments[i];
+    if (seg) segmentSet.add(seg.id);
   }
 
   for (const groupName of groupsOrder) {
@@ -150,6 +151,7 @@ function syncSegmentPresetViews(
 
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
+    if (!seg) continue;
     segmentIds.add(seg.id);
     const viewId = segmentViewId(seg.id);
 
@@ -415,7 +417,7 @@ export function useTrellisWorkspaceController({
 
     for (let i = 0; i < segments.length; i++) {
       const item = segments[i];
-      map.set(item.id, item);
+      if (item) map.set(item.id, item);
     }
 
     return map;

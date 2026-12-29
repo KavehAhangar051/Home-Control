@@ -94,7 +94,7 @@ export const MIN_FRAME_WIDTH = 220;
 export const MIN_FRAME_HEIGHT = 140;
 
 export function getFrameColorMeta(color: EasySetupFrameColor): EasySetupFrameColorMeta {
-  return EASY_SETUP_FRAME_COLORS.find((item) => item.id === color) ?? EASY_SETUP_FRAME_COLORS[0];
+  return EASY_SETUP_FRAME_COLORS.find((item) => item.id === color) ?? EASY_SETUP_FRAME_COLORS[0]!;
 }
 
 export function getFrameLineStyleClass(lineStyle: EasySetupFrameLineStyle): string {

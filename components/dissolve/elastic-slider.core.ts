@@ -373,8 +373,8 @@ export function createElasticSlider(
         );
       } else {
         for (let i = 0; i < chars.length; i++) {
-          const n = nodes[i];
-          const parsed = digitIndex(chars[i]);
+          const n = nodes[i]!;
+          const parsed = digitIndex(chars[i]!);
 
           if (parsed) {
             // SAFETY: n is a digit element created above with a single span column child.
@@ -382,7 +382,7 @@ export function createElasticSlider(
             col.style.transition = reduced ? "none" : "";
             col.style.transform = `translate3d(0, ${-parsed.index * line}px, 0)`;
           } else {
-            n.textContent = chars[i];
+            n.textContent = chars[i] ?? "";
           }
         }
       }

@@ -43,7 +43,8 @@ export function findCanvasNodeElement(nodeId: string): HTMLElement | null {
   const nodes = document.querySelectorAll<HTMLElement>("[data-canvas-node='true']");
 
   for (let i = 0; i < nodes.length; i++) {
-    if (nodes[i].dataset["canvasNodeId"] === nodeId) return nodes[i];
+    const node = nodes[i];
+    if (node && node.dataset["canvasNodeId"] === nodeId) return node;
   }
 
   return null;

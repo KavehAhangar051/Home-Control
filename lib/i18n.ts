@@ -65,8 +65,13 @@ export function useMessages<T extends Messages = Messages>(
 
       const typedKey = key as keyof T & string;
       const template = stableLabels?.[typedKey] ?? defaults[typedKey];
-      if (!valuesOrFallback || typeof valuesOrFallback === "string" || !template.includes("{")) {
-        return template;
+      if (
+        !valuesOrFallback ||
+        typeof valuesOrFallback === "string" ||
+        !template ||
+        !template.includes("{")
+      ) {
+        return template ?? key;
       }
 
       return template.replace(PLACEHOLDER_REGEX, (match, name: string) => {

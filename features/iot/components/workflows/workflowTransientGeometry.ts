@@ -82,6 +82,7 @@ export function createWorkflowTransientGeometryStore(): WorkflowTransientGeometr
 
       for (let i = 0; i < entries.length; i++) {
         const entry = entries[i];
+        if (!entry) continue;
         const base = nodesById.get(entry.id);
 
         if (!base) continue;

@@ -103,7 +103,7 @@ class WormDots extends HTMLElement {
         pill: read("--wd-pill"),
         gap: read("--wd-gap"),
         ring: read("--wd-ring"),
-        step: slides[1].offsetLeft - slides[0].offsetLeft,
+        step: (slides[1]?.offsetLeft ?? 0) - (slides[0]?.offsetLeft ?? 0),
       };
     };
 
@@ -152,7 +152,7 @@ class WormDots extends HTMLElement {
         if (pointer !== undefined || current === spoken) return;
         spoken = current;
 
-        if (strip.contains(document.activeElement)) dots[current].focus({ preventScroll: true });
+        if (strip.contains(document.activeElement)) dots[current]?.focus({ preventScroll: true });
         else if (status) status.textContent = `Slide ${current + 1} of ${count}`;
       }, ANNOUNCE_AFTER);
     };
@@ -244,7 +244,7 @@ class WormDots extends HTMLElement {
     const settle = (index: number, duration: number) => {
       if (strip.contains(document.activeElement)) {
         spoken = index;
-        dots[index].focus({ preventScroll: true });
+        dots[index]?.focus({ preventScroll: true });
       }
 
       travel(index, duration);
@@ -270,7 +270,7 @@ class WormDots extends HTMLElement {
 
     // Measured from the first dot, so the strip's padding extends the hit area past both ends without shifting the mapping.
     const toPosition = (clientX: number) =>
-      clamp((clientX - dots[0].getBoundingClientRect().left - size.gap / 2) / size.gap, 0, last);
+      clamp((clientX - (dots[0]?.getBoundingClientRect().left ?? 0) - size.gap / 2) / size.gap, 0, last);
 
     // Scrub: press anywhere on the strip. A press that doesn't move is a tap and travels to the dot it went down on;
     // once it moves past the slop, the scroll follows the pointer in fractions and snaps on release.
@@ -323,6 +323,7 @@ class WormDots extends HTMLElement {
         slop = fine ? MOUSE_SLOP : TOUCH_SLOP;
         // The dot a tap here travels to, so a press in the strip's padding past either end shows too.
         const target = dots[Math.round(toPosition(downX))];
+        if (!target) return;
         pressed = target;
 
         if (fine) target.setAttribute("data-pressed", "");
@@ -455,7 +456,7 @@ class WormDots extends HTMLElement {
         event.preventDefault();
         spoken = next;
         jump(next);
-        dots[next].focus({ preventScroll: true });
+        dots[next]?.focus({ preventScroll: true });
       },
       { signal },
     );
