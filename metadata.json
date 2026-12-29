@@ -1,5 +1,5 @@
 {
   "name": "Home Control Dashboard",
-  "description": "داشبورد مدرن و هوشمند کنترل و پایش دستگاه‌های اینترنت اشیاء مبتنی بر میکروکنترلر ESP32",
+  "description": "داشبورد کنترل و پایش دستگاه‌های اینترنت اشیاء مبتنی بر میکروکنترلر ESP32",
   "requestFramePermissions": []
 }

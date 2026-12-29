@@ -1,6 +1,6 @@
-# Versioning Policy — Home-Control-Dashboard
+# Versioning policy for Home Control Dashboard
 
-## 2. Version Tracking
+## 2. Version tracking
 
 - Keep `version.json` and release notes aligned with user-facing or protocol/schema changes.
 - Avoid unrequested edits to `version.json` or release artifacts during unrelated feature or bugfix tasks.
