@@ -1,43 +1,26 @@
 "use client";
 
-import { m } from "motion/react";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CompositedBezierParticle } from "@/components/motion/composited-bezier-particle";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { CanvasViewportControls } from "@/components/ui/canvas-viewport-controls";
 import {
-  Activity,
   Boxes,
-  ClockIcon,
   Copy,
-  Cpu,
   Frame,
-  Globe,
   Hand,
-  Lightbulb,
   Lock,
   MousePointerClick,
-  Play,
-  Power,
-  Scissors,
-  SlidersHorizontal,
-  Sparkles,
-  Square,
   Trash2,
   Unlock,
   X,
 } from "@/components/ui/dashboard-direct-icons";
 import { GraphCanvas, GraphCanvasGrid, GraphCanvasPlane } from "@/components/ui/graph-canvas";
 import { GraphNodeDragHandle, GraphNodeHeader, GraphNodePort } from "@/components/ui/graph-node";
-import { Settings2 } from "@/components/ui/hugeicons-groups/navigation";
-import { Mic, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { MacroGlyph } from "@/features/dashboard";
 import { NodePerimeterSpark, useIoTStore, useSheetViewportGestures } from "@/features/iot";
-import { SPRING_BOUNCE } from "@/lib/ease";
-import { buildCanvasBezierPath } from "@/lib/graph-canvas-geometry";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 import type {
   EasySetupEdge,
@@ -49,7 +32,6 @@ import type {
 } from "../model/easySetupTypes";
 import {
   getFrameColorMeta,
-  getFrameLineStyleClass,
   getNodeIdsInsideFrame,
   getNodesInMarqueeRect,
   MIN_FRAME_HEIGHT,
@@ -57,6 +39,9 @@ import {
   normalizeRect,
 } from "../model/easySetupWorkspaceMeta";
 import { canConnectEasySetupPorts } from "../model/systemGraphBuilder";
+import { buildSystemEdgeCurve, SystemGraphEdgesLayer } from "./SystemGraphEdgesLayer";
+import { SystemGraphFramesLayer } from "./SystemGraphFramesLayer";
+import { resolveSystemNodeIcon, SystemGraphNodeQuickAction } from "./SystemGraphNodeQuickAction";
 
 export interface SystemGraphCanvasEmptyState {
   title: string;
@@ -108,38 +93,18 @@ type InteractionMode = "select" | "pan";
 
 const STOP_POINTER_DOWN = (e: React.PointerEvent) => e.stopPropagation();
 
-function buildEdgeCurve(startX: number, startY: number, endX: number, endY: number) {
-  const dx = Math.abs(endX - startX);
-  const dir = endX >= startX ? 1 : -1;
-  const offset = dir * Math.max(48, Math.round(dx * 0.45));
+function resolveSystemNodeBorderClass(options: {
+  isSelected: boolean;
+  groupBorder: string | null;
+  active: boolean;
+}): string {
+  if (options.isSelected) return "border-accent3 ring-2 ring-accent3/35 shadow-lg";
 
-  return buildCanvasBezierPath(startX, startY, endX, endY, offset);
-}
+  if (options.groupBorder) return `${options.groupBorder} shadow-sm`;
 
-function resolveNodeIcon(node: EasySetupNode) {
-  switch (node.kind) {
-    case "macro":
-      return Zap;
-    case "voice":
-      return Mic;
-    case "lighting":
-      return Sparkles;
-    case "automation":
-      return ClockIcon;
-    case "segment_input":
-      return node.isAnalog ? Activity : SlidersHorizontal;
-    case "segment_output":
-      return node.isLighting ? Lightbulb : Power;
-    case "custom_group":
-      return Boxes;
-    case "aux_node":
-    case "hw_module":
-      return Cpu;
-    case "composite_device":
-      return Globe;
-    case "system_settings":
-      return Settings2;
-  }
+  if (options.active) return "border-success/70 shadow-md";
+
+  return "border-border-color hover:border-accent3/60 shadow-sm";
 }
 
 export function SystemGraphCanvas({
@@ -646,164 +611,80 @@ export function SystemGraphCanvas({
       ? snappedTarget.y + Math.round(snappedTarget.height / 2)
       : wireDraft.worldY;
     return {
-      path: buildEdgeCurve(startX, startY, endX, endY).path,
+      path: buildSystemEdgeCurve(startX, startY, endX, endY).path,
       snapped: Boolean(snappedTarget),
     };
   }, [nodeMap, wireDraft]);
 
-  const renderNodeQuickAction = (node: EasySetupNode) => {
-    if (node.kind === "macro") {
-      return (
-        <button
-          type="button"
-          onPointerDown={STOP_POINTER_DOWN}
-          onClick={(e) => {
-            e.stopPropagation();
-            onExecuteMacro(node.entityId);
-          }}
-          aria-label={`اجرای دکمه ${node.title}`}
-          title={`اجرای دکمه ${node.title}`}
-          className="pointer-events-auto inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-accent3/50 bg-accent3/10 px-2 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground pointer-coarse:min-h-9"
-        >
-          <Play className="size-3.5" aria-hidden="true" />
-          <span>اجرا</span>
-        </button>
-      );
-    }
+  const handleStartFrameDrag = useCallback(
+    (frame: EasySetupFrame, e: React.PointerEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
+      onSelectFrame(frame.id);
+      onSelectNodes([]);
+      onSelectEdge(null);
 
-    if (node.kind === "lighting") {
-      return (
-        <button
-          type="button"
-          onPointerDown={STOP_POINTER_DOWN}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleFlasher();
-          }}
-          aria-label={node.active ? "توقف رقص نور" : "شروع رقص نور"}
-          title={node.active ? "توقف رقص نور" : "شروع رقص نور"}
-          className={`pointer-events-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-bold transition-colors ${
-            node.active
-              ? "border-destructive/50 bg-destructive-soft text-destructive hover:bg-destructive hover:text-destructive-foreground"
-              : "border-success/50 bg-success/15 text-success hover:bg-success hover:text-white"
-          }`}
-        >
-          {node.active ? (
-            <>
-              <Square className="size-3" aria-hidden="true" />
-              <span>توقف رقص نور</span>
-            </>
-          ) : (
-            <>
-              <Play className="size-3" aria-hidden="true" />
-              <span>شروع رقص نور</span>
-            </>
-          )}
-        </button>
-      );
-    }
+      if (isLocked) return;
 
-    if (node.kind === "segment_output" && node.pin) {
-      const pin = node.pin;
-      return (
-        <button
-          type="button"
-          onPointerDown={STOP_POINTER_DOWN}
-          onClick={(e) => {
-            e.stopPropagation();
-            onTogglePin(pin);
-          }}
-          aria-pressed={node.active}
-          aria-label={node.active ? `خاموش کردن ${node.title}` : `روشن کردن ${node.title}`}
-          title={node.active ? `خاموش کردن ${node.title}` : `روشن کردن ${node.title}`}
-          className={`pointer-events-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-bold transition-colors ${
-            node.active
-              ? "border-success/50 bg-success/15 text-success hover:bg-success hover:text-white"
-              : "border-border-color bg-bg-main text-text-secondary hover:border-accent3 hover:text-accent3"
-          }`}
-        >
-          <Power className="size-3" aria-hidden="true" />
-          <span>{node.active ? "روشن" : "خاموش"}</span>
-        </button>
-      );
-    }
+      const enclosedIds = new Set(getNodeIdsInsideFrame(graph.nodes, frame));
 
-    if (node.kind === "custom_group") {
-      const allOn = Boolean(node.memberCount && node.memberActiveCount === node.memberCount);
-      return (
-        <button
-          type="button"
-          disabled={!node.memberCount}
-          onPointerDown={STOP_POINTER_DOWN}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSetCustomGroupAllState(node.entityId, !allOn);
-          }}
-          aria-pressed={allOn}
-          aria-label={
-            allOn ? `خاموش کردن همه خروجی‌های ${node.title}` : `روشن کردن همه خروجی‌های ${node.title}`
-          }
-          title={
-            allOn ? `خاموش کردن همه خروجی‌های ${node.title}` : `روشن کردن همه خروجی‌های ${node.title}`
-          }
-          className={`pointer-events-auto inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-bold transition-colors disabled:opacity-40 pointer-coarse:min-h-9 ${
-            allOn
-              ? "border-success/50 bg-success/15 text-success hover:bg-success hover:text-white"
-              : "border-border-color bg-bg-main text-text-secondary hover:border-accent3 hover:text-accent3"
-          }`}
-        >
-          <Power className="size-3" aria-hidden="true" />
-          <span>{allOn ? "خاموش همه" : "روشن همه"}</span>
-        </button>
-      );
-    }
+      const enclosed = graph.nodes
+        .filter((n) => enclosedIds.has(n.id))
+        .map((n) => ({ id: n.id, initX: n.x, initY: n.y }));
 
-    if (node.kind === "segment_input") {
-      return (
-        <button
-          type="button"
-          onPointerDown={STOP_POINTER_DOWN}
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenBoardRules(node.entityId);
-          }}
-          aria-label={`ویرایش شرط‌های برد ${node.title}`}
-          title={`ویرایش شرط‌های برد ${node.title}`}
-          className="pointer-events-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-accent3/50 bg-accent3/10 px-2 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground"
-        >
-          <SlidersHorizontal className="size-3" aria-hidden="true" />
-          <span>شرط برد</span>
-        </button>
-      );
-    }
+      dragFrameRef.current = {
+        frameId: frame.id,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        initX: frame.x,
+        initY: frame.y,
+        width: frame.width,
+        height: frame.height,
+        enclosed,
+      };
 
-    if (node.kind === "automation") {
-      return (
-        <button
-          type="button"
-          onPointerDown={STOP_POINTER_DOWN}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleAutomation(node.entityId);
-          }}
-          aria-label={node.active ? `غیرفعال کردن ${node.title}` : `فعال کردن ${node.title}`}
-          title={node.active ? `غیرفعال کردن ${node.title}` : `فعال کردن ${node.title}`}
-          className={`pointer-events-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-bold transition-colors ${
-            node.active
-              ? "border-success/50 bg-success/15 text-success"
-              : "border-border-color bg-bg-main text-text-muted"
-          }`}
-        >
-          <span>{node.active ? "فعال" : "غیرفعال"}</span>
-        </button>
-      );
-    }
+      latestFrameRectRef.current = {
+        id: frame.id,
+        x: frame.x,
+        y: frame.y,
+        width: frame.width,
+        height: frame.height,
+      };
+    },
+    [graph.nodes, isLocked, onSelectEdge, onSelectFrame, onSelectNodes],
+  );
 
-    return null;
-  };
+  const handleStartFrameResize = useCallback(
+    (frame: EasySetupFrame, e: React.PointerEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
+      onSelectFrame(frame.id);
+
+      resizeFrameRef.current = {
+        frameId: frame.id,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        initX: frame.x,
+        initY: frame.y,
+        initWidth: frame.width,
+        initHeight: frame.height,
+      };
+
+      latestFrameRectRef.current = {
+        id: frame.id,
+        x: frame.x,
+        y: frame.y,
+        width: frame.width,
+        height: frame.height,
+      };
+    },
+    [onSelectFrame],
+  );
 
   const activeSourceId = wireDraft?.sourceNodeId ?? connectingSourceId;
   const activeSourceNode = activeSourceId ? nodeMap.get(activeSourceId) : undefined;
+  let canvasCursorClass = "cursor-grab";
+
+  if (isPanning) canvasCursorClass = "cursor-grabbing";
+  else if (interactionMode === "select") canvasCursorClass = "cursor-crosshair";
 
   return (
     <GraphCanvas
@@ -814,13 +695,7 @@ export function SystemGraphCanvas({
       onPointerDown={handleRootPointerDown}
       onKeyDown={handleKeyDown}
       onContextMenu={handleCanvasContextMenu}
-      className={`@container/canvas h-full min-h-0 flex-1 bg-bg-primary/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent3 ${
-        isPanning
-          ? "cursor-grabbing"
-          : interactionMode === "select"
-            ? "cursor-crosshair"
-            : "cursor-grab"
-      }`}
+      className={`@container/canvas h-full min-h-0 flex-1 bg-bg-primary/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent3 ${canvasCursorClass}`}
     >
       <GraphCanvasGrid ref={gridLayerRef} style={initialGridStyle} className="opacity-70" />
 
@@ -1033,287 +908,56 @@ export function SystemGraphCanvas({
 
       {/* World Plane */}
       <GraphCanvasPlane ref={worldPlaneRef} viewport={viewport}>
-        {/* Colored Dashed Grouping Frames Layer (behind edges & nodes) */}
-        {renderedFrames.map((frame) => {
-          const colorMeta = getFrameColorMeta(frame.color);
-          const lineClass = getFrameLineStyleClass(frame.lineStyle);
-          const isSelected = selectedFrameId === frame.id;
+        <SystemGraphFramesLayer
+          frames={renderedFrames}
+          selectedFrameId={selectedFrameId}
+          isLocked={isLocked}
+          onStartFrameDrag={handleStartFrameDrag}
+          onStartFrameResize={handleStartFrameResize}
+        />
 
-          return (
-            <div
-              key={frame.id}
-              dir="rtl"
-              data-testid={`easy-setup-frame-${frame.id}`}
-              style={{
-                left: frame.x,
-                top: frame.y,
-                width: frame.width,
-                height: frame.height,
-              }}
-              className={`pointer-events-none absolute rounded-2xl border-2 ${lineClass} ${colorMeta.border} ${colorMeta.background} ${
-                isSelected ? "ring-2 ring-accent3/40" : ""
-              }`}
-            >
-              <button
-                type="button"
-                data-block-interactive="true"
-                aria-label={`جابه‌جایی ${frame.title}`}
-                title={`جابه‌جایی کادر ${frame.title}`}
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  onSelectFrame(frame.id);
-                  onSelectNodes([]);
-                  onSelectEdge(null);
-                  if (isLocked) return;
-
-                  const enclosedIds = new Set(getNodeIdsInsideFrame(graph.nodes, frame));
-                  const enclosed = graph.nodes
-                    .filter((n) => enclosedIds.has(n.id))
-                    .map((n) => ({ id: n.id, initX: n.x, initY: n.y }));
-
-                  dragFrameRef.current = {
-                    frameId: frame.id,
-                    startClientX: e.clientX,
-                    startClientY: e.clientY,
-                    initX: frame.x,
-                    initY: frame.y,
-                    width: frame.width,
-                    height: frame.height,
-                    enclosed,
-                  };
-                  latestFrameRectRef.current = {
-                    id: frame.id,
-                    x: frame.x,
-                    y: frame.y,
-                    width: frame.width,
-                    height: frame.height,
-                  };
-                }}
-                className={`pointer-events-auto absolute -top-7 right-2 flex max-w-[90%] cursor-move items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold shadow-xs ${colorMeta.badge}`}
-              >
-                <Frame className="size-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">{frame.title}</span>
-              </button>
-
-              {frame.note && (
-                <div
-                  title={frame.note}
-                  className="absolute right-3 bottom-2 left-8 truncate text-xs font-medium text-text-muted"
-                >
-                  {frame.note}
-                </div>
-              )}
-
-              {!isLocked && (
-                <button
-                  type="button"
-                  data-block-interactive="true"
-                  aria-label={`تغییر اندازه کادر ${frame.title}`}
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    onSelectFrame(frame.id);
-                    resizeFrameRef.current = {
-                      frameId: frame.id,
-                      startClientX: e.clientX,
-                      startClientY: e.clientY,
-                      initX: frame.x,
-                      initY: frame.y,
-                      initWidth: frame.width,
-                      initHeight: frame.height,
-                    };
-                    latestFrameRectRef.current = {
-                      id: frame.id,
-                      x: frame.x,
-                      y: frame.y,
-                      width: frame.width,
-                      height: frame.height,
-                    };
-                  }}
-                  className="pointer-events-auto absolute right-1.5 bottom-1.5 size-4 cursor-nwse-resize rounded-sm border border-border-color bg-card-bg-solid/90 shadow-xs hover:border-accent3"
-                />
-              )}
-            </div>
-          );
-        })}
-
-        {/* SVG Edges Layer */}
-        <svg
-          aria-label="اتصال‌های بین گره‌های سیستم"
-          className="pointer-events-none absolute top-0 left-0 size-[4000px] overflow-visible"
-        >
-          <title>اتصال‌های بین گره‌های سیستم</title>
-          {graph.edges.map((edge) => {
-            const src = nodeMap.get(edge.sourceNodeId);
-            const dst = nodeMap.get(edge.targetNodeId);
-            if (!src || !dst) return null;
-
-            const sx = src.x + src.width;
-            const sy = src.y + Math.round(src.height / 2);
-            const tx = dst.x;
-            const ty = dst.y + Math.round(dst.height / 2);
-            const curve = buildEdgeCurve(sx, sy, tx, ty);
-            const isSelected = selectedEdgeId === edge.id;
-
-            const strokeColor = isSelected
-              ? "var(--accent3)"
-              : edge.active
-                ? "var(--success)"
-                : edge.bindingKind === "custom_group_segment"
-                  ? "var(--accent3)"
-                  : "var(--border-color)";
-
-            return (
-              <g key={edge.id} className="group/edge pointer-events-auto">
-                <path
-                  d={curve.path}
-                  fill="none"
-                  stroke="transparent"
-                  strokeWidth={18}
-                  className="cursor-pointer"
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    onSelectEdge(edge.id);
-                    onSelectNodes([]);
-                    onSelectFrame(null);
-                  }}
-                />
-                <path
-                  d={curve.path}
-                  fill="none"
-                  stroke={strokeColor}
-                  strokeWidth={edge.active || isSelected ? 2.6 : 2}
-                  strokeDasharray={edge.bindingKind === "custom_group_segment" ? "5 4" : undefined}
-                  strokeLinecap="round"
-                  className="pointer-events-none transition-colors"
-                />
-                <circle
-                  cx={curve.midX}
-                  cy={curve.midY}
-                  r={3}
-                  fill={strokeColor}
-                  className="pointer-events-none"
-                />
-                {(edge.label || edge.deletable) && (
-                  <foreignObject
-                    x={curve.midX - 72}
-                    y={curve.midY - 18}
-                    width={144}
-                    height={36}
-                    className="overflow-visible"
-                  >
-                    <div
-                      dir="rtl"
-                      data-block-interactive="true"
-                      className="flex size-full items-center justify-center gap-1"
-                    >
-                      {edge.label && (
-                        <button
-                          type="button"
-                          title={edge.label}
-                          onPointerDown={STOP_POINTER_DOWN}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectEdge(edge.id);
-                            onSelectNodes([]);
-                            onSelectFrame(null);
-                          }}
-                          className={`cursor-pointer rounded-md border px-2 py-0.5 text-xs font-bold shadow-xs ${
-                            isSelected
-                              ? "border-accent3 bg-accent3 text-accent3-foreground"
-                              : "border-border-color bg-card-bg-solid text-text-secondary"
-                          }`}
-                        >
-                          {edge.label}
-                        </button>
-                      )}
-                      {edge.deletable && (
-                        <m.div
-                          initial={false}
-                          animate={
-                            shouldAnimateMotion && isSelected ? { scale: 1.05 } : { scale: 1 }
-                          }
-                          transition={SPRING_BOUNCE}
-                          className={
-                            isSelected
-                              ? "pointer-events-auto opacity-100"
-                              : "pointer-events-none opacity-0 transition-opacity group-hover/edge:pointer-events-auto group-hover/edge:opacity-100"
-                          }
-                        >
-                          <button
-                            type="button"
-                            aria-label="قطع اتصال"
-                            onPointerDown={STOP_POINTER_DOWN}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onDisconnectEdge(edge);
-                            }}
-                            className="flex size-6 cursor-pointer items-center justify-center rounded border border-destructive/60 bg-card-bg-solid text-destructive hover:bg-destructive hover:text-destructive-foreground pointer-coarse:size-8"
-                          >
-                            {isSelected ? (
-                              <X className="size-3" aria-hidden="true" />
-                            ) : (
-                              <Scissors className="size-3" aria-hidden="true" />
-                            )}
-                          </button>
-                        </m.div>
-                      )}
-                    </div>
-                  </foreignObject>
-                )}
-              </g>
-            );
-          })}
-
-          {draftCurve && (
-            <path
-              d={draftCurve.path}
-              fill="none"
-              stroke={draftCurve.snapped ? "var(--success)" : "var(--accent3)"}
-              strokeWidth={2.5}
-              strokeDasharray="6 4"
-              strokeLinecap="round"
-              className="pointer-events-none"
-            />
-          )}
-        </svg>
-
-        {/* Edge Signal Particles */}
-        {shouldAnimateMotion &&
-          graph.edges.map((edge) => {
-            if (!edge.active) return null;
-            const src = nodeMap.get(edge.sourceNodeId);
-            const dst = nodeMap.get(edge.targetNodeId);
-            if (!src || !dst) return null;
-            const curve = buildEdgeCurve(
-              src.x + src.width,
-              src.y + Math.round(src.height / 2),
-              dst.x,
-              dst.y + Math.round(dst.height / 2),
-            );
-            return (
-              <CompositedBezierParticle
-                key={`${edge.id}-spark`}
-                curve={curve}
-                durationMs={1350}
-                className="flex size-3 items-center justify-center rounded-full bg-success/30"
-              >
-                <span className="size-1.5 rounded-full bg-success" />
-              </CompositedBezierParticle>
-            );
-          })}
+        <SystemGraphEdgesLayer
+          edges={graph.edges}
+          nodeMap={nodeMap}
+          selectedEdgeId={selectedEdgeId}
+          draftCurve={draftCurve}
+          shouldAnimateMotion={shouldAnimateMotion}
+          onSelectEdge={onSelectEdge}
+          onClearNodesAndFrame={() => {
+            onSelectNodes([]);
+            onSelectFrame(null);
+          }}
+          onDisconnectEdge={onDisconnectEdge}
+          stopPointerDown={STOP_POINTER_DOWN}
+        />
 
         {/* Nodes Layer */}
         {nodes.map((node) => {
-          const IconComp = resolveNodeIcon(node);
+          const IconComp = resolveSystemNodeIcon(node);
           const isSelected = selectedSet.has(node.id);
           const isCompatibleTarget =
             Boolean(activeSourceNode) && canConnectEasySetupPorts(activeSourceNode, node).ok;
           const isSnapped = wireDraft?.snappedTargetId === node.id;
           const midY = Math.round(node.height / 2);
+
           const groupColorMeta =
             node.kind === "custom_group" && node.groupColor
               ? getFrameColorMeta(node.groupColor)
               : null;
+
+          const nodeBorderClass = resolveSystemNodeBorderClass({
+            isSelected,
+            groupBorder: groupColorMeta?.border ?? null,
+            active: node.active,
+          });
+
+          let inPortClass = "border-border-color text-text-muted hover:border-accent3";
+
+          if (isSnapped) {
+            inPortClass = "scale-125 border-success bg-success text-white ring-2 ring-success/40";
+          } else if (isCompatibleTarget) {
+            inPortClass = "scale-110 border-accent3 text-accent3 ring-2 ring-accent3/35";
+          }
 
           return (
             <div
@@ -1328,15 +972,7 @@ export function SystemGraphCanvas({
                 width: node.width,
                 minHeight: node.height,
               }}
-              className={`pointer-events-auto absolute flex flex-col justify-between rounded-2xl border bg-card-bg-solid text-start select-none transition-colors ${
-                isSelected
-                  ? "border-accent3 ring-2 ring-accent3/35 shadow-lg"
-                  : groupColorMeta
-                    ? `${groupColorMeta.border} shadow-sm`
-                    : node.active
-                      ? "border-success/70 shadow-md"
-                      : "border-border-color hover:border-accent3/60 shadow-sm"
-              }`}
+              className={`pointer-events-auto absolute flex flex-col justify-between rounded-2xl border bg-card-bg-solid text-start select-none transition-colors ${nodeBorderClass}`}
             >
               <NodePerimeterSpark
                 active={node.active}
@@ -1361,13 +997,7 @@ export function SystemGraphCanvas({
                     }
                   }}
                   style={{ top: midY }}
-                  className={`size-5 bg-card-bg-solid ${
-                    isSnapped
-                      ? "scale-125 border-success bg-success text-white ring-2 ring-success/40"
-                      : isCompatibleTarget
-                        ? "scale-110 border-accent3 text-accent3 ring-2 ring-accent3/35"
-                        : "border-border-color text-text-muted hover:border-accent3"
-                  }`}
+                  className={`size-5 bg-card-bg-solid ${inPortClass}`}
                 />
               )}
 
@@ -1473,7 +1103,16 @@ export function SystemGraphCanvas({
                   </span>
                 </span>
 
-                {renderNodeQuickAction(node)}
+                <SystemGraphNodeQuickAction
+                  node={node}
+                  onExecuteMacro={onExecuteMacro}
+                  onToggleFlasher={onToggleFlasher}
+                  onTogglePin={onTogglePin}
+                  onSetCustomGroupAllState={onSetCustomGroupAllState}
+                  onOpenBoardRules={onOpenBoardRules}
+                  onToggleAutomation={onToggleAutomation}
+                  stopPointerDown={STOP_POINTER_DOWN}
+                />
               </GraphNodeHeader>
 
               <div className="pointer-events-none relative z-10 flex flex-1 flex-col justify-center gap-0.5 p-2.5">
