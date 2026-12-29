@@ -8,7 +8,7 @@ import type {
 } from "@/features/iot/services/config/types";
 
 
-type LegacyAutomationRecord = NonNullable<EspConfig["automations"]>[number] & {
+export type LegacyAutomationRecord = NonNullable<EspConfig["automations"]>[number] & {
   targetPin?: string;
   actionOn?: boolean;
 };

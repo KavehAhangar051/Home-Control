@@ -58,8 +58,49 @@ function hasCommand(command, args = ["--version"]) {
   return !result.error && result.status === 0;
 }
 
-/** کلون sparse ریپوی موتور در کامیت پین‌شده (فقط src/include/models، نه مدل‌های بزرگ). */
-function ensureEngineClone() {
+/** یافتن ریشهٔ محلی tinyasr اگر از قبل موجود باشد (بدون نیاز به شبکه/کلون). */
+function resolveLocalEngineDir() {
+  const fromArg = process.argv.find((arg) => arg.startsWith("--source="))?.slice("--source=".length);
+  const candidates = [fromArg, process.env.TINYASR_SRC_DIR].filter(Boolean);
+  if (existsSync(path.join(CLONE_DIR, "Cargo.toml"))) {
+    candidates.push(CLONE_DIR);
+  }
+  const cargoHome = process.env.CARGO_HOME;
+  if (cargoHome) {
+    const checkoutsDir = path.join(cargoHome, "git", "checkouts");
+    if (existsSync(checkoutsDir)) {
+      for (const repoDir of readdirSync(checkoutsDir)) {
+        if (!repoDir.startsWith("tinyasr-")) continue;
+        const fullRepo = path.join(checkoutsDir, repoDir);
+        const revs = readdirSync(fullRepo).sort((a, b) => (a === "b96f6cd" ? -1 : b === "b96f6cd" ? 1 : b.localeCompare(a)));
+        for (const rev of revs) {
+          const candidate = path.join(fullRepo, rev);
+          if (existsSync(path.join(candidate, "Cargo.toml"))) {
+            candidates.push(candidate);
+          }
+        }
+      }
+    }
+  }
+  return candidates.find((dir) => existsSync(path.join(dir, "Cargo.toml")));
+}
+
+/** کلون sparse ریپوی موتور در کامیت پین‌شده یا استفاده از سورس محلی. */
+function ensureEngineSource() {
+  const offline = process.argv.includes("--offline");
+  const localDir = resolveLocalEngineDir();
+  if (localDir) {
+    console.info(`[voice-engine] Using local tinyasr source: ${localDir}`);
+    return localDir;
+  }
+  if (offline) {
+    throw new Error(
+      "Offline mode requested and no local tinyasr checkout was found. Pass --source=<dir> or set TINYASR_SRC_DIR.",
+    );
+  }
+  if (!hasCommand("git")) {
+    throw new Error("git not found. Install Git first.");
+  }
   if (!existsSync(path.join(CLONE_DIR, ".git"))) {
     mkdirSync(path.dirname(CLONE_DIR), { recursive: true });
     run("git", [
@@ -77,6 +118,7 @@ function ensureEngineClone() {
   run("git", ["-C", CLONE_DIR, "fetch", "--depth", "1", "origin", PINNED_COMMIT]);
   run("git", ["-C", CLONE_DIR, "checkout", PINNED_COMMIT]);
   console.info(`[voice-engine] tinyasr pinned at ${PINNED_COMMIT.slice(0, 8)}.`);
+  return CLONE_DIR;
 }
 
 /** یافتن NDK نصب‌شده (برای مسیر لینکر دستی وقتی cargo-ndk نیست). */
@@ -111,13 +153,39 @@ function ndkHostTag() {
   return "linux-x86_64";
 }
 
+/** مسیر کامپایلر clang در NDK برای یک target. */
+function ndkClangPath(ndk, target) {
+  const binDir = path.join(ndk, "toolchains", "llvm", "prebuilt", ndkHostTag(), "bin");
+  const exe = (name) => path.join(binDir, process.platform === "win32" ? `${name}.cmd` : name);
+  const ccName =
+    target.triple === "aarch64-linux-android"
+      ? `aarch64-linux-android${target.api}-clang`
+      : `armv7a-linux-androideabi${target.api}-clang`;
+  return { binDir, exe, ccName };
+}
+
 /** بیلد یک ABI با cargo-ndk اگر موجود باشد، وگرنه با لینکر دستی NDK. */
-function buildTarget(target, useCargoNdk) {
-  const targetDir = path.join(CLONE_DIR, "target", target.triple, "release");
+function buildTarget(engineDir, target, useCargoNdk, offline) {
+  const cargoTargetDir = path.join(ROOT, "third_party", "tinyasr-target");
+  const targetDir = path.join(cargoTargetDir, target.triple, "release");
+  const cargoFlags = ["--features", "c-api"];
+  if (offline) cargoFlags.push("--offline");
+  const extraRustFlags = target.abi === "armeabi-v7a" ? "-C target-feature=+neon" : "";
+  const mergedRustFlags = [process.env.RUSTFLAGS, extraRustFlags].filter(Boolean).join(" ");
+
   if (useCargoNdk) {
-    run("cargo", ["ndk", "-t", target.abi, "build", "--release", "--lib"], {
-      cwd: CLONE_DIR,
-    });
+    run(
+      "cargo",
+      ["ndk", "-t", target.abi, "build", "--release", "--lib", ...cargoFlags],
+      {
+        cwd: engineDir,
+        env: {
+          ...process.env,
+          CARGO_TARGET_DIR: cargoTargetDir,
+          ...(mergedRustFlags ? { RUSTFLAGS: mergedRustFlags } : {}),
+        },
+      },
+    );
   } else {
     const ndk = findNdk();
     if (!ndk) {
@@ -126,32 +194,66 @@ function buildTarget(target, useCargoNdk) {
           "or install cargo-ndk: cargo install cargo-ndk",
       );
     }
-    run("rustup", ["target", "add", target.triple]);
-    const binDir = path.join(ndk, "toolchains", "llvm", "prebuilt", ndkHostTag(), "bin");
-    const exe = (name) => path.join(binDir, process.platform === "win32" ? `${name}.cmd` : name);
-    const ccName =
-      target.triple === "aarch64-linux-android"
-        ? `aarch64-linux-android${target.api}-clang`
-        : `armv7a-linux-androideabi${target.api}-clang`;
+    if (!offline) {
+      run("rustup", ["target", "add", target.triple]);
+    }
+    const { exe, ccName } = ndkClangPath(ndk, target);
     const cxxName = ccName.replace("-clang", "-clang++");
     const envKey = target.triple.toUpperCase().replaceAll("-", "_");
     const env = {
       ...process.env,
+      CARGO_TARGET_DIR: cargoTargetDir,
+      ...(mergedRustFlags ? { RUSTFLAGS: mergedRustFlags } : {}),
       [`CC_${envKey}`]: exe(ccName),
       [`CXX_${envKey}`]: exe(cxxName),
       [`AR_${envKey}`]: exe("llvm-ar"),
       [`CARGO_TARGET_${envKey}_LINKER`]: exe(ccName),
     };
-    run("cargo", ["build", "--release", "--lib", "--target", target.triple], {
-      cwd: CLONE_DIR,
+    run("cargo", ["build", "--release", "--lib", "--target", target.triple, ...cargoFlags], {
+      cwd: engineDir,
       env,
     });
   }
   return path.join(targetDir, "libtinyasr.a");
 }
 
+/** لینک مستقیم libvoiceasr.so با NDK clang (بدون نیاز به CMake). */
+function buildSharedJni(engineDir, target, staticLibPath) {
+  const ndk = findNdk();
+  if (!ndk) return null;
+  const { exe, ccName } = ndkClangPath(ndk, target);
+  const clang = exe(ccName);
+  if (!existsSync(clang)) return null;
+
+  const outSo = path.join(ARTIFACTS, "jniLibs", target.abi, "libvoiceasr.so");
+  mkdirSync(path.dirname(outSo), { recursive: true });
+  const jniSource = path.join(ROOT, "native", "voice", "voice_asr_jni.c");
+  const includeDir = path.join(engineDir, "include");
+  const args = [
+    "-shared",
+    "-fPIC",
+    "-O2",
+    "-Wall",
+    `-I${includeDir}`,
+    "-Wl,-z,max-page-size=16384",
+    jniSource,
+    "-Wl,--whole-archive",
+    staticLibPath,
+    "-Wl,--no-whole-archive",
+    "-llog",
+    "-ldl",
+    "-lm",
+    "-pthread",
+    "-o",
+    outSo,
+  ];
+  run(clang, args, { cwd: ROOT });
+  console.info(`[voice-engine] libvoiceasr.so built for ${target.abi}.`);
+  return outSo;
+}
+
 /** کپی خروجی یک ABI به محل‌های استیج و (اگر پروژهٔ اندروید هست) داخل آن. */
-function stageLibrary(builtFile, abi) {
+function stageLibrary(builtFile, abi, sharedLibPath) {
   const destinations = [path.join(ARTIFACTS, "prebuilt", abi, "libtinyasr.a")];
   if (existsSync(path.join(ROOT, "android"))) {
     destinations.push(path.join(ANDROID_CPP, "prebuilt", abi, "libtinyasr.a"));
@@ -160,11 +262,17 @@ function stageLibrary(builtFile, abi) {
     mkdirSync(path.dirname(destination), { recursive: true });
     copyFileSync(builtFile, destination);
   }
+  if (sharedLibPath && existsSync(path.join(ROOT, "android"))) {
+    const androidSo = path.join(ROOT, "android", "app", "src", "main", "jniLibs", abi, "libvoiceasr.so");
+    mkdirSync(path.dirname(androidSo), { recursive: true });
+    copyFileSync(sharedLibPath, androidSo);
+  }
   console.info(`[voice-engine] libtinyasr.a staged for ${abi}.`);
 }
 
 function main() {
   const abiArg = process.argv.find((arg) => arg.startsWith("--abi="))?.slice("--abi=".length);
+  const offline = process.argv.includes("--offline");
   const targets = abiArg ? TARGETS.filter((target) => target.abi === abiArg) : TARGETS;
   if (targets.length === 0) {
     throw new Error(`Unknown ABI: ${abiArg}. Use arm64-v8a or armeabi-v7a.`);
@@ -172,11 +280,8 @@ function main() {
   if (!hasCommand("cargo")) {
     throw new Error("cargo not found. Install Rust from https://rustup.rs first.");
   }
-  if (!hasCommand("git")) {
-    throw new Error("git not found. Install Git first.");
-  }
 
-  ensureEngineClone();
+  const engineDir = ensureEngineSource();
   const useCargoNdk = hasCommand("cargo", ["ndk", "--version"]);
   console.info(
     useCargoNdk
@@ -184,16 +289,18 @@ function main() {
       : "[voice-engine] cargo-ndk not found; building with the NDK linker directly.",
   );
   for (const target of targets) {
-    stageLibrary(buildTarget(target, useCargoNdk), target.abi);
+    const staticLib = buildTarget(engineDir, target, useCargoNdk, offline);
+    const sharedLib = buildSharedJni(engineDir, target, staticLib);
+    stageLibrary(staticLib, target.abi, sharedLib);
   }
 
   // هدر C API و VAD سیلرو (موتور VAD را اجباری می‌داند).
   mkdirSync(path.join(ARTIFACTS, "include"), { recursive: true });
   copyFileSync(
-    path.join(CLONE_DIR, "include", "tinyasr.h"),
+    path.join(engineDir, "include", "tinyasr.h"),
     path.join(ARTIFACTS, "include", "tinyasr.h"),
   );
-  const sileroGz = path.join(CLONE_DIR, "models", "silero_vad.onnx.gz");
+  const sileroGz = path.join(engineDir, "models", "silero_vad.onnx.gz");
   writeFileSync(path.join(ARTIFACTS, "silero_vad.onnx"), gunzipSync(readFileSync(sileroGz)));
   console.info("[voice-engine] tinyasr.h and silero_vad.onnx staged.");
   console.info(

@@ -4,6 +4,7 @@
  * re-exported from the public barrel.
  */
 
+import type { Segment } from "@/features/iot/hooks/store/types";
 import type {
   ConditionLogic,
   MacroAnalogOutputOperator,
@@ -36,23 +37,6 @@ import type {
 
 const RULE_CONDITION_OP_CODE: Record<MacroAnalogOutputOperator, number> =
   GENERATED_RULE_CONDITION_OPS;
-
-type SegmentWireLookupItem = Pick<
-  Segment,
-  "pin" | "type" | "adcResolution" | "pwmResolution" | "analogInputSource" | "analogInterpretation"
->;
-
-interface EncodedRuleCondition {
-  sourcePin: number;
-  opCode: number;
-  value: number;
-  maxValue: number;
-}
-
-interface EncodedRuleConditionList {
-  metaByte: number;
-  items: EncodedRuleCondition[];
-}
 
 const EMPTY_CONDITIONS_AND: EncodedRuleConditionList = {
   metaByte: GENERATED_PROTOCOL_FLAGS.RULE_CONDITION_LOGIC_AND_MASK,

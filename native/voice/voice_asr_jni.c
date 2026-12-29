@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #include <jni.h>
 #include <sched.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -34,7 +35,7 @@ JNIEXPORT jlong JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeLoad(
   set_err(err);
   if (asr != NULL) (*env)->ReleaseStringUTFChars(env, asrPath, asr);
   if (vad != NULL) (*env)->ReleaseStringUTFChars(env, vadPath, vad);
-  return (jlong)models;
+  return (jlong)(intptr_t)models;
 }
 
 JNIEXPORT jstring JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeLastError(
@@ -54,7 +55,7 @@ JNIEXPORT jint JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeChunkMs(
     JNIEnv *env, jclass clazz, jlong models) {
   (void)env;
   (void)clazz;
-  return (jint)tinyasr_chunk_ms((tinyasr_models *)models);
+  return (jint)tinyasr_chunk_ms((const tinyasr_models *)(intptr_t)models);
 }
 
 /* برگرفته از توصیهٔ هدر خود موتور: چفت‌کردن به هسته‌هایی که cpu_capacity نزدیک بیشینه دارند. */
@@ -91,18 +92,17 @@ JNIEXPORT void JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeSetThread
     JNIEnv *env, jclass clazz, jlong models, jint threads) {
   (void)env;
   (void)clazz;
-  tinyasr_set_threads((tinyasr_models *)models, (uint32_t)threads);
+  tinyasr_set_threads((tinyasr_models *)(intptr_t)models, (uint32_t)threads);
 }
 
 JNIEXPORT jlong JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeNewSession(
     JNIEnv *env, jclass clazz, jlong models) {
   (void)env;
   (void)clazz;
-  char err[1024] = {0};
   tinyasr_session *session = tinyasr_session_new(
-      (tinyasr_models *)models, "fa", NULL, 1, 0, err, sizeof(err));
-  set_err(err);
-  return (jlong)session;
+      (const tinyasr_models *)(intptr_t)models, "fa", NULL, NULL, 1, 0);
+  set_err(session == NULL ? "tinyasr_session_new returned NULL" : "");
+  return (jlong)(intptr_t)session;
 }
 
 JNIEXPORT jstring JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativePush(
@@ -112,7 +112,8 @@ JNIEXPORT jstring JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativePush(
   jfloat *data = (*env)->GetFloatArrayElements(env, pcm, NULL);
   const char *json = "[]";
   if (data != NULL) {
-    const char *result = tinyasr_session_push((tinyasr_session *)session, data, (size_t)len);
+    const char *result = tinyasr_session_push(
+        (tinyasr_session *)(intptr_t)session, data, (size_t)len);
     if (result != NULL) json = result;
     (*env)->ReleaseFloatArrayElements(env, pcm, data, JNI_ABORT);
   }
@@ -122,7 +123,7 @@ JNIEXPORT jstring JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativePush(
 JNIEXPORT jstring JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeFinish(
     JNIEnv *env, jclass clazz, jlong session) {
   (void)clazz;
-  const char *json = tinyasr_session_finish((tinyasr_session *)session);
+  const char *json = tinyasr_session_finish((tinyasr_session *)(intptr_t)session);
   return to_jstring(env, json != NULL ? json : "[]");
 }
 
@@ -130,12 +131,12 @@ JNIEXPORT void JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeFreeSessi
     JNIEnv *env, jclass clazz, jlong session) {
   (void)env;
   (void)clazz;
-  tinyasr_session_free((tinyasr_session *)session);
+  tinyasr_session_free((tinyasr_session *)(intptr_t)session);
 }
 
 JNIEXPORT void JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeFreeModels(
     JNIEnv *env, jclass clazz, jlong models) {
   (void)env;
   (void)clazz;
-  tinyasr_free((tinyasr_models *)models);
+  tinyasr_free((tinyasr_models *)(intptr_t)models);
 }

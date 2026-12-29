@@ -27,6 +27,11 @@ import {
   normalizeRuleActionType,
   applyGuardConditions,
 } from "./segmentRuleHelpers";
+import type {
+  RawAnalogRangeAction,
+  RawAnalogRangeInput,
+  RawAnalogRangeProportionalAction,
+} from "./segmentRuleTypes";
 
 export function normalizeAnalogRangeAction(action: RawAnalogRangeAction): AnalogRangeAction {
   const targetValue = normalizeAnalogTargetValue(action.targetValue) ?? null;

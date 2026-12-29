@@ -39,6 +39,7 @@ import {
   isJsonString,
 } from "@/lib/json";
 import {
+  ANALOG_RANGE_EDGES,
   findActiveSegmentByPin,
   buildActiveSegmentPinMap,
   hasEnabledTimeRangeCondition,

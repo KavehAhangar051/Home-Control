@@ -39,7 +39,7 @@ export function createHardwareSegmentId(
   return createSegmentId(randomFn);
 }
 
-const ANALOG_RANGE_EDGES: readonly (readonly ["enter" | "exit", string])[] = [
+export const ANALOG_RANGE_EDGES: readonly (readonly ["enter" | "exit", string])[] = [
   ["enter", "ورود"],
   ["exit", "خروج"],
 ];

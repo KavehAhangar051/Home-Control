@@ -13,13 +13,13 @@ import type {
   SegmentRule,
 } from "@/features/iot/hooks/store/types";
 
-type LegacySingleTargetRule = SegmentRule & {
+export type LegacySingleTargetRule = SegmentRule & {
   targetPin?: string | number;
   triggerState?: boolean;
   actionState?: boolean;
 };
 
-type LegacyDualTargetRule = SegmentRule & {
+export type LegacyDualTargetRule = SegmentRule & {
   targetPinHigh?: string | number;
   reqHoldHigh?: number;
   actionOnHigh?: boolean;
@@ -32,15 +32,15 @@ type LegacyDualTargetRule = SegmentRule & {
   delayLow?: number;
 };
 
-type RawAnalogRangeAction = Omit<AnalogRangeAction, "targetPin"> & {
+export type RawAnalogRangeAction = Omit<AnalogRangeAction, "targetPin"> & {
   targetPin: string | number;
 };
 
-type RawAnalogRangeProportionalAction = Omit<AnalogRangeProportionalAction, "targetPin"> & {
+export type RawAnalogRangeProportionalAction = Omit<AnalogRangeProportionalAction, "targetPin"> & {
   targetPin: string | number;
 };
 
-type RawAnalogRangeInput = Omit<
+export type RawAnalogRangeInput = Omit<
   AnalogRangeRule,
   "targetPin" | "triggerMode" | "actionType" | "proportionalActions"
 > & {
@@ -56,7 +56,7 @@ type RawAnalogRangeInput = Omit<
   proportionalActions?: RawAnalogRangeProportionalAction[];
 };
 
-type RawRuleActionInput = RuleAction & {
+export type RawRuleActionInput = RuleAction & {
   requiredHoldTime?: number;
   actionState?: boolean;
   aval?: number;

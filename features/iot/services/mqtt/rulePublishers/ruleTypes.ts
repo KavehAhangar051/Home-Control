@@ -25,19 +25,19 @@ export interface RuleActionFrameInput {
   conditionLogic?: ConditionLogic;
 }
 
-type SegmentWireLookupItem = Pick<
+export type SegmentWireLookupItem = Pick<
   Segment,
   "pin" | "type" | "adcResolution" | "pwmResolution" | "analogInputSource" | "analogInterpretation"
 >;
 
-interface EncodedRuleCondition {
+export interface EncodedRuleCondition {
   sourcePin: number;
   opCode: number;
   value: number;
   maxValue: number;
 }
 
-interface EncodedRuleConditionList {
+export interface EncodedRuleConditionList {
   metaByte: number;
   items: EncodedRuleCondition[];
 }

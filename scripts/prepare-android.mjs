@@ -59,12 +59,6 @@ async function prepareMainActivity() {
   await prepareDailyIconShortcutsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconAlarmReceiver(path.dirname(activityPath), packageName);
   await prepareAppIconPlugin(path.dirname(activityPath), packageName);
-  await prepareVoiceAsrAndroid({
-    activityPath,
-    sourceDirectory: path.dirname(activityPath),
-    packageName,
-    androidRoot: ANDROID_ROOT,
-  });
   await prepareAnimatedIconWidget({
     sourceDirectory: path.dirname(activityPath),
     packageName,
@@ -130,6 +124,12 @@ async function prepareMainActivity() {
   }
 
   await writeFile(activityPath, source);
+  await prepareVoiceAsrAndroid({
+    activityPath,
+    sourceDirectory: path.dirname(activityPath),
+    packageName,
+    androidRoot: ANDROID_ROOT,
+  });
   console.info(
     "[Android] Native runtime permissions and personalized daily shortcut plugins are registered in MainActivity.",
   );

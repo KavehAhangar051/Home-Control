@@ -22,7 +22,7 @@ export function parseStateSyncPayload(
 ): Extract<ParsedMqttStateMessage, { kind: "state_sync" }> {
   const normalizedStates: Record<string, boolean> = {};
   const normalizedTimers: Record<string, number> = {};
-  const rawStates = data.states;
+  const rawStates = data.states ?? {};
   const stateKeys = Object.keys(rawStates);
 
   for (let i = 0; i < stateKeys.length; i++) {

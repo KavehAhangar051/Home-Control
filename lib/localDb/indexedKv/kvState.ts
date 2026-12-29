@@ -35,7 +35,7 @@ export const MOTION_BOOT_FLAG_KEY = STORAGE_KEYS.MOTION_BOOT;
 
 type KvEntryCategory = "durable" | "preference" | "cache" | "setting";
 
-interface KvStorageRecord {
+export interface KvStorageRecord {
   key: string;
   value: string;
   category: KvEntryCategory;

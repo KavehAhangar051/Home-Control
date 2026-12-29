@@ -42,9 +42,13 @@ import {
 } from "@/features/iot/utils/outputDevice";
 import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
 import type {
-  AddSegmentInput,
   AddSegmentDecision,
+  AddSegmentInput,
 } from "./segmentOperationTypes";
+import {
+  createHardwareSegmentId,
+  createSegmentId,
+} from "./segmentPlanHelpers";
 
 export function planAddSegment(params: {
   input: AddSegmentInput;

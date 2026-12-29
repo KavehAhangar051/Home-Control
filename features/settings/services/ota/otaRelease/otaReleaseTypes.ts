@@ -4,14 +4,14 @@
  * and GitHub release payloads.
  */
 
-interface GitHubReleaseAsset {
+export interface GitHubReleaseAsset {
   name: string;
   browser_download_url: string;
   digest: string | null;
   size: number;
 }
 
-interface GitHubRelease {
+export interface GitHubRelease {
   tag_name: string;
   name: string | null;
   body: string | null;

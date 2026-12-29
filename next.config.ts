@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  output:
+    process.env["GITHUB_PAGES"] === "true" || process.env["CAPACITOR_BUILD"] === "true"
+      ? "export"
+      : "standalone",
   reactCompiler: true,
   images: {
     unoptimized: true,
