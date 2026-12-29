@@ -33,6 +33,7 @@
 </p>
 
 <p>
+  <a href="#get-started-in-60-seconds">Get Started</a> &bull;
   <a href="#highlights">Highlights</a> &bull;
   <a href="#architecture">Architecture</a> &bull;
   <a href="#ai-first-engineering">Engineering</a> &bull;
@@ -44,8 +45,36 @@
 
 ---
 
+<details>
+<summary>خلاصه به فارسی</summary>
+
+<div dir="rtl">
+
+**Home Control Dashboard** یک کلاینت هوشمندسازی منزل فارسی (راست‌به‌چپ) برای وب (PWA)، اندروید و iOS است که به‌صورت **آفلاین‌محور** کار می‌کند.  
+این برنامه امکان پایش و کنترل تجهیزات خانه را از طریق **MQTT**، **WebSocket محلی ESP32**، **Bluetooth LE** و در صورت نیاز پل همگام‌سازی ابری فراهم می‌کند.  
+در اندروید از فرمان صوتی فارسی روی دستگاه (Vosk) پشتیبانی می‌شود و به‌روزرسانی نسخه‌های موبایل نیز مستقیماً از **انتشارهای رسمی GitHub Releases** انجام می‌گیرد.  
+این مخزن فقط شامل **اپلیکیشن کلاینت** است؛ فریمور دستگاه‌ها، بروکرها و سرویس‌های بک‌اند به‌صورت جداگانه نگهداری می‌شوند.
+
+</div>
+
+</details>
+
 > [!NOTE]
-> This repository contains **only the client application** (`dashboard` `v1.70.0` / `native` `v1.18.7` in [`version.json`](version.json)). Device firmware, MQTT brokers, and external backend services are maintained separately.
+> This repository contains **only the client application** (current `dashboard` and `native` versions are tracked in [`version.json`](version.json) and [GitHub Releases](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest)). Device firmware, MQTT brokers, and external backend services are maintained separately.
+
+## Get Started in 60 Seconds
+
+1. **Open the live Web/PWA:** Launch [Home Control Dashboard on GitHub Pages](https://kavehahangar051.github.io/Home-Control-Dashboard/) in any modern browser.
+2. **Install on Android:** Download the latest signed APK from **published GitHub Releases** at [releases/latest](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest).
+3. **Run locally:** Clone the repo and start the dev server:
+
+```sh
+bun install && bun dev
+```
+
+<p align="right"><a href="#readme-top">Back to top &uarr;</a></p>
+
+---
 
 ## Highlights
 
