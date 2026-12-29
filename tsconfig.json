@@ -33,6 +33,7 @@
     "noUncheckedSideEffectImports": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true,
     "verbatimModuleSyntax": true
   },
   "include": [
