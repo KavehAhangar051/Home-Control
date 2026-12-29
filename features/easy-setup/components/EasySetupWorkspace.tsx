@@ -29,7 +29,7 @@ import WorkflowStudio from "@/features/iot/public/WorkflowStudio";
 import { startFlasher, stopFlasher, useLightingEngineSnapshot } from "@/features/lighting";
 import BoardWorkflowEditor from "@/features/settings/public/BoardWorkflowEditor";
 import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
-import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+import type { CommandOrigin } from "@/lib/iot/types";
 import { cn } from "@/lib/utils";
 import type {
   EasySetupCanvasLens,

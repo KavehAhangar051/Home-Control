@@ -109,7 +109,7 @@ interface UseWorkflowStudioOptions {
   onSetPinState: (
     pin: string,
     state: boolean,
-    origin: import("@/lib/iot/safety-boundary/types").CommandOrigin,
+    origin: import("@/lib/iot/types").CommandOrigin,
     preventMqtt?: boolean,
   ) => void;
   showToast?: (msg: string, type: "success" | "error") => void;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+import type { CommandOrigin } from "@/lib/iot/types";
 import { recordDashboardInputEvent } from "@/features/iot/utils/dashboardInputEvents";
 import type { SetPinAnalogOptions } from "./achaemenidState/usePinOperations";
 import { useIoTStore } from "./useIoTStore";
