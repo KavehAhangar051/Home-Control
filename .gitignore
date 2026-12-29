@@ -55,3 +55,7 @@ silero_vad.onnx
 # Rust bridge build outputs (never commit compiled .so or cargo target dirs)
 /rust/tinyasr-android-bridge/target/
 /rust/tinyasr-android-bridge/out-jniLibs/
+
+# Offline voice engine build artifacts (scripts/build-voice-engine.mjs)
+third_party/
+android/app/src/main/cpp/prebuilt/
