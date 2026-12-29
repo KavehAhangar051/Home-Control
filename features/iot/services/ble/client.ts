@@ -1,4 +1,3 @@
-import { deviceTelemetryTracker } from "@/lib/iot/safety-boundary/device-telemetry-tracker";
 import { logicalOutput, logicalOutputSnapshot } from "../../utils/outputPolarity";
 import type { HardwareCommandPayload } from "../deviceGatewayAdapter";
 import { getIoTStoreSnapshot } from "../storeBridge";
@@ -34,7 +33,6 @@ const encoder = new TextEncoder();
 const reassembler = new BleChunkReassembler();
 
 function publishConnection(next: BleConnectionSnapshot): void {
-  if (!next.connected) deviceTelemetryTracker.clearSource("ble");
   connection = next;
 
   for (const listener of listeners) listener(connection);
@@ -110,11 +108,6 @@ function applyStateNotification(notification: BleStateNotification): void {
     if (resolution !== null) store.setPinsPwmResolution({ [pin]: resolution });
 
     return;
-  }
-
-  // The parser also maps command_ack to pin_update; only full state snapshots are observed here.
-  for (const [pin, state] of Object.entries(notification.states)) {
-    deviceTelemetryTracker.recordPin("ble", pin, state);
   }
 
   const { states, values } = logicalOutputSnapshot(

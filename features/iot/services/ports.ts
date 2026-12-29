@@ -4,7 +4,7 @@
  * external delivery, hardware protocols (MQTT / WebSocket), and cloud APIs.
  */
 
-import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+import type { CommandOrigin } from "@/lib/iot/types";
 import type { ConditionLogic, RuleGuardCondition } from "@/features/iot/services/config/types";
 import type { AnalogInputSegmentOptions } from "@/features/iot/utils/analogInput";
 import type { AnalogSegmentOptions } from "@/features/iot/utils/analogOutput";

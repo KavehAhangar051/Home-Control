@@ -34,7 +34,7 @@ import { notifyWhenBackgrounded } from "@/lib/permissions";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 
-import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+import type { CommandOrigin } from "@/lib/iot/types";
 
 type MacroTimerHandle = ReturnType<typeof setTimeout>;
 

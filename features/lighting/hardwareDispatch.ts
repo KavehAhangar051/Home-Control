@@ -15,7 +15,7 @@ import {
   useIoTStore,
 } from "@/features/iot";
 import { getActiveAuthBackend } from "@/lib/authSessionBridge";
-import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+import type { CommandOrigin } from "@/lib/iot/types";
 
 export interface LightingFrameEntry {
   segment: Segment;
