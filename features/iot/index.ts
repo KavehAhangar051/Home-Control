@@ -531,23 +531,3 @@ export {
 export { outputDuty, outputState } from "./utils/outputPolarity";
 
 export { validateEsp32Pin } from "./utils/pinValidation";
-
-export {
-  areVoiceWordsEquivalent,
-  buildConsonantSkeleton,
-  buildVoiceGrammarHints,
-  type ConversationalStateClause,
-  extractConversationalStateClauses,
-  extractOrderedSemanticTokens,
-  extractVoiceStateIntent,
-  foldPersianPhoneticFallback,
-  isHumanAddressedSpeech,
-  isVoicePhraseNegated,
-  isVoiceStatusQuestion,
-  normalizeSemanticVoicePhrase,
-  normalizeStrictVoicePhrase,
-  shouldIgnoreConversationalSpeech,
-  splitGluedPersianTokens,
-  type VoskGrammarHintInput,
-  validateVoiceCommandPhrase,
-} from "./utils/voiceIntentMatching";

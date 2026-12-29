@@ -69,7 +69,6 @@ Monitor and control supported home devices over MQTT, local ESP32 WebSocket, Blu
 | **Native OTA delivery** | Capacitor 9 bundles updated directly from **published GitHub Releases** | Android &bull; iOS |
 
 - **Offline-first auth:** See [`docs/OFFLINE-FIRST-AUTH.md`](docs/OFFLINE-FIRST-AUTH.md) for device-local login, offline fallback, and migration rules.
-- **Persian voice setup:** See [`docs/VOICE-AI-GUIDE.md`](docs/VOICE-AI-GUIDE.md) for model setup, foreground service behavior, and troubleshooting (in Persian).
 
 <details>
 <summary><strong>Explore capability matrix</strong></summary>
@@ -227,7 +226,6 @@ See [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) and [`docs/na
 | **Testing** | [`docs/TESTING.md`](docs/TESTING.md) | Verification commands, check scope, and test safety rules |
 | **Transports** | [`docs/BLE-TRANSPORT.md`](docs/BLE-TRANSPORT.md) | Bluetooth LE transport, protocol UUIDs, and permissions |
 | **Transports** | [`docs/OFFLINE-FIRST-AUTH.md`](docs/OFFLINE-FIRST-AUTH.md) | Device-local login, offline fallback, and migration rules |
-| **Voice** | [`docs/VOICE-AI-GUIDE.md`](docs/VOICE-AI-GUIDE.md) | Persian offline voice setup and troubleshooting (Persian) |
 | **Mobile** | [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) | Android build and installation guide |
 | **Mobile** | [`docs/native/RELEASE-OPERATIONS.md`](docs/native/RELEASE-OPERATIONS.md) | Native and OTA release operations |
 | **Workflow** | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branching, PR workflow, and code boundaries |

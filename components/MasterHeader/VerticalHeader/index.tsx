@@ -1,16 +1,5 @@
-import { useEffect } from "react";
 import { HousePlug, PanelLeftClose, PanelRightClose } from "@/components/ui/hugeicons-groups/shell";
-import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { Toggle } from "@/components/ui/toggle";
-import { preloadVoiceQuickButton } from "@/features/dashboard/components/layout/preloadWorkspaceSection";
-import { useBridgeAuthUser } from "@/features/iot";
-import { canBridgeUserUseVoice } from "@/lib/authSessionBridge";
-import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
-
-const LazyAndroidVoiceButton = createRetryableLazy(
-  () => import("@/features/settings/public/AndroidVoiceButton"),
-  { clientOnly: true },
-);
 
 import BrandBox from "../BrandBox";
 import SidebarTooltip from "../SidebarTooltip";
@@ -19,15 +8,6 @@ import ControlsIsland from "./ControlsIsland";
 
 export default function VerticalHeader(props: MasterHeaderProps) {
   const { isSidebarCollapsed, setIsSidebarCollapsed } = props;
-  const isAndroidNative = useIsAndroidNative();
-  const bridgeUser = useBridgeAuthUser();
-  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
-
-  useEffect(() => {
-    if (isAndroidNative && canUseVoice) {
-      preloadVoiceQuickButton();
-    }
-  }, [isAndroidNative, canUseVoice]);
 
   return (
     <div
@@ -84,8 +64,6 @@ export default function VerticalHeader(props: MasterHeaderProps) {
             )}
           </>
         )}
-
-        {isAndroidNative && canUseVoice && <LazyAndroidVoiceButton variant="header" />}
       </div>
 
       <ControlsIsland props={props} />

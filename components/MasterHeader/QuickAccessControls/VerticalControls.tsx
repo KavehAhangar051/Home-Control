@@ -1,17 +1,13 @@
 "use client";
 
 import { AnimatePresence, m, type Variants } from "motion/react";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { ChevronLeft } from "@/components/ui/hugeicons-groups/shell";
-import { createRetryableLazy } from "@/components/ui/retryable-lazy";
-import {
-  preloadVoiceQuickButton,
-  preloadWorkspaceSection,
-} from "@/features/dashboard/components/layout/preloadWorkspaceSection";
+import { preloadWorkspaceSection } from "@/features/dashboard/components/layout/preloadWorkspaceSection";
 import {
   AUTOMATIONS_TABS,
   EASY_SETUP_TABS,
@@ -28,18 +24,12 @@ import {
 } from "@/features/iot";
 import {
   canBridgeUserEditHardwareConfig,
-  canBridgeUserUseVoice,
   canBridgeUserView,
 } from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import SidebarTooltip from "../SidebarTooltip";
 import type { QuickAccessControlsProps } from "./types";
-
-const LazyAndroidVoiceButton = createRetryableLazy(
-  () => import("@/features/settings/public/AndroidVoiceButton"),
-  { clientOnly: true },
-);
 
 interface SubMenuItem {
   id: string;
@@ -104,7 +94,6 @@ function getSubItemsForView(
   view: WorkspaceView,
   canEditHardware: boolean,
   isAndroidNative: boolean,
-  canUseVoice: boolean,
 ): readonly SubMenuItem[] | null {
   switch (view) {
     case "easy_setup": {
@@ -123,7 +112,6 @@ function getSubItemsForView(
       return getVisibleSettingsTabs({
         canEditHardware,
         isAndroidNative,
-        canUseVoice,
       }).map((t) => ({ id: t.id, label: t.compactTitle, icon: t.icon }));
     default:
       return null;
@@ -137,13 +125,6 @@ export default function VerticalControls({
   const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
-  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
-
-  useEffect(() => {
-    if (isAndroidNative && canUseVoice) {
-      preloadVoiceQuickButton();
-    }
-  }, [isAndroidNative, canUseVoice]);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const activeEasySetupTab = useIoTStore((s) => s.activeEasySetupTab);
@@ -249,7 +230,7 @@ export default function VerticalControls({
 
     const subItems = isDisabled
       ? null
-      : getSubItemsForView(view, canEditHardware, isAndroidNative, canUseVoice);
+      : getSubItemsForView(view, canEditHardware, isAndroidNative);
 
     const hasChildren = Boolean(subItems && subItems.length > 0);
     const isExpanded = hasChildren && openSection === view && !isSidebarCollapsed;
@@ -385,10 +366,6 @@ export default function VerticalControls({
 
       {bridgeUser?.role === "owner" && renderNavItem("users")}
       {canBridgeUserView(bridgeUser, "settings") && renderNavItem("settings")}
-
-      {isAndroidNative && canUseVoice && (
-        <LazyAndroidVoiceButton variant="vertical" collapsed={isSidebarCollapsed} />
-      )}
     </nav>
   );
 }
