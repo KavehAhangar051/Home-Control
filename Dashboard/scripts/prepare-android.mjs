@@ -8,6 +8,7 @@ import {
   prepareDailyIconAlarmReceiver,
   prepareDailyIconShortcutsPlugin,
 } from "./native/daily-icon-shortcuts.mjs";
+import { prepareVoiceAsrAndroid } from "./native/voice-asr.mjs";
 
 const ANDROID_ROOT = path.resolve("android");
 const ROOT_GRADLE = path.join(ANDROID_ROOT, "build.gradle");
@@ -58,6 +59,12 @@ async function prepareMainActivity() {
   await prepareDailyIconShortcutsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconAlarmReceiver(path.dirname(activityPath), packageName);
   await prepareAppIconPlugin(path.dirname(activityPath), packageName);
+  await prepareVoiceAsrAndroid({
+    activityPath,
+    sourceDirectory: path.dirname(activityPath),
+    packageName,
+    androidRoot: ANDROID_ROOT,
+  });
   await prepareAnimatedIconWidget({
     sourceDirectory: path.dirname(activityPath),
     packageName,
