@@ -15,23 +15,19 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { Segment, SegmentRule } from "@/features/iot";
 import {
-  analogInputDisplayToRawValue,
-  analogInputRawToDisplayValue,
-  clampAdcResolution,
   clampAdcValue,
   DEFAULT_HOLD_REPEAT_INTERVAL_MS,
   defaultDeviceSyncGateway,
   getAdcMaxValue,
-  getAnalogInputDisplayRange,
   getMaxAnalogHysteresis,
   isAnalogInputSegment,
   isHoldRepeatTrigger,
   MAX_HOLD_REPEAT_INTERVAL_MS,
   MIN_HOLD_REPEAT_INTERVAL_MS,
-  normalizeAnalogInputInterpretation,
   RULE_TRIGGER_DOUBLE_CLICK,
 } from "@/features/iot";
 import { AnalogRangeBarSlider } from "./AnalogRangeBarSlider";
+import { resolveAnalogSegmentDisplay } from "./boardWorkflowHelpers";
 import { summarizeSegmentRule } from "./conditionCircuitModel";
 import type {
   ConditionFlowGraph,
@@ -229,20 +225,11 @@ export function AnalogRangeInspectorPanel({
   const baseId = useId();
   // SAFETY: Caller only mounts this panel when `node.kind === "analog_range"`.
   const range = node.data as FlowAnalogRangeData;
-  const resolution = clampAdcResolution(pinsPwmResolution[segment.pin] ?? segment.adcResolution);
+
+  const { resolution, displayRange, toDisplay, toRaw, displayLiveValue } =
+    resolveAnalogSegmentDisplay(segment, pinsPwmResolution, liveAnalogValue);
+
   const maxAdcValue = getAdcMaxValue(resolution);
-  const liveRaw = clampAdcValue(liveAnalogValue ?? segment.analogValue ?? 0, resolution);
-
-  const interpretation = normalizeAnalogInputInterpretation(
-    segment.analogInterpretation,
-    segment.analogInputSource ?? "sensor",
-    resolution,
-  );
-
-  const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
-  const toDisplay = (raw: number) => analogInputRawToDisplayValue(raw, interpretation, resolution);
-  const toRaw = (disp: number) => analogInputDisplayToRawValue(disp, interpretation, resolution);
-  const displayLiveValue = toDisplay(liveRaw);
   const displayDirection = toDisplay(maxAdcValue) >= toDisplay(0) ? 1 : -1;
   const maxRawHysteresis = getMaxAnalogHysteresis(resolution);
 
@@ -423,17 +410,12 @@ export function OverviewInspectorPanel({
 }: OverviewInspectorPanelProps) {
   const isAnalog = isAnalogInputSegment(segment);
   const summary = summarizeSegmentRule(segment, rule);
-  const resolution = clampAdcResolution(pinsPwmResolution[segment.pin] ?? segment.adcResolution);
-  const liveRaw = clampAdcValue(liveAnalogValue ?? segment.analogValue ?? 0, resolution);
 
-  const interpretation = normalizeAnalogInputInterpretation(
-    segment.analogInterpretation,
-    segment.analogInputSource ?? "sensor",
-    resolution,
+  const { resolution, displayRange, displayLiveValue } = resolveAnalogSegmentDisplay(
+    segment,
+    pinsPwmResolution,
+    liveAnalogValue,
   );
-
-  const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
-  const displayLiveValue = analogInputRawToDisplayValue(liveRaw, interpretation, resolution);
 
   let rulesStatusLabel = "شرطی ثبت نشده";
 

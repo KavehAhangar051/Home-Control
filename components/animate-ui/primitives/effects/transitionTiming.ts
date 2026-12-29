@@ -8,7 +8,7 @@ interface TransitionTiming {
 }
 
 /** Extracts numeric `duration` and `delay` fields from a Motion transition object. */
-export function parseTransitionTiming(value: Transition | undefined): TransitionTiming {
+function parseTransitionTiming(value: Transition | undefined): TransitionTiming {
   if (value == null) return {};
 
   const duration = Object.getOwnPropertyDescriptor(value, "duration")?.value;

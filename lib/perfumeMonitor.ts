@@ -6,10 +6,6 @@ export interface PerfumeSnapshot {
 const marks = new Map<string, number>();
 let snapshot: PerfumeSnapshot = { marks: {}, updatedAt: Date.now() };
 
-export function startPerfumeMonitor(): void {
-  // No-op lightweight monitor fallback.
-}
-
 export function startPerfumeMark(name: string): void {
   if (typeof performance !== "undefined") {
     marks.set(name, performance.now());
@@ -19,6 +15,7 @@ export function startPerfumeMark(name: string): void {
 export function endPerfumeMark(name: string): void {
   if (typeof performance === "undefined") return;
   const start = marks.get(name);
+
   if (start === undefined) return;
   marks.delete(name);
   snapshot = {

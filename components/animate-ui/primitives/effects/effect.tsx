@@ -57,17 +57,6 @@ const DEFAULT_EFFECT_EXIT_TRANSITION: Transition = {
   ease: EASE_OUT,
 };
 
-function resolveEffectExitTransition(transition: Transition | undefined): Transition {
-  const duration = resolveScaledExitDuration(transition);
-
-  if (duration === undefined) return DEFAULT_EFFECT_EXIT_TRANSITION;
-
-  return {
-    duration,
-    ease: EASE_OUT,
-  };
-}
-
 function buildEffectTargets(params: {
   slide: EffectSlide;
   fade: EffectFade;
@@ -145,7 +134,12 @@ function buildEffectTargets(params: {
     exit.opacity = 0;
   }
 
-  exit.transition = resolveEffectExitTransition(transition);
+  const exitDuration = resolveScaledExitDuration(transition);
+
+  exit.transition =
+    exitDuration === undefined
+      ? DEFAULT_EFFECT_EXIT_TRANSITION
+      : { duration: exitDuration, ease: EASE_OUT };
 
   return {
     hidden,
@@ -153,10 +147,6 @@ function buildEffectTargets(params: {
     exit,
     willChange: hints.length > 0 ? hints.join(", ") : "auto",
   };
-}
-
-function buildEffectTransition(transition: Transition | undefined, delayMs: number): Transition {
-  return buildDelayedTransition(transition, DEFAULT_EFFECT_TRANSITION, delayMs);
 }
 
 function EffectInView({
@@ -200,7 +190,7 @@ function EffectInView({
       initial={hidden}
       animate={isInView ? visible : hidden}
       exit={exit ?? defaultExit}
-      transition={buildEffectTransition(transition, delay)}
+      transition={buildDelayedTransition(transition, DEFAULT_EFFECT_TRANSITION, delay)}
       className={cn(className)}
       style={{
         willChange,
@@ -305,7 +295,7 @@ function Effect({
       initial={hidden}
       animate={visible}
       exit={exit ?? defaultExit}
-      transition={buildEffectTransition(transition, delay)}
+      transition={buildDelayedTransition(transition, DEFAULT_EFFECT_TRANSITION, delay)}
       className={cn(className)}
       {...(resolvedStyle !== undefined ? { style: resolvedStyle } : {})}
       {...props}

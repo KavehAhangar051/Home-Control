@@ -75,10 +75,6 @@ function resolveBlurExit(transition: Transition | undefined, isLiteTier: boolean
   } as const;
 }
 
-function buildBlurTransition(transition: Transition | undefined, delayMs: number): Transition {
-  return buildDelayedTransition(transition, DEFAULT_BLUR_TRANSITION, delayMs);
-}
-
 function resolveBlurTargets(initialBlur: number, blur: number, isLiteTier: boolean) {
   if (isLiteTier) {
     return {
@@ -134,7 +130,7 @@ function BlurInView({
   });
 
   const targets = resolveBlurTargets(initialBlur, blur, isLiteTier);
-  const resolvedTransition = buildBlurTransition(transition, delay);
+  const resolvedTransition = buildDelayedTransition(transition, DEFAULT_BLUR_TRANSITION, delay);
   const resolvedStyle = resolveBlurStyle(isLiteTier, style);
 
   return (
@@ -215,7 +211,7 @@ function Blur({
 
   const skipMountAnim = props.initial === false;
   const targets = resolveBlurTargets(initialBlur, blur, isLiteTier);
-  const resolvedTransition = buildBlurTransition(transition, delay);
+  const resolvedTransition = buildDelayedTransition(transition, DEFAULT_BLUR_TRANSITION, delay);
   const resolvedStyle = resolveBlurStyle(skipMountAnim || isLiteTier, style);
 
   return (

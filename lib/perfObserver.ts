@@ -12,15 +12,8 @@ import {
   resetPerfumeSnapshot,
   runPerfumeSelfProbe,
   startPerfumeMark,
-  startPerfumeMonitor,
 } from "@/lib/perfumeMonitor";
 import type { R3fProbeSnapshot } from "@/lib/r3fDiagnostics";
-import {
-  getWebVitalsSnapshot,
-  resetWebVitalsSnapshot,
-  startWebVitalsMonitor,
-  type WebVitalsSnapshot,
-} from "@/lib/webVitalsMonitor";
 
 const DIAGNOSTICS_STORAGE_KEY = "dashboard_perf_diagnostics";
 
@@ -51,9 +44,7 @@ export interface DashboardPerfSnapshot {
   loafTotalBlockingMs: number;
   /** Rolling requestAnimationFrame cadence and missed-frame data. */
   frameBudget: FrameBudgetSnapshot;
-  /** Official Core Web Vitals and attribution snapshot from `web-vitals/attribution`. */
-  webVitals: WebVitalsSnapshot;
-  /** Real User Monitoring snapshot collected by `perfume.js`. */
+  /** Real User Monitoring marks snapshot. */
   perfume: PerfumeSnapshot;
   /** Supported PerformanceObserver entry types active in this session. */
   supportedTypes: string[];
@@ -175,7 +166,6 @@ function createInitialSnapshot(supportedTypes: string[]): DashboardPerfSnapshot 
     loafWorstAttribution: null,
     loafTotalBlockingMs: 0,
     frameBudget: new FrameBudgetTracker().getSnapshot(),
-    webVitals: getWebVitalsSnapshot(),
     perfume: getPerfumeSnapshot(),
     supportedTypes,
     updatedAt: Date.now(),
@@ -383,8 +373,6 @@ export function usePerfObserver(): void {
       if (started) return;
       started = true;
       startFrameSampling();
-      startWebVitalsMonitor();
-      startPerfumeMonitor();
 
       observeType(
         "largest-contentful-paint",
@@ -527,13 +515,11 @@ export function usePerfObserver(): void {
       getReport: () => {
         startObservers();
         snapshot.frameBudget = frameBudget.getSnapshot();
-        snapshot.webVitals = getWebVitalsSnapshot();
         snapshot.perfume = getPerfumeSnapshot();
 
         return {
           ...snapshot,
           frameBudget: { ...snapshot.frameBudget },
-          webVitals: snapshot.webVitals,
           perfume: snapshot.perfume,
           supportedTypes: [...snapshot.supportedTypes],
         };
@@ -544,7 +530,6 @@ export function usePerfObserver(): void {
         clsSessionValue = 0;
         interactionDurations.clear();
         frameBudget.reset();
-        resetWebVitalsSnapshot();
         resetPerfumeSnapshot();
         lastFrameTimestamp = 0;
         snapshot = createInitialSnapshot([...activeTypes]);

@@ -104,16 +104,11 @@ interface TimerInspectorPanelProps {
   onDeleteNode: (nodeId: string) => void;
 }
 
-function getTimerDurationLabel(actionType: 1 | 2 | 3): string {
-  switch (actionType) {
-    case 1:
-      return "مدت تأخیر (ثانیه)";
-    case 3:
-      return "مدت کل تکرار (ثانیه)";
-    default:
-      return "مدت اجرا (ثانیه)";
-  }
-}
+const TIMER_DURATION_LABELS: Record<1 | 2 | 3, string> = {
+  1: "مدت تأخیر (ثانیه)",
+  2: "مدت اجرا (ثانیه)",
+  3: "مدت کل تکرار (ثانیه)",
+};
 
 export function TimerInspectorPanel({
   node,
@@ -212,7 +207,7 @@ export function TimerInspectorPanel({
 
       <div className="space-y-1.5">
         <Label htmlFor={`${baseId}-tm-sec`} className="text-xs font-semibold text-text-secondary">
-          {getTimerDurationLabel(tm.actionType)}
+          {TIMER_DURATION_LABELS[tm.actionType]}
         </Label>
         <Input
           id={`${baseId}-tm-sec`}

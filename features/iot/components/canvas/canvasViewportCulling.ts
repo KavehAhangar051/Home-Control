@@ -61,25 +61,13 @@ const CANVAS_CULL_OVERSCAN = 0.65;
 const CANVAS_CULL_UPDATE_SCREEN_THRESHOLD_PX = 64;
 const CANVAS_CULL_IDLE_TIMEOUT_MS = 24;
 
-/** Whether the DOM on this platform can report mutations at all. */
-function supportsMutationObserver(): boolean {
-  return typeof MutationObserver !== "undefined";
-}
-
-/** Whether this browser can skip layout/paint for off-screen canvas nodes. */
-function supportsContentVisibility(): boolean {
-  if (typeof window === "undefined" || !("CSS" in window) || !("supports" in window.CSS)) {
-    return false;
-  }
-
-  return (
-    window.CSS.supports("content-visibility", "auto") &&
-    window.CSS.supports("content-visibility", "hidden")
-  );
-}
-
 // Safe during SSR: the server reports false; the browser bundle probes its own environment.
-const SUPPORTS_CONTENT_VISIBILITY = supportsContentVisibility();
+const SUPPORTS_CONTENT_VISIBILITY =
+  typeof window !== "undefined" &&
+  "CSS" in window &&
+  "supports" in window.CSS &&
+  window.CSS.supports("content-visibility", "auto") &&
+  window.CSS.supports("content-visibility", "hidden");
 
 function isNodeCulled(element: HTMLElement): boolean {
   return element.dataset["canvasCulled"] === "true";
@@ -149,13 +137,8 @@ function readNodeBounds(element: HTMLElement): CanvasNodeBounds {
   };
 }
 
-/** The element a DOM node stands for, when the node is an element at all. */
-function readElement(node: Node): Element | null {
-  return hasInstanceOf(node, Element) ? node : null;
-}
-
 function containsCanvasNode(node: Node): boolean {
-  const element = readElement(node);
+  const element = hasInstanceOf(node, Element) ? node : null;
 
   if (element === null) return false;
 
@@ -389,10 +372,11 @@ function createCanvasViewportCuller(
     else apply(true);
   };
 
-  const observer = supportsMutationObserver()
-    ? new MutationObserver((records) => {
-        for (const record of records) {
-          const target = readElement(record.target);
+  const observer =
+    typeof MutationObserver !== "undefined"
+      ? new MutationObserver((records) => {
+          for (const record of records) {
+            const target = hasInstanceOf(record.target, Element) ? record.target : null;
 
           if (record.type === "attributes") {
             if (target?.matches(CANVAS_NODE_SELECTOR) === true) {
