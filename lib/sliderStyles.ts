@@ -1,10 +1,11 @@
-/**
- * @file lib/sliderStyles.ts
- * @description Registry and resolution helpers for all dashboard slider styles
- * plus the context-aware `"auto"` mode selectable in dashboard appearance settings.
- */
-
-export type SliderVariant = "inline" | "range" | "fluid" | "wave" | "bubble" | "ruler" | "elastic";
+export type SliderVariant =
+  | "range"
+  | "inline"
+  | "fluid"
+  | "wave"
+  | "bubble"
+  | "elastic"
+  | "ruler";
 
 export type SliderStylePreference = "auto" | SliderVariant;
 
@@ -21,74 +22,64 @@ export interface SliderStyleOption {
 export const SLIDER_STYLE_OPTIONS: readonly SliderStyleOption[] = [
   {
     id: "auto",
-    title: "هوشمند (پیشنهادی)",
-    englishName: "Smart Auto",
-    description: "بهترین مدل متناسب با هر بخش (مایع برای دیمر، خط‌کش برای تایمر، خطی برای تنظیمات)",
+    title: "خودکار",
+    englishName: "Auto",
+    description: "انتخاب هوشمند بهترین ظاهر متناسب با هر کارت و کنترل",
     isDefault: true,
   },
   {
-    id: "inline",
-    title: "خطی با برچسب داخلی",
-    englishName: "Inline Slider",
-    description: "عنوان و مقدار داخل نوار با دستگیره‌ای که هنگام عبور از روی متن دو تکه می‌شود",
+    id: "range",
+    title: "کلاسیک",
+    englishName: "Range",
+    description: "اسلایدر دقیق و ساده با درجه‌بندی خوانا",
   },
   {
-    id: "range",
-    title: "کلاسیک با نقاط گام",
-    englishName: "Range Slider",
-    description: "نقاط گام منظم همراه با دستگیره عمودی فنری و پرشدن نرم",
+    id: "inline",
+    title: "خطی",
+    englishName: "Inline",
+    description: "نوار فشرده با نمایش برچسب و مقدار در یک ردیف",
   },
   {
     id: "fluid",
-    title: "مایع بدون دستگیره",
-    englishName: "Fluid Slider",
-    description: "کپسول یکپارچه با حرکت مایع و معکوس‌شدن رنگ متن زیر نوار پرشده",
+    title: "سیال",
+    englishName: "Fluid",
+    description: "پر شدن نرم و روان با انیمیشن پیوسته",
   },
   {
     id: "wave",
-    title: "اکولایزر موج‌دار",
-    englishName: "Wave Slider",
-    description: "میله‌های عمودی که هنگام کشیدن مانند موج صوتی حول دستگیره اوج می‌گیرند",
+    title: "موجی",
+    englishName: "Wave",
+    description: "ستون‌های صوتی تعاملی برای تنظیم سریع",
   },
   {
     id: "bubble",
-    title: "حباب شناور",
-    englishName: "Bubble Slider",
-    description: "نمایش حباب مقدار بالای دستگیره با زاویه و کشسانی متناسب با سرعت حرکت",
-  },
-  {
-    id: "ruler",
-    title: "خط‌کش با اینرسی",
-    englishName: "Ruler Picker",
-    description:
-      "سوزن مرکزی با اینرسی نرم، کشش درجه‌ها با سرعت، ارقام غلتان و بازخورد لمسی در هر گام",
+    title: "حبابی",
+    englishName: "Bubble",
+    description: "نشانگر شناور مقدار بالای دستگیره",
   },
   {
     id: "elastic",
-    title: "کشسان و غلتان",
-    englishName: "Elastic Slider",
-    description: "نوار کپسولی با کشش فنری، پرشدن رنگی و ارقام غلتان",
+    title: "کشسان",
+    englishName: "Elastic",
+    description: "حرکت فنری و بازخورد کششی در لبه‌ها",
   },
-] as const;
+  {
+    id: "ruler",
+    title: "خط‌کش",
+    englishName: "Ruler",
+    description: "مقیاس مدرج پیمایشی برای دقت بالا",
+  },
+];
 
-const VALID_SLIDER_STYLES = new Set<string>(SLIDER_STYLE_OPTIONS.map((option) => option.id));
+const VALID_SLIDER_STYLES = new Set<string>(SLIDER_STYLE_OPTIONS.map((o) => o.id));
 
-/**
- * Validates any persisted or imported value and falls back safely to `"auto"`.
- */
-export function resolveSliderStyle(value: string | null | undefined): SliderStylePreference {
-  if (value !== null && value !== undefined && VALID_SLIDER_STYLES.has(value)) {
-    // SAFETY: membership is verified against SLIDER_STYLE_OPTIONS ids
+export function resolveSliderStyle(value?: string | null): SliderStylePreference {
+  if (value && VALID_SLIDER_STYLES.has(value)) {
     return value as SliderStylePreference;
   }
-
   return DEFAULT_SLIDER_STYLE;
 }
 
-/**
- * Resolves the concrete beUI slider component variant to render for a given control.
- * When preference is `"auto"`, returns the UI slot's context-optimized default variant.
- */
 export function resolveEffectiveSliderVariant(
   preference: SliderStylePreference,
   defaultVariant: SliderVariant,
