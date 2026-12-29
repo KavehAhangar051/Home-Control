@@ -1,9 +1,9 @@
 package com.homecontrol.dashboard;
 
 /**
- * واسط JNI به موتور tinyasr (کتابخانهٔ استاتیک Rust که با scripts/build-voice-engine.mjs ساخته می‌شود).
+ * واسط JNI به موتور tinyasr (مسیر سریع Silero VAD + ContextGraph تک‌مرحله‌ای).
  *
- * همهٔ فراخوانی‌ها باید از یک رشتهٔ ثابت (رشتهٔ صدا) انجام شوند؛ اشیا thread-safe نیستند.
+ * همهٔ فراخوانی‌ها روی رشتهٔ اختصاصی صدا انجام می‌شوند؛ اشیا thread-safe نیستند.
  */
 public final class TinyAsrJni {
     private static boolean loaded;
@@ -13,7 +13,6 @@ public final class TinyAsrJni {
             System.loadLibrary("voiceasr");
             loaded = true;
         } catch (UnsatisfiedLinkError error) {
-            // بیلد بدون libvoiceasr (اسکریپت موتور اجرا نشده) همچنان باید بالا بیاید و خطا بدهد.
             loaded = false;
         }
     }
@@ -26,39 +25,39 @@ public final class TinyAsrJni {
         return loaded;
     }
 
-    /** بارگذاری مدل از مسیر فایل؛ هندل صفر یعنی خطا (دلیل در خطای آخر). */
+    /** بارگذاری مدل ASR و Silero VAD از مسیر فایل؛ صفر یعنی خطا. */
     public static native long nativeLoad(String asrPath, String vadPath);
 
-    /** آخرین خطای موتور (متن انگلیسی موتور). */
+    /** آخرین خطای موتور. */
     public static native String nativeLastError();
 
     /** نسخهٔ API موتور. */
     public static native int nativeVersion();
 
-    /** طول chunk استریمینگ مدل (ms)؛ فقط برای گزارش. */
-    public static native int nativeChunkMs(long models);
-
-    /**
-     * چفت‌کردن رشتهٔ جاری به هسته‌های بزرگ؛ تعداد هسته‌های بزرگ را برمی‌گرداند (۰ = ناموفق).
-     * باید روی همان رشته‌ای صدا زده شود که بعداً tinyasr_set_threads فراخوانی می‌شود.
-     */
+    /** چفت‌کردن رشتهٔ صدا به هسته‌های بزرگ/اصلی؛ تعداد هسته‌های بزرگ را برمی‌گرداند. */
     public static native int nativePinBigCores();
 
-    /** تعداد رشته‌های موازی موتور (۱ = فقط رشتهٔ جاری). */
+    /** تنظیم تعداد رشته‌های موازی پردازش مدل. */
     public static native void nativeSetThreads(long models, int threads);
-
-    /** ساخت نشست فارسی با beam=۱ (سریع‌ترین)؛ هندل صفر یعنی خطا. */
-    public static native long nativeNewSession(long models);
-
-    /** فرستاد فریم صدای ۱۶k مونو؛ خروجی آرایهٔ JSON رویدادهاست. */
-    public static native String nativePush(long session, float[] pcm);
-
-    /** پایان اجباری و گرفتن متن commit؛ خروجی آرایهٔ JSON رویدادهاست. */
-    public static native String nativeFinish(long session);
-
-    /** آزادسازی نشست. */
-    public static native void nativeFreeSession(long session);
 
     /** آزادسازی مدل لودشده. */
     public static native void nativeFreeModels(long models);
+
+    /** ساخت دیکودر سریع فارسی با beam مشخص (حداقل ۲ برای فعال‌ماندن ContextGraph). */
+    public static native long nativeFastNew(long models, int beam);
+
+    /** ساخت گراف بایاس عبارات از روی متن چندخطی فرمان‌ها. */
+    public static native void nativeFastSetContext(long fast, String phrasesNewline, float score);
+
+    /** تشخیص گفتار فریم ۳۲ms با Silero VAD (خروجی ۱ = گفتار، ۰ = سکوت). */
+    public static native int nativeFastVad(long fast, float[] pcm);
+
+    /** بازنشانی وضعیت Silero VAD. */
+    public static native void nativeFastResetVad(long fast);
+
+    /** دیکد تک‌مرحله‌ای یک فرمان کامل و بازگشت مستقیم متن UTF-8. */
+    public static native String nativeFastDecode(long fast, float[] pcm);
+
+    /** آزادسازی دیکودر سریع. */
+    public static native void nativeFastFree(long fast);
 }

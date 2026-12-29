@@ -148,6 +148,11 @@ const StabilitySection = createRetryableLazy(
   { loading: <FormPanelSkeleton /> },
 );
 
+const VoiceAssistantSection = createRetryableLazy(
+  () => import("@/features/settings/public/VoiceAssistantSection"),
+  { loading: <FormPanelSkeleton /> },
+);
+
 const WifiSection = createRetryableLazy(() => import("@/features/settings/public/WifiSection"), {
   loading: <FormPanelSkeleton />,
 });
@@ -781,6 +786,8 @@ const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
       return <WifiSection />;
     case "audio":
       return <AudioSection />;
+    case "voice":
+      return <VoiceAssistantSection />;
     case "macros":
       return <MacrosSection />;
     case "stability":

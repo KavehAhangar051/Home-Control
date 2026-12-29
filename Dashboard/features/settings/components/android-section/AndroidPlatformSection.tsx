@@ -78,7 +78,7 @@ export default function AndroidPlatformSection() {
                   <AppIconPickerSection />
                   <AnimatedWidgetSettingsCard />
                   <p className="rounded-xl border border-border-color bg-card-bg-solid p-3 text-xs leading-6 text-text-secondary">
-                    فرمان‌های صوتی حالا در تب «دستورات صوتی» هستند.
+                    تنظیمات و فرمان‌های صوتی در تب «دستیار هوش مصنوعی» قرار دارند.
                   </p>
                   <div className="min-w-0 space-y-fluid-sm">
                     <PermissionsStatusCard />

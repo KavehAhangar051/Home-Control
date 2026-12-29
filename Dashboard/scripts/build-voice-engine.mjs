@@ -18,6 +18,7 @@ import {
   readFileSync,
   writeFileSync,
   copyFileSync,
+  cpSync,
 } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -85,13 +86,41 @@ function resolveLocalEngineDir() {
   return candidates.find((dir) => existsSync(path.join(dir, "Cargo.toml")));
 }
 
+/** کپی سورس محلی به third_party/tinyasr و تزریق ماژول fast-decoder بدون دست‌زدن به کش Cargo. */
+function preparePatchedWorkspace(sourceDir) {
+  const dest = CLONE_DIR;
+  if (path.resolve(sourceDir) !== path.resolve(dest)) {
+    mkdirSync(dest, { recursive: true });
+    for (const entry of ["src", "include", "models", "Cargo.toml", "LICENSE", "README.md"]) {
+      const srcPath = path.join(sourceDir, entry);
+      if (existsSync(srcPath)) {
+        cpSync(srcPath, path.join(dest, entry), { recursive: true, force: true });
+      }
+    }
+  }
+  copyFileSync(
+    path.join(ROOT, "native", "voice", "voice_fast.rs"),
+    path.join(dest, "src", "voice_fast.rs"),
+  );
+  const libPath = path.join(dest, "src", "lib.rs");
+  let libRs = readFileSync(libPath, "utf8");
+  if (!libRs.includes("mod voice_fast;")) {
+    libRs = libRs.replace(
+      "#[cfg(feature = \"c-api\")]\nmod ffi;",
+      "#[cfg(feature = \"c-api\")]\nmod ffi;\n#[cfg(feature = \"c-api\")]\nmod voice_fast;",
+    );
+    writeFileSync(libPath, libRs, "utf8");
+  }
+  return dest;
+}
+
 /** کلون sparse ریپوی موتور در کامیت پین‌شده یا استفاده از سورس محلی. */
 function ensureEngineSource() {
   const offline = process.argv.includes("--offline");
   const localDir = resolveLocalEngineDir();
   if (localDir) {
     console.info(`[voice-engine] Using local tinyasr source: ${localDir}`);
-    return localDir;
+    return preparePatchedWorkspace(localDir);
   }
   if (offline) {
     throw new Error(
@@ -118,7 +147,7 @@ function ensureEngineSource() {
   run("git", ["-C", CLONE_DIR, "fetch", "--depth", "1", "origin", PINNED_COMMIT]);
   run("git", ["-C", CLONE_DIR, "checkout", PINNED_COMMIT]);
   console.info(`[voice-engine] tinyasr pinned at ${PINNED_COMMIT.slice(0, 8)}.`);
-  return CLONE_DIR;
+  return preparePatchedWorkspace(CLONE_DIR);
 }
 
 /** یافتن NDK نصب‌شده (برای مسیر لینکر دستی وقتی cargo-ndk نیست). */
@@ -228,6 +257,7 @@ function buildSharedJni(engineDir, target, staticLibPath) {
   const outSo = path.join(ARTIFACTS, "jniLibs", target.abi, "libvoiceasr.so");
   mkdirSync(path.dirname(outSo), { recursive: true });
   const jniSource = path.join(ROOT, "native", "voice", "voice_asr_jni.c");
+  const nativeVoiceDir = path.join(ROOT, "native", "voice");
   const includeDir = path.join(engineDir, "include");
   const args = [
     "-shared",
@@ -235,6 +265,7 @@ function buildSharedJni(engineDir, target, staticLibPath) {
     "-O2",
     "-Wall",
     `-I${includeDir}`,
+    `-I${nativeVoiceDir}`,
     "-Wl,-z,max-page-size=16384",
     jniSource,
     "-Wl,--whole-archive",

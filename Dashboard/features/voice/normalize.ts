@@ -1,11 +1,33 @@
 /**
- * نرمال‌سازی متن گفتار فارسی برای تطبیق فرمان صوتی.
+ * نرمال‌سازی متن گفتار فارسی برای تطبیق سریع و دقیق فرمان صوتی.
  *
- * خروجی مدل نقطه‌گذاری، ارقام فارسی و نیم‌فاصله دارد؛ تطبیق باید روی متنی انجام شود که
- * از این تفاوت‌های نمایشی مستقل است. دو فرم برمی‌گردد:
- * - spaced: کلمه‌ها با یک فاصله و ارقام لاتین (برای نمایش)
- * - compact: همان متن بدون فاصله (برای مقایسهٔ دقیق)
+ * تبدیل ارقام و حروف معادل عربی/فارسی، اصلاح محاوره («خونه» ← «خانه»)، حذف تکرار متوالی
+ * کلمات («روشن روشن» ← «روشن») و پاک‌سازی افعال کمکی/کلمات پرکننده («بشه»، «بشود»، «کن»، «را»).
  */
+
+const FILLER_WORDS = new Set([
+  "بشه",
+  "بشود",
+  "شه",
+  "شود",
+  "کن",
+  "بکن",
+  "کنه",
+  "بکنه",
+  "کرد",
+  "را",
+  "رو",
+  "لطفا",
+  "بفرما",
+  "الان",
+  "فورا",
+  "دیگه",
+  "میخوام",
+  "میخواهم",
+  "میشه",
+  "بزن",
+  "بده",
+]);
 
 /** تبدیل ارقام فارسی و عربی به ارقام لاتین. */
 function toEnglishDigits(text: string): string {
@@ -15,11 +37,11 @@ function toEnglishDigits(text: string): string {
 }
 
 /**
- * متن خام ASR یا عبارت کاربر را نرمال می‌کند.
+ * متن خام ASR یا عبارت کاربر را نرمال می‌کند و کلمات تکراری پشت‌سرهم را یکی می‌کند.
  * ورودی: متن خام. خروجی: متن نرمال‌شده با فاصلهٔ تکی بین کلمه‌ها.
  */
 export function normalizeVoiceText(input: string): string {
-  return toEnglishDigits(input)
+  const cleaned = toEnglishDigits(input)
     .replace(/ي/g, "ی")
     .replace(/ك/g, "ک")
     .replace(/ة/g, "ه")
@@ -28,8 +50,30 @@ export function normalizeVoiceText(input: string): string {
     .replace(/‌/g, " ")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .toLowerCase()
+    .replace(/خونه(?=\s|$)/g, "خانه")
     .replace(/\s+/g, " ")
     .trim();
+
+  if (!cleaned) return "";
+  const words = cleaned.split(" ");
+  const deduped: string[] = [];
+  for (const word of words) {
+    if (deduped.length === 0 || deduped[deduped.length - 1] !== word) {
+      deduped.push(word);
+    }
+  }
+  return deduped.join(" ");
+}
+
+/**
+ * حذف کلمات پرکننده و افعال کمکی («بشه»، «بشود»، «کن»، «را»، ...) تا هستهٔ قصد فرمان بماند.
+ * اگر بعد از حذف چیزی نماند، متن اصلی نرمال‌شده را برمی‌گرداند.
+ */
+export function normalizeVoiceIntent(input: string): string {
+  const normalized = normalizeVoiceText(input);
+  if (!normalized) return "";
+  const kept = normalized.split(" ").filter((word) => !FILLER_WORDS.has(word));
+  return kept.length > 0 ? kept.join(" ") : normalized;
 }
 
 /** فرم فشرده (بدون فاصله) برای مقایسهٔ دقیق و محاسبهٔ شباهت. */
@@ -37,9 +81,24 @@ export function compactVoiceText(input: string): string {
   return normalizeVoiceText(input).replace(/ /g, "");
 }
 
+/** فرم فشردهٔ هستهٔ قصد فرمان (بدون کلمات پرکننده و بدون فاصله). */
+export function compactVoiceIntent(input: string): string {
+  return normalizeVoiceIntent(input).replace(/ /g, "");
+}
+
+/** تشخیص قطبیت صریح «روشن» در برابر «خاموش» برای جلوگیری از اشتباه گرفتن دو فرمان متضاد. */
+export function detectVoicePolarity(input: string): "on" | "off" | "both" | "none" {
+  const words = new Set(normalizeVoiceText(input).split(" ").filter(Boolean));
+  const hasOn = words.has("روشن");
+  const hasOff = words.has("خاموش");
+  if (hasOn && hasOff) return "both";
+  if (hasOn) return "on";
+  if (hasOff) return "off";
+  return "none";
+}
+
 /**
  * فاصلهٔ Damerau-Levenshtein (با جابه‌جایی دو حرف مجاور هم یک خطا شمرده می‌شود).
- * ورودی: دو رشتهٔ فشرده. خروجی: تعداد ویرایش لازم برای تبدیل اولی به دومی.
  */
 export function damerauDistance(a: string, b: string): number {
   const rows = a.length + 1;
