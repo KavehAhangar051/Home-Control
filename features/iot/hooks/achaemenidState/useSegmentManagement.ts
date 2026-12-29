@@ -379,6 +379,56 @@ export function useSegmentManagement({
     [setAuxNodes, setGroupConfigs, setGroupsOrder, setSegments],
   );
 
+  const deleteHwModuleGroup = useCallback(
+    (
+      hwModule: NonNullable<ReturnType<typeof findHwModuleByGroup>>,
+      groupId: string,
+      store: ReturnType<typeof useIoTStore.getState>,
+    ) => {
+      const modSegments = store.segments.filter(
+        (segment) => isModuleChannelSegment(segment) && segment.moduleId === hwModule.moduleId,
+      );
+
+      if (modSegments.length > 0) {
+        withSegmentPublishers(({ publishDeleteSegmentCommand }) => {
+          for (const segment of modSegments) {
+            publishDeleteSegmentCommand(segment.id, segment.pin);
+          }
+        });
+      }
+
+      removeHwModule(hwModule.moduleId);
+      setGroupsOrder(
+        (prev) => planRemoveGroup({ groupsOrder: prev, segments: [], groupId }).nextGroupsOrder,
+      );
+      setSegments((prev) => {
+        const nextSegments = prev
+          .filter(
+            (segment) =>
+              !(isModuleChannelSegment(segment) && segment.moduleId === hwModule.moduleId),
+          )
+          .map((segment) =>
+            Array.isArray(segment.extraGroups) && segment.extraGroups.includes(groupId)
+              ? {
+                  ...segment,
+                  extraGroups: segment.extraGroups.filter((g) => g !== groupId),
+                }
+              : segment,
+          );
+
+        const remainingLighting = nextSegments.filter(isLightingOutputSegment);
+        void import("@/features/lighting").then(({ syncSelectedLightingSegments }) => {
+          syncSelectedLightingSegments(remainingLighting);
+        });
+
+        return nextSegments;
+      });
+      void persistLocalEspConfigSnapshot();
+      store.showToast(`ماژول «${hwModule.title}» و کانال‌های آن حذف شدند.`, "success");
+    },
+    [removeHwModule, setGroupsOrder, setSegments],
+  );
+
   const handleAddPlaceholder = useCallback(
     (groupId: string) => {
       if (!ensureHardwareEditPermission(`placeholder:add:${groupId}`)) {
@@ -389,46 +439,7 @@ export function useSegmentManagement({
       const hwModule = findHwModuleByGroup(store.hwModules, groupId);
 
       if (hwModule) {
-        const modSegments = store.segments.filter(
-          (segment) => isModuleChannelSegment(segment) && segment.moduleId === hwModule.moduleId,
-        );
-
-        if (modSegments.length > 0) {
-          withSegmentPublishers(({ publishDeleteSegmentCommand }) => {
-            for (const segment of modSegments) {
-              publishDeleteSegmentCommand(segment.id, segment.pin);
-            }
-          });
-        }
-
-        removeHwModule(hwModule.moduleId);
-        setGroupsOrder(
-          (prev) => planRemoveGroup({ groupsOrder: prev, segments: [], groupId }).nextGroupsOrder,
-        );
-        setSegments((prev) => {
-          const nextSegments = prev
-            .filter(
-              (segment) =>
-                !(isModuleChannelSegment(segment) && segment.moduleId === hwModule.moduleId),
-            )
-            .map((segment) =>
-              Array.isArray(segment.extraGroups) && segment.extraGroups.includes(groupId)
-                ? {
-                    ...segment,
-                    extraGroups: segment.extraGroups.filter((g) => g !== groupId),
-                  }
-                : segment,
-            );
-
-          const remainingLighting = nextSegments.filter(isLightingOutputSegment);
-          void import("@/features/lighting").then(({ syncSelectedLightingSegments }) => {
-            syncSelectedLightingSegments(remainingLighting);
-          });
-
-          return nextSegments;
-        });
-        void persistLocalEspConfigSnapshot();
-        store.showToast(`ماژول «${hwModule.title}» و کانال‌های آن حذف شدند.`, "success");
+        deleteHwModuleGroup(hwModule, groupId, store);
 
         return;
       }
@@ -451,7 +462,7 @@ export function useSegmentManagement({
       setSegments([...store.segments, placeholder]);
       void persistLocalEspConfigSnapshot();
     },
-    [setSegments],
+    [deleteHwModuleGroup, setSegments],
   );
 
   const handleSetupPlaceholder = useCallback(
@@ -516,46 +527,7 @@ export function useSegmentManagement({
       const hwModule = findHwModuleByGroup(store.hwModules, groupId);
 
       if (hwModule) {
-        const modSegments = store.segments.filter(
-          (segment) => isModuleChannelSegment(segment) && segment.moduleId === hwModule.moduleId,
-        );
-
-        if (modSegments.length > 0) {
-          withSegmentPublishers(({ publishDeleteSegmentCommand }) => {
-            for (const segment of modSegments) {
-              publishDeleteSegmentCommand(segment.id, segment.pin);
-            }
-          });
-        }
-
-        removeHwModule(hwModule.moduleId);
-        setGroupsOrder(
-          (prev) => planRemoveGroup({ groupsOrder: prev, segments: [], groupId }).nextGroupsOrder,
-        );
-        setSegments((prev) => {
-          const nextSegments = prev
-            .filter(
-              (segment) =>
-                !(isModuleChannelSegment(segment) && segment.moduleId === hwModule.moduleId),
-            )
-            .map((segment) =>
-              Array.isArray(segment.extraGroups) && segment.extraGroups.includes(groupId)
-                ? {
-                    ...segment,
-                    extraGroups: segment.extraGroups.filter((g) => g !== groupId),
-                  }
-                : segment,
-            );
-
-          const remainingLighting = nextSegments.filter(isLightingOutputSegment);
-          void import("@/features/lighting").then(({ syncSelectedLightingSegments }) => {
-            syncSelectedLightingSegments(remainingLighting);
-          });
-
-          return nextSegments;
-        });
-        void persistLocalEspConfigSnapshot();
-        store.showToast(`ماژول «${hwModule.title}» و کانال‌های آن حذف شدند.`, "success");
+        deleteHwModuleGroup(hwModule, groupId, store);
 
         return;
       }
@@ -628,7 +600,7 @@ export function useSegmentManagement({
       });
       void persistLocalEspConfigSnapshot();
     },
-    [removeAuxNode, setCompositeDevices, setGroupsOrder, setSegments],
+    [deleteHwModuleGroup, removeAuxNode, setCompositeDevices, setGroupsOrder, setSegments],
   );
 
   const handleUpsertCompositeDevice = useCallback(

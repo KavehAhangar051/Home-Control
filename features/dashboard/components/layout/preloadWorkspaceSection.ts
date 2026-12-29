@@ -84,7 +84,7 @@ declare global {
  * Skips speculative background chunk prefetching when offline, on Save-Data,
  * or on very constrained 2G links so explicit user requests keep full priority.
  */
-export function canPrefetchOnCurrentNetwork(): boolean {
+function canPrefetchOnCurrentNetwork(): boolean {
   if (typeof navigator === "undefined") return true;
 
   if (navigator.onLine === false) return false;
