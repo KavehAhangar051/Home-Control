@@ -1221,7 +1221,10 @@ scripts/native/voice/cpp/             // CMakeLists.txt و شیم JNI
 
 قبل از هر چیز، سؤال «head دارد یا نه» را دور از دستگاه جواب بده (§۳.۸):
 
+> **وضعیت ثبت‌شده:** کاربر در ۲۰۲۶-۱۲-۲۹ تأیید کرد فایل `shenava-rizeh-v1.6.tzf` را دانلود دارد؛ فایل در checkout فعلی گیت نیست (و نباید داخل repo هم بیاید: حجم + GPL + طراحیِ «ورود توسط کاربر» در §۱۳). پس کافی است خروجی سه دستور زیر فرستاده شود؛ یا فایل همینجا آپلود شود تا همین‌جا اجرا شود.
+
 ```bash
+sha256sum shenava-rizeh-v1.6.tzf   # انتظار: df181fd7664592c013d0b8346f41331be16c50ddc7ddea8c38bbc3abe9965fc1
 python training/tzf_io.py shenava-rizeh-v1.6.tzf | head -60
 python training/tzf_io.py shenava-rizeh-v1.6.tzf | grep -i eou_head
 ```
