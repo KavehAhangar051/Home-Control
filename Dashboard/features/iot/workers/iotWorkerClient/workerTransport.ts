@@ -1,0 +1,296 @@
+/**
+ * @file features/iot/workers/iotWorkerClient/workerTransport.ts
+ * @description Owns the shared IoT compute worker, pending request map and response routing.
+ */
+
+import {
+  isJsonNumber,
+  isJsonString,
+} from "@/lib/json";
+import {
+  parseStoredSensorHistory,
+  type SensorHistory,
+} from "../components/analytics/sensorAnalytics";
+import {
+  computeSensorAnalyticsSummary,
+  type SensorAnalyticsComputeInput,
+  type SensorAnalyticsComputeResult,
+} from "../components/analytics/sensorAnalyticsCompute";
+import {
+  createSensorCsv,
+  createSensorCsvRows,
+} from "../components/analytics/sensorCsv";
+import {
+  generateSpatialNodeTextures,
+  type SpatialGeneratedTextures,
+} from "../components/spatial/spatialTextureGenerator";
+import type {
+  Macro,
+} from "../services/config/types";
+import {
+  type ParsedMqttStateMessage,
+  type ParsedMqttStatusMessage,
+  parseMqttStateMessage,
+  parseMqttStatusMessage,
+} from "../services/mqtt/messageParser";
+import type {
+  MacroSegmentSnapshot,
+} from "../utils/conditionValidation";
+import {
+  evaluateMacroExecution,
+} from "../utils/macroEngine.execution";
+import type {
+  MacroEvaluationContext,
+  MacroExecutionPlan,
+} from "../utils/macroEngine.types";
+import type {
+  IotComputeWorkerRequest,
+  IotComputeWorkerResponse,
+  SensorCsvWorkerInput,
+} from "./iotCompute.protocol";
+
+import { isJsonNumber, isJsonString } from "@/lib/json";
+import {
+  parseStoredSensorHistory,
+  type SensorHistory,
+} from "../components/analytics/sensorAnalytics";
+import {
+  computeSensorAnalyticsSummary,
+  type SensorAnalyticsComputeInput,
+  type SensorAnalyticsComputeResult,
+} from "../components/analytics/sensorAnalyticsCompute";
+import { createSensorCsv, createSensorCsvRows } from "../components/analytics/sensorCsv";
+import {
+  generateSpatialNodeTextures,
+  type SpatialGeneratedTextures,
+} from "../components/spatial/spatialTextureGenerator";
+import type { Macro } from "../services/config/types";
+import {
+  type ParsedMqttStateMessage,
+  type ParsedMqttStatusMessage,
+  parseMqttStateMessage,
+  parseMqttStatusMessage,
+} from "../services/mqtt/messageParser";
+import type { MacroSegmentSnapshot } from "../utils/conditionValidation";
+import { evaluateMacroExecution } from "../utils/macroEngine.execution";
+import type { MacroEvaluationContext, MacroExecutionPlan } from "../utils/macroEngine.types";
+import type {
+  IotComputeWorkerRequest,
+  IotComputeWorkerResponse,
+  SensorCsvWorkerInput,
+} from "./iotCompute.protocol";
+
+export type PendingResolver =
+  | {
+      kind: "parse_mqtt_status";
+      resolve: (result: ParsedMqttStatusMessage) => void;
+      fallback: () => ParsedMqttStatusMessage;
+    }
+  | {
+      kind: "parse_mqtt_state";
+      resolve: (result: ParsedMqttStateMessage) => void;
+      fallback: () => ParsedMqttStateMessage;
+    }
+  | {
+      kind: "evaluate_macro";
+      resolve: (result: MacroExecutionPlan) => void;
+      fallback: () => MacroExecutionPlan;
+    }
+  | {
+      kind: "generate_spatial_textures";
+      resolve: (result: SpatialGeneratedTextures) => void;
+      fallback: () => Promise<SpatialGeneratedTextures>;
+    }
+  | {
+      kind: "parse_stored_sensor_history";
+      resolve: (result: SensorHistory) => void;
+      fallback: () => SensorHistory;
+    }
+  | {
+      kind: "compute_sensor_analytics";
+      resolve: (result: SensorAnalyticsComputeResult) => void;
+      fallback: () => SensorAnalyticsComputeResult;
+    }
+  | {
+      kind: "build_sensor_csv";
+      resolve: (result: string) => void;
+      fallback: () => string;
+    };
+
+let sharedWorker: Worker | null = null;
+let workerDisabled = false;
+let nextRequestId = 1;
+export const pendingRequests = new Map<number, PendingResolver>();
+
+export function allocateWorkerRequestId(): number {
+  return nextRequestId++;
+}
+
+function resolvePendingFallback(entry: PendingResolver): void {
+  switch (entry.kind) {
+    case "parse_mqtt_status":
+      entry.resolve(entry.fallback());
+      break;
+    case "parse_mqtt_state":
+      entry.resolve(entry.fallback());
+      break;
+    case "evaluate_macro":
+      entry.resolve(entry.fallback());
+      break;
+    case "generate_spatial_textures":
+      void entry.fallback().then(entry.resolve);
+      break;
+    case "parse_stored_sensor_history":
+      entry.resolve(entry.fallback());
+      break;
+    case "compute_sensor_analytics":
+      entry.resolve(entry.fallback());
+      break;
+    case "build_sensor_csv":
+      entry.resolve(entry.fallback());
+      break;
+  }
+}
+
+function resolveAllPendingWithFallback(): void {
+  if (pendingRequests.size === 0) return;
+
+  const entries = Array.from(pendingRequests.values());
+  pendingRequests.clear();
+
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    if (entry) resolvePendingFallback(entry);
+  }
+}
+
+function isWorkerObject(value: unknown): value is object {
+  return value !== null && typeof value === "object";
+}
+
+function handleWorkerMessage(event: MessageEvent<unknown>): void {
+  const rawData = event.data;
+  const isRecord = isWorkerObject(rawData);
+  const requestId = isRecord && "id" in rawData ? rawData.id : undefined;
+  const isValidRequestId = isJsonNumber(requestId) && Number.isSafeInteger(requestId);
+
+  if (!isRecord || !isValidRequestId || !("kind" in rawData) || !isJsonString(rawData.kind)) {
+    console.warn("[IoT worker] Ignored malformed response envelope.");
+
+    if (isValidRequestId) {
+      const pending = pendingRequests.get(requestId);
+
+      if (pending) {
+        pendingRequests.delete(requestId);
+        resolvePendingFallback(pending);
+      }
+    }
+
+    return;
+  }
+
+  if (rawData.kind !== "error" && !("result" in rawData)) {
+    console.warn(`[IoT worker] Response ${requestId} omitted its result.`);
+    const pending = pendingRequests.get(requestId);
+
+    if (pending) {
+      pendingRequests.delete(requestId);
+      resolvePendingFallback(pending);
+    }
+
+    return;
+  }
+
+  // SAFETY: The envelope has a safe id and string kind. Only matching pending kinds consume a result from our worker.
+  const data = rawData as IotComputeWorkerResponse;
+  const pending = pendingRequests.get(data.id);
+
+  if (!pending) return;
+
+  pendingRequests.delete(data.id);
+
+  if (data.kind === "error") {
+    resolvePendingFallback(pending);
+
+    return;
+  }
+
+  if (data.kind !== pending.kind) {
+    console.warn(`[IoT worker] Response kind mismatch for request ${data.id}.`);
+    resolvePendingFallback(pending);
+
+    return;
+  }
+
+  switch (data.kind) {
+    case "parse_mqtt_status":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
+    case "parse_mqtt_state":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
+    case "evaluate_macro":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
+    case "generate_spatial_textures":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
+    case "parse_stored_sensor_history":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
+    case "compute_sensor_analytics":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
+    case "build_sensor_csv":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
+  }
+}
+
+export function getIotComputeWorker(): Worker | null {
+  if (workerDisabled || globalThis.window === undefined || globalThis.Worker === undefined) {
+    return null;
+  }
+
+  if (sharedWorker) {
+    return sharedWorker;
+  }
+
+  try {
+    const workerUrl = new URL("../iotCompute.worker.ts", import.meta.url);
+
+    const basePath = window.location.pathname.startsWith("/Home-Control-Dashboard")
+      ? "/Home-Control-Dashboard"
+      : "";
+
+    workerUrl.searchParams.set(
+      "sensorStatsWasm",
+      new URL(`${basePath}/wasm/sensor_stats.wasm`, window.location.origin).href,
+    );
+    const worker = new Worker(workerUrl, { type: "module" });
+
+    worker.onmessage = handleWorkerMessage;
+    worker.onerror = () => {
+      workerDisabled = true;
+      sharedWorker = null;
+      worker.terminate();
+      resolveAllPendingWithFallback();
+    };
+
+    worker.onmessageerror = () => {
+      workerDisabled = true;
+      sharedWorker = null;
+      worker.terminate();
+      resolveAllPendingWithFallback();
+    };
+
+    sharedWorker = worker;
+
+    return worker;
+  } catch {
+    workerDisabled = true;
+
+    return null;
+  }
+}
+
