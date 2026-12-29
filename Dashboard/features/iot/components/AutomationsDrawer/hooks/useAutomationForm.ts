@@ -40,7 +40,7 @@ interface ComputedTimerSchedule {
   repeatCount: number;
 }
 
-export function computeTimerSchedule(
+function computeTimerSchedule(
   delayHours: number,
   delayMinutes: number,
   delaySeconds = 0,
@@ -124,13 +124,13 @@ function resolveDraftTimingAndCondition(
   };
 }
 
-export function inferAutomationEditType(auto: Automation): "schedule" | "timer" | "weather" {
+function inferAutomationEditType(auto: Automation): "schedule" | "timer" | "weather" {
   if (auto.intervalMinutes) return "weather";
 
   return isPendingTimerTimestamp(auto.targetTimestamp) ? "timer" : "schedule";
 }
 
-export function buildValidatedAutomationDraft(
+function buildValidatedAutomationDraft(
   input: AutomationFormDraftInput,
   now: Date = new Date(),
 ): ValidationResult {

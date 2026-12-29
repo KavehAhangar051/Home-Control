@@ -35,7 +35,7 @@ export interface CursorElementsRef {
   enabled?: boolean;
 }
 
-export function installHardwareCursorListeners(
+function installHardwareCursorListeners(
   cursor: HTMLDivElement,
   inner: HTMLDivElement,
 ): () => void {

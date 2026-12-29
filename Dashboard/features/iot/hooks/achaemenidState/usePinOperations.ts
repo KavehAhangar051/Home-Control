@@ -1858,7 +1858,7 @@ export function usePinOperations() {
         endLoading,
       );
     },
-    [setPinsState, showToast, beginLoading, endLoading],
+    [setPinsState, beginLoading, endLoading],
   );
 
   const handleBatchPinState = useCallback(

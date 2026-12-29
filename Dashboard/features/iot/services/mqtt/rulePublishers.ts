@@ -516,20 +516,6 @@ export const buildUpdateRuleAnalogFrame = (
   return buf;
 };
 
-function hasEnabledGuardConditions(conditions?: readonly RuleGuardCondition[]): boolean {
-  if (!conditions) return false;
-
-  for (let i = 0; i < conditions.length; i++) {
-    const c = conditions[i];
-
-    if (c && c.enabled !== false && String(c.sourcePin ?? "").trim().length > 0) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
 function writeConditionalRuleSide(
   buf: Uint8Array,
   startOffset: number,

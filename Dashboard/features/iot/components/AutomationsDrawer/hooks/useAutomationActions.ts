@@ -2,7 +2,7 @@ import type { AutomationAction, Macro, Segment } from "@/features/iot/hooks/stor
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 
-export function buildNewAutomationAction(
+function buildNewAutomationAction(
   type: "pin" | "macro" | "notify",
   segments: readonly Pick<Segment, "type" | "pin">[],
   macros: readonly Pick<Macro, "id">[],
@@ -27,7 +27,7 @@ export function buildNewAutomationAction(
   return { targetMacro: macros[0]?.id || "" };
 }
 
-export function updateAutomationActionAt(
+function updateAutomationActionAt(
   actions: readonly AutomationAction[],
   index: number,
   updates: Partial<AutomationAction>,
@@ -38,7 +38,7 @@ export function updateAutomationActionAt(
   return next;
 }
 
-export function removeAutomationActionAt(
+function removeAutomationActionAt(
   actions: readonly AutomationAction[],
   index: number,
 ): AutomationAction[] {
