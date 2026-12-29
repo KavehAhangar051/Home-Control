@@ -2,7 +2,10 @@ import { INSTANCE_FLOAT_STRIDE, type SpatialInstanceBuffer } from "./spatial-buf
 import type { FrameUniforms } from "./types";
 
 export class Canvas2DSpatialRenderer {
-  constructor(private ctx: CanvasRenderingContext2D) {}
+  private ctx: CanvasRenderingContext2D;
+  constructor(ctx: CanvasRenderingContext2D) {
+    this.ctx = ctx;
+  }
   render(frame: FrameUniforms, buffer: SpatialInstanceBuffer): number {
     const ctx = this.ctx;
     const w = frame.viewportWidth;
