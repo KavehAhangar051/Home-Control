@@ -9,12 +9,6 @@ import { isJsonObject, type JsonObject, type JsonValue } from "@/lib/json";
 import {
   CircuitBreaker,
   CircuitOpenError,
-  createTimeoutSignal,
-  getReliabilityHealthSnapshot,
-  recordCircuitOpen,
-  recordIntegrationRequest,
-  recordIntegrationRetry,
-  type ReliabilityHealthSnapshot,
   retryWithBackoff,
 } from "@/lib/resilience";
 import {
@@ -47,10 +41,6 @@ subscribeCloudflareWorkerUrl(() => {
 
 export function buildCloudflareConfigUrl(baseUrl: string): string {
   return `${baseUrl}/config`;
-}
-
-export function getCloudflareReliabilityHealth(): ReliabilityHealthSnapshot {
-  return getReliabilityHealthSnapshot({ cloudflare: cloudflareCircuitBreaker });
 }
 
 export type FetchFn = typeof fetch;
@@ -118,56 +108,50 @@ async function fetchCloudflareConfigOnce(
   executeFetch: FetchFn,
   timeoutMs: number,
 ): Promise<EspConfig> {
-  const timeout = createTimeoutSignal(timeoutMs);
-
-  try {
-    // A retry may run after a Worker/account switch. Never issue a request from local-only auth.
-    if (baseUrl !== getCloudflareWorkerUrl() || !isCloudflareAuthActive()) {
-      throw new HttpStatusError(409, "Worker session changed");
-    }
-
-    const bearerToken = getActiveAuthBackend() === "cloudflare" ? getAuthBearerToken() : null;
-    const headers = buildWorkerHeaders({ accept: true, bearerToken });
-
-    const fetchInit: RequestInit & { priority?: "high" | "low" | "auto" } = {
-      method: "GET",
-      cache: "no-store",
-      headers,
-      priority: "high",
-      signal: timeout.signal,
-    };
-
-    const res = await executeFetch(url, fetchInit);
-
-    if (res.status === 401 && bearerToken && bearerToken === getAuthBearerToken()) {
-      notifyAuthSessionExpired();
-    }
-
-    if (!res.ok) {
-      throw new HttpStatusError(
-        res.status,
-        `Failed to fetch Cloudflare config from ${url}: ${res.status} ${res.statusText}`,
-      );
-    }
-
-    const data = await res.json();
-
-    if (
-      baseUrl !== getCloudflareWorkerUrl() ||
-      !isCloudflareAuthActive() ||
-      (bearerToken && bearerToken !== getAuthBearerToken())
-    ) {
-      throw new HttpStatusError(409, "Worker session changed");
-    }
-
-    const parsed = deserializeFromCloudflare(data);
-    // Keep active endpoint authoritative; older saved configs may contain legacy URL.
-    parsed.worker_url = baseUrl;
-
-    return parsed;
-  } finally {
-    timeout.cleanup();
+  // A retry may run after a Worker/account switch. Never issue a request from local-only auth.
+  if (baseUrl !== getCloudflareWorkerUrl() || !isCloudflareAuthActive()) {
+    throw new HttpStatusError(409, "Worker session changed");
   }
+
+  const bearerToken = getActiveAuthBackend() === "cloudflare" ? getAuthBearerToken() : null;
+  const headers = buildWorkerHeaders({ accept: true, bearerToken });
+
+  const fetchInit: RequestInit & { priority?: "high" | "low" | "auto" } = {
+    method: "GET",
+    cache: "no-store",
+    headers,
+    priority: "high",
+    signal: AbortSignal.timeout(Math.max(1, timeoutMs)),
+  };
+
+  const res = await executeFetch(url, fetchInit);
+
+  if (res.status === 401 && bearerToken && bearerToken === getAuthBearerToken()) {
+    notifyAuthSessionExpired();
+  }
+
+  if (!res.ok) {
+    throw new HttpStatusError(
+      res.status,
+      `Failed to fetch Cloudflare config from ${url}: ${res.status} ${res.statusText}`,
+    );
+  }
+
+  const data = await res.json();
+
+  if (
+    baseUrl !== getCloudflareWorkerUrl() ||
+    !isCloudflareAuthActive() ||
+    (bearerToken && bearerToken !== getAuthBearerToken())
+  ) {
+    throw new HttpStatusError(409, "Worker session changed");
+  }
+
+  const parsed = deserializeFromCloudflare(data);
+  // Keep active endpoint authoritative; older saved configs may contain legacy URL.
+  parsed.worker_url = baseUrl;
+
+  return parsed;
 }
 
 /**
@@ -193,10 +177,8 @@ export async function fetchConfigFromCloudflare(
   const timeoutMs = options?.timeoutMs ?? REQUEST_TIMEOUT_MS;
   const retryAttempts = options?.retryAttempts ?? 3;
 
-  const startedAt = Date.now();
-
   try {
-    const config = await breaker.execute(
+    return await breaker.execute(
       () =>
         retryWithBackoff(
           () => fetchCloudflareConfigOnce(configUrl, baseUrl, executeFetch, timeoutMs),
@@ -205,22 +187,11 @@ export async function fetchConfigFromCloudflare(
             baseDelayMs: 250,
             maxDelayMs: 2000,
             isRetryable: isRetryableCloudflareError,
-            onRetry: () => recordIntegrationRetry("cloudflare"),
           },
         ),
       { shouldCountFailure: isRetryableCloudflareError },
     );
-
-    recordIntegrationRequest("cloudflare", Date.now() - startedAt, true);
-
-    return config;
   } catch (error) {
-    recordIntegrationRequest("cloudflare", Date.now() - startedAt, false);
-
-    if (error instanceof CircuitOpenError) {
-      recordCircuitOpen("cloudflare");
-    }
-
     const isTimeout =
       error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
 
@@ -288,67 +259,61 @@ async function sendWorkerPostOnce(
   executeFetch: FetchFn,
   timeoutMs: number,
 ): Promise<AckResult> {
-  const timeout = createTimeoutSignal(timeoutMs);
+  const activeWorkerUrl = getCloudflareWorkerUrl();
 
-  try {
-    const activeWorkerUrl = getCloudflareWorkerUrl();
-
-    if (!activeWorkerUrl || !url.startsWith(`${activeWorkerUrl}/`) || !isCloudflareAuthActive()) {
-      throw new HttpStatusError(409, "Worker session changed");
-    }
-
-    const serializedBody = JSON.stringify(payload);
-    // Browser Fetch `keepalive` enforces a strict 64 KiB body cap; use conservative UTF-8 estimate.
-    const canKeepalive = serializedBody.length * 3 < 60_000;
-
-    const bearerToken = getActiveAuthBackend() === "cloudflare" ? getAuthBearerToken() : null;
-    const headers = buildWorkerHeaders({ jsonBody: true, bearerToken });
-
-    const fetchInit: RequestInit & { priority?: "high" | "low" | "auto" } = {
-      method: "POST",
-      cache: "no-store",
-      headers,
-      body: serializedBody,
-      priority: "high",
-      keepalive: canKeepalive,
-      signal: timeout.signal,
-    };
-
-    const res = await executeFetch(url, fetchInit);
-
-    if (
-      activeWorkerUrl !== getCloudflareWorkerUrl() ||
-      !isCloudflareAuthActive() ||
-      (bearerToken && bearerToken !== getAuthBearerToken())
-    ) {
-      throw new HttpStatusError(409, "Worker session changed");
-    }
-
-    if (res.status === 401 && bearerToken && bearerToken === getAuthBearerToken()) {
-      notifyAuthSessionExpired();
-    }
-
-    if (!res.ok) {
-      const errorMessage = await parseWorkerErrorMessage(res, `خطا در ${errorContextLabel}.`);
-
-      if (res.status >= 500) {
-        throw new HttpStatusError(res.status, errorMessage);
-      }
-
-      return { success: false, message: errorMessage };
-    }
-
-    const rawJson: JsonValue = await res.json();
-    const data = parseWorkerAckPayload(rawJson);
-
-    if (data?.ack) {
-      return { success: true, message: data.message || defaultSuccessMessage };
-    }
-
-    return { success: false, message: data?.error || `خطا در ${errorContextLabel}.` };
-  } finally {
-    timeout.cleanup();
+  if (!activeWorkerUrl || !url.startsWith(`${activeWorkerUrl}/`) || !isCloudflareAuthActive()) {
+    throw new HttpStatusError(409, "Worker session changed");
   }
+
+  const serializedBody = JSON.stringify(payload);
+  // Browser Fetch `keepalive` enforces a strict 64 KiB body cap; use conservative UTF-8 estimate.
+  const canKeepalive = serializedBody.length * 3 < 60_000;
+
+  const bearerToken = getActiveAuthBackend() === "cloudflare" ? getAuthBearerToken() : null;
+  const headers = buildWorkerHeaders({ jsonBody: true, bearerToken });
+
+  const fetchInit: RequestInit & { priority?: "high" | "low" | "auto" } = {
+    method: "POST",
+    cache: "no-store",
+    headers,
+    body: serializedBody,
+    priority: "high",
+    keepalive: canKeepalive,
+    signal: AbortSignal.timeout(Math.max(1, timeoutMs)),
+  };
+
+  const res = await executeFetch(url, fetchInit);
+
+  if (
+    activeWorkerUrl !== getCloudflareWorkerUrl() ||
+    !isCloudflareAuthActive() ||
+    (bearerToken && bearerToken !== getAuthBearerToken())
+  ) {
+    throw new HttpStatusError(409, "Worker session changed");
+  }
+
+  if (res.status === 401 && bearerToken && bearerToken === getAuthBearerToken()) {
+    notifyAuthSessionExpired();
+  }
+
+  if (!res.ok) {
+    const errorMessage = await parseWorkerErrorMessage(res, `خطا در ${errorContextLabel}.`);
+
+    if (res.status >= 500) {
+      throw new HttpStatusError(res.status, errorMessage);
+    }
+
+    return { success: false, message: errorMessage };
+  }
+
+  const rawJson: JsonValue = await res.json();
+  const data = parseWorkerAckPayload(rawJson);
+
+  if (data?.ack) {
+    return { success: true, message: data.message || defaultSuccessMessage };
+  }
+
+  return { success: false, message: data?.error || `خطا در ${errorContextLabel}.` };
 }
 
 /**
@@ -382,10 +347,9 @@ async function postWorkerJson(
   const executeFetch = options?.fetchFn ?? globalThis.fetch;
   const breaker = options?.circuitBreaker ?? cloudflareCircuitBreaker;
   const timeoutMs = options?.timeoutMs ?? REQUEST_TIMEOUT_MS;
-  const startedAt = Date.now();
 
   try {
-    const ackResult = await breaker.execute(
+    return await breaker.execute(
       () =>
         sendWorkerPostOnce(
           `${baseUrl}${endpoint}`,
@@ -397,16 +361,8 @@ async function postWorkerJson(
         ),
       { shouldCountFailure: isRetryableCloudflareError },
     );
-
-    recordIntegrationRequest("cloudflare", Date.now() - startedAt, ackResult.success);
-
-    return ackResult;
   } catch (error) {
-    recordIntegrationRequest("cloudflare", Date.now() - startedAt, false);
-
     if (error instanceof CircuitOpenError) {
-      recordCircuitOpen("cloudflare");
-
       return {
         success: false,
         message: "سرویس کلودفلر موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کن.",

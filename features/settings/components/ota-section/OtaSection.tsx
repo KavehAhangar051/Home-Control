@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { isAndroidNativeRuntime } from "@/lib/capacitor/android-permissions";
-import { createTimeoutSignal } from "@/lib/resilience";
 import { compareSemVer } from "@/lib/versioning/semver";
 import AndroidDownloadCard from "./AndroidDownloadCard";
 import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
@@ -48,7 +47,7 @@ async function readCurrentBundle(CapacitorUpdater: ReturnType<typeof getCapacito
 }
 
 async function fetchLatestReleaseWithTimeout() {
-  const { signal, cleanup } = createTimeoutSignal(15000);
+  const signal = AbortSignal.timeout(15000);
 
   try {
     return await fetchLatestOtaRelease(signal);
@@ -65,8 +64,6 @@ async function fetchLatestReleaseWithTimeout() {
     }
 
     throw reason;
-  } finally {
-    cleanup();
   }
 }
 

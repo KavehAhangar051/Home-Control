@@ -391,17 +391,6 @@ export function readKvSync(key: string, legacyStorageOverride?: Storage | null):
   }
 }
 
-export async function readKvAsync(
-  key: string,
-  options?: KvHydrationBackendOptions,
-): Promise<string | null> {
-  if (options === undefined) {
-    await hydrateLocalStorageVault();
-  }
-
-  return readKvSync(key, options?.legacyStorage);
-}
-
 /**
  * Updates the in-memory mirror synchronously for instant 60 FPS reads, then persists
  * asynchronously into IndexedDB + OPFS and frees `localStorage`.
@@ -610,10 +599,6 @@ export function subscribeKvHydration(listener: (summary: KvMigrationSummary) => 
   };
 }
 
-export function isKvVaultHydrated(): boolean {
-  return hasHydratedOnce;
-}
-
 export type KvStorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const defaultKvStorageLike: KvStorageLike = {
@@ -634,13 +619,4 @@ export function resolveKvStorage(override?: KvStorageLike | null): KvStorageLike
   if (override !== undefined) return override;
 
   return defaultKvStorageLike;
-}
-
-export function resetKvMemoryForTesting(): void {
-  memoryKvCache.clear();
-  dirtyInSessionKeys.clear();
-  deletedInSessionKeys.clear();
-  hydrationPromise = null;
-  dbOpenPromise = null;
-  hasHydratedOnce = false;
 }

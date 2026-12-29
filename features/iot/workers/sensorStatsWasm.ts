@@ -1,4 +1,3 @@
-import { createTimeoutSignal } from "@/lib/resilience";
 import type { SensorHistoryPoint, SensorStatistics } from "../components/analytics/sensorAnalytics";
 
 const SENSOR_STATS_WASM_FETCH_TIMEOUT_MS = 15_000;
@@ -96,19 +95,18 @@ async function loadEngine(): Promise<SensorStatsExports | null> {
 
   if (!wasmUrl) return null;
 
-  const { signal, cleanup } = createTimeoutSignal(SENSOR_STATS_WASM_FETCH_TIMEOUT_MS);
   let bytes: ArrayBuffer | null = null;
 
   try {
-    const response = await fetch(wasmUrl, { signal });
+    const response = await fetch(wasmUrl, {
+      signal: AbortSignal.timeout(SENSOR_STATS_WASM_FETCH_TIMEOUT_MS),
+    });
 
     if (response.ok) {
       bytes = await response.arrayBuffer();
     }
   } catch {
     return null;
-  } finally {
-    cleanup();
   }
 
   if (!bytes) return null;

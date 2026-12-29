@@ -11,11 +11,11 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
 } from "react";
-import { useEffectEvent } from "@/lib/hooks/use-effect-event";
 import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";

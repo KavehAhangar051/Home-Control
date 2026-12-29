@@ -54,34 +54,21 @@ export default function DashboardBreadcrumb() {
     if (!isCapacitorNativePlatform()) return;
 
     let mounted = true;
-    let activeTimeoutCleanup: (() => void) | null = null;
 
     const checkOnce = async () => {
       const [
         { fetchLatestOtaRelease, normalizeLegacyDashboardVersion },
         { compareSemVer },
         { getCapacitorUpdater },
-        { createTimeoutSignal },
       ] = await Promise.all([
         import("@/features/settings/public/OtaReleaseService"),
         import("@/lib/versioning/semver"),
         import("@/features/settings/public/CapacitorUpdaterBridge"),
-        import("@/lib/resilience"),
       ]);
 
       if (!mounted) return;
 
-      const timeoutHandle = createTimeoutSignal(15000);
-      activeTimeoutCleanup = timeoutHandle.cleanup;
-
-      const latest = await (async () => {
-        try {
-          return await fetchLatestOtaRelease(timeoutHandle.signal);
-        } finally {
-          timeoutHandle.cleanup();
-          activeTimeoutCleanup = null;
-        }
-      })();
+      const latest = await fetchLatestOtaRelease(AbortSignal.timeout(15000));
 
       if (!latest || !mounted) return;
 
@@ -126,7 +113,6 @@ export default function DashboardBreadcrumb() {
 
     return () => {
       mounted = false;
-      activeTimeoutCleanup?.();
       cancelIdle();
     };
   }, []);

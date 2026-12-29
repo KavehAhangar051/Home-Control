@@ -17,7 +17,6 @@ import {
   type NativeRelease,
 } from "@/features/settings/services/ota/otaReleaseService";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
-import { createTimeoutSignal } from "@/lib/resilience";
 import { cn } from "@/lib/utils";
 import {
   PlatformHeading,
@@ -128,23 +127,12 @@ export default function AndroidDownloadCard({ surface = "settings" }: AndroidDow
     if (!shouldShow) return;
 
     let mounted = true;
-    let activeTimeoutCleanup: (() => void) | null = null;
 
     const loadReleaseAndAbi = async () => {
-      const timeoutHandle = createTimeoutSignal(15000);
-      activeTimeoutCleanup = timeoutHandle.cleanup;
-
-      const [releaseResult, abiResult] = await (async () => {
-        try {
-          return await Promise.allSettled([
-            fetchLatestNativeRelease(timeoutHandle.signal),
-            detectBrowserAndroidAbi(),
-          ]);
-        } finally {
-          timeoutHandle.cleanup();
-          activeTimeoutCleanup = null;
-        }
-      })();
+      const [releaseResult, abiResult] = await Promise.allSettled([
+        fetchLatestNativeRelease(AbortSignal.timeout(15000)),
+        detectBrowserAndroidAbi(),
+      ]);
 
       if (!mounted) return;
 
@@ -188,7 +176,6 @@ export default function AndroidDownloadCard({ surface = "settings" }: AndroidDow
 
     return () => {
       mounted = false;
-      activeTimeoutCleanup?.();
     };
   }, [downloadPage]);
 

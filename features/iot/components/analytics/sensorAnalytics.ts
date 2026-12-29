@@ -328,49 +328,6 @@ function buildTrendFromStats(
   };
 }
 
-/**
- * Reports the net direction and rate of change across the window in the
- * sensor's own display unit. A change smaller than a fraction of the window's
- * own value span is reported as flat to avoid reacting to sensor noise.
- */
-export function getSensorTrend(points: readonly SensorHistoryPoint[]): SensorTrend | null {
-  let count = 0;
-  let minValue = Infinity;
-  let maxValue = -Infinity;
-  let firstAt = Infinity;
-  let firstValue = 0;
-  let lastAt = -Infinity;
-  let lastValue = 0;
-
-  for (let i = 0; i < points.length; i++) {
-    const point = points[i];
-    if (!point) continue;
-    const at = point.at;
-    const value = point.value;
-
-    if (!Number.isFinite(at) || !Number.isFinite(value)) continue;
-
-    if (value < minValue) minValue = value;
-
-    if (value > maxValue) maxValue = value;
-
-    // Strict `<` matches stable sort's first occurrence; `>=` matches stable sort's last occurrence.
-    if (at < firstAt) {
-      firstAt = at;
-      firstValue = value;
-    }
-
-    if (at >= lastAt) {
-      lastAt = at;
-      lastValue = value;
-    }
-
-    count++;
-  }
-
-  return buildTrendFromStats(count, minValue, maxValue, firstAt, firstValue, lastAt, lastValue);
-}
-
 export interface SensorRangeSummary {
   statistics: SensorStatistics | null;
   freshness: SensorFreshness;

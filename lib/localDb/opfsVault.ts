@@ -131,32 +131,6 @@ function parseOpfsEnvelope(raw: string): OpfsEnvelope | null {
   }
 }
 
-export async function readOpfsEntry(
-  key: string,
-  dirOverride?: OpfsDirectoryHandleLike | null,
-): Promise<string | null> {
-  const dir = dirOverride !== undefined ? dirOverride : await resolveDefaultVaultDirectory();
-
-  if (!dir) return null;
-
-  const fileName = encodeOpfsEntryFileName(key);
-
-  try {
-    const fileHandle = await dir.getFileHandle(fileName, { create: false });
-    const file = await fileHandle.getFile();
-    const raw = await file.text();
-    const envelope = parseOpfsEnvelope(raw);
-
-    if (envelope && envelope.k === key) {
-      return envelope.v;
-    }
-
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 export async function writeOpfsEntry(
   key: string,
   value: string,
