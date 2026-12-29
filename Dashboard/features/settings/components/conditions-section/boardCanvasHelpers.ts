@@ -8,16 +8,9 @@ import {
   SlidersHorizontal,
 } from "@/components/ui/dashboard-direct-icons";
 import type { Segment } from "@/features/iot";
-import {
-  analogInputRawToDisplayValue,
-  clampAdcResolution,
-  clampAdcValue,
-  getAnalogInputDisplayRange,
-  getSegmentIcon,
-  isAnalogInputSegment,
-  normalizeAnalogInputInterpretation,
-} from "@/features/iot";
+import { getSegmentIcon, isAnalogInputSegment } from "@/features/iot";
 import { buildCanvasBezierPath } from "@/lib/graph-canvas-geometry";
+import { resolveAnalogSegmentDisplay } from "./boardWorkflowHelpers";
 import {
   analyzeFlowGraph,
   type ConditionFlowGraph,
@@ -29,7 +22,7 @@ import {
 
 export interface AnalogSegmentMeta {
   resolution: number;
-  displayRange: ReturnType<typeof getAnalogInputDisplayRange>;
+  displayRange: ReturnType<typeof resolveAnalogSegmentDisplay>["displayRange"];
   toDisp: (raw: number) => number;
   liveDisp: number;
   activeValue: number;
@@ -68,23 +61,17 @@ export function computeAnalogSegmentMeta(
 ): AnalogSegmentMeta | null {
   if (!isAnalogInputSegment(owner)) return null;
 
-  const resolution = clampAdcResolution(pinsPwmResolution[owner.pin] ?? owner.adcResolution);
-  const liveRaw = clampAdcValue(pinsAnalogValue[owner.pin] ?? owner.analogValue ?? 0, resolution);
-
-  const interpretation = normalizeAnalogInputInterpretation(
-    owner.analogInterpretation,
-    owner.analogInputSource ?? "sensor",
-    resolution,
+  const { resolution, displayRange, toDisplay, displayLiveValue } = resolveAnalogSegmentDisplay(
+    owner,
+    pinsPwmResolution,
+    pinsAnalogValue[owner.pin],
   );
 
-  const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
-  const toDisp = (raw: number) => analogInputRawToDisplayValue(raw, interpretation, resolution);
-  const liveDisp = toDisp(liveRaw);
   const span = Math.max(0.0001, displayRange.max - displayRange.min);
-  const activeValue = simulationEnabled ? simulationAnalogDisplayValue : liveDisp;
+  const activeValue = simulationEnabled ? simulationAnalogDisplayValue : displayLiveValue;
   const markerPct = Math.max(0, Math.min(100, ((activeValue - displayRange.min) / span) * 100));
 
-  return { resolution, displayRange, toDisp, liveDisp, activeValue, markerPct };
+  return { resolution, displayRange, toDisp: toDisplay, liveDisp: displayLiveValue, activeValue, markerPct };
 }
 
 export function analyzeConditionFlowDiagnostics(
@@ -143,7 +130,7 @@ export function analyzeConditionFlowDiagnostics(
   };
 }
 
-export function resolveEdgeBranchLabel(sourcePortId: string): string {
+function resolveEdgeBranchLabel(sourcePortId: string): string {
   switch (sourcePortId) {
     case "out-high":
       return "HIGH";

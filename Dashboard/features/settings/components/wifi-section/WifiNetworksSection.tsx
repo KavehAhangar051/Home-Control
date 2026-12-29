@@ -11,7 +11,8 @@ import { useIoTStore } from "@/features/iot";
 import { isCloudflareEnabled } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
 import { EASE_OUT } from "@/lib/ease";
-import { WifiNetworkEditCard, WifiNetworkViewCard } from "./WifiNetworkCard";
+import { WifiNetworkViewCard } from "./WifiNetworkCard";
+import { WifiNetworkEditor } from "./WifiNetworkEditor";
 import {
   MAX_WIFI_NETWORKS,
   validateWifiNetworkCredentials,
@@ -248,33 +249,37 @@ export function WifiNetworksSection() {
                     slide={{ direction: "up", offset: 6 }}
                     transition={{ duration: 0.2, ease: EASE_OUT }}
                   >
-                    <WifiNetworkEditCard
-                      title={`ویرایش شبکه «${net.ssid}»`}
-                      tempSsid={tempSsid}
-                      setTempSsid={(val) => {
-                        setTempSsid(val);
+                    <div className="py-4">
+                      <WifiNetworkEditor
+                        title={`ویرایش شبکه «${net.ssid}»`}
+                        tempSsid={tempSsid}
+                        setTempSsid={(val) => {
+                          setTempSsid(val);
 
-                        if (errors.ssid)
-                          setErrors((prev) => {
-                            const { ssid: _ssid, ...rest } = prev;
-                            return rest;
-                          });
-                      }}
-                      tempPassword={tempPassword}
-                      setTempPassword={(val) => {
-                        setTempPassword(val);
+                          if (errors.ssid)
+                            setErrors((prev) => {
+                              const { ssid: _ssid, ...rest } = prev;
 
-                        if (errors.password)
-                          setErrors((prev) => {
-                            const { password: _password, ...rest } = prev;
-                            return rest;
-                          });
-                      }}
-                      errors={errors}
-                      isSaving={isSaving}
-                      onSave={handleSaveDraft}
-                      onCancel={resetDraft}
-                    />
+                              return rest;
+                            });
+                        }}
+                        tempPassword={tempPassword}
+                        setTempPassword={(val) => {
+                          setTempPassword(val);
+
+                          if (errors.password)
+                            setErrors((prev) => {
+                              const { password: _password, ...rest } = prev;
+
+                              return rest;
+                            });
+                        }}
+                        errors={errors}
+                        isSaving={isSaving}
+                        onSave={handleSaveDraft}
+                        onCancel={resetDraft}
+                      />
+                    </div>
                   </Effect>
                 ) : (
                   <WifiNetworkViewCard
@@ -294,33 +299,37 @@ export function WifiNetworksSection() {
                   slide={{ direction: "down", offset: 6 }}
                   transition={{ duration: 0.2, ease: EASE_OUT }}
                 >
-                  <WifiNetworkEditCard
-                    title="افزودن شبکه وای‌فای جدید"
-                    tempSsid={tempSsid}
-                    setTempSsid={(val) => {
-                      setTempSsid(val);
+                  <div className="py-4">
+                    <WifiNetworkEditor
+                      title="افزودن شبکه وای‌فای جدید"
+                      tempSsid={tempSsid}
+                      setTempSsid={(val) => {
+                        setTempSsid(val);
 
-                      if (errors.ssid)
+                        if (errors.ssid)
                           setErrors((prev) => {
                             const { ssid: _ssid, ...rest } = prev;
+
                             return rest;
                           });
-                    }}
-                    tempPassword={tempPassword}
-                    setTempPassword={(val) => {
-                      setTempPassword(val);
+                      }}
+                      tempPassword={tempPassword}
+                      setTempPassword={(val) => {
+                        setTempPassword(val);
 
-                      if (errors.password)
-                        setErrors((prev) => {
-                          const { password: _password, ...rest } = prev;
-                          return rest;
-                        });
-                    }}
-                    errors={errors}
-                    isSaving={isSaving}
-                    onSave={handleSaveDraft}
-                    onCancel={resetDraft}
-                  />
+                        if (errors.password)
+                          setErrors((prev) => {
+                            const { password: _password, ...rest } = prev;
+
+                            return rest;
+                          });
+                      }}
+                      errors={errors}
+                      isSaving={isSaving}
+                      onSave={handleSaveDraft}
+                      onCancel={resetDraft}
+                    />
+                  </div>
                 </Effect>
               )}
             </div>

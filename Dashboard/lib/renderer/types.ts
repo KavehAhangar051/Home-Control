@@ -26,20 +26,6 @@ export interface CameraTargetState {
   yaw?: number;
 }
 
-export interface FrameUniforms {
-  viewportWidth: number;
-  viewportHeight: number;
-  cameraX: number;
-  cameraY: number;
-  timeSec: number;
-  zoom: number;
-  globalLuminance: number;
-  ambientHeat: number;
-  reducedMotion: boolean;
-  isDarkTheme: boolean;
-  frameSlot: number;
-}
-
 export interface RendererMetrics {
   backend: RenderBackendKind;
   fps: number;

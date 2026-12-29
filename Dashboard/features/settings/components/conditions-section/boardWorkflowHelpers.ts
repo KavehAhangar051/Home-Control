@@ -1,5 +1,6 @@
 import type { Segment, SegmentRule } from "@/features/iot";
 import {
+  analogInputDisplayToRawValue,
   analogInputRawToDisplayValue,
   clampAdcResolution,
   clampAdcValue,
@@ -59,6 +60,44 @@ export function doesSegmentRuleRequireWorker(segment: Segment, rule: SegmentRule
   );
 }
 
+export interface AnalogSegmentDisplayContext {
+  resolution: number;
+  liveRaw: number;
+  displayRange: ReturnType<typeof getAnalogInputDisplayRange>;
+  toDisplay: (raw: number) => number;
+  toRaw: (disp: number) => number;
+  displayLiveValue: number;
+}
+
+/** Resolves ADC resolution, display range, and raw/display converters for an analog input segment. */
+export function resolveAnalogSegmentDisplay(
+  segment: Segment,
+  pinsPwmResolution: Readonly<Record<string, number>>,
+  liveAnalogValue?: number,
+): AnalogSegmentDisplayContext {
+  const resolution = clampAdcResolution(pinsPwmResolution[segment.pin] ?? segment.adcResolution);
+  const liveRaw = clampAdcValue(liveAnalogValue ?? segment.analogValue ?? 0, resolution);
+
+  const interpretation = normalizeAnalogInputInterpretation(
+    segment.analogInterpretation,
+    segment.analogInputSource ?? "sensor",
+    resolution,
+  );
+
+  const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
+  const toDisplay = (raw: number) => analogInputRawToDisplayValue(raw, interpretation, resolution);
+  const toRaw = (disp: number) => analogInputDisplayToRawValue(disp, interpretation, resolution);
+
+  return {
+    resolution,
+    liveRaw,
+    displayRange,
+    toDisplay,
+    toRaw,
+    displayLiveValue: toDisplay(liveRaw),
+  };
+}
+
 export function buildInitialSimulationForSegment(
   segment: Segment | null,
   pinsAnalogValue: Record<string, number>,
@@ -74,22 +113,13 @@ export function buildInitialSimulationForSegment(
     };
   }
 
-  const resolution = clampAdcResolution(pinsPwmResolution[segment.pin] ?? segment.adcResolution);
-
-  const liveRaw = clampAdcValue(
-    pinsAnalogValue[segment.pin] ?? segment.analogValue ?? 0,
-    resolution,
+  const { displayRange, displayLiveValue } = resolveAnalogSegmentDisplay(
+    segment,
+    pinsPwmResolution,
+    pinsAnalogValue[segment.pin],
   );
 
-  const interpretation = normalizeAnalogInputInterpretation(
-    segment.analogInterpretation,
-    segment.analogInputSource ?? "sensor",
-    resolution,
-  );
-
-  const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
-  const liveDisp = analogInputRawToDisplayValue(liveRaw, interpretation, resolution);
-  const clampedDisp = Math.min(displayRange.max, Math.max(displayRange.min, liveDisp));
+  const clampedDisp = Math.min(displayRange.max, Math.max(displayRange.min, displayLiveValue));
 
   return {
     enabled: false,
