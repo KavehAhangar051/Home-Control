@@ -25,28 +25,19 @@ import {
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Select } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { type Segment, type SegmentRule, useLivePinSnapshot, useTrackedPins } from "@/features/iot";
 import {
-  analogInputRawToDisplayValue,
-  clampAdcResolution,
-  clampAdcValue,
   ExecutionBoundaryNotice,
-  getAnalogInputDisplayRange,
   isAnalogInputSegment,
-  isDigitalSensorInput,
   isReadOnlyInputSegment,
-  isSegmentRuleActive,
-  isValidManagedPin,
-  normalizeAnalogInputInterpretation,
   persistLocalEspConfigSnapshot,
   persistStoreConfigToCloudflare,
-  publishUpdateAnalogRangeRulesCommand,
-  publishUpdateRuleCommand,
+  type Segment,
+  type SegmentRule,
   saveSegmentRuleEdits,
   useIoTStore,
+  useLivePinSnapshot,
   useMediaQuery,
-  validateAnalogRangeRuleList,
-  validateRuleActionList,
+  useTrackedPins,
 } from "@/features/iot";
 import {
   canBridgeUserEditHardwareConfig,
@@ -59,6 +50,20 @@ import {
   type StoredBoardRuleDraft,
   writeStoredBoardRuleDrafts,
 } from "./boardRuleDraftStorage";
+import {
+  applyNodeDataMutation,
+  buildInitialSimulationForSegment,
+  computeNextNodeCoords,
+  connectFlowPortsInDraft,
+  countUnwiredAnalogRangeNodes,
+  deliverSegmentRuleCommand,
+  doesSegmentRuleRequireWorker,
+  getOriginalSegmentRule,
+  isEditableKeyboardTarget,
+  removeFlowEdgeFromDraft,
+  removeFlowNodeFromDraft,
+  validateAndPrepareSegmentRule,
+} from "./boardWorkflowHelpers";
 import { ConditionBlockInspector } from "./ConditionBlockInspector";
 import { ConditionInputRail } from "./ConditionInputRail";
 import { ConditionNetworkMatrix } from "./ConditionNetworkMatrix";
@@ -78,11 +83,8 @@ import {
   cloneSegmentRule,
   compileFlowGraphToRule,
   composeConditionFlowGraphs,
-  createFlowId,
   createFlowNodeFromPayload,
   type FlowNode,
-  type FlowNodeKind,
-  type FlowOutputData,
   type FlowSelection,
   hydrateFlowGraphFromRule,
 } from "./conditionFlowGraph";
@@ -105,148 +107,21 @@ interface SegmentHistoryStack {
 
 const MAX_UNDO_STEPS = 50;
 
-function getOriginalSegmentRule(segment: Segment): SegmentRule {
-  return {
-    highActions: segment.rule?.highActions || [],
-    lowActions: segment.rule?.lowActions || [],
-    analogRanges: segment.rule?.analogRanges || [],
-  };
-}
-
-function doesSegmentRuleRequireWorker(segment: Segment, rule: SegmentRule): boolean {
-  if (isAnalogInputSegment(segment)) {
-    return (rule.analogRanges || []).some((range) => {
-      if (range.enabled === false) return false;
-      const hasTimeGuard =
-        range.conditions?.some(
-          (condition) => condition.enabled !== false && condition.parameter === "time_range",
-        ) ?? false;
-      const hasHttpAction = [...(range.onEnterActions ?? []), ...(range.onExitActions ?? [])].some(
-        (action) => action.actionKind === "http",
-      );
-      return hasTimeGuard || hasHttpAction;
-    });
-  }
-
-  return [...(rule.highActions || []), ...(rule.lowActions || [])].some(
-    (action) =>
-      action.actionKind === "http" ||
-      action.conditions?.some(
-        (condition) => condition.enabled !== false && condition.parameter === "time_range",
-      ),
-  );
-}
-
-function buildInitialSimulationForSegment(
-  segment: Segment | null,
-  pinsAnalogValue: Record<string, number>,
-  pinsPwmResolution: Record<string, number>,
-): CircuitSimulationInput {
-  if (!segment) {
-    return {
-      enabled: false,
-      digitalEdge: "high",
-      holdPattern: 0,
-      analogDisplayValue: 0,
-      guardsPass: true,
-    };
-  }
-
-  const isAnalog = isAnalogInputSegment(segment);
-  if (!isAnalog) {
-    return {
-      enabled: false,
-      digitalEdge: "high",
-      holdPattern: 0,
-      analogDisplayValue: 0,
-      guardsPass: true,
-    };
-  }
-
-  const resolution = clampAdcResolution(pinsPwmResolution[segment.pin] ?? segment.adcResolution);
-  const liveRaw = clampAdcValue(
-    pinsAnalogValue[segment.pin] ?? segment.analogValue ?? 0,
-    resolution,
-  );
-  const interpretation = normalizeAnalogInputInterpretation(
-    segment.analogInterpretation,
-    segment.analogInputSource ?? "sensor",
-    resolution,
-  );
-  const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
-  const liveDisp = analogInputRawToDisplayValue(liveRaw, interpretation, resolution);
-  const clampedDisp = Math.min(displayRange.max, Math.max(displayRange.min, liveDisp));
-
-  return {
-    enabled: false,
-    digitalEdge: "high",
-    holdPattern: 0,
-    analogDisplayValue: Number(clampedDisp.toFixed(displayRange.precision)),
-    guardsPass: true,
-  };
-}
-
-/**
- * Analog range nodes with no incoming wire are invisible to `compileFlowGraphToRule`
- * and would be silently dropped when the rule is saved. Count them so the save flow
- * can warn instead of reporting a false success.
- */
-function countUnwiredAnalogRangeNodes(graph: ConditionFlowGraph): number {
-  const wiredTargets = new Set(graph.edges.map((edge) => edge.targetNodeId));
-  let count = 0;
-
-  for (const node of graph.nodes) {
-    if (node.kind === "analog_range" && !wiredTargets.has(node.id)) count += 1;
-  }
-
-  return count;
-}
-
-function getColumnXForKind(kind: FlowNodeKind): number {
-  switch (kind) {
-    case "input":
-      return 28;
-    case "digital_state":
-    case "analog_range":
-      return 296;
-    case "timer":
-      return 564;
-    case "guard":
-      return 816;
-    case "output":
-      return 1068;
-  }
-}
-
-function computeNextNodeCoords(
-  graph: ConditionFlowGraph,
-  kind: FlowNodeKind,
+function resolveSharedSelection(
+  sharedActiveSegment: Segment | null,
   selection: FlowSelection,
-): { x: number; y: number } {
-  const colX = getColumnXForKind(kind);
-  const selectedNode =
-    selection.kind === "node" ? graph.nodes.find((n) => n.id === selection.nodeId) : undefined;
-  let desiredY = selectedNode && selectedNode.x < colX ? selectedNode.y : 36;
+): FlowSelection {
+  if (!sharedActiveSegment) return { kind: "none" };
 
-  const sameColNodes = graph.nodes.filter((n) => Math.abs(n.x - colX) < 120);
-  if (sameColNodes.length > 0) {
-    const overlaps = (yPos: number) =>
-      sameColNodes.some((n) => Math.abs(n.y - yPos) < n.height + 16);
-    if (overlaps(desiredY)) {
-      const maxBottom = Math.max(...sameColNodes.map((n) => n.y + n.height));
-      desiredY = maxBottom + 20;
-    }
+  if (selection.kind === "node") {
+    return { kind: "node", nodeId: `${sharedActiveSegment.id}::${selection.nodeId}` };
   }
 
-  return { x: colX, y: desiredY };
-}
+  if (selection.kind === "edge") {
+    return { kind: "edge", edgeId: `${sharedActiveSegment.id}::${selection.edgeId}` };
+  }
 
-function isEditableKeyboardTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-  if (target.isContentEditable) return true;
-  return Boolean(target.closest("[contenteditable='true']"));
+  return selection;
 }
 
 export default function BoardWorkflowEditor({
@@ -285,7 +160,8 @@ export default function BoardWorkflowEditor({
     return () => observer.disconnect();
   }, []);
 
-  const effectivePanelWidth = panelWidth > 0 ? panelWidth : viewportDesktop ? 900 : 375;
+  const fallbackPanelWidth = viewportDesktop ? 900 : 375;
+  const effectivePanelWidth = panelWidth > 0 ? panelWidth : fallbackPanelWidth;
   const isDesktop = effectivePanelWidth >= 760;
   // Side-by-side inspector only when enough canvas stays editable next to it.
   const isWideInspector = effectivePanelWidth >= 1100;
@@ -480,13 +356,7 @@ export default function BoardWorkflowEditor({
   );
 
   const sharedActiveSegment = activeSegment ?? inputSegments[0] ?? null;
-  const sharedSelection: FlowSelection = sharedActiveSegment
-    ? selection.kind === "node"
-      ? { kind: "node", nodeId: `${sharedActiveSegment.id}::${selection.nodeId}` }
-      : selection.kind === "edge"
-        ? { kind: "edge", edgeId: `${sharedActiveSegment.id}::${selection.edgeId}` }
-        : selection
-    : { kind: "none" };
+  const sharedSelection = resolveSharedSelection(sharedActiveSegment, selection);
 
   const setSegmentDraftRule = useCallback((segment: Segment, nextRule: SegmentRule) => {
     const original = getOriginalSegmentRule(segment);
@@ -579,57 +449,44 @@ export default function BoardWorkflowEditor({
     [],
   );
 
-  const handleUndo = useCallback(() => {
-    if (!activeSegment) return;
-    const stack = historyBySegmentRef.current.get(activeSegment.id);
-    if (!stack || stack.past.length === 0) return;
+  const stepHistory = useCallback(
+    (direction: "undo" | "redo") => {
+      if (!activeSegment) return;
 
-    const prevSnap = stack.past.pop()!;
-    stack.future.push({
-      graph: cloneFlowGraph(activeFlowGraph),
-      rule: cloneSegmentRule(activeRule),
-    });
+      const stack = historyBySegmentRef.current.get(activeSegment.id);
 
-    const restoredGraph = cloneFlowGraph(prevSnap.graph);
-    const restoredRule = cloneSegmentRule(prevSnap.rule);
+      if (!stack) return;
 
-    setDraftGraphs((prev) => ({ ...prev, [activeSegment.id]: restoredGraph }));
-    setSegmentDraftRule(activeSegment, restoredRule);
-    setSelection((cur) => reconcileSelectionWithGraph(restoredGraph, cur));
-    setHistoryVersion((v) => v + 1);
-  }, [
-    activeFlowGraph,
-    activeRule,
-    activeSegment,
-    reconcileSelectionWithGraph,
-    setSegmentDraftRule,
-  ]);
+      const sourceStack = direction === "undo" ? stack.past : stack.future;
+      const targetStack = direction === "undo" ? stack.future : stack.past;
+      const targetSnapshot = sourceStack.pop();
 
-  const handleRedo = useCallback(() => {
-    if (!activeSegment) return;
-    const stack = historyBySegmentRef.current.get(activeSegment.id);
-    if (!stack || stack.future.length === 0) return;
+      if (!targetSnapshot) return;
 
-    const nextSnap = stack.future.pop()!;
-    stack.past.push({
-      graph: cloneFlowGraph(activeFlowGraph),
-      rule: cloneSegmentRule(activeRule),
-    });
+      targetStack.push({
+        graph: cloneFlowGraph(activeFlowGraph),
+        rule: cloneSegmentRule(activeRule),
+      });
 
-    const restoredGraph = cloneFlowGraph(nextSnap.graph);
-    const restoredRule = cloneSegmentRule(nextSnap.rule);
+      const restoredGraph = cloneFlowGraph(targetSnapshot.graph);
+      const restoredRule = cloneSegmentRule(targetSnapshot.rule);
 
-    setDraftGraphs((prev) => ({ ...prev, [activeSegment.id]: restoredGraph }));
-    setSegmentDraftRule(activeSegment, restoredRule);
-    setSelection((cur) => reconcileSelectionWithGraph(restoredGraph, cur));
-    setHistoryVersion((v) => v + 1);
-  }, [
-    activeFlowGraph,
-    activeRule,
-    activeSegment,
-    reconcileSelectionWithGraph,
-    setSegmentDraftRule,
-  ]);
+      setDraftGraphs((prev) => ({ ...prev, [activeSegment.id]: restoredGraph }));
+      setSegmentDraftRule(activeSegment, restoredRule);
+      setSelection((cur) => reconcileSelectionWithGraph(restoredGraph, cur));
+      setHistoryVersion((v) => v + 1);
+    },
+    [
+      activeFlowGraph,
+      activeRule,
+      activeSegment,
+      reconcileSelectionWithGraph,
+      setSegmentDraftRule,
+    ],
+  );
+
+  const handleUndo = useCallback(() => stepHistory("undo"), [stepHistory]);
+  const handleRedo = useCallback(() => stepHistory("redo"), [stepHistory]);
 
   const handleSelectSegment = useCallback(
     (segmentId: string) => {
@@ -786,17 +643,10 @@ export default function BoardWorkflowEditor({
   const handleUpdateNodeData = useCallback(
     (nodeId: string, updater: (node: FlowNode) => FlowNode["data"]) => {
       if (!activeSegment) return;
-      commitGraphEdit(activeSegment, activeFlowGraph, activeRule, (draft) => {
-        const idx = draft.nodes.findIndex((n) => n.id === nodeId);
-        if (idx < 0) return null;
-        const target = draft.nodes[idx];
-        if (!target) return null;
-        draft.nodes[idx] = {
-          ...target,
-          data: updater(target),
-        };
-        return draft;
-      });
+
+      commitGraphEdit(activeSegment, activeFlowGraph, activeRule, (draft) =>
+        applyNodeDataMutation(draft, nodeId, updater),
+      );
     },
     [activeFlowGraph, activeRule, activeSegment, commitGraphEdit],
   );
@@ -804,19 +654,12 @@ export default function BoardWorkflowEditor({
   const handleDeleteNode = useCallback(
     (nodeId: string) => {
       if (!activeSegment || nodeId === "input-root") return;
+
       commitGraphEdit(
         activeSegment,
         activeFlowGraph,
         activeRule,
-        (draft) => {
-          const exists = draft.nodes.some((n) => n.id === nodeId);
-          if (!exists) return null;
-          draft.nodes = draft.nodes.filter((n) => n.id !== nodeId);
-          draft.edges = draft.edges.filter(
-            (e) => e.sourceNodeId !== nodeId && e.targetNodeId !== nodeId,
-          );
-          return draft;
-        },
+        (draft) => removeFlowNodeFromDraft(draft, nodeId),
         selection.kind === "node" && selection.nodeId === nodeId
           ? { nextSelection: { kind: "node", nodeId: "input-root" } }
           : {},
@@ -828,6 +671,7 @@ export default function BoardWorkflowEditor({
   const handleConnectPorts = useCallback(
     (sourceNodeId: string, sourcePortId: string, targetNodeId: string, targetPortId: string) => {
       if (!activeSegment) return false;
+
       const check = canConnectFlowPorts(
         activeFlowGraph,
         activeSegment,
@@ -837,56 +681,19 @@ export default function BoardWorkflowEditor({
         targetPortId,
         segments,
       );
+
       if (!check.ok) {
         showToast(check.reason ?? "اتصال بین این دو پورت مجاز نیست.", "error");
+
         return false;
       }
 
-      const newEdgeId = createFlowId("edge");
       return commitGraphEdit(
         activeSegment,
         activeFlowGraph,
         activeRule,
-        (draft) => {
-          // Single-input pipeline terminals replace any previous incoming wire to keep topology crystal clear
-          draft.edges = draft.edges.filter(
-            (e) => !(e.targetNodeId === targetNodeId && e.targetPortId === targetPortId),
-          );
-          draft.edges.push({
-            id: newEdgeId,
-            sourceNodeId,
-            sourcePortId,
-            targetNodeId,
-            targetPortId,
-          });
-
-          const dstIdx = draft.nodes.findIndex((n) => n.id === targetNodeId);
-          const dstNode = dstIdx >= 0 ? draft.nodes[dstIdx] : undefined;
-          if (dstNode && dstNode.kind === "output") {
-            const outData = dstNode.data as FlowOutputData;
-            if (sourcePortId === "out-prop") {
-              draft.nodes[dstIdx] = {
-                ...dstNode,
-                data: {
-                  ...outData,
-                  isProportional: true,
-                  outMin: outData.outMin ?? 0,
-                  outMax: outData.outMax ?? 100,
-                  propUnit: outData.propUnit ?? "percent",
-                },
-              };
-            } else if (outData.isProportional) {
-              draft.nodes[dstIdx] = {
-                ...dstNode,
-                data: {
-                  ...outData,
-                  isProportional: false,
-                },
-              };
-            }
-          }
-          return draft;
-        },
+        (draft) =>
+          connectFlowPortsInDraft(draft, sourceNodeId, sourcePortId, targetNodeId, targetPortId, true),
         { nextSelection: { kind: "node", nodeId: targetNodeId } },
       );
     },
@@ -896,16 +703,12 @@ export default function BoardWorkflowEditor({
   const handleDeleteEdge = useCallback(
     (edgeId: string) => {
       if (!activeSegment) return;
+
       commitGraphEdit(
         activeSegment,
         activeFlowGraph,
         activeRule,
-        (draft) => {
-          const exists = draft.edges.some((e) => e.id === edgeId);
-          if (!exists) return null;
-          draft.edges = draft.edges.filter((e) => e.id !== edgeId);
-          return draft;
-        },
+        (draft) => removeFlowEdgeFromDraft(draft, edgeId),
         selection.kind === "edge" && selection.edgeId === edgeId
           ? { nextSelection: { kind: "node", nodeId: "input-root" } }
           : {},
@@ -971,61 +774,8 @@ export default function BoardWorkflowEditor({
   };
 
   const validateAndPrepareRule = useCallback(
-    (
-      segment: Segment,
-      draftRule: SegmentRule,
-    ): { error: string | null; nextRule?: SegmentRule } => {
-      const inputPin = Number(segment.pin);
-      if (!isValidManagedPin(inputPin)) {
-        return { error: `«${segment.title}»: شماره پایه قطعه ورودی معتبر نیست.` };
-      }
-
-      if (isAnalogInputSegment(segment)) {
-        const nextRanges = draftRule.analogRanges || [];
-        const effectiveAdcResolution = pinsPwmResolution[segment.pin] ?? segment.adcResolution;
-        const rangeError = validateAnalogRangeRuleList(
-          nextRanges,
-          segment.pin,
-          effectiveAdcResolution,
-          segments,
-        );
-        if (rangeError !== null) {
-          return { error: `«${segment.title}»: ${rangeError}` };
-        }
-        const nextRule: SegmentRule = {
-          ...draftRule,
-          highActions: draftRule.highActions || [],
-          lowActions: draftRule.lowActions || [],
-          analogRanges: nextRanges,
-          active: isSegmentRuleActive({ ...draftRule, analogRanges: nextRanges }),
-        };
-        return { error: null, nextRule };
-      }
-
-      const isDigitalSensor = isDigitalSensorInput(segment.type, segment.digitalInputSource);
-      const highActions = isDigitalSensor
-        ? (draftRule.highActions || []).map((action) => ({ ...action, reqHold: 0 }))
-        : draftRule.highActions || [];
-      const lowActions = isDigitalSensor
-        ? (draftRule.lowActions || []).map((action) => ({ ...action, reqHold: 0 }))
-        : draftRule.lowActions || [];
-
-      const digitalError =
-        validateRuleActionList(highActions, segments, segment.pin) ??
-        validateRuleActionList(lowActions, segments, segment.pin);
-
-      if (digitalError !== null) {
-        return { error: `«${segment.title}»: خطا در پایه: ${digitalError}` };
-      }
-
-      const nextRule: SegmentRule = {
-        ...draftRule,
-        highActions,
-        lowActions,
-        active: isSegmentRuleActive({ ...draftRule, highActions, lowActions }),
-      };
-      return { error: null, nextRule };
-    },
+    (segment: Segment, draftRule: SegmentRule) =>
+      validateAndPrepareSegmentRule(segment, draftRule, segments, pinsPwmResolution),
     [pinsPwmResolution, segments],
   );
 
@@ -1043,7 +793,6 @@ export default function BoardWorkflowEditor({
       setSaving("single");
       try {
         const nextRule = prepared.nextRule;
-        const inputPin = Number(segment.pin);
         const isAnalogInput = isAnalogInputSegment(segment);
         const workerRequired = doesSegmentRuleRequireWorker(segment, nextRule);
         const unwiredRangeCount = isAnalogInput ? countUnwiredAnalogRangeNodes(activeFlowGraph) : 0;
@@ -1096,14 +845,7 @@ export default function BoardWorkflowEditor({
           return;
         }
 
-        const delivered = isAnalogInput
-          ? publishUpdateAnalogRangeRulesCommand(inputPin, nextRule.analogRanges || [], segments)
-          : publishUpdateRuleCommand(
-              inputPin,
-              nextRule.highActions || [],
-              nextRule.lowActions || [],
-              segments,
-            );
+        const delivered = deliverSegmentRuleCommand(segment, nextRule, segments);
 
         if (manualSaveMode) {
           showToast(
@@ -1190,20 +932,12 @@ export default function BoardWorkflowEditor({
 
       for (const { segment, nextRule, workerRequired } of preparedList) {
         updateSegmentRule(segment.id, nextRule);
-        if (workerRequired) {
-          continue;
-        }
+
+        if (workerRequired) continue;
+
         mqttTotalCount += 1;
-        const inputPin = Number(segment.pin);
-        const delivered = isAnalogInputSegment(segment)
-          ? publishUpdateAnalogRangeRulesCommand(inputPin, nextRule.analogRanges || [], segments)
-          : publishUpdateRuleCommand(
-              inputPin,
-              nextRule.highActions || [],
-              nextRule.lowActions || [],
-              segments,
-            );
-        if (delivered) mqttDeliveredCount += 1;
+
+        if (deliverSegmentRuleCommand(segment, nextRule, segments)) mqttDeliveredCount += 1;
       }
 
       void persistLocalEspConfigSnapshot();
@@ -1431,17 +1165,15 @@ export default function BoardWorkflowEditor({
   const handleSharedUpdateNodeData = useCallback(
     (globalNodeId: string, updater: (node: FlowNode) => FlowNode["data"]) => {
       const resolved = getSharedOwner(globalNodeId);
+
       if (!resolved) return;
+
       const { owner, localId } = resolved;
       const { graph, rule } = getSharedGraphAndRule(owner);
-      commitGraphEdit(owner, graph, rule, (draft) => {
-        const index = draft.nodes.findIndex((node) => node.id === localId);
-        if (index < 0) return null;
-        const target = draft.nodes[index];
-        if (!target) return null;
-        draft.nodes[index] = { ...target, data: updater(target) };
-        return draft;
-      });
+
+      commitGraphEdit(owner, graph, rule, (draft) =>
+        applyNodeDataMutation(draft, localId, updater),
+      );
     },
     [commitGraphEdit, getSharedGraphAndRule, getSharedOwner],
   );
@@ -1449,21 +1181,17 @@ export default function BoardWorkflowEditor({
   const handleSharedDeleteNode = useCallback(
     (globalNodeId: string) => {
       const resolved = getSharedOwner(globalNodeId);
+
       if (!resolved || resolved.localId === "input-root") return;
+
       const { owner, localId } = resolved;
       const { graph, rule } = getSharedGraphAndRule(owner);
+
       commitGraphEdit(
         owner,
         graph,
         rule,
-        (draft) => {
-          if (!draft.nodes.some((node) => node.id === localId)) return null;
-          draft.nodes = draft.nodes.filter((node) => node.id !== localId);
-          draft.edges = draft.edges.filter(
-            (edge) => edge.sourceNodeId !== localId && edge.targetNodeId !== localId,
-          );
-          return draft;
-        },
+        (draft) => removeFlowNodeFromDraft(draft, localId),
         selection.kind === "node" && selection.nodeId === localId
           ? { nextSelection: { kind: "node", nodeId: "input-root" } }
           : {},
@@ -1475,18 +1203,17 @@ export default function BoardWorkflowEditor({
   const handleSharedDeleteEdge = useCallback(
     (globalEdgeId: string) => {
       const resolved = getSharedOwner(globalEdgeId);
+
       if (!resolved) return;
+
       const { owner, localId } = resolved;
       const { graph, rule } = getSharedGraphAndRule(owner);
+
       commitGraphEdit(
         owner,
         graph,
         rule,
-        (draft) => {
-          if (!draft.edges.some((edge) => edge.id === localId)) return null;
-          draft.edges = draft.edges.filter((edge) => edge.id !== localId);
-          return draft;
-        },
+        (draft) => removeFlowEdgeFromDraft(draft, localId),
         selection.kind === "edge" && selection.edgeId === localId
           ? { nextSelection: { kind: "node", nodeId: "input-root" } }
           : {},
@@ -1504,17 +1231,22 @@ export default function BoardWorkflowEditor({
     ) => {
       const source = getSharedOwner(sourceGlobalId);
       const target = getSharedOwner(targetGlobalId);
+
       if (!source || !target) return false;
+
       if (source.owner.id !== target.owner.id) {
         showToast(
           "برای استفاده از ورودی دیگر در شرط، گره شرط مقصد را انتخاب کن و منبع ورودی را در تنظیمات شرط کمکی مشخص کن.",
           "info",
         );
+
         return false;
       }
+
       const { owner, localId: sourceNodeId } = source;
       const { localId: targetNodeId } = target;
       const { graph, rule } = getSharedGraphAndRule(owner);
+
       const check = canConnectFlowPorts(
         graph,
         owner,
@@ -1524,24 +1256,16 @@ export default function BoardWorkflowEditor({
         targetPortId,
         segments,
       );
+
       if (!check.ok) {
         showToast(check.reason ?? "اتصال بین این دو پورت مجاز نیست.", "error");
+
         return false;
       }
-      const edgeId = createFlowId("edge");
-      return commitGraphEdit(owner, graph, rule, (draft) => {
-        draft.edges = draft.edges.filter(
-          (edge) => !(edge.targetNodeId === targetNodeId && edge.targetPortId === targetPortId),
-        );
-        draft.edges.push({
-          id: edgeId,
-          sourceNodeId,
-          sourcePortId,
-          targetNodeId,
-          targetPortId,
-        });
-        return draft;
-      });
+
+      return commitGraphEdit(owner, graph, rule, (draft) =>
+        connectFlowPortsInDraft(draft, sourceNodeId, sourcePortId, targetNodeId, targetPortId, false),
+      );
     },
     [commitGraphEdit, getSharedGraphAndRule, getSharedOwner, segments, showToast],
   );
