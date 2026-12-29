@@ -49,16 +49,33 @@ struct Output { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location
 export class WebGPUSpatialRenderer {
   private readonly uniforms = new Float32Array(12);
   private destroyed = false;
+  private device: GPUDeviceHandle;
+  private context: GPUContextHandle;
+  private uniformBuffer: GPUBufferHandle;
+  private instanceBuffer: GPUBufferHandle;
+  private heat: GPUPipelineHandle;
+  private nodes: GPUPipelineHandle;
+  private heatGroup: GPUBindGroupHandle;
+  private nodeGroup: GPUBindGroupHandle;
   private constructor(
-    private device: GPUDeviceHandle,
-    private context: GPUContextHandle,
-    private uniformBuffer: GPUBufferHandle,
-    private instanceBuffer: GPUBufferHandle,
-    private heat: GPUPipelineHandle,
-    private nodes: GPUPipelineHandle,
-    private heatGroup: GPUBindGroupHandle,
-    private nodeGroup: GPUBindGroupHandle,
-  ) {}
+    device: GPUDeviceHandle,
+    context: GPUContextHandle,
+    uniformBuffer: GPUBufferHandle,
+    instanceBuffer: GPUBufferHandle,
+    heat: GPUPipelineHandle,
+    nodes: GPUPipelineHandle,
+    heatGroup: GPUBindGroupHandle,
+    nodeGroup: GPUBindGroupHandle,
+  ) {
+    this.device = device;
+    this.context = context;
+    this.uniformBuffer = uniformBuffer;
+    this.instanceBuffer = instanceBuffer;
+    this.heat = heat;
+    this.nodes = nodes;
+    this.heatGroup = heatGroup;
+    this.nodeGroup = nodeGroup;
+  }
   static async attach(
     canvas: HTMLCanvasElement,
     capacity: number,
