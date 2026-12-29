@@ -481,12 +481,17 @@ export default function CompositeDevicesWorkspace() {
           smartDoor: {
             sensorSegmentId: kindDraft.doorSensorId,
             controlSegmentId: kindDraft.doorActuatorId,
-            lockSegmentId: kindDraft.doorLockId || undefined,
+            ...(kindDraft.doorLockId ? { lockSegmentId: kindDraft.doorLockId } : {}),
             activeMeansOpen: kindDraft.doorActiveMeansOpen,
             actionMode: kindDraft.doorActionMode,
           },
         };
       } else if (kind === "rgb_controller") {
+        const lastNonZeroHex =
+          editingDevice?.kind === "rgb_controller"
+            ? editingDevice.rgbController.lastNonZeroHex
+            : DEFAULT_RGB_HEX;
+
         candidate = {
           id: baseId,
           kind: "rgb_controller",
@@ -498,11 +503,8 @@ export default function CompositeDevicesWorkspace() {
             redSegmentId: kindDraft.rgbRedId,
             greenSegmentId: kindDraft.rgbGreenId,
             blueSegmentId: kindDraft.rgbBlueId,
-            whiteSegmentId: kindDraft.rgbWhiteId || undefined,
-            lastNonZeroHex:
-              editingDevice?.kind === "rgb_controller"
-                ? editingDevice.rgbController.lastNonZeroHex
-                : DEFAULT_RGB_HEX,
+            ...(kindDraft.rgbWhiteId ? { whiteSegmentId: kindDraft.rgbWhiteId } : {}),
+            ...(lastNonZeroHex !== undefined ? { lastNonZeroHex } : {}),
           },
         };
       } else {

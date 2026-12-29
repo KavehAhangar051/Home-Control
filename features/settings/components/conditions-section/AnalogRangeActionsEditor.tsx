@@ -35,7 +35,7 @@ interface AnalogRangeActionsEditorProps {
 interface AnalogRangeActionCardProps extends AnalogRangeActionsEditorProps {
   action: AnalogRangeAction;
   index: number;
-  onUpdate: (updates: Partial<AnalogRangeAction>) => void;
+  onUpdate: (updates: { [K in keyof AnalogRangeAction]?: AnalogRangeAction[K] | undefined }) => void;
   onRemove: () => void;
   onMove: (direction: -1 | 1) => void;
   canMoveUp: boolean;
@@ -215,7 +215,7 @@ function AnalogRangeActionCard({
       {isHttpAction && (
         <MacroHttpActionFields
           index={index + 1}
-          request={action.httpRequest}
+          {...(action.httpRequest !== undefined ? { request: action.httpRequest } : {})}
           onChange={(httpRequest) => onUpdate({ httpRequest })}
         />
       )}
@@ -413,7 +413,7 @@ function AnalogRangeActionCard({
             <RuleEffectActionFields
               index={index + 1}
               isAnalog={false}
-              value={action.effectConfig}
+              {...(action.effectConfig !== undefined ? { value: action.effectConfig } : {})}
               onChange={(nextEffect) =>
                 onUpdate({
                   analogMode: "effect",
@@ -596,16 +596,21 @@ export function AnalogRangeActionsEditor({
         targetPin,
         actionState: true,
         targetValue: duty,
-        analogMode: isAnalogOutputSegment(target) ? "set" : undefined,
+        ...(isAnalogOutputSegment(target) ? { analogMode: "set" as const } : {}),
         actionType: 0,
         delay: 0,
       },
     ]);
   };
 
-  const updateAction = (index: number, updates: Partial<AnalogRangeAction>) =>
+  const updateAction = (
+    index: number,
+    updates: { [K in keyof AnalogRangeAction]?: AnalogRangeAction[K] | undefined },
+  ) =>
     onChange(
-      actions.map((action, position) => (position === index ? { ...action, ...updates } : action)),
+      actions.map((action, position) =>
+        position === index ? ({ ...action, ...updates } as AnalogRangeAction) : action,
+      ),
     );
 
   const removeAction = (index: number) =>

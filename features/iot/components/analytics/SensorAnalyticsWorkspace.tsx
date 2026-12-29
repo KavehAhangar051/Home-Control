@@ -572,7 +572,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
 
           <SensorHeroGauge
             sensorId={selectedSensor.id}
-            iconKey={selectedSensor.icon}
+            {...(selectedSensor.icon !== undefined ? { iconKey: selectedSensor.icon } : {})}
             label={selectedSensor.title || `سنسور ${selectedPin}`}
             group={selectedSensor.group}
             pin={selectedPin}
@@ -601,7 +601,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             rangeSeconds={selectedRange.seconds}
             windowStart={windowStart}
             sensorLabel={selectedSensor.title || `سنسور ${selectedPin}`}
-            threshold={selectedThreshold}
+            {...(selectedThreshold !== undefined ? { threshold: selectedThreshold } : {})}
             colors={colors}
             animationsEnabled={animationsEnabled}
             canExport={chartPoints.length > 0}
@@ -673,12 +673,12 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
                 key={sensor.id}
                 sensorId={sensor.id}
                 title={sensor.title || `سنسور ${sensor.pin}`}
-                iconKey={sensor.icon}
+                {...(sensor.icon !== undefined ? { iconKey: sensor.icon } : {})}
                 pin={sensor.pin.trim()}
                 display={display}
                 value={connectionOnline ? (liveVal ?? fallbackVal) : fallbackVal}
                 points={windowedPoints}
-                threshold={thresholds[sensor.id]}
+                {...(thresholds[sensor.id] !== undefined ? { threshold: thresholds[sensor.id] } : {})}
                 isOnline={connectionOnline}
                 colors={colors}
                 animationsEnabled={animationsEnabled}

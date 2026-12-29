@@ -141,9 +141,12 @@ export default function MacrosSection() {
     setActions((current) => [...current, newAction]);
   };
 
-  const updateAction = (index: number, updates: Partial<MacroAction>) => {
+  const updateAction = (
+    index: number,
+    updates: { [K in keyof MacroAction]?: MacroAction[K] | undefined },
+  ) => {
     setActions((current) =>
-      current.map((item, i) => (i === index ? { ...item, ...updates } : item)),
+      current.map((item, i) => (i === index ? ({ ...item, ...updates } as DraftMacroAction) : item)),
     );
   };
 
@@ -545,7 +548,10 @@ export default function MacrosSection() {
             >
               <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center sm:gap-3">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-card-hover-bg text-accent3 sm:size-11">
-                  <MacroGlyph icon={macro.icon} className="size-4 sm:size-5" />
+                  <MacroGlyph
+                    {...(macro.icon !== undefined ? { icon: macro.icon } : {})}
+                    className="size-4 sm:size-5"
+                  />
                 </span>
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <h3 className="heading-item min-w-0 break-words">{macro.title}</h3>

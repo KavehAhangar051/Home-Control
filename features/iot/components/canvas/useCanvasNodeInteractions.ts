@@ -96,7 +96,7 @@ export function useCanvasNodeInteractions({
     setDraggingNodeId,
     bringNodeToFront,
     transientNodeGeometry,
-    getNodeRotationDeg,
+    ...(getNodeRotationDeg !== undefined ? { getNodeRotationDeg } : {}),
   });
 
   const applyNodeSizePreset = React.useCallback(

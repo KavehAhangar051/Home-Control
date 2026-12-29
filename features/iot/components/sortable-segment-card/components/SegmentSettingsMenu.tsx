@@ -298,8 +298,8 @@ export default function SegmentSettingsMenu({
                     segment={segment}
                     mode={mode}
                     onUpdateSegmentMode={onUpdateSegmentMode}
-                    onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
-                    countdown={countdown}
+                    {...(onUpdateSegmentAutoOff !== undefined ? { onUpdateSegmentAutoOff } : {})}
+                    {...(countdown !== undefined ? { countdown } : {})}
                     {...autoOffMenuProps}
                     inlineAutoOff
                   />
@@ -423,7 +423,7 @@ export default function SegmentSettingsMenu({
           />
         )}
       </AnimatePresence>
-      <AnimatePresence onExitComplete={onExitComplete}>
+      <AnimatePresence {...(onExitComplete !== undefined ? { onExitComplete } : {})}>
         {isSettingsOpen && menuNode}
       </AnimatePresence>
     </>,

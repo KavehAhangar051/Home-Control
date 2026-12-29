@@ -116,7 +116,7 @@ function SortableGroup({
           id={id}
           segmentCount={segmentCount}
           maxCols={maxCols}
-          icon={icon}
+          {...(icon !== undefined ? { icon } : {})}
           onColsChange={onColsChange}
           onAddPlaceholder={onAddPlaceholder}
           onDeleteGroup={handleDeleteGroupWithDust}

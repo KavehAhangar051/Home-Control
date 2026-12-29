@@ -215,7 +215,7 @@ export default function SharedPersonalizationsPanel() {
                 >
                   <PlatformIcon
                     icon={RefreshCw}
-                    className={isLoading ? "motion-safe:animate-spin" : undefined}
+                    {...(isLoading ? { className: "motion-safe:animate-spin" } : {})}
                   />
                   تازه‌سازی
                 </Button>

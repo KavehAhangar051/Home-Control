@@ -629,7 +629,7 @@ export function useWorkflowInteractions({
         id: createWorkflowId("edge"),
         sourceId,
         targetId,
-        targetPortIndex,
+        ...(targetPortIndex !== undefined ? { targetPortIndex } : {}),
       };
 
       updateActiveWorkflow((wf) => ({

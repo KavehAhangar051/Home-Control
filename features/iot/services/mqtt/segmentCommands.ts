@@ -298,9 +298,10 @@ export const buildUpdateAnalogInputConfigFrame = (
     Number.isFinite(config.adcResolution) &&
     config.adcResolution > 0;
 
+  const { adcResolution: _prevRes, ...configWithoutRes } = config;
   const normalized = normalizeAnalogInputConfig({
-    ...config,
-    adcResolution: includeResolution ? clampAdcResolution(config.adcResolution) : undefined,
+    ...configWithoutRes,
+    ...(includeResolution ? { adcResolution: clampAdcResolution(config.adcResolution) } : {}),
   });
 
   return encodeV2AdcCfg(

@@ -181,14 +181,14 @@ async function dissolveElement(
       preset: options.preset ?? DEFAULT_DUST_OPTIONS.preset,
       grain: options.grain ?? DEFAULT_DUST_OPTIONS.grain,
       duration: options.duration ?? DEFAULT_DUST_OPTIONS.duration,
-      direction: options.direction,
-      origin: options.origin,
-      velocity: options.velocity,
-      target: options.target,
-      fixed: options.fixed,
-      field: options.field,
-      rows: options.rows,
-      n: options.n,
+      ...(options.direction !== undefined ? { direction: options.direction } : {}),
+      ...(options.origin !== undefined ? { origin: options.origin } : {}),
+      ...(options.velocity !== undefined ? { velocity: options.velocity } : {}),
+      ...(options.target !== undefined ? { target: options.target } : {}),
+      ...(options.fixed !== undefined ? { fixed: options.fixed } : {}),
+      ...(options.field !== undefined ? { field: options.field } : {}),
+      ...(options.rows !== undefined ? { rows: options.rows } : {}),
+      ...(options.n !== undefined ? { n: options.n } : {}),
     });
 
     onCaptured?.();

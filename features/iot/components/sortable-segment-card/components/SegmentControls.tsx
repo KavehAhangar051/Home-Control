@@ -97,7 +97,7 @@ export default function SegmentControls({
           variant="outline"
           size="sm"
           spacing={inlineAutoOff ? 1 : 0}
-          className={inlineAutoOff ? "grid w-full grid-cols-2" : undefined}
+          {...(inlineAutoOff ? { className: "grid w-full grid-cols-2" } : {})}
           value={[mode]}
           onValueChange={(vals) => {
             const val = vals[0];

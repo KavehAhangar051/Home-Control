@@ -313,7 +313,10 @@ export function MacroNodeInspector({
     <div className="space-y-fluid-sm">
       <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-border-color bg-bg-primary/60 p-2.5 @min-[360px]/inspector:gap-3 @min-[360px]/inspector:p-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-card-hover-bg text-accent3 @min-[360px]/inspector:size-11">
-          <MacroGlyph icon={macro.icon} className="size-4 @min-[360px]/inspector:size-5" />
+          <MacroGlyph
+            {...(macro.icon !== undefined ? { icon: macro.icon } : {})}
+            className="size-4 @min-[360px]/inspector:size-5"
+          />
         </span>
         <ul
           aria-label="انواع عملیات دکمه"
@@ -555,7 +558,7 @@ export function MacroNodeInspector({
                               actionKind: "segment",
                               targetPin: cleanPin,
                               actionOn: true,
-                              analogMode: isAnalog ? "set" : undefined,
+                              ...(isAnalog ? { analogMode: "set" as const } : {}),
                               targetValue: isAnalog ? percentToAnalogDuty(80, res) : null,
                             },
                           ],

@@ -647,8 +647,8 @@ function Thumb({
       className="pointer-events-none absolute inset-0"
       style={{
         x,
-        y,
-        willChange: dragging ? "transform" : undefined,
+        ...(y !== undefined ? { y } : {}),
+        ...(dragging ? { willChange: "transform" as const } : {}),
       }}
     >
       <div
@@ -753,7 +753,7 @@ export function ColorPickerArea({ label, className, style, ...props }: ColorPick
       {...motionProps}
       {...handlers}
       ref={railRef}
-      layoutId={morphing ? `${id}-chip` : undefined}
+      {...(morphing ? { layoutId: `${id}-chip` } : {})}
       // Measure only when open flips: every drag frame would otherwise force a
       // layout read, and the close render must snapshot so the chip can morph
       // back from here and the exit can finish.
@@ -765,11 +765,13 @@ export function ColorPickerArea({ label, className, style, ...props }: ColorPick
         disabled ? "cursor-not-allowed" : "cursor-crosshair",
         className,
       )}
-      style={{
-        ...style,
-        borderRadius: AREA_RADIUS,
-        background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsva.h} 100% 50%))`,
-      }}
+      style={
+        {
+          ...style,
+          borderRadius: AREA_RADIUS,
+          background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsva.h} 100% 50%))`,
+        } as NonNullable<React.ComponentProps<typeof m.div>["style"]>
+      }
     >
       {/* Arriving from the chip, the solid color dissolves to reveal the spectrum behind it. */}
       {morphing && (
@@ -1104,16 +1106,20 @@ export function ColorPickerEyeDropper({
     onDragStart: _onDragStart,
     onDragEnd: _onDragEnd,
     onAnimationStart: _onAnimationStart,
+    style: eyeDropperStyle,
     ...motionProps
   } = props;
 
   return (
     <m.button
       {...motionProps}
+      {...(eyeDropperStyle !== undefined
+        ? { style: eyeDropperStyle as NonNullable<React.ComponentProps<typeof m.button>["style"]> }
+        : {})}
       type="button"
       disabled={disabled}
       aria-label={ariaLabel ?? t("eyeDropper")}
-      whileTap={reduce || disabled ? undefined : TAP_SCALE_92}
+      {...(!(reduce || disabled) ? { whileTap: TAP_SCALE_92 } : {})}
       transition={SPRING_PRESS}
       onClick={async (event) => {
         onClick?.(event);
@@ -1197,17 +1203,21 @@ export function ColorPickerPreset({
     onDragStart: _onDragStart,
     onDragEnd: _onDragEnd,
     onAnimationStart: _onAnimationStart,
+    style: swatchStyle,
     ...motionProps
   } = props;
 
   return (
     <m.button
       {...motionProps}
+      {...(swatchStyle !== undefined
+        ? { style: swatchStyle as NonNullable<React.ComponentProps<typeof m.button>["style"]> }
+        : {})}
       type="button"
       disabled={disabled}
       aria-label={label ?? normalized}
       aria-pressed={selected}
-      whileTap={reduce || disabled ? undefined : TAP_SCALE_88}
+      {...(!(reduce || disabled) ? { whileTap: TAP_SCALE_88 } : {})}
       transition={SPRING_PRESS}
       onClick={(event) => {
         onClick?.(event);
@@ -1224,7 +1234,7 @@ export function ColorPickerPreset({
       {selected && (
         <m.span
           aria-hidden="true"
-          layoutId={reduce ? undefined : `${id}-preset`}
+          {...(!reduce ? { layoutId: `${id}-preset` } : {})}
           initial={false}
           transition={PRESET_HOP}
           className="pointer-events-none absolute -inset-[3px] rounded-full border-2 border-foreground/70"
@@ -1330,7 +1340,7 @@ export function ColorPickerTrigger({
         <span className="absolute inset-0 rounded-md border border-dashed border-foreground/20" />
         {!open && (
           <m.span
-            layoutId={reduce ? undefined : `${id}-chip`}
+            {...(!reduce ? { layoutId: `${id}-chip` } : {})}
             transition={MORPH}
             className="absolute inset-0 overflow-hidden"
             style={TRIGGER_CHIP_STYLE}
@@ -1492,6 +1502,7 @@ export function ColorPickerContent({
     onDragStart: _onDragStart,
     onDragEnd: _onDragEnd,
     onAnimationStart: _onAnimationStart,
+    style: _style,
     ...motionProps
   } = props;
 
@@ -1524,7 +1535,9 @@ export function ColorPickerContent({
               >
                 <m.div
                   {...motionProps}
-                  style={props.style}
+                  {...(props.style !== undefined
+                    ? { style: props.style as NonNullable<React.ComponentProps<typeof m.div>["style"]> }
+                    : {})}
                   id={`${id}-content`}
                   role="dialog"
                   aria-label={props["aria-label"] ?? t("dialog")}

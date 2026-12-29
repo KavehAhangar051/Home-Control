@@ -52,18 +52,18 @@ function IconComponent({ size, ...props }: RefreshProps) {
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
-      variants={variants["group"]}
+      {...(variants["group"] !== undefined ? { variants: variants["group"] } : {})}
       initial="initial"
-      animate={controls}
+      {...(controls !== undefined ? { animate: controls } : {})}
       {...props}
     >
       <m.path
         d="M20.0092 2V5.13219C20.0092 5.42605 19.6418 5.55908 19.4537 5.33333C17.6226 3.2875 14.9617 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["path"]}
+        {...(variants["path"] !== undefined ? { variants: variants["path"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
     </m.svg>
   );

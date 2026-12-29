@@ -35,7 +35,7 @@ interface MacroActionCardProps {
   canMoveDown: boolean;
   onMoveUp: () => void;
   onMoveDown: () => void;
-  onChange: (updates: Partial<MacroAction>) => void;
+  onChange: (updates: { [K in keyof MacroAction]?: MacroAction[K] | undefined }) => void;
   onRemove: () => void;
 }
 
@@ -287,7 +287,7 @@ export function MacroActionCard({
       {isHttpAction ? (
         <MacroHttpActionFields
           index={index}
-          request={action.httpRequest}
+          {...(action.httpRequest !== undefined ? { request: action.httpRequest } : {})}
           onChange={(httpRequest) => onChange({ httpRequest })}
         />
       ) : isNotifyAction ? (
@@ -426,7 +426,7 @@ export function MacroActionCard({
                 <RuleEffectActionFields
                   index={index + 1}
                   isAnalog={false}
-                  value={action.effectConfig}
+                  {...(action.effectConfig !== undefined ? { value: action.effectConfig } : {})}
                   executionTarget="dashboard"
                   onChange={(effectConfig) => onChange({ effectConfig })}
                 />
@@ -495,7 +495,9 @@ export function MacroActionCard({
       <MacroConditionEditor
         index={index}
         conditions={actionConditions}
-        conditionLogic={action.conditionLogic}
+        {...(action.conditionLogic !== undefined
+          ? { conditionLogic: action.conditionLogic }
+          : {})}
         segments={allSegments}
         onChange={(nextConditions, nextLogic) =>
           onChange({

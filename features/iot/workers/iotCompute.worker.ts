@@ -63,7 +63,9 @@ function handleSyncRequest(
           segments: input.segments,
           pinsState: input.pinsState,
           pinsAnalogValue: input.pinsAnalogValue,
-          pinsPwmResolution: input.pinsPwmResolution,
+          ...(input.pinsPwmResolution !== undefined
+            ? { pinsPwmResolution: input.pinsPwmResolution }
+            : {}),
           now: new Date(input.nowMs),
         }),
       };

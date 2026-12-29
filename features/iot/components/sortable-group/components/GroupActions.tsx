@@ -142,8 +142,8 @@ export default function GroupActions({
               onDeleteGroup={onDeleteGroup}
               setIsSettingsOpen={setIsSettingsOpen}
               menuRef={menuRef}
-              auxNode={auxNode}
-              onEditAuxNode={onEditAuxNode}
+              {...(auxNode !== undefined ? { auxNode } : {})}
+              {...(onEditAuxNode !== undefined ? { onEditAuxNode } : {})}
             />
           )}
         </AnimatePresence>

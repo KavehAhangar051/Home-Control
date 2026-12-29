@@ -19,7 +19,7 @@ interface EnvironmentState {
 
 export class DualSpatialRenderer {
   private readonly container: HTMLElement;
-  private readonly onMetrics?: (metrics: RendererMetrics) => void;
+  private readonly onMetrics?: ((metrics: RendererMetrics) => void) | undefined;
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private nodes: readonly SpatialLightNode[] = [];

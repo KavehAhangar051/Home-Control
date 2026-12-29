@@ -130,11 +130,14 @@ export function ConditionActionsList({
     onUpdate(next);
   };
 
-  const updateAction = (index: number, updates: Partial<ConditionAction>) => {
+  const updateAction = (
+    index: number,
+    updates: { [K in keyof ConditionAction]?: ConditionAction[K] | undefined },
+  ) => {
     const next = [...actions];
     const current = next[index];
     if (!current) return;
-    next[index] = { ...current, ...updates };
+    next[index] = { ...current, ...updates } as ConditionAction;
     onUpdate(next);
   };
 

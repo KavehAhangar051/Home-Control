@@ -207,7 +207,7 @@ export function parseMqttStatusMessage(payload: Uint8Array): ParsedMqttStatusMes
 
         return {
           kind: "online",
-          ip: ipText.length > 0 ? ipText : undefined,
+          ...(ipText.length > 0 ? { ip: ipText } : {}),
         };
       }
 
@@ -245,8 +245,8 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
           pinId: frame.pinId,
           state: frame.state,
           source: "binary",
-          value: frame.value,
-          resolution: frame.resolution,
+          ...(frame.value !== undefined ? { value: frame.value } : {}),
+          ...(frame.resolution !== undefined ? { resolution: frame.resolution } : {}),
         };
       }
 
@@ -268,9 +268,9 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
           action: frame.action,
           id: frame.nodeId,
           nodeId: frame.nodeId,
-          mac: frame.mac,
-          cap: frame.cap,
-          chip: frame.chip,
+          ...(frame.mac !== undefined ? { mac: frame.mac } : {}),
+          ...(frame.cap !== undefined ? { cap: frame.cap } : {}),
+          ...(frame.chip !== undefined ? { chip: frame.chip } : {}),
         };
       }
 
@@ -313,8 +313,8 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
           pinId,
           state: resolvedState,
           source: "json",
-          value: parsedNumericValue,
-          resolution: parsedResolution,
+          ...(parsedNumericValue !== undefined ? { value: parsedNumericValue } : {}),
+          ...(parsedResolution !== undefined ? { resolution: parsedResolution } : {}),
         };
       }
 

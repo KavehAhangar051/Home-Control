@@ -120,7 +120,11 @@ async function syncAndroidToken(token: string): Promise<void> {
 
   const result = await saveAndroidPushToken(token);
   if (!result.ok) {
-    publish({ enabled: false, platform: "android", message: result.error });
+    publish({
+      enabled: false,
+      platform: "android",
+      ...(result.error !== undefined ? { message: result.error } : {}),
+    });
     return;
   }
   publish({

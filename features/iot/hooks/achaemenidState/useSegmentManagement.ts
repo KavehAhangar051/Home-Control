@@ -139,21 +139,25 @@ export function useSegmentManagement({
         input: {
           type,
           pin,
-          title,
-          group,
-          mode,
-          auto_off,
-          icon,
-          groupIcon,
-          analogConfig,
-          analogInputConfig,
-          stateLabels,
-          outputCategory,
-          digitalInputConfig,
-          invertOutput,
-          isVirtual: virtualOptions?.isVirtual,
-          nodeId: virtualOptions?.nodeId,
-          remotePin: virtualOptions?.remotePin,
+          ...(title !== undefined ? { title } : {}),
+          ...(group !== undefined ? { group } : {}),
+          ...(mode !== undefined ? { mode } : {}),
+          ...(auto_off !== undefined ? { auto_off } : {}),
+          ...(icon !== undefined ? { icon } : {}),
+          ...(groupIcon !== undefined ? { groupIcon } : {}),
+          ...(analogConfig !== undefined ? { analogConfig } : {}),
+          ...(analogInputConfig !== undefined ? { analogInputConfig } : {}),
+          ...(stateLabels !== undefined ? { stateLabels } : {}),
+          ...(outputCategory !== undefined ? { outputCategory } : {}),
+          ...(digitalInputConfig !== undefined ? { digitalInputConfig } : {}),
+          ...(invertOutput !== undefined ? { invertOutput } : {}),
+          ...(virtualOptions?.isVirtual !== undefined
+            ? { isVirtual: virtualOptions.isVirtual }
+            : {}),
+          ...(virtualOptions?.nodeId !== undefined ? { nodeId: virtualOptions.nodeId } : {}),
+          ...(virtualOptions?.remotePin !== undefined
+            ? { remotePin: virtualOptions.remotePin }
+            : {}),
         },
         segments: storeBefore.segments,
         auxNodes: storeBefore.auxNodes,
@@ -184,19 +188,31 @@ export function useSegmentManagement({
       if (type !== "placeholder") {
         const pwmMeta = isAnalogOutput
           ? {
-              pwmResolution: created.pwmResolution,
-              pwmFrequency: created.pwmFrequency,
+              ...(created.pwmResolution !== undefined
+                ? { pwmResolution: created.pwmResolution }
+                : {}),
+              ...(created.pwmFrequency !== undefined ? { pwmFrequency: created.pwmFrequency } : {}),
               initialValue: outputDuty(created, created.analogValue ?? 0),
             }
           : undefined;
 
         const adcMeta = isAnalogInput
           ? {
-              adcResolution: created.adcResolution,
-              adcSampleIntervalMs: created.adcSampleIntervalMs,
-              adcDeltaThreshold: created.adcDeltaThreshold,
-              adcHighThreshold: created.adcHighThreshold,
-              adcLowThreshold: created.adcLowThreshold,
+              ...(created.adcResolution !== undefined
+                ? { adcResolution: created.adcResolution }
+                : {}),
+              ...(created.adcSampleIntervalMs !== undefined
+                ? { adcSampleIntervalMs: created.adcSampleIntervalMs }
+                : {}),
+              ...(created.adcDeltaThreshold !== undefined
+                ? { adcDeltaThreshold: created.adcDeltaThreshold }
+                : {}),
+              ...(created.adcHighThreshold !== undefined
+                ? { adcHighThreshold: created.adcHighThreshold }
+                : {}),
+              ...(created.adcLowThreshold !== undefined
+                ? { adcLowThreshold: created.adcLowThreshold }
+                : {}),
             }
           : undefined;
 
@@ -208,8 +224,8 @@ export function useSegmentManagement({
             id: created.id,
             type: created.type,
             initState: outputState(created, false),
-            analogOptions: pwmMeta,
-            analogInputOptions: adcMeta,
+            ...(pwmMeta !== undefined ? { analogOptions: pwmMeta } : {}),
+            ...(adcMeta !== undefined ? { analogInputOptions: adcMeta } : {}),
           };
 
           withSegmentPublishers(({ publishAddVirtualSegmentCommand }) => {

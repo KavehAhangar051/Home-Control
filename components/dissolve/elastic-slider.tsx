@@ -49,12 +49,14 @@ export function ElasticSlider({
 }: ElasticSliderProps) {
   const preset = ELASTIC_SLIDER_SIZES[size] ?? ELASTIC_SLIDER_SIZES.md;
 
+  const resolvedAriaLabel = ariaLabel ?? ariaLabelProp;
+
   const { host, instance } = useDissolveCore(
     createElasticSlider,
     {
       ...props,
       size,
-      ariaLabel: ariaLabel ?? ariaLabelProp,
+      ...(resolvedAriaLabel !== undefined ? { ariaLabel: resolvedAriaLabel } : {}),
     },
     { portal: icon != null },
   );

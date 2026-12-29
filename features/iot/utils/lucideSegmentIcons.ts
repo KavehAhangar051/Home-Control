@@ -387,7 +387,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
         ref: ref as React.Ref<HTMLSpanElement>,
         name: displayName,
         size: Number(size) || 24,
-        color,
+        ...(color !== undefined ? { color } : {}),
         className: styleClassName,
       };
 
@@ -408,7 +408,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
         ref: ref as React.Ref<HTMLSpanElement>,
         name: displayName,
         size: Number(size) || 24,
-        color,
+        ...(color !== undefined ? { color } : {}),
         className,
       };
 

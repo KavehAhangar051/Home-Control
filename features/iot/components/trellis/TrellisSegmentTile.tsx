@@ -189,8 +189,8 @@ export default React.memo(function TrellisSegmentTile({
             isUltraCompact={compact}
             isCompact={compact}
             onRemove={onRemoveSegment}
-            onUpdateSegmentMode={onUpdateSegmentMode}
-            onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
+            {...(onUpdateSegmentMode !== undefined ? { onUpdateSegmentMode } : {})}
+            {...(onUpdateSegmentAutoOff !== undefined ? { onUpdateSegmentAutoOff } : {})}
             mode={mode}
             countdown={countdown}
             isSettingsOpen={isSettingsOpen}

@@ -74,7 +74,7 @@ export function syncBrushOverlay(
     if (store.brushOverlay) {
       const { grips, ...rest } = store.brushOverlay;
       [...Object.values(rest), ...grips].forEach((el) => {
-        zr.remove(el);
+        zr.remove(el as unknown as Parameters<typeof zr.remove>[0]);
       });
       store.brushOverlay = null;
     }
@@ -98,7 +98,7 @@ export function syncBrushOverlay(
     };
     const { grips, ...rest } = els;
     [...Object.values(rest), ...grips].forEach((el) => {
-      zr.add(el);
+      zr.add(el as unknown as Parameters<typeof zr.add>[0]);
     });
     store.brushOverlay = els;
   }

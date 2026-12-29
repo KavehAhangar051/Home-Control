@@ -109,9 +109,15 @@ export default function GroupPersonalizationSection() {
 
   useEffect(() => {
     setDraftPersonalization({
-      backgroundColor: personalization.backgroundColor,
-      accentColor: personalization.accentColor,
-      backgroundPattern: personalization.backgroundPattern,
+      ...(personalization.backgroundColor !== undefined
+        ? { backgroundColor: personalization.backgroundColor }
+        : {}),
+      ...(personalization.accentColor !== undefined
+        ? { accentColor: personalization.accentColor }
+        : {}),
+      ...(personalization.backgroundPattern !== undefined
+        ? { backgroundPattern: personalization.backgroundPattern }
+        : {}),
     });
   }, [
     personalization.backgroundColor,
@@ -274,10 +280,7 @@ export default function GroupPersonalizationSection() {
               size="sm"
               className="h-8 px-2 text-xs"
               onClick={() =>
-                setDraftPersonalization((current) => ({
-                  ...current,
-                  backgroundColor: undefined,
-                }))
+                setDraftPersonalization(({ backgroundColor: _removed, ...current }) => current)
               }
             >
               حذف رنگ پس‌زمینه
@@ -327,10 +330,7 @@ export default function GroupPersonalizationSection() {
               size="sm"
               className="h-8 px-2 text-xs"
               onClick={() =>
-                setDraftPersonalization((current) => ({
-                  ...current,
-                  accentColor: undefined,
-                }))
+                setDraftPersonalization(({ accentColor: _removed, ...current }) => current)
               }
             >
               حذف رنگ حاشیه
@@ -348,9 +348,10 @@ export default function GroupPersonalizationSection() {
           {GROUP_PATTERN_OPTIONS.map((option) => {
             const isSelected = selectedPattern === option.value;
 
+            const { backgroundPattern: _pattern, ...draftWithoutPattern } = draftPersonalization;
             const patternStyle = buildSegmentPersonalizationStyle(undefined, {
-              ...draftPersonalization,
-              backgroundPattern: option.value === "none" ? undefined : option.value,
+              ...draftWithoutPattern,
+              ...(option.value !== "none" ? { backgroundPattern: option.value } : {}),
             });
 
             return (
@@ -358,10 +359,11 @@ export default function GroupPersonalizationSection() {
                 key={option.value}
                 type="button"
                 onClick={() =>
-                  setDraftPersonalization((current) => ({
-                    ...current,
-                    backgroundPattern: option.value === "none" ? undefined : option.value,
-                  }))
+                  setDraftPersonalization(({ backgroundPattern: _removed, ...current }) =>
+                    option.value === "none"
+                      ? current
+                      : { ...current, backgroundPattern: option.value },
+                  )
                 }
                 aria-pressed={isSelected}
                 className={`flex min-h-16 items-center gap-2 rounded-lg border p-2 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${isSelected ? "border-accent3 bg-card-hover-bg" : "border-border-color bg-card-bg-solid hover:bg-card-hover-bg/60"}`}

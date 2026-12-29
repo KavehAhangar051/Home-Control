@@ -45,7 +45,7 @@ export const AnalogMeter = memo(function AnalogMeter({
       max={display.max}
       length={400}
       padding={{ top: thickness / 2 + 4, right: 10, bottom: thickness / 2 + 4, left: 10 }}
-      transition={transition}
+      {...(transition !== undefined ? { transition } : {})}
       aria-hidden={ariaHidden}
       className={cn("min-w-0", className)}
     >

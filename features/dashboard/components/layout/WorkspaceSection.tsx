@@ -615,7 +615,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
                     onClose={handleCloseAddForm}
                     segments={segments}
                     animationsEnabled={animationsEnabled}
-                    targetPlaceholder={targetPlaceholder}
+                    {...(targetPlaceholder !== undefined ? { targetPlaceholder } : {})}
                   />
                 </div>
               </Effect>

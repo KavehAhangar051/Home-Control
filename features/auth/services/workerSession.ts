@@ -62,7 +62,7 @@ const principalSchema = v.object({
 
 export interface WorkerPrincipalSnapshot {
   user: AuthUser;
-  expiresAt?: number;
+  expiresAt?: number | undefined;
 }
 
 export async function readWorkerPrincipal(

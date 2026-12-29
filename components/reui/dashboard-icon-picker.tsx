@@ -596,7 +596,7 @@ export function DashboardIconPicker({
                         />
                       ) : (
                         <LazyLineIconPicker
-                          value={hasIcon(selectedIcon) ? selectedIcon : undefined}
+                          {...(hasIcon(selectedIcon) ? { value: selectedIcon } : {})}
                           onSelect={handleSelectLineIcon}
                           onCommit={closePicker}
                         />

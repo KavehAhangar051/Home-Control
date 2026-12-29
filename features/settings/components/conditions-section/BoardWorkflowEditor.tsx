@@ -382,7 +382,7 @@ export default function BoardWorkflowEditor({
 
       nextDrafts.set(segId, {
         rule,
-        graph: draftGraphs[segId],
+        ...(draftGraphs[segId] !== undefined ? { graph: draftGraphs[segId] } : {}),
       });
     }
 
@@ -817,12 +817,9 @@ export default function BoardWorkflowEditor({
           );
           return draft;
         },
-        {
-          nextSelection:
-            selection.kind === "node" && selection.nodeId === nodeId
-              ? { kind: "node", nodeId: "input-root" }
-              : undefined,
-        },
+        selection.kind === "node" && selection.nodeId === nodeId
+          ? { nextSelection: { kind: "node", nodeId: "input-root" } }
+          : {},
       );
     },
     [activeFlowGraph, activeRule, activeSegment, commitGraphEdit, selection],
@@ -909,12 +906,9 @@ export default function BoardWorkflowEditor({
           draft.edges = draft.edges.filter((e) => e.id !== edgeId);
           return draft;
         },
-        {
-          nextSelection:
-            selection.kind === "edge" && selection.edgeId === edgeId
-              ? { kind: "node", nodeId: "input-root" }
-              : undefined,
-        },
+        selection.kind === "edge" && selection.edgeId === edgeId
+          ? { nextSelection: { kind: "node", nodeId: "input-root" } }
+          : {},
       );
     },
     [activeFlowGraph, activeRule, activeSegment, commitGraphEdit, selection],
@@ -1055,7 +1049,13 @@ export default function BoardWorkflowEditor({
         const unwiredRangeCount = isAnalogInput ? countUnwiredAnalogRangeNodes(activeFlowGraph) : 0;
 
         saveSegmentRuleEdits([
-          { segmentId: segment.id, rule: nextRule, adcResolution: segment.adcResolution },
+          {
+            segmentId: segment.id,
+            rule: nextRule,
+            ...(segment.adcResolution !== undefined
+              ? { adcResolution: segment.adcResolution }
+              : {}),
+          },
         ]);
         updateSegmentRule(segment.id, nextRule);
         void persistLocalEspConfigSnapshot();
@@ -1182,7 +1182,9 @@ export default function BoardWorkflowEditor({
         preparedList.map(({ segment, nextRule }) => ({
           segmentId: segment.id,
           rule: nextRule,
-          adcResolution: segment.adcResolution,
+          ...(segment.adcResolution !== undefined
+            ? { adcResolution: segment.adcResolution }
+            : {}),
         })),
       );
 
@@ -1462,12 +1464,9 @@ export default function BoardWorkflowEditor({
           );
           return draft;
         },
-        {
-          nextSelection:
-            selection.kind === "node" && selection.nodeId === localId
-              ? { kind: "node", nodeId: "input-root" }
-              : undefined,
-        },
+        selection.kind === "node" && selection.nodeId === localId
+          ? { nextSelection: { kind: "node", nodeId: "input-root" } }
+          : {},
       );
     },
     [commitGraphEdit, getSharedGraphAndRule, getSharedOwner, selection],
@@ -1488,12 +1487,9 @@ export default function BoardWorkflowEditor({
           draft.edges = draft.edges.filter((edge) => edge.id !== localId);
           return draft;
         },
-        {
-          nextSelection:
-            selection.kind === "edge" && selection.edgeId === localId
-              ? { kind: "node", nodeId: "input-root" }
-              : undefined,
-        },
+        selection.kind === "edge" && selection.edgeId === localId
+          ? { nextSelection: { kind: "node", nodeId: "input-root" } }
+          : {},
       );
     },
     [commitGraphEdit, getSharedGraphAndRule, getSharedOwner, selection],

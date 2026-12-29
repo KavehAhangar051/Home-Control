@@ -559,7 +559,7 @@ export default React.memo(function WorkflowNodeCard({
         >
           <WorkflowNodeBodyRouter
             node={node}
-            linkedSegment={linkedSegment}
+            {...(linkedSegment !== undefined ? { linkedSegment } : {})}
             groupMemberSegments={groupMemberSegments}
             availableSegmentsForGroup={availableSegmentsForGroup}
             pinsState={pinsState}

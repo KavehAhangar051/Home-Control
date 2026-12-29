@@ -533,7 +533,11 @@ async function fetchEmojiPickerData(options: EmojiPickerDataOptions): Promise<Em
     ),
   ]);
 
-  return normalizeEmojibaseData(raw, { locale, messages, shortcodes });
+  return normalizeEmojibaseData(raw, {
+    locale,
+    ...(messages !== undefined ? { messages } : {}),
+    shortcodes,
+  });
 }
 
 /**
@@ -582,7 +586,11 @@ function useEmojiPickerData(options: UseEmojiPickerDataOptions = {}): EmojiPicke
   const { data: provided, enabled = true, locale = "en", url } = options;
   /* A string, so an inline array does not refetch every render. */
   const presetKey = presetsOf(options.shortcodes).join("+");
-  const key = dataKey({ locale, url, shortcodes: options.shortcodes });
+  const key = dataKey({
+    locale,
+    ...(url !== undefined ? { url } : {}),
+    ...(options.shortcodes !== undefined ? { shortcodes: options.shortcodes } : {}),
+  });
 
   const [result, setResult] = useState<{
     key: string;
@@ -601,7 +609,11 @@ function useEmojiPickerData(options: UseEmojiPickerDataOptions = {}): EmojiPicke
       ? presetKey.split("+").filter(isEmojiPickerShortcodePreset)
       : false;
 
-    loadEmojiPickerData({ locale, url, shortcodes }).then(
+    loadEmojiPickerData({
+      locale,
+      ...(url !== undefined ? { url } : {}),
+      shortcodes,
+    }).then(
       (data) => alive && setResult({ key, data }),
       (cause: unknown) => alive && setResult({ key, error: cause }),
     );
@@ -1309,9 +1321,9 @@ export function EmojiPicker(props: EmojiPickerProps) {
   const requestData = useCallback(() => setWanted(true), []);
 
   const { data, status, retry } = useEmojiPickerData({
-    data: dataProp,
+    ...(dataProp !== undefined ? { data: dataProp } : {}),
     locale,
-    url: dataUrl,
+    ...(dataUrl !== undefined ? { url: dataUrl } : {}),
     shortcodes,
     enabled: wanted || open,
   });
@@ -1337,11 +1349,12 @@ export function EmojiPicker(props: EmojiPickerProps) {
 
       if (filter && !filter(emoji)) continue;
 
-      kept.push(
-        emoji.skins && (emoji.skinVersion ?? 0) > support.version
-          ? { ...emoji, skins: undefined, skinVersion: undefined }
-          : emoji,
-      );
+      if (emoji.skins && (emoji.skinVersion ?? 0) > support.version) {
+        const { skins: _skins, skinVersion: _skinVersion, ...withoutSkins } = emoji;
+        kept.push(withoutSkins);
+      } else {
+        kept.push(emoji);
+      }
     }
 
     return kept;
@@ -1753,7 +1766,7 @@ export function EmojiPicker(props: EmojiPickerProps) {
     multiple,
     values,
     findByValue: (value) => byValue.get(bare(value)),
-    renderEmoji,
+    ...(renderEmoji !== undefined ? { renderEmoji } : {}),
     announcement,
     disabled,
     invalid,

@@ -47,9 +47,9 @@ function IconComponent({ size, ...props }: ArrowDown01Props) {
         d="M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["path1"]}
+        {...(variants["path1"] !== undefined ? { variants: variants["path1"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
     </m.svg>
   );

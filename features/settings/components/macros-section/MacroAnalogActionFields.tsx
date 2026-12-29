@@ -30,12 +30,12 @@ type AnalogTabMode = MacroAnalogMode | "effect";
 export interface AnalogControlActionValue {
   targetPin: string;
   actionOn: boolean;
-  targetValue?: number | null;
-  analogMode?: AnalogTabMode;
-  stepDelta?: number;
-  stepUnit?: MacroAnalogStepUnit;
-  powerToggle?: boolean;
-  effectConfig?: RuleEffectConfig;
+  targetValue?: number | null | undefined;
+  analogMode?: AnalogTabMode | undefined;
+  stepDelta?: number | undefined;
+  stepUnit?: MacroAnalogStepUnit | undefined;
+  powerToggle?: boolean | undefined;
+  effectConfig?: RuleEffectConfig | undefined;
 }
 
 interface MacroAnalogActionFieldsProps {
@@ -45,7 +45,7 @@ interface MacroAnalogActionFieldsProps {
   allowLightingEffect?: boolean;
   executionTarget?: "hardware" | "dashboard";
   onSelectEffect?: (effect: RuleEffectConfig) => void;
-  onChange: (updates: Partial<MacroAction>) => void;
+  onChange: (updates: { [K in keyof MacroAction]?: MacroAction[K] | undefined }) => void;
 }
 
 const PERCENT_PRESETS = [0, 25, 50, 75, 100] as const;
@@ -180,9 +180,11 @@ export function MacroAnalogActionFields({
         <RuleEffectActionFields
           index={index + 1}
           isAnalog
-          value={action.effectConfig}
+          {...(action.effectConfig !== undefined ? { value: action.effectConfig } : {})}
           executionTarget={executionTarget}
-          onChange={(nextEffect) => onSelectEffect?.(nextEffect)}
+          onChange={(nextEffect) => {
+            onSelectEffect?.(nextEffect);
+          }}
         />
       )}
 

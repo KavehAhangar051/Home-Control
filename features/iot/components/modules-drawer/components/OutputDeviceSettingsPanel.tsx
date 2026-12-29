@@ -39,7 +39,7 @@ export default function OutputDeviceSettingsPanel({
         id="output-device-category"
         name="output-device-category"
         aria-label="نوع دستگاه متصل به خروجی"
-        error={error}
+        {...(error !== undefined ? { error } : {})}
         value={outputCategory}
         onChange={(event) => {
           const next = event.target.value;

@@ -3,7 +3,7 @@ import { isVirtualPin } from "./auxNodeUtils";
 export interface PinValidationResult {
   isValid: boolean;
   message: string;
-  isWarning?: boolean;
+  isWarning?: boolean | undefined;
 }
 
 const FLAG_FLASH_PSRAM_RESERVED = 1;

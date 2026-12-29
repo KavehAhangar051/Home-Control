@@ -159,16 +159,16 @@ const DashboardRulerSlider = memo(function DashboardRulerSlider({
       max={effectiveMax}
       step={effectiveStep}
       majorEvery={majorEvery}
-      unit={effectiveUnit}
-      format={!effectiveUnit && !rulerScale ? format : undefined}
-      formatValueText={mappedFormatValueText}
-      ariaLabel={ariaLabel}
+      {...(effectiveUnit !== undefined ? { unit: effectiveUnit } : {})}
+      {...(!effectiveUnit && !rulerScale && format !== undefined ? { format } : {})}
+      {...(mappedFormatValueText !== undefined ? { formatValueText: mappedFormatValueText } : {})}
+      {...(ariaLabel !== undefined ? { ariaLabel } : {})}
       tickSpacing={rulerScale?.gap ?? (isUltra || isCompact ? 9 : 10)}
       height={matchControlHeight ? 44 : isUltra ? 42 : isCompact ? 56 : 66}
       showValue={showValue && !isCompact && !isUltra && !matchControlHeight}
       fontSize={30}
       haptics={haptics}
-      disabled={disabled}
+      {...(disabled !== undefined ? { disabled } : {})}
       reducedMotion={reducedMotion}
       className={cn("w-full min-w-0", className)}
     />
@@ -233,13 +233,13 @@ export const DashboardSlider = memo(function DashboardSlider({
       min,
       max,
       step,
-      value,
-      defaultValue,
-      onValueChange,
-      onValueCommit,
-      disabled,
-      "aria-label": ariaLabel ?? label,
-      formatValueText,
+      ...(value !== undefined ? { value } : {}),
+      ...(defaultValue !== undefined ? { defaultValue } : {}),
+      ...(onValueChange !== undefined ? { onValueChange } : {}),
+      ...(onValueCommit !== undefined ? { onValueCommit } : {}),
+      ...(disabled !== undefined ? { disabled } : {}),
+      ...(ariaLabel ?? label ? { "aria-label": ariaLabel ?? label } : {}),
+      ...(formatValueText !== undefined ? { formatValueText } : {}),
     }),
     [
       min,
@@ -294,7 +294,7 @@ export const DashboardSlider = memo(function DashboardSlider({
       return (
         <FluidSlider
           {...sharedOptions}
-          label={isUltra ? undefined : label}
+          {...(!isUltra && label !== undefined ? { label } : {})}
           format={fluidFormat}
           compact={isCompact || isUltra}
           className={cn(heightClass, className)}
@@ -344,23 +344,23 @@ export const DashboardSlider = memo(function DashboardSlider({
     case "elastic": {
       return (
         <ElasticSlider
-          label={label}
+          {...(label !== undefined ? { label } : {})}
           ariaLabel={ariaLabel ?? label ?? "مقدار"}
-          value={value}
-          defaultValue={defaultValue}
-          onValueChange={onValueChange}
-          onValueCommit={onValueCommit}
+          {...(value !== undefined ? { value } : {})}
+          {...(defaultValue !== undefined ? { defaultValue } : {})}
+          {...(onValueChange !== undefined ? { onValueChange } : {})}
+          {...(onValueCommit !== undefined ? { onValueCommit } : {})}
           min={min}
           max={max}
           step={step}
           size={matchControlHeight ? "md" : isCompact || isUltra ? "sm" : "md"}
           formatValue={defaultUnitFormat}
-          formatValueText={formatValueText}
-          icon={icon}
+          {...(formatValueText !== undefined ? { formatValueText } : {})}
+          {...(icon !== undefined ? { icon } : {})}
           showValue={showValue}
           haptics={hapticsEnabled}
           reducedMotion={!animationsEnabled}
-          disabled={disabled}
+          {...(disabled !== undefined ? { disabled } : {})}
           className={cn("w-full min-w-0", className)}
         />
       );
@@ -372,22 +372,22 @@ export const DashboardSlider = memo(function DashboardSlider({
           min={min}
           max={max}
           step={step}
-          value={value}
-          defaultValue={defaultValue}
-          onValueChange={onValueChange}
-          onValueCommit={onValueCommit}
-          disabled={disabled}
-          ariaLabel={ariaLabel ?? label}
-          format={format}
-          formatValueText={formatValueText}
-          unit={unit}
+          {...(value !== undefined ? { value } : {})}
+          {...(defaultValue !== undefined ? { defaultValue } : {})}
+          {...(onValueChange !== undefined ? { onValueChange } : {})}
+          {...(onValueCommit !== undefined ? { onValueCommit } : {})}
+          {...(disabled !== undefined ? { disabled } : {})}
+          {...(ariaLabel ?? label ? { ariaLabel: ariaLabel ?? label } : {})}
+          {...(format !== undefined ? { format } : {})}
+          {...(formatValueText !== undefined ? { formatValueText } : {})}
+          {...(unit !== undefined ? { unit } : {})}
           showValue={showValue}
           size={size}
-          rulerScale={rulerScale}
+          {...(rulerScale !== undefined ? { rulerScale } : {})}
           haptics={hapticsEnabled}
           reducedMotion={!animationsEnabled}
           matchControlHeight={matchControlHeight}
-          className={className}
+          {...(className !== undefined ? { className } : {})}
         />
       );
     }

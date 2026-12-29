@@ -360,7 +360,7 @@ async function signIn(
         workspaceName: input.workspaceName.trim() || "خانه هوشمند",
         requiresSetupKey: false,
         backend: session.backend,
-        localOnly: session.localOnly,
+        ...(session.localOnly !== undefined ? { localOnly: session.localOnly } : {}),
       },
       users: [session.user],
     });

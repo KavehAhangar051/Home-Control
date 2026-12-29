@@ -249,7 +249,7 @@ export default function AutomationList({
       {automations.length === 0 ? (
         <Effect
           fade
-          initial={dashboardMotionDisabled ? false : undefined}
+          {...(dashboardMotionDisabled ? { initial: false as const } : {})}
           slide={{ direction: "up", offset: 6 }}
           transition={{ duration: 0.18, ease: EASE_OUT }}
         >

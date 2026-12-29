@@ -92,7 +92,7 @@ export function MorphSelectItem({
   return (
     <m.div
       role="none"
-      variants={context.reduceMotion || context.instant ? undefined : ITEM_VARIANTS}
+      {...(!(context.reduceMotion || context.instant) ? { variants: ITEM_VARIANTS } : {})}
     >
       <button
         type="button"

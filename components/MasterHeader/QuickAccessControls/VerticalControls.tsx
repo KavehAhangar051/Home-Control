@@ -296,7 +296,7 @@ export default function VerticalControls({
             {isExpanded && subItems && (
               <m.ul
                 key={`${view}-submenu`}
-                variants={reduceMotion ? undefined : SUBMENU_VARIANTS}
+                {...(!reduceMotion ? { variants: SUBMENU_VARIANTS } : {})}
                 initial={reduceMotion ? false : "closed"}
                 animate={reduceMotion ? { opacity: 1 } : "open"}
                 exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : "closed"}
@@ -310,7 +310,7 @@ export default function VerticalControls({
                   return (
                     <m.li
                       key={sub.id}
-                      variants={reduceMotion ? undefined : SUBMENU_ITEM_VARIANTS}
+                      {...(!reduceMotion ? { variants: SUBMENU_ITEM_VARIANTS } : {})}
                       className="relative min-w-0"
                     >
                       <button
@@ -325,7 +325,7 @@ export default function VerticalControls({
                       >
                         {isSubActive && (
                           <m.div
-                            layoutId={reduceMotion ? undefined : submenuLayoutId}
+                            {...(!reduceMotion ? { layoutId: submenuLayoutId } : {})}
                             transition={reduceMotion ? { duration: 0 } : SPRING_LAYOUT}
                             className="absolute inset-0 rounded-md border border-sidebar-border bg-sidebar-hover dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)]"
                           />

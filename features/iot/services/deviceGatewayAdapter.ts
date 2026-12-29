@@ -392,7 +392,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       mqttActions.push({
         pin: action.targetPin,
         state: outputState(segment, action.actionOn),
-        timer: segment?.auto_off,
+        ...(segment?.auto_off !== undefined ? { timer: segment.auto_off } : {}),
       });
 
       if (cfEnabled && segment?.mode !== "push") {
@@ -447,7 +447,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       command: "set_state",
       pin: Number(pin) | 0,
       state: wireState ? 1 : 0,
-      timer: options?.autoOff,
+      ...(options?.autoOff !== undefined ? { timer: options.autoOff } : {}),
     };
 
     const isPushMode = this.resolveIsPushMode(pin, options);
@@ -614,10 +614,11 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     if (includeRes) configPayload.res = normalized.adcResolution;
 
+    const { adcResolution: _prevRes, ...normalizedWithoutRes } = normalized;
     return this.dispatchHardwareCommand(configPayload, () =>
       this.deps.publishUpdateAnalogInputConfigCommand(
         pinNum,
-        includeRes ? normalized : { ...normalized, adcResolution: undefined },
+        includeRes ? normalized : normalizedWithoutRes,
       ),
     );
   }

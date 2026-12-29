@@ -16,10 +16,12 @@ function StoreToastBridge() {
     toast.show({
       title: storeToast.message,
       tone: storeToast.type,
-      action: storeToast.action
-        ? { label: storeToast.action.label, onPress: storeToast.action.onPress }
-        : undefined,
-      duration: storeToast.action ? 0 : undefined,
+      ...(storeToast.action
+        ? {
+            action: { label: storeToast.action.label, onPress: storeToast.action.onPress },
+            duration: 0,
+          }
+        : {}),
     });
     clearToast();
   }, [storeToast, clearToast, toast]);

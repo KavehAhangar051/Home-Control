@@ -333,16 +333,20 @@ export function useWorkflowRuntime({
     void conditionPulseTick;
     if (!evaluateActiveWorkflow) return EMPTY_EVALUATION;
 
+    const prevConditionMatches =
+      conditionHistory.current?.evaluator === evaluateActiveWorkflow &&
+      conditionHistory.current.workflowId === activeWorkflowId &&
+      conditionHistory.current.enabled === conditionWorkflowEnabled
+        ? conditionHistory.current.matches
+        : undefined;
+
     return evaluateActiveWorkflow({
       pinsState: scopedPinsState,
       analogInputPercent,
       analogInputRaw,
-      previousConditionMatches:
-        conditionHistory.current?.evaluator === evaluateActiveWorkflow &&
-        conditionHistory.current.workflowId === activeWorkflowId &&
-        conditionHistory.current.enabled === conditionWorkflowEnabled
-          ? conditionHistory.current.matches
-          : undefined,
+      ...(prevConditionMatches !== undefined
+        ? { previousConditionMatches: prevConditionMatches }
+        : {}),
       manualPulseNodeIds: manualPulseIds,
       timerOutputs,
       nowDate: hasTimeWindow ? new Date() : scheduleNow,
@@ -722,18 +726,22 @@ export function useWorkflowRuntime({
       return;
     }
 
+    const prevConditionMatches =
+      conditionHistory.current?.evaluator === evaluateActiveWorkflow &&
+      conditionHistory.current.workflowId === activeWorkflowId &&
+      conditionHistory.current.enabled === conditionWorkflowEnabled
+        ? conditionHistory.current.matches
+        : undefined;
+
     const summary = evaluateWorkflowGraph({
       workflow: activeWorkflow,
       segments,
       pinsState: scopedPinsState,
       analogInputPercent,
       analogInputRaw,
-      previousConditionMatches:
-        conditionHistory.current?.evaluator === evaluateActiveWorkflow &&
-        conditionHistory.current.workflowId === activeWorkflowId &&
-        conditionHistory.current.enabled === conditionWorkflowEnabled
-          ? conditionHistory.current.matches
-          : undefined,
+      ...(prevConditionMatches !== undefined
+        ? { previousConditionMatches: prevConditionMatches }
+        : {}),
       manualPulseNodeIds: triggerIds,
       timerOutputs,
       nowDate: now,

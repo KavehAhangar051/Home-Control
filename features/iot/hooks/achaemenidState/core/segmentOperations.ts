@@ -395,7 +395,7 @@ export function planAddSegment(params: {
     group: finalGroup,
     mode: isAnalogOutput || isAnalogInput ? "switch" : input.mode || "switch",
     auto_off: isAnalogInput ? 0 : input.auto_off || 0,
-    icon: input.icon,
+    ...(input.icon !== undefined ? { icon: input.icon } : {}),
   };
 
   const activeLabel = input.stateLabels?.active?.trim().slice(0, 24);
@@ -403,8 +403,8 @@ export function planAddSegment(params: {
 
   if (activeLabel || inactiveLabel) {
     newSegment.stateLabels = {
-      active: activeLabel || undefined,
-      inactive: inactiveLabel || undefined,
+      ...(activeLabel ? { active: activeLabel } : {}),
+      ...(inactiveLabel ? { inactive: inactiveLabel } : {}),
     };
   }
 

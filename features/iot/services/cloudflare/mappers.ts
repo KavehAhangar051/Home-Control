@@ -109,8 +109,8 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
 
     if (activeLabel || inactiveLabel) {
       normalized.stateLabels = {
-        active: activeLabel || undefined,
-        inactive: inactiveLabel || undefined,
+        ...(activeLabel ? { active: activeLabel } : {}),
+        ...(inactiveLabel ? { inactive: inactiveLabel } : {}),
       };
     } else {
       delete normalized.stateLabels;
@@ -155,11 +155,19 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
     }
   } else if (isAnalogInput) {
     const adcConfig = normalizeAnalogInputConfig({
-      adcResolution: segment.adcResolution,
-      adcSampleIntervalMs: segment.adcSampleIntervalMs,
-      adcDeltaThreshold: segment.adcDeltaThreshold,
-      adcHighThreshold: segment.adcHighThreshold,
-      adcLowThreshold: segment.adcLowThreshold,
+      ...(segment.adcResolution !== undefined ? { adcResolution: segment.adcResolution } : {}),
+      ...(segment.adcSampleIntervalMs !== undefined
+        ? { adcSampleIntervalMs: segment.adcSampleIntervalMs }
+        : {}),
+      ...(segment.adcDeltaThreshold !== undefined
+        ? { adcDeltaThreshold: segment.adcDeltaThreshold }
+        : {}),
+      ...(segment.adcHighThreshold !== undefined
+        ? { adcHighThreshold: segment.adcHighThreshold }
+        : {}),
+      ...(segment.adcLowThreshold !== undefined
+        ? { adcLowThreshold: segment.adcLowThreshold }
+        : {}),
     });
 
     normalized.type = ANALOG_INPUT_TYPE;
@@ -363,14 +371,18 @@ function buildNormalizedPreferences(
     matrix_twinkle_speed: prefs?.matrix_twinkle_speed ?? 50,
     header_position: prefs?.header_position || "top",
     dashboard_width: prefs?.dashboard_width || 1,
-    dashboard_bg_color: prefs?.dashboard_bg_color,
+    ...(prefs?.dashboard_bg_color !== undefined
+      ? { dashboard_bg_color: prefs.dashboard_bg_color }
+      : {}),
     dark_blackness: isJsonNumber(prefs?.dark_blackness)
       ? Math.min(100, Math.max(0, Math.round(prefs.dark_blackness)))
       : 70,
     light_whiteness: isJsonNumber(prefs?.light_whiteness)
       ? Math.min(100, Math.max(0, Math.round(prefs.light_whiteness)))
       : 70,
-    dashboard_bg_opacity: prefs?.dashboard_bg_opacity,
+    ...(prefs?.dashboard_bg_opacity !== undefined
+      ? { dashboard_bg_opacity: prefs.dashboard_bg_opacity }
+      : {}),
     manual_save_mode: prefs?.manual_save_mode ?? false,
     cuneiform_opacity: prefs?.cuneiform_opacity ?? 0.08,
     cuneiform_color: prefs?.cuneiform_color || "accent3",
@@ -393,7 +405,7 @@ function normalizeAutomationRecord(
 
     return {
       ...rest,
-      actions: [{ targetPin, actionOn }],
+      actions: [{ targetPin, ...(actionOn !== undefined ? { actionOn } : {}) }],
     };
   }
 
@@ -407,11 +419,13 @@ function normalizeAutomationRecord(
     }
 
     if (normalizedSegConds.length > 0) {
+      const { segmentConditionLogic: _prevLogic, ...autoWithoutLogic } = auto;
       return {
-        ...auto,
+        ...autoWithoutLogic,
         segmentConditions: normalizedSegConds,
-        segmentConditionLogic:
-          auto.segmentConditionLogic === "or" && normalizedSegConds.length > 1 ? "or" : undefined,
+        ...(auto.segmentConditionLogic === "or" && normalizedSegConds.length > 1
+          ? { segmentConditionLogic: "or" as const }
+          : {}),
       };
     }
   }
@@ -471,8 +485,8 @@ export function serializeToCloudflare(config: Partial<EspConfig>): CloudflareSer
     auxNodes: normalizeAuxNodesList(config.auxNodes),
     hwModules: normalizeHwModulesList(config.hwModules),
     compositeDevices: normalizeCompositeDeviceList(config.compositeDevices),
-    mqtt: config.mqtt,
-    wifi: config.wifi,
+    ...(config.mqtt !== undefined ? { mqtt: config.mqtt } : {}),
+    ...(config.wifi !== undefined ? { wifi: config.wifi } : {}),
     worker_url: config.worker_url || getCloudflareWorkerUrl(),
   };
 }
@@ -524,8 +538,8 @@ export function deserializeFromCloudflare(cfData: CloudflareRawPayload): EspConf
     auxNodes: normalizeAuxNodesList(cfData.auxNodes),
     hwModules: normalizeHwModulesList(cfData.hwModules),
     compositeDevices: normalizeCompositeDeviceList(cfData.compositeDevices),
-    mqtt: cfData.mqtt,
-    wifi: cfData.wifi,
-    worker_url: cfData.worker_url || undefined,
+    ...(cfData.mqtt !== undefined ? { mqtt: cfData.mqtt } : {}),
+    ...(cfData.wifi !== undefined ? { wifi: cfData.wifi } : {}),
+    ...(cfData.worker_url ? { worker_url: cfData.worker_url } : {}),
   };
 }

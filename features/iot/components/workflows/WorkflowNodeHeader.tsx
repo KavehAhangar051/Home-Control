@@ -78,7 +78,7 @@ export default function WorkflowNodeHeader({
             >
               <WorkflowSchematicSymbol
                 kind={node.kind}
-                isCustomGroup={node.isCustomGroup}
+                {...(node.isCustomGroup !== undefined ? { isCustomGroup: node.isCustomGroup } : {})}
                 isInputSegment={isInputSegment}
                 className="h-4 w-7"
               />

@@ -265,7 +265,7 @@ async function resolveHighestStableTrackRelease(
   const refsResponse = await fetch(`${MATCHING_TAG_REFS_API}${prefix}`, {
     headers: GITHUB_API_HEADERS,
     cache: "no-store",
-    signal,
+    signal: signal ?? null,
   });
 
   if (!refsResponse.ok) throwGitHubHttpError(refsResponse.status, failureLabel);
@@ -303,7 +303,7 @@ async function resolveHighestStableTrackRelease(
     const tagResponse = await fetch(`${RELEASE_BY_TAG_API}${encodeURIComponent(candidateTag)}`, {
       headers: GITHUB_API_HEADERS,
       cache: "no-store",
-      signal,
+      signal: signal ?? null,
     });
 
     if (tagResponse.status === 404) {
@@ -324,7 +324,7 @@ async function resolveHighestStableTrackRelease(
 
     return {
       release: tagPayload,
-      pendingReleaseVersion,
+      ...(pendingReleaseVersion !== undefined ? { pendingReleaseVersion } : {}),
     };
   }
 

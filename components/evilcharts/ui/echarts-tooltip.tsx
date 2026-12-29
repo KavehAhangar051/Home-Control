@@ -115,6 +115,7 @@ export function tooltipBaseOption(params: {
   strokeWidth: number;
 }): TooltipComponentOption {
   const { present, cursor, position, axisPointerColor, strokeWidth } = params;
+  const resolvedPosition = resolveTooltipPosition(position);
 
   return {
     show: present,
@@ -135,6 +136,6 @@ export function tooltipBaseOption(params: {
           },
         }
       : { type: "none" },
-    position: resolveTooltipPosition(position),
+    ...(resolvedPosition !== undefined ? { position: resolvedPosition } : {}),
   };
 }

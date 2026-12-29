@@ -370,7 +370,7 @@ function ActionButton({
       initial={reduced ? false : ACTION_INITIAL}
       animate={animateTarget}
       exit={reduced ? PILL_EXIT_REDUCED : ACTION_EXIT}
-      whileTap={reduced ? undefined : TAP_PRESS_96}
+      {...(!reduced ? { whileTap: TAP_PRESS_96 } : {})}
       transition={reduced ? REDUCED_TRANSITION : SPRING_SWAP}
       className={cn(
         "inline-grid shrink-0 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-sm ring-1 ring-border/70 transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -489,9 +489,9 @@ export const DeleteButton = React.memo(function DeleteButton({
   ...rest
 }: DeleteButtonProps) {
   const [phase, setPhase] = useControllableState({
-    value: status,
+    ...(status !== undefined ? { value: status } : {}),
     defaultValue: defaultStatus,
-    onValueChange: onStatusChange,
+    ...(onStatusChange !== undefined ? { onValueChange: onStatusChange } : {}),
   });
 
   const phaseRef = React.useRef(phase);
@@ -565,7 +565,7 @@ export const DeleteButton = React.memo(function DeleteButton({
         classNames?.root,
         className,
       )}
-      style={rootStyle}
+      style={rootStyle as NonNullable<React.ComponentProps<typeof m.div>["style"]>}
       {...rest}
       onKeyDown={(e) => {
         rest.onKeyDown?.(e);
@@ -596,7 +596,7 @@ export const DeleteButton = React.memo(function DeleteButton({
           if (armed) return close();
           transitionPhase("armed");
         }}
-        whileTap={reduced || disabled ? undefined : TAP_PRESS_96}
+        {...(!(reduced || disabled) ? { whileTap: TAP_PRESS_96 } : {})}
         style={innerRadiusStyle}
         className={cn(
           "relative grid shrink-0 cursor-pointer place-items-center transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -656,7 +656,12 @@ export const DeleteButton = React.memo(function DeleteButton({
                 if (activePhase !== "armed") return;
                 tile.current?.focus({ preventScroll: true });
 
-                runDeleteConfirm({ onConfirm, onError, phaseRef, transitionPhase });
+                runDeleteConfirm({
+                  ...(onConfirm !== undefined ? { onConfirm } : {}),
+                  ...(onError !== undefined ? { onError } : {}),
+                  phaseRef,
+                  transitionPhase,
+                });
               }}
               className={cn(
                 metrics.action,

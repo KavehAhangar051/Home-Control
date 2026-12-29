@@ -81,7 +81,7 @@ export const AnalogDial = memo(function AnalogDial({
       endAngle={display.endAngle}
       radius={200}
       padding={56}
-      transition={transition}
+      {...(transition !== undefined ? { transition } : {})}
       className={cn("min-w-0", className)}
     >
       <GaugeTrack width={tokens.track} color="var(--muted)" opacity={1} cap="round" offset={0} />

@@ -210,6 +210,6 @@ export function scheduleIdleStorageWrite(
   pendingStorageWrites.set(key, {
     serialize,
     cancelIdle,
-    onError: options?.onError,
+    ...(options?.onError ? { onError: options.onError } : {}),
   });
 }

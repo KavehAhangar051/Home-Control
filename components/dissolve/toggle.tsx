@@ -36,12 +36,12 @@ export function GrainToggleEffect({
 
   const { host } = useDissolveCore(createToggle, {
     value,
-    effect,
+    ...(effect !== undefined ? { effect } : {}),
     size,
     onColor,
     offColor,
-    thumbColor,
-    offThumbColor,
+    ...(thumbColor !== undefined ? { thumbColor } : {}),
+    ...(offThumbColor !== undefined ? { offThumbColor } : {}),
     reducedMotion,
     interactive: false,
     haptics: false,

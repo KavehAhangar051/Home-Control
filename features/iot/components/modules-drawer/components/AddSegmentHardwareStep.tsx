@@ -164,7 +164,7 @@ export default function AddSegmentHardwareStep({
           onChangeRemotePin={onChangeRemotePin}
           segments={segments}
           onOpenAuxNodeModal={onOpenAuxNodeModal}
-          validationMessage={errorField === "remote-pin" ? errorText : undefined}
+          {...(errorField === "remote-pin" && errorText !== undefined ? { validationMessage: errorText } : {})}
           animationsEnabled={animationsEnabled}
         />
       ) : (
@@ -173,7 +173,7 @@ export default function AddSegmentHardwareStep({
           setCustomPin={setTargetPin}
           selectedType={selectedType}
           segments={segments}
-          validationMessage={errorField === "local-pin" ? errorText : undefined}
+          {...(errorField === "local-pin" && errorText !== undefined ? { validationMessage: errorText } : {})}
           animationsEnabled={animationsEnabled}
         />
       )}
@@ -182,7 +182,7 @@ export default function AddSegmentHardwareStep({
         <OutputDeviceSettingsPanel
           outputCategory={outputCategory}
           setOutputCategory={setOutputCategory}
-          error={errorField === "output-category" ? errorText : undefined}
+          {...(errorField === "output-category" && errorText !== undefined ? { error: errorText } : {})}
         />
       )}
 

@@ -532,11 +532,13 @@ export function ConditionBlockInspector({
                 const nextType: 1 | 2 | 3 = raw === 2 ? 2 : raw === 3 ? 3 : 1;
                 onUpdateNodeData(selectedNode.id, (prev) => {
                   const current = prev.data as FlowTimerData;
+                  const { periodicIntervalSec: _prevInterval, ...base } = current;
                   return {
-                    ...current,
+                    ...base,
                     actionType: nextType,
-                    periodicIntervalSec:
-                      nextType === 3 ? Math.max(1, current.periodicIntervalSec || 1) : undefined,
+                    ...(nextType === 3
+                      ? { periodicIntervalSec: Math.max(1, current.periodicIntervalSec || 1) }
+                      : {}),
                     delay:
                       nextType === 3
                         ? Math.max(current.periodicIntervalSec || 1, current.delay || 10)
@@ -691,11 +693,11 @@ export function ConditionBlockInspector({
       const isProportionalMode =
         Boolean(out.isProportional) || incomingEdge?.sourcePortId === "out-prop";
 
-      const updateOut = (patch: Partial<FlowOutputData>) => {
+      const updateOut = (patch: { [K in keyof FlowOutputData]?: FlowOutputData[K] | undefined }) => {
         onUpdateNodeData(selectedNode.id, (prev) => ({
           ...(prev.data as FlowOutputData),
           ...patch,
-        }));
+        }) as FlowOutputData);
       };
 
       const normalizedPin = out.targetPin.trim();
@@ -860,7 +862,7 @@ export function ConditionBlockInspector({
               {out.actionKind === "http" ? (
                 <MacroHttpActionFields
                   index={0}
-                  request={out.httpRequest}
+                  {...(out.httpRequest !== undefined ? { request: out.httpRequest } : {})}
                   onChange={(httpRequest) => updateOut({ httpRequest })}
                 />
               ) : out.actionKind === "notify" ? (
@@ -1016,7 +1018,7 @@ export function ConditionBlockInspector({
                         <RuleEffectActionFields
                           index={1}
                           isAnalog={false}
-                          value={out.effectConfig}
+                          {...(out.effectConfig !== undefined ? { value: out.effectConfig } : {})}
                           onChange={(effectConfig) =>
                             updateOut({
                               analogMode: "effect",

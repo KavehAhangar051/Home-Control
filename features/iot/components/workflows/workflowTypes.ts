@@ -44,16 +44,18 @@ export interface WorkflowNode {
   zIndex: number;
   label: string;
   segmentId?: string;
-  digitalInputExpectedState?: boolean;
-  digitalOutputExpectedState?: boolean;
-  adcGuard?: WorkflowAdcGuard;
+  digitalInputExpectedState?: boolean | undefined;
+  digitalOutputExpectedState?: boolean | undefined;
+  adcGuard?: WorkflowAdcGuard | undefined;
   conditionOutput?: WorkflowConditionOutput;
   timeWindow?: WorkflowTimeWindow;
-  analogInputCondition?: { hysteresis?: number } & (
-    | { operator: "gte" | "lte"; percent: number }
-    | { operator: "between"; minPercent: number; maxPercent: number }
-    | { operator: "between_raw"; minValue: number; maxValue: number; resolution: number }
-  );
+  analogInputCondition?:
+    | ({ hysteresis?: number } & (
+        | { operator: "gte" | "lte"; percent: number }
+        | { operator: "between"; minPercent: number; maxPercent: number }
+        | { operator: "between_raw"; minValue: number; maxValue: number; resolution: number }
+      ))
+    | undefined;
   actionMode?: WorkflowActionMode;
   groupName?: string;
   isCustomGroup?: boolean;

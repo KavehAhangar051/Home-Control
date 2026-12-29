@@ -155,7 +155,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
               endAngle={360}
               radius={62}
               padding={16}
-              transition={transition}
+              {...(transition !== undefined ? { transition } : {})}
               aria-hidden="true"
             >
               <GaugeTickFill

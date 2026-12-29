@@ -48,7 +48,7 @@ export const createUiSlice: StateCreator<IoTStoreState, [], [], UiSlice> = (set)
   },
 
   showToast: (message, type, action) => {
-    set({ toast: { message, type, action } });
+    set({ toast: { message, type, ...(action !== undefined ? { action } : {}) } });
   },
 
   clearToast: () => {

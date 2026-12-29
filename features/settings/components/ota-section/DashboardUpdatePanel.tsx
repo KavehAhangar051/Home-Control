@@ -189,7 +189,7 @@ export default function DashboardUpdatePanel({
           >
             <PlatformIcon
               icon={RefreshCw}
-              className={status === "checking" ? "animate-spin" : undefined}
+              {...(status === "checking" ? { className: "animate-spin" } : {})}
             />
             {status === "checking" ? (
               <TextShimmer duration={1.6}>در حال بررسی…</TextShimmer>

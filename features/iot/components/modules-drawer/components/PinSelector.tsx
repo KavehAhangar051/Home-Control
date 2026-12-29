@@ -215,19 +215,23 @@ export default function PinSelector({
           </span>
         </div>
         <div className="flex flex-wrap gap-2" dir="ltr">
-          {suggestedPins.map((pinNum) => (
-            <LocalPinOption
-              key={pinNum}
-              pinNum={pinNum}
-              isSelected={selectedPin === pinNum}
-              usedSegment={occupiedSegments.get(pinNum)}
-              usedModule={occupiedByModules.get(pinNum)}
-              inspected={inspectedPin === pinNum}
-              setInspectedPin={setInspectedPin}
-              setCustomPin={setCustomPin}
-              animationsEnabled={animationsEnabled}
-            />
-          ))}
+          {suggestedPins.map((pinNum) => {
+            const usedSegment = occupiedSegments.get(pinNum);
+            const usedModule = occupiedByModules.get(pinNum);
+            return (
+              <LocalPinOption
+                key={pinNum}
+                pinNum={pinNum}
+                isSelected={selectedPin === pinNum}
+                {...(usedSegment !== undefined ? { usedSegment } : {})}
+                {...(usedModule !== undefined ? { usedModule } : {})}
+                inspected={inspectedPin === pinNum}
+                setInspectedPin={setInspectedPin}
+                setCustomPin={setCustomPin}
+                animationsEnabled={animationsEnabled}
+              />
+            );
+          })}
         </div>
         {inspectedPin !== null && (
           <div

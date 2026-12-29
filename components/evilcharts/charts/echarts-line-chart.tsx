@@ -285,8 +285,8 @@ type LineSeriesConfig = {
   dataKey: string;
   strokeVariant: StrokeVariant;
   strokeWidth: number;
-  curveType?: CurveType;
-  animationType?: LineAnimationType;
+  curveType?: CurveType | undefined;
+  animationType?: LineAnimationType | undefined;
   connectNulls: boolean;
   isClickable: boolean;
   glowing: boolean;
@@ -297,16 +297,16 @@ type LineSeriesConfig = {
 
 type XAxisSlot = {
   present: boolean;
-  dataKey?: string;
-  tickFormatter?: (value: string, index: number) => string;
-  label?: string;
+  dataKey?: string | undefined;
+  tickFormatter?: ((value: string, index: number) => string) | undefined;
+  label?: string | undefined;
   hideDots: boolean;
 };
 type YAxisSlot = {
   present: boolean;
-  dataKey?: string;
-  tickFormatter?: (value: number, index: number) => string;
-  label?: string;
+  dataKey?: string | undefined;
+  tickFormatter?: ((value: number, index: number) => string) | undefined;
+  label?: string | undefined;
   hideDots: boolean;
 };
 type TooltipSlot = {
@@ -325,9 +325,9 @@ type LegendSlot = {
 };
 type BrushSlot = {
   present: boolean; // a <Brush> child was passed — replaces the old showBrush prop
-  height?: number;
-  formatLabel?: (value: string, index: number) => string;
-  onChange?: (range: { startIndex: number; endIndex: number }) => void;
+  height?: number | undefined;
+  formatLabel?: ((value: string, index: number) => string) | undefined;
+  onChange?: ((range: { startIndex: number; endIndex: number }) => void) | undefined;
 };
 
 type CollectedConfig = {
@@ -709,7 +709,7 @@ function buildMainAxes(ctx: OptionBuildContext): { xAxis: XAxisOption; yAxis: YA
     show: true,
     data: isLoading ? loadingData().map((_, i) => i) : categories,
     // Axis title — same size/color as the tick labels, pushed clear of them.
-    name: isLoading ? undefined : xAxisSlot.label,
+    ...(!isLoading && xAxisSlot.label !== undefined ? { name: xAxisSlot.label } : {}),
     nameLocation: "middle",
     nameGap: 30,
     nameTextStyle: { color: axisLabelColor, fontSize: 10 },
@@ -732,9 +732,9 @@ function buildMainAxes(ctx: OptionBuildContext): { xAxis: XAxisOption; yAxis: YA
       color: axisLabelColor,
       fontSize: 10,
       margin: 8,
-      formatter: xTickFormatter
-        ? (value: string, index: number) => xTickFormatter(value, index)
-        : undefined,
+      ...(xTickFormatter
+        ? { formatter: (value: string, index: number) => xTickFormatter(value, index) }
+        : {}),
     },
   };
 
@@ -745,7 +745,7 @@ function buildMainAxes(ctx: OptionBuildContext): { xAxis: XAxisOption; yAxis: YA
     type: "value",
     show: yAxisSlot.present || showGrid,
     // Axis title — rendered rotated alongside the tick labels, same styling.
-    name: isLoading ? undefined : yAxisSlot.label,
+    ...(!isLoading && yAxisSlot.label !== undefined ? { name: yAxisSlot.label } : {}),
     nameLocation: "middle",
     nameGap: 38,
     nameTextStyle: { color: axisLabelColor, fontSize: 10 },
@@ -770,9 +770,9 @@ function buildMainAxes(ctx: OptionBuildContext): { xAxis: XAxisOption; yAxis: YA
       color: axisLabelColor,
       fontSize: 10,
       margin: 8,
-      formatter: yTickFormatter
-        ? (value: number, index: number) => yTickFormatter(value, index)
-        : undefined,
+      ...(yTickFormatter
+        ? { formatter: (value: number, index: number) => yTickFormatter(value, index) }
+        : {}),
     },
   };
 
@@ -1308,11 +1308,11 @@ type LiveState = {
   revealValues: Record<string, unknown[]>; // per-line FULL per-datum points (with dot itemStyle), sliced to the cursor on hover without a rebuild
   // Latest callbacks/flags for the imperative ECharts event handlers.
   handlers: {
-    onBrushChange?: (range: { startIndex: number; endIndex: number }) => void;
-    onSelectionChange?: (key: string | null) => void;
+    onBrushChange?: ((range: { startIndex: number; endIndex: number }) => void) | undefined;
+    onSelectionChange?: ((key: string | null) => void) | undefined;
     clickableKeys: Set<string>;
     selectedDataKey: string | null;
-    brushFormatLabel?: (value: string, index: number) => string;
+    brushFormatLabel?: ((value: string, index: number) => string) | undefined;
     seriesKeys: string[];
     enableHoverHighlight: boolean;
     enableHoverReveal: boolean;
@@ -1616,7 +1616,7 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
       xAxis: brush ? [xAxis, brush.miniXAxis] : xAxis,
       yAxis: brush ? [yAxis, brush.miniYAxis] : yAxis,
       tooltip: buildTooltipOption(ctx),
-      dataZoom: brush?.dataZoom,
+      ...(brush ? { dataZoom: brush.dataZoom } : {}),
       series,
     };
   }, [

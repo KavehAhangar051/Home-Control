@@ -55,7 +55,7 @@ export function MqttFormFields({
   const warnings = getMqttConnectionWarnings({
     brokerWsUrl,
     brokerPort,
-    pageProtocol,
+    ...(pageProtocol !== undefined ? { pageProtocol } : {}),
   });
 
   const wsDescribedBy = errors.brokerWsUrl

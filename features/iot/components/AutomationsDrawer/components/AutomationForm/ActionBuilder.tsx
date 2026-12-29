@@ -211,7 +211,7 @@ export default function ActionBuilder({
                   </span>
                   <Select
                     aria-label={`انتخاب ماکرو برای عملیات ${index + 1}`}
-                    value={act.targetMacro}
+                    value={act.targetMacro ?? ""}
                     onChange={(e) => updateAction(index, { targetMacro: e.target.value })}
                     wrapperClassName="min-w-0 flex-1"
                     className="min-h-11 min-w-11 bg-card-bg-solid p-2 rounded-lg text-xs"

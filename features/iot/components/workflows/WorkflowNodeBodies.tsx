@@ -453,13 +453,14 @@ function AdcGuardEditor({
             const oldMax = guard.unit === "raw" ? getAdcMaxValue(guard.resolution) : 100;
             const newMax = unit === "raw" ? getAdcMaxValue(resolution) : 100;
             const convert = (value: number) => Math.round((value / oldMax) * newMax);
+            const { maxValue: _prevMax, ...guardWithoutMax } = guard;
             onUpdateNode(node.id, {
               adcGuard: {
-                ...guard,
+                ...guardWithoutMax,
                 unit,
                 resolution,
                 value: convert(guard.value),
-                maxValue: guard.maxValue === undefined ? undefined : convert(guard.maxValue),
+                ...(guard.maxValue !== undefined ? { maxValue: convert(guard.maxValue) } : {}),
               },
             });
           }}

@@ -450,7 +450,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                       isRendered
                       iconStyle={dashboardIconStyle}
                       onSelect={onSelect}
-                      onCommit={onCommit}
+                      {...(onCommit !== undefined ? { onCommit } : {})}
                       onHover={handleHover}
                     />
                   ))}
@@ -507,7 +507,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                         isRendered={isCategoryVisible}
                         iconStyle={dashboardIconStyle}
                         onSelect={onSelect}
-                        onCommit={onCommit}
+                        {...(onCommit !== undefined ? { onCommit } : {})}
                         onHover={handleHover}
                       />
                     ))}

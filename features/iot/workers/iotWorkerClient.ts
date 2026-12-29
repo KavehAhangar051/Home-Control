@@ -246,16 +246,18 @@ function toSegmentSnapshots(segments: readonly MacroSegmentSnapshot[]): MacroSeg
     const seg = segments[i];
     if (!seg) continue;
     snapshots.push({
-      id: seg.id,
+      ...(seg.id !== undefined ? { id: seg.id } : {}),
       pin: seg.pin,
       title: seg.title,
       type: seg.type,
-      state: seg.state,
-      analogValue: seg.analogValue,
-      pwmResolution: seg.pwmResolution,
-      adcResolution: seg.adcResolution,
-      analogInputSource: seg.analogInputSource,
-      analogInterpretation: seg.analogInterpretation,
+      ...(seg.state !== undefined ? { state: seg.state } : {}),
+      ...(seg.analogValue !== undefined ? { analogValue: seg.analogValue } : {}),
+      ...(seg.pwmResolution !== undefined ? { pwmResolution: seg.pwmResolution } : {}),
+      ...(seg.adcResolution !== undefined ? { adcResolution: seg.adcResolution } : {}),
+      ...(seg.analogInputSource !== undefined ? { analogInputSource: seg.analogInputSource } : {}),
+      ...(seg.analogInterpretation !== undefined
+        ? { analogInterpretation: seg.analogInterpretation }
+        : {}),
     });
   }
 
@@ -399,7 +401,9 @@ export function evaluateMacroExecutionInWorker(
           segments: snapshots,
           pinsState: context.pinsState,
           pinsAnalogValue: context.pinsAnalogValue,
-          pinsPwmResolution: context.pinsPwmResolution,
+          ...(context.pinsPwmResolution !== undefined
+            ? { pinsPwmResolution: context.pinsPwmResolution }
+            : {}),
           nowMs,
         },
       };

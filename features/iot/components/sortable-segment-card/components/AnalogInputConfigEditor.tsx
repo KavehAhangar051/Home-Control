@@ -50,11 +50,17 @@ export default function AnalogInputConfigEditor({
   const liveRawValue = useIoTStore((state) => state.pinsAnalogValue[segment.pin]);
 
   const initial = normalizeAnalogInputConfig({
-    adcResolution: segment.adcResolution,
-    adcSampleIntervalMs: segment.adcSampleIntervalMs,
-    adcDeltaThreshold: segment.adcDeltaThreshold,
-    adcHighThreshold: segment.adcHighThreshold,
-    adcLowThreshold: segment.adcLowThreshold,
+    ...(segment.adcResolution !== undefined ? { adcResolution: segment.adcResolution } : {}),
+    ...(segment.adcSampleIntervalMs !== undefined
+      ? { adcSampleIntervalMs: segment.adcSampleIntervalMs }
+      : {}),
+    ...(segment.adcDeltaThreshold !== undefined
+      ? { adcDeltaThreshold: segment.adcDeltaThreshold }
+      : {}),
+    ...(segment.adcHighThreshold !== undefined
+      ? { adcHighThreshold: segment.adcHighThreshold }
+      : {}),
+    ...(segment.adcLowThreshold !== undefined ? { adcLowThreshold: segment.adcLowThreshold } : {}),
   });
 
   const [source, setSource] = useState<"sensor" | "resistor">(
@@ -109,8 +115,10 @@ export default function AnalogInputConfigEditor({
       adcResolution: resolution,
       adcSampleIntervalMs: clampAdcSampleInterval(nextSampleIntervalMs),
       adcDeltaThreshold: clampAdcDeltaThreshold(nextDeltaThreshold, resolution),
-      adcHighThreshold: segment.adcHighThreshold,
-      adcLowThreshold: segment.adcLowThreshold,
+      ...(segment.adcHighThreshold !== undefined
+        ? { adcHighThreshold: segment.adcHighThreshold }
+        : {}),
+      ...(segment.adcLowThreshold !== undefined ? { adcLowThreshold: segment.adcLowThreshold } : {}),
     });
 
     const normalizedInterpretation = normalizeAnalogInputInterpretation(
@@ -789,7 +797,7 @@ export default function AnalogInputConfigEditor({
       {source === "sensor" && interpretation.model === "ldr" && (
         <LdrCalibrationEditor
           calibration={interpretation.ldrCalibration ?? { points: [], applied: null }}
-          liveRawValue={liveRawValue}
+          {...(liveRawValue !== undefined ? { liveRawValue } : {})}
           resolution={resolution}
           onChange={handleLdrCalibrationChange}
           onCommit={handleLdrCalibrationCommit}

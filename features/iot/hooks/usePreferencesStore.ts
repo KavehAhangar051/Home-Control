@@ -251,7 +251,7 @@ function decodeSnapshot(raw: string | null): PreferenceSnapshot | null {
     // SAFETY: The Zustand envelope and object state were checked above; older versions still run migrate.
     return {
       state: parsed["state"] as Partial<PreferencesStoreState>,
-      version: parsed["version"],
+      ...(parsed["version"] !== undefined ? { version: parsed["version"] } : {}),
       revision,
     };
   } catch {

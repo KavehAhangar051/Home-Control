@@ -58,8 +58,8 @@ export default function DualSpatialCanvas({
 
     const current = new DualSpatialRenderer({
       container: host.current,
-      forceBackend,
-      onMetrics: showMetricsBadge ? setMetrics : undefined,
+      ...(forceBackend !== undefined ? { forceBackend } : {}),
+      ...(showMetricsBadge ? { onMetrics: setMetrics } : {}),
     });
 
     renderer.current = current;
@@ -68,9 +68,9 @@ export default function DualSpatialCanvas({
 
     if (values.cameraTarget) current.setCameraTarget(values.cameraTarget);
     current.setEnvironment({
-      ambientHeat: values.ambientHeat,
+      ...(values.ambientHeat !== undefined ? { ambientHeat: values.ambientHeat } : {}),
       reducedMotion: values.reducedMotion ?? values.osReduced,
-      isDarkTheme: values.isDarkTheme,
+      ...(values.isDarkTheme !== undefined ? { isDarkTheme: values.isDarkTheme } : {}),
     });
     void current.init();
 
@@ -87,9 +87,9 @@ export default function DualSpatialCanvas({
   }, [cameraTarget]);
   useEffect(() => {
     renderer.current?.setEnvironment({
-      ambientHeat,
+      ...(ambientHeat !== undefined ? { ambientHeat } : {}),
       reducedMotion: reducedMotion ?? osReduced,
-      isDarkTheme,
+      ...(isDarkTheme !== undefined ? { isDarkTheme } : {}),
     });
   }, [ambientHeat, reducedMotion, osReduced, isDarkTheme]);
 

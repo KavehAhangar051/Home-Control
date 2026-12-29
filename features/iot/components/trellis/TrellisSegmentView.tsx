@@ -166,7 +166,7 @@ export default function TrellisSegmentView({
         segmentId={segment.id}
         isUltraCompact={isUltraCompact}
         onRemoveSegment={onRemoveSegment}
-        onSetupPlaceholder={onSetupPlaceholder}
+        {...(onSetupPlaceholder !== undefined ? { onSetupPlaceholder } : {})}
       />
     );
   }
@@ -196,8 +196,8 @@ export default function TrellisSegmentView({
             isUltraCompact={isUltraCompact}
             isCompact={isCompact}
             onRemove={onRemoveSegment}
-            onUpdateSegmentMode={onUpdateSegmentMode}
-            onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
+            {...(onUpdateSegmentMode !== undefined ? { onUpdateSegmentMode } : {})}
+            {...(onUpdateSegmentAutoOff !== undefined ? { onUpdateSegmentAutoOff } : {})}
             mode={mode}
             countdown={countdown}
             isSettingsOpen={isSettingsOpen}

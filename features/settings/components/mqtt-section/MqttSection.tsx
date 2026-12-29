@@ -190,12 +190,10 @@ export default function MqttSection() {
 
   const applyPreset = (preset: MqttBrokerPreset) => {
     soundManager.playClick();
-    setValidationErrors((prev) => ({
-      ...prev,
-      brokerWsUrl: undefined,
-      brokerHost: undefined,
-      brokerPort: undefined,
-    }));
+    setValidationErrors((prev) => {
+      const { brokerWsUrl: _w, brokerHost: _h, brokerPort: _p, ...rest } = prev;
+      return rest;
+    });
     setOverrides((prev) => ({
       ...prev,
       brokerWsUrl: preset.brokerWsUrl,
@@ -325,7 +323,9 @@ export default function MqttSection() {
           setUsername={setUsername}
           password={password}
           setPassword={setPassword}
-          pageProtocol={initialSettings?.pageProtocol}
+          {...(initialSettings?.pageProtocol !== undefined
+            ? { pageProtocol: initialSettings.pageProtocol }
+            : {})}
           onApplyPreset={applyPreset}
           errors={validationErrors}
         />

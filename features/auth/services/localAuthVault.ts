@@ -488,7 +488,9 @@ export class LocalAuthVault {
 
     if (!caller) return;
 
-    caller.user.sessions = caller.user.sessions?.filter((s) => s.tokenHash !== caller.tokenHash);
+    if (caller.user.sessions !== undefined) {
+      caller.user.sessions = caller.user.sessions.filter((s) => s.tokenHash !== caller.tokenHash);
+    }
     this.appendAudit(doc, caller.user, "auth.logout", caller.user.username, true, "خروج از حساب");
     await this.commit(doc);
   }
@@ -518,7 +520,7 @@ export class LocalAuthVault {
     const result = await this.restoreSession(token);
 
     if (!result.ok || !result.data) {
-      return { ok: false, error: result.error };
+      return result.error !== undefined ? { ok: false, error: result.error } : { ok: false };
     }
 
     return { ok: true, data: result.data.user };
@@ -812,7 +814,9 @@ export class LocalAuthVault {
       caller.user.passwordHash = await hashPassword(newPassword);
       caller.user.updatedAt = Date.now();
       // Revoke every other device/session; the caller keeps the session they are using.
-      caller.user.sessions = caller.user.sessions?.filter((s) => s.tokenHash === caller.tokenHash);
+      if (caller.user.sessions !== undefined) {
+        caller.user.sessions = caller.user.sessions.filter((s) => s.tokenHash === caller.tokenHash);
+      }
       this.appendAudit(
         doc,
         caller.user,

@@ -88,13 +88,15 @@ export default function WorkspaceDragOverlay({
                 onSetPinState={handleSetPinState}
                 onUpdateSegmentMode={handleUpdateSegmentMode}
                 onUpdateSegmentAutoOff={handleUpdateSegmentAutoOff}
-                onUpdateSegmentRule={handleUpdateSegmentRule}
+                {...(handleUpdateSegmentRule !== undefined
+                  ? { onUpdateSegmentRule: handleUpdateSegmentRule }
+                  : {})}
                 isLoadingIoT={isLoadingIoT}
                 parentGroupsCols={effectiveGroupsCols}
                 groupMaxCols={groupMaxCols}
                 groupItemsCount={groupSegments.length + groupMacros.length}
                 index={Math.max(index, 0)}
-                animationsEnabled={animationsEnabled}
+                {...(animationsEnabled !== undefined ? { animationsEnabled } : {})}
                 isMobilePortrait={isMobilePortrait}
                 isOverlayItem
               />
@@ -117,12 +119,14 @@ export default function WorkspaceDragOverlay({
                 items={groupSegments.map((segment) => segment.id)}
                 segmentCount={groupSegments.length + groupMacros.length}
                 maxCols={groupMaxCols}
-                icon={groupConfigs[groupId]?.icon}
+                {...(groupConfigs[groupId]?.icon !== undefined
+                  ? { icon: groupConfigs[groupId].icon }
+                  : {})}
                 parentGroupsCols={groupsCols}
                 onColsChange={() => {}}
                 onAddPlaceholder={() => {}}
                 onDeleteGroup={() => {}}
-                animationsEnabled={animationsEnabled}
+                {...(animationsEnabled !== undefined ? { animationsEnabled } : {})}
                 isOverlayItem
               >
                 {groupSegments.map((segment, index) => (
@@ -134,19 +138,25 @@ export default function WorkspaceDragOverlay({
                     onSetPinState={handleSetPinState}
                     onUpdateSegmentMode={handleUpdateSegmentMode}
                     onUpdateSegmentAutoOff={handleUpdateSegmentAutoOff}
-                    onUpdateSegmentRule={handleUpdateSegmentRule}
+                    {...(handleUpdateSegmentRule !== undefined
+                      ? { onUpdateSegmentRule: handleUpdateSegmentRule }
+                      : {})}
                     isLoadingIoT={isLoadingIoT}
                     parentGroupsCols={effectiveGroupsCols}
                     groupMaxCols={groupMaxCols}
                     groupItemsCount={groupSegments.length + groupMacros.length}
                     index={index}
-                    animationsEnabled={animationsEnabled}
+                    {...(animationsEnabled !== undefined ? { animationsEnabled } : {})}
                     isOverlayItem
                     isMobilePortrait={isMobilePortrait}
                   />
                 ))}
                 {groupMacros.map((macro) => (
-                  <MacroWorkspaceCard key={macro.id} macro={macro} onExecute={handleExecuteMacro} />
+                  <MacroWorkspaceCard
+                    key={macro.id}
+                    macro={macro}
+                    {...(handleExecuteMacro !== undefined ? { onExecute: handleExecuteMacro } : {})}
+                  />
                 ))}
               </SortableGroup>
             </div>

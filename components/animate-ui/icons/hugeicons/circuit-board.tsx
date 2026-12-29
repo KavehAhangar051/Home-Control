@@ -60,17 +60,17 @@ function IconComponent({ size, ...props }: CircuitBoardProps) {
         d="M19.682 4.31802C21 5.63604 21 7.75736 21 12C21 16.2426 21 18.364 19.682 19.682C18.364 21 16.2426 21 12 21C7.75736 21 5.63604 21 4.31802 19.682C3 18.364 3 16.2426 3 12C3 7.75736 3 5.63604 4.31802 4.31802C5.63604 3 7.75736 3 12 3C16.2426 3 18.364 3 19.682 4.31802Z"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["rect"]}
+        {...(variants["rect"] !== undefined ? { variants: variants["rect"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M11 9H20.5"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["path1"]}
+        {...(variants["path1"] !== undefined ? { variants: variants["path1"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.circle
         cx={9}
@@ -78,17 +78,17 @@ function IconComponent({ size, ...props }: CircuitBoardProps) {
         r={2}
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["circle1"]}
+        {...(variants["circle1"] !== undefined ? { variants: variants["circle1"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M7 20.5C7 18.1544 7 16.9816 7.61994 16.1737C7.77954 15.9657 7.96572 15.7795 8.17372 15.6199C8.98164 15 10.1544 15 12.5 15L13 15"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["path2"]}
+        {...(variants["path2"] !== undefined ? { variants: variants["path2"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.circle
         cx={15}
@@ -96,9 +96,9 @@ function IconComponent({ size, ...props }: CircuitBoardProps) {
         r={2}
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["circle2"]}
+        {...(variants["circle2"] !== undefined ? { variants: variants["circle2"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
     </m.svg>
   );

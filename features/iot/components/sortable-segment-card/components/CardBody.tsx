@@ -213,10 +213,12 @@ function CardBody({
           isCompact={isCompact}
           isUltraCompact={isUltraCompact}
           hasExternalHeader={hasExternalHeader}
-          countdown={countdown}
+          {...(countdown !== undefined ? { countdown } : {})}
           onTogglePower={handleAnalogPowerToggle}
-          onPowerPointerDown={buttonProps.onPointerDown}
-          pending={buttonProps["data-pin-pending"] === "true"}
+          {...(buttonProps.onPointerDown !== undefined
+            ? { onPowerPointerDown: buttonProps.onPointerDown }
+            : {})}
+          pending={"data-pin-pending" in buttonProps && buttonProps["data-pin-pending"] === "true"}
           compactDisplay={compactDisplay}
           orientation={orientation}
         />
@@ -230,7 +232,7 @@ function CardBody({
           isCompact={isCompact}
           isUltraCompact={isUltraCompact}
           hasExternalHeader={hasExternalHeader}
-          countdown={countdown}
+          {...(countdown !== undefined ? { countdown } : {})}
           compactDisplay={compactDisplay}
           orientation={orientation}
         />

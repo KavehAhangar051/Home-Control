@@ -52,7 +52,7 @@ const resolvedBackendCache = new Map<string, AuthBackendKind>();
 const offlineFallbackWorkerUrls = new Set<string>();
 
 interface WorkerErrorPayload {
-  error?: string;
+  error: string;
   retryAfterSeconds?: number;
 }
 
@@ -203,7 +203,9 @@ async function readWorkerError(
 
     return {
       error: isJsonString(json["error"]) && json["error"].trim() ? json["error"] : fallback,
-      retryAfterSeconds: isJsonNumber(json["retryAfterSeconds"]) ? json["retryAfterSeconds"] : undefined,
+      ...(isJsonNumber(json["retryAfterSeconds"])
+        ? { retryAfterSeconds: json["retryAfterSeconds"] }
+        : {}),
     };
   } catch {
     return { error: fallback };
@@ -431,7 +433,7 @@ async function requestWorkerJson(request: WorkerRequest): Promise<AuthActionResu
       {
         method: request.method,
         headers: buildAuthHeaders(body !== undefined, request.anonymous ? null : undefined),
-        body,
+        ...(body !== undefined ? { body } : {}),
       },
       request.timeoutMs,
       request.anonymous ?? false,
@@ -440,7 +442,11 @@ async function requestWorkerJson(request: WorkerRequest): Promise<AuthActionResu
     if (!res.ok) {
       const err = await readWorkerError(res, request.failure.request, !request.anonymous);
 
-      return { ok: false, error: err.error, retryAfterSeconds: err.retryAfterSeconds };
+      return {
+        ok: false,
+        error: err.error,
+        ...(err.retryAfterSeconds !== undefined ? { retryAfterSeconds: err.retryAfterSeconds } : {}),
+      };
     }
 
     // SAFETY: every Worker endpoint used here answers with JSON; the caller validates the shape.
@@ -706,7 +712,11 @@ export async function signInAccount(
         false,
       );
 
-      return { ok: false, error: err.error, retryAfterSeconds: err.retryAfterSeconds };
+      return {
+        ok: false,
+        error: err.error,
+        ...(err.retryAfterSeconds !== undefined ? { retryAfterSeconds: err.retryAfterSeconds } : {}),
+      };
     }
 
     const session = await readWorkerSession(res);
@@ -767,7 +777,9 @@ export async function fetchAllUsers(): Promise<AuthActionResult<AuthUser[]>> {
         },
       });
 
-      if (!result.ok) return { ok: false, error: result.error };
+      if (!result.ok) {
+        return result.error !== undefined ? { ok: false, error: result.error } : { ok: false };
+      }
 
       // SAFETY: GET /users returns `{ users: AuthUser[] }`; other shapes degrade to an empty list.
       const payload = result.data as WorkerUsersListResponse;
@@ -796,7 +808,9 @@ export async function createUserAccount(
         },
       });
 
-      if (!result.ok) return { ok: false, error: result.error };
+      if (!result.ok) {
+        return result.error !== undefined ? { ok: false, error: result.error } : { ok: false };
+      }
 
       // SAFETY: POST /users returns `{ user: AuthUser }`; the envelope check below rejects anything else.
       const payload = result.data as { user?: AuthUser };
@@ -839,7 +853,9 @@ export async function updateUserAccount(
             },
       });
 
-      if (!result.ok) return { ok: false, error: result.error };
+      if (!result.ok) {
+        return result.error !== undefined ? { ok: false, error: result.error } : { ok: false };
+      }
 
       // SAFETY: Both Worker routes return `{ user: AuthUser }`; reject a missing user before caching.
       const payload = result.data as { user?: AuthUser };
@@ -867,7 +883,9 @@ export async function deleteUserAccount(userId: string): Promise<AuthActionResul
         failure: { request: "حذف کاربر ناموفق بود.", transport: "خطا در حذف کاربر از سرور." },
       });
 
-      if (!result.ok) return { ok: false, error: result.error };
+      if (!result.ok) {
+        return result.error !== undefined ? { ok: false, error: result.error } : { ok: false };
+      }
 
       getRemoteOfflineAuthVault(getCloudflareWorkerUrl()).removeCachedRemoteUser(userId);
 
@@ -893,7 +911,9 @@ export async function resetUserAccountPassword(
         },
       });
 
-      if (!result.ok) return { ok: false, error: result.error };
+      if (!result.ok) {
+        return result.error !== undefined ? { ok: false, error: result.error } : { ok: false };
+      }
 
       // Do not keep an administrator-entered replacement password as another user’s offline credential.
       getRemoteOfflineAuthVault(getCloudflareWorkerUrl()).removeCachedRemoteUser(userId);
@@ -927,7 +947,9 @@ async function changeOwnPasswordOnWorker(
     },
   });
 
-  if (!result.ok) return { ok: false, error: result.error };
+  if (!result.ok) {
+    return result.error !== undefined ? { ok: false, error: result.error } : { ok: false };
+  }
 
   const activeUser = getActiveAuthUserSnapshot();
 
@@ -956,7 +978,9 @@ export async function fetchOwnUserPreferences(): Promise<
         },
       });
 
-      if (!result.ok) return { ok: false, error: result.error };
+      if (!result.ok) {
+        return result.error !== undefined ? { ok: false, error: result.error } : { ok: false };
+      }
 
       // SAFETY: GET /me/preferences returns `{ preferences: UserPreferencesSnapshot | null }`
       const payload = result.data as WorkerPreferencesResponse;
@@ -982,7 +1006,11 @@ export async function saveOwnUserPreferences(
         },
       });
 
-      return result.ok ? { ok: true } : { ok: false, error: result.error };
+      return result.ok
+      ? { ok: true }
+      : result.error !== undefined
+        ? { ok: false, error: result.error }
+        : { ok: false };
     },
   );
 }
@@ -1000,7 +1028,9 @@ export async function listSharedPersonalizations(): Promise<
     },
   });
 
-  if (!result.ok) return { ok: false, error: result.error };
+  if (!result.ok) {
+    return result.error !== undefined ? { ok: false, error: result.error } : { ok: false };
+  }
 
   if (!isJsonObject(result.data) || !Array.isArray(result.data["personalizations"])) {
     return { ok: false, error: "پاسخ فهرست تنظیمات اشتراکی معتبر نیست." };
@@ -1042,7 +1072,9 @@ export async function createSharedPersonalization(
     },
   });
 
-  if (!result.ok) return { ok: false, error: result.error };
+  if (!result.ok) {
+    return result.error !== undefined ? { ok: false, error: result.error } : { ok: false };
+  }
 
   if (!isJsonObject(result.data) || !isJsonObject(result.data["personalization"])) {
     return { ok: false, error: "پاسخ انتشار تنظیمات اشتراکی معتبر نیست." };
@@ -1068,7 +1100,9 @@ export async function fetchSharedPersonalization(
     },
   });
 
-  if (!result.ok) return { ok: false, error: result.error };
+  if (!result.ok) {
+    return result.error !== undefined ? { ok: false, error: result.error } : { ok: false };
+  }
 
   if (!isJsonObject(result.data) || !isJsonObject(result.data["personalization"])) {
     return { ok: false, error: "پاسخ تنظیمات اشتراکی معتبر نیست." };
@@ -1101,7 +1135,11 @@ export async function deleteSharedPersonalization(id: string): Promise<AuthActio
     },
   });
 
-  return result.ok ? { ok: true } : { ok: false, error: result.error };
+  return result.ok
+    ? { ok: true }
+    : result.error !== undefined
+      ? { ok: false, error: result.error }
+      : { ok: false };
 }
 
 export async function fetchAuthAuditLogs(): Promise<AuthActionResult<AuditLogEntry[]>> {
@@ -1117,7 +1155,9 @@ export async function fetchAuthAuditLogs(): Promise<AuthActionResult<AuditLogEnt
         },
       });
 
-      if (!result.ok) return { ok: false, error: result.error };
+      if (!result.ok) {
+        return result.error !== undefined ? { ok: false, error: result.error } : { ok: false };
+      }
 
       // SAFETY: GET /audit returns `{ entries: AuditLogEntry[] }`; other shapes degrade to an empty list.
       const payload = result.data as WorkerAuditResponse;
@@ -1221,7 +1261,11 @@ export async function saveBrowserPushSubscription(
       transport: "اشتراک اعلان در حساب کاربری ذخیره نشد.",
     },
   });
-  return result.ok ? { ok: true } : { ok: false, error: result.error };
+  return result.ok
+    ? { ok: true }
+    : result.error !== undefined
+      ? { ok: false, error: result.error }
+      : { ok: false };
 }
 
 export async function saveAndroidPushToken(token: string): Promise<AuthActionResult<void>> {
@@ -1235,7 +1279,11 @@ export async function saveAndroidPushToken(token: string): Promise<AuthActionRes
       transport: "شناسه FCM در حساب کاربری ذخیره نشد.",
     },
   });
-  return result.ok ? { ok: true } : { ok: false, error: result.error };
+  return result.ok
+    ? { ok: true }
+    : result.error !== undefined
+      ? { ok: false, error: result.error }
+      : { ok: false };
 }
 
 export async function removeBrowserPushSubscription(
@@ -1251,7 +1299,11 @@ export async function removeBrowserPushSubscription(
       transport: "اشتراک اعلان از حساب کاربری حذف نشد.",
     },
   });
-  return result.ok ? { ok: true } : { ok: false, error: result.error };
+  return result.ok
+    ? { ok: true }
+    : result.error !== undefined
+      ? { ok: false, error: result.error }
+      : { ok: false };
 }
 
 export async function removeAndroidPushToken(token: string): Promise<AuthActionResult<void>> {
@@ -1265,5 +1317,9 @@ export async function removeAndroidPushToken(token: string): Promise<AuthActionR
       transport: "توکن FCM از حساب کاربری حذف نشد.",
     },
   });
-  return result.ok ? { ok: true } : { ok: false, error: result.error };
+  return result.ok
+    ? { ok: true }
+    : result.error !== undefined
+      ? { ok: false, error: result.error }
+      : { ok: false };
 }

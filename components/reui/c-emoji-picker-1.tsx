@@ -212,10 +212,10 @@ export function CEmojiPicker1({
   const picker = (
     <EmojiPicker
       value={value ?? null}
-      onValueChange={onValueChange}
+      {...(onValueChange !== undefined ? { onValueChange } : {})}
       size={size}
       columns={resolvedColumns}
-      data={isOnline ? undefined : OFFLINE_EMOJI_PICKER_DATA}
+      {...(!isOnline ? { data: OFFLINE_EMOJI_PICKER_DATA } : {})}
       locale="en"
       i18n={PERSIAN_EMOJI_PICKER_I18N}
     >

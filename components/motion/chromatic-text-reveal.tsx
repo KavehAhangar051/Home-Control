@@ -80,7 +80,7 @@ export function ChromaticTextReveal({
           setIsInView(false);
         }
       },
-      { threshold: 0.4, rootMargin: inViewMargin },
+      { threshold: 0.4, ...(inViewMargin !== undefined ? { rootMargin: inViewMargin } : {}) },
     );
 
     observer.observe(node);

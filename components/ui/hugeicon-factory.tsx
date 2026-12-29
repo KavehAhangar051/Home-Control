@@ -215,10 +215,10 @@ export function createHugeIcon(
     if (!IconComponent) return null;
 
     // SAFETY: HugeIconProps mirrors the supported visual and accessibility props of HugeiconsIcon.
-    const normalizedHugeiconsProps = props as React.ComponentProps<typeof HugeiconsIcon>;
+    const normalizedHugeiconsProps = props as unknown as React.ComponentProps<typeof HugeiconsIcon>;
 
     // SAFETY: The custom SVG icon wrappers render spans and accept the forwarded DOM attributes.
-    const spanProps = props as React.HTMLAttributes<HTMLSpanElement>;
+    const { color: _spanColor, ...spanProps } = props as unknown as React.HTMLAttributes<HTMLSpanElement>;
 
     // SAFETY: The wrapper refs target the span elements rendered by the custom icon components.
     const spanRef = forwardedRef as React.Ref<HTMLSpanElement>;
@@ -246,7 +246,7 @@ export function createHugeIcon(
         size: Number(size) || 24,
         weight: "regular",
         className: styleClassName,
-      } as React.ComponentPropsWithRef<typeof PhosphorIcon>;
+      } as unknown as React.ComponentPropsWithRef<typeof PhosphorIcon>;
 
       return <PhosphorIcon {...phosphorProps} />;
     }
@@ -258,7 +258,7 @@ export function createHugeIcon(
           ref={spanRef}
           name={displayName}
           size={Number(size) || 24}
-          color={props.color}
+          {...(props.color !== undefined ? { color: props.color } : {})}
           className={styleClassName}
         />
       );
@@ -271,7 +271,7 @@ export function createHugeIcon(
           ref={spanRef}
           name={displayName}
           size={Number(size) || 24}
-          color={props.color}
+          {...(props.color !== undefined ? { color: props.color } : {})}
           className={className}
         />
       );
@@ -292,7 +292,9 @@ export function createHugeIcon(
         };
 
         // SAFETY: tablerProps adds only the ref, size, stroke, and class name expected by Tabler's icon contract.
-        const normalizedTablerProps = tablerProps as React.ComponentProps<typeof TablerIcon>;
+        const normalizedTablerProps = tablerProps as unknown as React.ComponentProps<
+          typeof TablerIcon
+        >;
 
         return <TablerIcon {...normalizedTablerProps} />;
       }
@@ -308,7 +310,9 @@ export function createHugeIcon(
       };
 
       // SAFETY: lucideProps adds only the ref, size, stroke width, and class name expected by the Lucide icon contract.
-      const normalizedLucideProps = lucideProps as React.ComponentProps<typeof LucideIcon>;
+      const normalizedLucideProps = lucideProps as unknown as React.ComponentProps<
+        typeof LucideIcon
+      >;
 
       return <LucideIcon {...normalizedLucideProps} />;
     }

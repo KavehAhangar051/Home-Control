@@ -97,65 +97,65 @@ function IconComponent({ size, ...props }: Sun03Props) {
     >
       <m.path
         d="M17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12Z"
-        variants={variants["circle"]}
+        {...(variants["circle"] !== undefined ? { variants: variants["circle"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M12 3.5V2"
         strokeLinecap="round"
-        variants={variants["line1"]}
+        {...(variants["line1"] !== undefined ? { variants: variants["line1"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M18.0106 5.98937L19.0713 4.92871"
         strokeLinecap="round"
-        variants={variants["line2"]}
+        {...(variants["line2"] !== undefined ? { variants: variants["line2"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M20.5 12H22"
         strokeLinecap="round"
-        variants={variants["line3"]}
+        {...(variants["line3"] !== undefined ? { variants: variants["line3"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M18.0101 18.0106L19.0708 19.0713"
         strokeLinecap="round"
-        variants={variants["line4"]}
+        {...(variants["line4"] !== undefined ? { variants: variants["line4"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M12 20.5V22"
         strokeLinecap="round"
-        variants={variants["line5"]}
+        {...(variants["line5"] !== undefined ? { variants: variants["line5"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M5.98975 18.0107L4.92909 19.0714"
         strokeLinecap="round"
-        variants={variants["line6"]}
+        {...(variants["line6"] !== undefined ? { variants: variants["line6"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M3.5 12H2"
         strokeLinecap="round"
-        variants={variants["line7"]}
+        {...(variants["line7"] !== undefined ? { variants: variants["line7"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M5.98926 5.98926L4.9286 4.9286"
         strokeLinecap="round"
-        variants={variants["line8"]}
+        {...(variants["line8"] !== undefined ? { variants: variants["line8"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
     </m.svg>
   );

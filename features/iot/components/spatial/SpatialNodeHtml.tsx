@@ -433,8 +433,8 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
                 isCompact={isCompact}
                 inHeaderBar
                 onRemove={onRemoveSegment}
-                onUpdateSegmentMode={onUpdateSegmentMode}
-                onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
+                {...(onUpdateSegmentMode !== undefined ? { onUpdateSegmentMode } : {})}
+                {...(onUpdateSegmentAutoOff !== undefined ? { onUpdateSegmentAutoOff } : {})}
                 mode={mode}
                 countdown={countdown}
                 isSettingsOpen={isSettingsOpen}
@@ -816,11 +816,11 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
             onRemoveSegment={onRemoveSegment}
             onTogglePin={handleGroupTogglePin}
             onSetPinState={handleGroupSetPinState}
-            onUpdateSegmentMode={onUpdateSegmentMode}
-            onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
-            onSetupPlaceholder={onSetupPlaceholder}
-            workspaceMacros={workspaceMacros}
-            onExecuteMacro={handleExecuteMacro}
+            {...(onUpdateSegmentMode !== undefined ? { onUpdateSegmentMode } : {})}
+            {...(onUpdateSegmentAutoOff !== undefined ? { onUpdateSegmentAutoOff } : {})}
+            {...(onSetupPlaceholder !== undefined ? { onSetupPlaceholder } : {})}
+            {...(workspaceMacros !== undefined ? { workspaceMacros } : {})}
+            {...(handleExecuteMacro !== undefined ? { onExecuteMacro: handleExecuteMacro } : {})}
           />
         </div>
 

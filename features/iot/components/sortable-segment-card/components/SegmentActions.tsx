@@ -131,10 +131,10 @@ export default function SegmentActions({
           isPinOn={isPinOn}
           isUltraCompact={isUltraCompact}
           onRemove={onRemove}
-          onUpdateSegmentMode={onUpdateSegmentMode}
-          onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
+          {...(onUpdateSegmentMode !== undefined ? { onUpdateSegmentMode } : {})}
+          {...(onUpdateSegmentAutoOff !== undefined ? { onUpdateSegmentAutoOff } : {})}
           mode={mode}
-          countdown={countdown}
+          {...(countdown !== undefined ? { countdown } : {})}
           autoOffMenuProps={autoOffMenuProps}
           shapeSettingsContent={shapeSettingsContent}
         />
