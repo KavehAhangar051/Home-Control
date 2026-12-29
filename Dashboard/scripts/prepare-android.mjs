@@ -162,53 +162,6 @@ async function prepareAndroidManifestPermissions() {
 
   let manifestChanged = false;
 
-  const recognitionIntent = [
-    "        <intent>",
-    '            <action android:name="android.speech.RecognitionService" />',
-    "        </intent>",
-  ].join("\n");
-  let manifestRootStart = manifest.indexOf("<manifest");
-  if (manifestRootStart < 0) {
-    throw new Error("AndroidManifest.xml does not contain a manifest root element.");
-  }
-
-  const misplacedQueryPattern =
-    /<queries>\s*<intent>\s*<action android:name="android.speech.RecognitionService"\s*\/>\s*<\/intent>\s*<\/queries>/g;
-  const manifestPrefix = manifest.slice(0, manifestRootStart);
-  const normalizedPrefix = manifestPrefix.replace(misplacedQueryPattern, "");
-  if (normalizedPrefix !== manifestPrefix) {
-    manifest = normalizedPrefix + manifest.slice(manifestRootStart);
-    manifestChanged = true;
-    manifestRootStart = manifest.indexOf("<manifest");
-  }
-
-  const manifestRootOpenEnd = manifest.indexOf(">", manifestRootStart);
-  if (manifestRootOpenEnd < 0) {
-    throw new Error("AndroidManifest.xml contains an unclosed manifest root element.");
-  }
-
-  const queriesStart = manifest.indexOf("<queries", manifestRootStart);
-  if (queriesStart >= 0) {
-    const queriesEnd = manifest.indexOf("</queries>", queriesStart);
-    if (queriesEnd < 0) {
-      throw new Error("AndroidManifest.xml contains an unclosed queries element.");
-    }
-
-    const queriesContent = manifest.slice(queriesStart, queriesEnd);
-    if (!queriesContent.includes("android.speech.RecognitionService")) {
-      manifest =
-        manifest.slice(0, queriesEnd) + recognitionIntent + "\n    " + manifest.slice(queriesEnd);
-      manifestChanged = true;
-    }
-  } else {
-    manifest =
-      manifest.slice(0, manifestRootOpenEnd + 1) +
-      "\n    <queries>\n" +
-      recognitionIntent +
-      "\n    </queries>\n" +
-      manifest.slice(manifestRootOpenEnd + 1);
-    manifestChanged = true;
-  }
   if (!/android:hardwareAccelerated\s*=/.test(applicationMatch[0])) {
     const acceleratedApplicationTag = applicationMatch[0].replace(
       />$/,
@@ -248,12 +201,6 @@ async function prepareAndroidManifestPermissions() {
     manifestChanged = true;
   }
 
-  if (!manifest.includes('android:name="android.hardware.microphone"')) {
-    additions.push(
-      '    <uses-feature android:name="android.hardware.microphone" android:required="false" />',
-    );
-  }
-
   if (additions.length > 0) {
     const applicationIndex = manifest.indexOf("<application");
     manifest =
@@ -263,33 +210,8 @@ async function prepareAndroidManifestPermissions() {
       manifest.slice(applicationIndex);
     manifestChanged = true;
     console.info(
-      "[Android] Declared notification, microphone, foreground-service, wake-lock and vibration permissions.",
+      "[Android] Declared notification, foreground-service, wake-lock and vibration permissions.",
     );
-  }
-
-  if (!manifest.includes('android:name=".TinyAsrForegroundService"')) {
-    const closeApplicationIndex = manifest.lastIndexOf("</application>");
-
-    if (closeApplicationIndex < 0) {
-      throw new Error("Generated AndroidManifest.xml has no closing application element.");
-    }
-
-    // Explicit, non-exported, no intent-filter: never started at boot or by any external app.
-    const serviceElement = [
-      "        <service",
-      '            android:name=".TinyAsrForegroundService"',
-      '            android:enabled="true"',
-      '            android:exported="false"',
-      '            android:foregroundServiceType="microphone" />',
-    ].join("\n");
-
-    manifest =
-      manifest.slice(0, closeApplicationIndex) +
-      serviceElement +
-      "\n    " +
-      manifest.slice(closeApplicationIndex);
-    manifestChanged = true;
-    console.info("[Android] Declared the TinyASR microphone foreground service (not exported, no boot trigger).");
   }
 
   if (!manifest.includes('android:name=".DailyIconAlarmReceiver"')) {
@@ -357,17 +279,7 @@ async function prepareWebKitDependency() {
 
 async function configureAbiSplits() {
   let gradle = await readFile(APP_GRADLE, "utf8");
-  const legacyMarker = "// Home Control: Vosk-compatible ABI APK variants.";
   const marker = "// Home Control: standalone ABI-filtered APK variants.";
-  const legacyPattern =
-    /\n\/\/ Home Control: Vosk-compatible ABI APK variants\.\nandroid \{\n    splits \{\n        abi \{\n[\s\S]*?            universalApk true\n        \}\n    \}\n\}\n?/;
-
-  if (gradle.includes(legacyMarker)) {
-    if (!legacyPattern.test(gradle)) {
-      throw new Error("The legacy Android ABI split configuration is malformed; refusing to rewrite Gradle.");
-    }
-    gradle = gradle.replace(legacyPattern, "\n");
-  }
 
   const requiredEntries = [
     marker,
@@ -616,7 +528,7 @@ async function configureTemporaryReleaseSigning() {
 }
 
 async function configureKotlinSupport() {
-  const rootMarker = "// Home Control: Kotlin Gradle plugin for native voice DSP & plugin.";
+  const rootMarker = "// Home Control: Kotlin Gradle plugin for native Android modules.";
   let rootGradle = await readFile(ROOT_GRADLE, "utf8");
   if (!rootGradle.includes("kotlin-gradle-plugin") && !rootGradle.includes(rootMarker)) {
     const buildscriptOpen = rootGradle.match(/\bbuildscript\s*\{/);
@@ -639,7 +551,7 @@ async function configureKotlinSupport() {
     }
   }
 
-  const appMarker = "// Home Control: Kotlin 2.2 + JVM 21 voice plugin configuration.";
+  const appMarker = "// Home Control: Kotlin 2.2 + JVM 21 Android plugin configuration.";
   let appGradle = await readFile(APP_GRADLE, "utf8");
   let appChanged = false;
 
@@ -674,7 +586,7 @@ async function configureKotlinSupport() {
 
   if (appChanged) {
     await writeFile(APP_GRADLE, appGradle);
-    console.info("[Android] Configured Kotlin compilation for :app native voice modules.");
+    console.info("[Android] Configured Kotlin compilation for :app native Android modules.");
   }
 }
 

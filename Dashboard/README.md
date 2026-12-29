@@ -52,7 +52,7 @@
 
 **Home Control Dashboard** یک کلاینت هوشمندسازی منزل فارسی (راست‌به‌چپ) برای وب (PWA)، اندروید و iOS است که به‌صورت **آفلاین‌محور** کار می‌کند.  
 این برنامه امکان پایش و کنترل تجهیزات خانه را از طریق **MQTT**، **WebSocket محلی ESP32**، **Bluetooth LE** و در صورت نیاز پل همگام‌سازی ابری فراهم می‌کند.  
-در اندروید از فرمان صوتی فارسی روی دستگاه (Vosk) پشتیبانی می‌شود و به‌روزرسانی نسخه‌های موبایل نیز مستقیماً از **انتشارهای رسمی GitHub Releases** انجام می‌گیرد.  
+به‌روزرسانی نسخه‌های موبایل نیز مستقیماً از **انتشارهای رسمی GitHub Releases** انجام می‌گیرد.  
 این مخزن فقط شامل **اپلیکیشن کلاینت** است؛ فریمور دستگاه‌ها، بروکرها و سرویس‌های بک‌اند به‌صورت جداگانه نگهداری می‌شوند.
 
 </div>
@@ -83,7 +83,6 @@ bun install && bun dev
 | **Multi-Transport Control** | MQTT, local ESP32 WebSocket, Bluetooth LE, and optional remote sync bridges | Web &bull; Android &bull; iOS |
 | **Persian RTL-First UI** | Accessible layout, custom themes & typography, reduced motion, and 2D/3D spatial views | Web &bull; Android &bull; iOS |
 | **Offline-First Client** | Device-local owner login, IndexedDB persistence, LAN WebSocket & BLE without internet | Web &bull; Android &bull; iOS |
-| **On-Device Voice** | Offline Vosk Persian speech recognition with foreground service & conversation guards | Android |
 | **Native OTA Delivery** | Capacitor 9 bundles updated directly from **published GitHub Releases** | Android &bull; iOS |
 
 <p align="right"><a href="#readme-top">Back to top &uarr;</a></p>
@@ -103,7 +102,6 @@ flowchart LR
   subgraph Core["State & Compute"]
     State["Zustand + IndexedDB<br/>Offline-First Persistence"]
     WASM["Optional WASM<br/>rust/canvas-engine · assemblyscript/sensor-stats"]
-    Voice["On-Device Vosk Voice<br/>(Android)"]
   end
 
   subgraph Transports["IoT & Remote Transports"]
@@ -120,7 +118,6 @@ flowchart LR
 
   Modules <--> State
   Modules --> WASM
-  Voice --> Modules
 
   State <--> MQTT
   State <--> WS
