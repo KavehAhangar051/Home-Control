@@ -99,9 +99,9 @@ export class FrameBudgetTracker {
 
     sortedView.sort();
 
-    const cadenceWindowSize = sampleCount < 120 ? sampleCount : 120;
+    const cadenceWindowSize = Math.min(sampleCount, 120);
     const medianCadence = sortedPercentile(sortedView, cadenceWindowSize, 0.5) ?? 16.6667;
-    const nominalFrameMs = medianCadence < 4 ? 4 : medianCadence > 34 ? 34 : medianCadence;
+    const nominalFrameMs = Math.min(34, Math.max(4, medianCadence));
     const droppedThreshold = nominalFrameMs * 1.5;
     const invNominal = 1 / nominalFrameMs;
 
@@ -123,7 +123,7 @@ export class FrameBudgetTracker {
 
     for (let i = lo; i < sampleCount; i++) {
       const missed = Math.round(sortedView[i]! * invNominal) - 1;
-      droppedFrameCount += missed > 1 ? missed : 1;
+      droppedFrameCount += Math.max(1, missed);
     }
 
     const p95 = sortedPercentile(sortedView, sampleCount, 0.95);

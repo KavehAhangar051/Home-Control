@@ -47,10 +47,10 @@ export function getStaggerDelay(
 ): number {
   if (index <= 0 || step <= 0 || maxBudget <= 0) return 0;
 
-  const safeCap = maxBudget < 0.45 ? maxBudget : 0.45;
+  const safeCap = Math.min(0.45, maxBudget);
   const raw = Math.round(index * step * 1000) * 0.001;
 
-  return raw < safeCap ? raw : safeCap;
+  return Math.min(safeCap, raw);
 }
 
 /** Standard horizontal shake keyframes for validation/destructive error feedback */

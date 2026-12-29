@@ -11,7 +11,7 @@ import {
 } from "react";
 import { capturePointer, releasePointer, resolveSliderGestureDirection } from "@/lib/touch";
 
-const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const round6 = (v: number) => Math.round(v * 1_000_000) / 1_000_000;
 
 /** Nearest legal value on [min, max] for the given step. max counts as a

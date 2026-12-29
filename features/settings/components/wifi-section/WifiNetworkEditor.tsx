@@ -1,13 +1,14 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Save } from "@/components/ui/hugeicons-groups/controls";
-import { WifiPasswordInput } from "./WifiPasswordInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { WifiPasswordInput } from "./WifiPasswordInput";
 import { getUtf8ByteLength, type WifiCredentialErrors } from "./wifiValidation";
 
-interface Props {
+interface WifiNetworkEditorProps {
   title: string;
+  headerAction?: ReactNode;
   tempSsid: string;
   setTempSsid: (val: string) => void;
   tempPassword: string;
@@ -16,10 +17,19 @@ interface Props {
   isSaving: boolean;
   onSave: () => void;
   onCancel: () => void;
+  ssidLabel?: string;
+  ssidPlaceholder?: string;
+  ssidHelpText?: string;
+  passwordLabel?: string;
+  passwordPlaceholder?: string;
+  passwordHelpText?: string;
+  passwordInputClassName?: string;
+  saveLabel?: string;
 }
 
 export function WifiNetworkEditor({
   title,
+  headerAction,
   tempSsid,
   setTempSsid,
   tempPassword,
@@ -28,7 +38,15 @@ export function WifiNetworkEditor({
   isSaving,
   onSave,
   onCancel,
-}: Props) {
+  ssidLabel = "نام شبکه (SSID)",
+  ssidPlaceholder = "نام شبکه",
+  ssidHelpText = "حداکثر 32 بایت UTF-8.",
+  passwordLabel = "رمز عبور شبکه",
+  passwordPlaceholder,
+  passwordHelpText = "برای شبکهٔ بدون رمز، این فیلد را خالی بگذار؛ در غیر این صورت، رمز باید 8 تا 63 بایت باشد.",
+  passwordInputClassName = "min-h-11 bg-card-bg-solid pe-12 text-base sm:text-sm",
+  saveLabel = "ذخیره شبکه",
+}: WifiNetworkEditorProps) {
   const baseId = useId();
   const ssidId = `${baseId}-ssid`;
   const passwordId = `${baseId}-password`;
@@ -48,13 +66,20 @@ export function WifiNetworkEditor({
 
   return (
     <div className="@container space-y-4">
-      <h3 className="heading-group">{title}</h3>
+      {headerAction ? (
+        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <h3 className="heading-group">{title}</h3>
+          {headerAction}
+        </div>
+      ) : (
+        <h3 className="heading-group">{title}</h3>
+      )}
 
       <div className="grid grid-cols-1 gap-x-6 gap-y-3 @lg:grid-cols-2 @lg:gap-y-5">
         <div className="min-w-0 space-y-2">
           <div className="flex items-center justify-between gap-3">
             <Label htmlFor={ssidId} className="min-w-0 text-sm font-bold">
-              نام شبکه (SSID)
+              {ssidLabel}
             </Label>
             <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-text-secondary">
               {ssidBytes}/32 بایت
@@ -70,7 +95,7 @@ export function WifiNetworkEditor({
             spellCheck={false}
             value={tempSsid}
             onChange={(event) => setTempSsid(event.target.value)}
-            placeholder="نام شبکه"
+            placeholder={ssidPlaceholder}
             className="min-h-11 bg-card-bg-solid text-base sm:text-sm"
             dir="auto"
             aria-invalid={Boolean(errors.ssid) || undefined}
@@ -83,7 +108,7 @@ export function WifiNetworkEditor({
               </p>
             ) : (
               <p id={`${ssidId}-help`} className="text-xs leading-5 text-text-secondary">
-                حداکثر 32 بایت UTF-8.
+                {ssidHelpText}
               </p>
             )}
           </div>
@@ -92,7 +117,7 @@ export function WifiNetworkEditor({
         <div className="min-w-0 space-y-2">
           <div className="flex items-center">
             <Label htmlFor={passwordId} className="text-sm font-bold">
-              رمز عبور شبکه
+              {passwordLabel}
             </Label>
           </div>
           <WifiPasswordInput
@@ -106,7 +131,8 @@ export function WifiNetworkEditor({
             maxLength={63}
             autoComplete="new-password"
             dir="ltr"
-            className="min-h-11 bg-card-bg-solid pe-12 text-base sm:text-sm"
+            {...(passwordPlaceholder !== undefined ? { placeholder: passwordPlaceholder } : {})}
+            className={passwordInputClassName}
             {...(errors.password ? { "aria-invalid": true } : {})}
             aria-describedby={errors.password ? `${passwordId}-error` : `${passwordId}-help`}
           />
@@ -121,8 +147,7 @@ export function WifiNetworkEditor({
               </p>
             ) : (
               <p id={`${passwordId}-help`} className="text-xs leading-5 text-text-secondary">
-                برای شبکهٔ بدون رمز، این فیلد را خالی بگذار؛ در غیر این صورت، رمز باید 8 تا 63 بایت
-                باشد.
+                {passwordHelpText}
                 <span className="ms-1 tabular-nums">({passwordBytes}/63)</span>
               </p>
             )}
@@ -148,7 +173,7 @@ export function WifiNetworkEditor({
           className="min-h-11 w-full sm:w-auto"
         >
           <Save className="size-4" aria-hidden="true" />
-          {isSaving ? "در حال ذخیره…" : "ذخیره شبکه"}
+          {isSaving ? "در حال ذخیره…" : saveLabel}
         </Button>
       </div>
     </div>
