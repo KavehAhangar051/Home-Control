@@ -31,7 +31,6 @@ import type { JsonValue } from "@/lib/json";
 import { removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 import { applyBackupPreferencesToLiveStore } from "./configBackup.preferences";
 import { saveSegmentRuleEdits } from "./segmentRuleJournal";
-import { saveVoiceEdits } from "./voiceCommandJournal";
 import { parseDashboardBackupPayload } from "./configBackup.schema";
 import {
   DASHBOARD_BACKUP_SCHEMA,
@@ -126,7 +125,6 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
     setCloudflareWorkerUrl(bundle.connection.cloudflareWorkerUrl);
   }
 
-  saveVoiceEdits(useIoTStore.getState().voiceCommands, bundle.espConfig.voiceCommands ?? []);
   saveSegmentRuleEdits(
     (bundle.espConfig.segments ?? []).map((segment) => ({
       segmentId: segment.id,

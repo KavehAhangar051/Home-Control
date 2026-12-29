@@ -1,31 +1,6 @@
-import { createHash } from "node:crypto";
-import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { prepareHomeControlMainActivity } from "./native/android-main-activity.mjs";
-import {
-  prepareOpenWakeWordKws,
-  prepareOpenWakeWordKwsUnitTests,
-} from "./native/openwakeword-kws.mjs";
-import {
-  prepareAudioFoundation,
-  prepareAudioFoundationUnitTests,
-} from "./native/audio-foundation.mjs";
-import { prepareWakeWord, prepareWakeWordUnitTests } from "./native/wake-word.mjs";
-import { prepareSileroVadRust, prepareSileroVadRustUnitTests } from "./native/silero-vad-rust.mjs";
-import { prepareTinyAsrEngine, prepareTinyAsrEngineUnitTests } from "./native/tinyasr-engine.mjs";
-import { prepareVoiceOrchestrator, prepareVoiceOrchestratorUnitTests } from "./native/voice-orchestrator.mjs";
-import {
-  prepareTinyAsrModelManager,
-  prepareTinyAsrModelManagerUnitTests,
-} from "./native/tinyasr-model-manager.mjs";
-import { prepareTinyAsrPtt, prepareTinyAsrPttUnitTests } from "./native/tinyasr-ptt.mjs";
-import { prepareDeviceComputeProfile, prepareDeviceComputeProfileUnitTests } from "./native/device-compute-profile.mjs";
-import { prepareTinyAsrModelRegistry, prepareTinyAsrModelRegistryUnitTests } from "./native/tinyasr-model-registry.mjs";
-import { prepareTinyAsrForegroundService } from "./native/tinyasr-foreground-service.mjs";
-import {
-  prepareTinyAsrBackgroundExecutor,
-  prepareTinyAsrBackgroundExecutorUnitTests,
-} from "./native/background-voice-executor.mjs";
 import { prepareNativePermissionsPlugin } from "./native/android-runtime-permissions.mjs";
 import { prepareAnimatedIconWidget } from "./native/animated-icon-widget.mjs";
 import { prepareAppIconManifestAndAssets, prepareAppIconPlugin } from "./native/app-icon.mjs";
@@ -79,62 +54,6 @@ async function prepareMainActivity() {
   }
 
   const packageName = packageMatch[1];
-  await prepareAudioFoundation(path.dirname(activityPath), packageName);
-  await prepareAudioFoundationUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareWakeWord(path.dirname(activityPath), packageName);
-  await prepareWakeWordUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareOpenWakeWordKws(path.dirname(activityPath), packageName);
-  await prepareOpenWakeWordKwsUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareSileroVadRust(path.dirname(activityPath), packageName);
-  await prepareSileroVadRustUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareTinyAsrEngine(path.dirname(activityPath), packageName);
-  await prepareTinyAsrEngineUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareVoiceOrchestrator(path.dirname(activityPath), packageName);
-  await prepareVoiceOrchestratorUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareTinyAsrModelManager(path.dirname(activityPath), packageName);
-  await prepareTinyAsrModelManagerUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareTinyAsrPtt(path.dirname(activityPath), packageName);
-  await prepareTinyAsrPttUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareDeviceComputeProfile(path.dirname(activityPath), packageName);
-  await prepareDeviceComputeProfileUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareTinyAsrModelRegistry(path.dirname(activityPath), packageName);
-  await prepareTinyAsrForegroundService(path.dirname(activityPath), packageName);
-  await prepareTinyAsrBackgroundExecutor(path.dirname(activityPath), packageName);
-  await prepareTinyAsrBackgroundExecutorUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
-  await prepareTinyAsrModelRegistryUnitTests(
-    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
-    packageName,
-  );
   await prepareNativePermissionsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconShortcutsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconAlarmReceiver(path.dirname(activityPath), packageName);
@@ -203,18 +122,6 @@ async function prepareMainActivity() {
     );
   }
 
-  const tinyAsrSimulationPluginRegistration =
-    "        registerPlugin(TinyAsrSimulationPlugin.class);";
-  if (!source.includes(tinyAsrSimulationPluginRegistration)) {
-    if (!source.includes(appIconPluginRegistration)) {
-      throw new Error("MainActivity is missing the app icon plugin registration.");
-    }
-    source = source.replace(
-      appIconPluginRegistration,
-      appIconPluginRegistration + "\n" + tinyAsrSimulationPluginRegistration,
-    );
-  }
-
   await writeFile(activityPath, source);
   console.info(
     "[Android] Native runtime permissions and personalized daily shortcut plugins are registered in MainActivity.",
@@ -229,10 +136,8 @@ async function prepareAndroidManifestPermissions() {
     "android.permission.ACCESS_WIFI_STATE",
     "android.permission.CHANGE_WIFI_MULTICAST_STATE",
     "android.permission.POST_NOTIFICATIONS",
-    "android.permission.RECORD_AUDIO",
     "android.permission.VIBRATE",
     "android.permission.FOREGROUND_SERVICE",
-    "android.permission.FOREGROUND_SERVICE_MICROPHONE",
     "android.permission.WAKE_LOCK",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
     "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -594,12 +499,6 @@ async function configureReleaseOptimization() {
 
   const rulesPath = path.join(ANDROID_ROOT, "app", "proguard-rules.pro");
   const rulesMarker = "# Home Control: Capgo Updater R8 compatibility rules.";
-  const onnxRulesMarker = "# Home Control: ONNX Runtime Android R8 compatibility rules.";
-  const onnxRules = [
-    onnxRulesMarker,
-    "-keep class ai.onnxruntime.** { *; }",
-    "-dontwarn ai.onnxruntime.**",
-  ].join("\n");
   const logStripRulesMarker =
     "# Home Control: strip verbose/debug/info Android logs in release builds.";
   const logStripRules = [
@@ -634,10 +533,6 @@ async function configureReleaseOptimization() {
   }
   if (!rules.includes(logStripRulesMarker)) {
     rules = rules.trimEnd() + "\n\n" + logStripRules + "\n";
-    rulesChanged = true;
-  }
-  if (!rules.includes(onnxRulesMarker)) {
-    rules = rules.trimEnd() + "\n\n" + onnxRules + "\n";
     rulesChanged = true;
   }
   if (rulesChanged) {
@@ -798,137 +693,12 @@ async function configureUnitTestDependency() {
   console.info("[Android] Added JUnit unit-test dependency.");
 }
 
-async function prepareOpenWakeWordDependency() {
-  let gradle = await readFile(APP_GRADLE, "utf8");
-  if (gradle.includes("com.microsoft.onnxruntime:onnxruntime-android:")) {
-    console.info("[Android] ONNX Runtime Android dependency already exists.");
-    return;
-  }
-  gradle += [
-    "",
-    "// Home Control: optional openWakeWord dedicated KWS runtime (falls back cleanly if assets are absent).",
-    "dependencies {",
-    '    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.22.0"',
-    "}",
-    "",
-  ].join("\n");
-  await writeFile(APP_GRADLE, gradle);
-  console.info("[Android] Added ONNX Runtime Android 1.22.0 for openWakeWord KWS.");
-}
-
-async function fileExistsNonEmpty(filePath, minBytes = 1024) {
-  try {
-    const info = await stat(filePath);
-    return info.isFile() && info.size >= minBytes;
-  } catch {
-    return false;
-  }
-}
-
-async function prepareOpenWakeWordAssets() {
-  const assetDir = path.join(ANDROID_ROOT, "app", "src", "main", "assets", "wakeword");
-  const classifierSrc = path.resolve("tools", "voice", "hey_khane.onnx");
-  const classifierDst = path.join(assetDir, "hey_khane.onnx");
-  const expectedSha = "1085c862061baf1e7e5fbff2a551ffb1f1f6ae4604305941ae955651ff93e74c";
-
-  // INT8-quantized MicroSEWakeNet is self-contained (~57 KB); still reject tiny stubs.
-  if (!(await fileExistsNonEmpty(classifierSrc, 10_000))) {
-    console.warn("[Android] Wake-word classifier tools/voice/hey_khane.onnx not found; KWS stays inactive.");
-    return;
-  }
-
-  const bytes = await readFile(classifierSrc);
-  const actualSha = createHash("sha256").update(bytes).digest("hex");
-  if (actualSha !== expectedSha) {
-    console.warn("[Android] hey_khane.onnx SHA-256 mismatch; skipping wake-word asset bundling.");
-    return;
-  }
-
-  await mkdir(assetDir, { recursive: true });
-  await copyFile(classifierSrc, classifierDst);
-
-  const baseModels = [
-    [
-      "melspectrogram.onnx",
-      "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.onnx",
-      200_000,
-      "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f",
-    ],
-    [
-      "embedding_model.onnx",
-      "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.onnx",
-      200_000,
-      "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f",
-    ],
-  ];
-
-    const cacheCandidates = [
-      process.env.OPENWAKEWORD_CACHE_DIR,
-      process.platform === "win32" ? "D:\\Tools\\Android\\wakeword-cache" : null,
-      path.resolve("tools", "voice", "cache"),
-    ].filter(Boolean);
-
-    for (const [name, url, minBytes, modelSha] of baseModels) {
-      const dst = path.join(assetDir, name);
-      if (await fileExistsNonEmpty(dst, minBytes)) {
-        continue;
-      }
-      let restoredFromCache = false;
-      for (const cacheDir of cacheCandidates) {
-        const cachedPath = path.join(cacheDir, name);
-        if (!(await fileExistsNonEmpty(cachedPath, minBytes))) {
-          continue;
-        }
-        const cachedBytes = await readFile(cachedPath);
-        const cachedSha = createHash("sha256").update(cachedBytes).digest("hex");
-        if (cachedSha !== modelSha) {
-          console.warn(`[Android] Cached ${cachedPath} SHA-256 mismatch; ignoring.`);
-          continue;
-        }
-        await copyFile(cachedPath, dst);
-        console.info(`[Android] Restored openWakeWord asset from cache: ${name} (${cachedBytes.length} bytes).`);
-        restoredFromCache = true;
-        break;
-      }
-      if (restoredFromCache) {
-        continue;
-      }
-      try {
-        const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-        if (!response.ok) {
-          console.warn(`[Android] Could not download ${name} (HTTP ${response.status}); KWS will fall back to ASR.`);
-          return;
-        }
-        const buffer = Buffer.from(await response.arrayBuffer());
-        if (buffer.length < minBytes) {
-          console.warn(`[Android] Downloaded ${name} is unexpectedly small; KWS will fall back to ASR.`);
-          return;
-        }
-        const dlSha = createHash("sha256").update(buffer).digest("hex");
-        if (dlSha !== modelSha) {
-          console.warn(`[Android] Downloaded ${name} SHA-256 mismatch; KWS will fall back to ASR.`);
-          return;
-        }
-        await writeFile(dst, buffer);
-        console.info(`[Android] Bundled openWakeWord asset: ${name} (${buffer.length} bytes).`);
-      } catch (error) {
-        console.warn(
-          `[Android] Offline or download error for ${name}; KWS will fall back to ASR (${error?.message ?? error}).`,
-        );
-        return;
-      }
-    }
-    console.info("[Android] openWakeWord assets (melspectrogram, embedding, hey_khane) are ready.");
-  }
-
   async function main() {
     await prepareMainActivity();
     await prepareAndroidManifestPermissions();
     await prepareAppIconManifestAndAssets(ANDROID_ROOT);
     await configureKotlinSupport();
     await prepareWebKitDependency();
-    await prepareOpenWakeWordDependency();
-    await prepareOpenWakeWordAssets();
     await configureUnitTestDependency();
     await configureAbiSplits();
     await configurePackagingAndLocaleTrimming();

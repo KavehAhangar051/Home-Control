@@ -4,7 +4,6 @@
  */
 
 import { scheduleIdleWork } from "@/lib/capabilityProbe";
-import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 
 /** The namespace shape every dynamic `import()` resolves to. */
 export type ModuleNamespace = object;
@@ -61,22 +60,6 @@ const preloadAutomationFormOnce = createRetryablePreloader(
 const preloadLayoutSectionOnce = createRetryablePreloader(
   () => import("@/features/settings/public/LayoutSection"),
 );
-
-const preloadVoiceQuickButtonOnce = createRetryablePreloader(
-  () => import("@/features/settings/public/AndroidVoiceButton"),
-);
-
-/**
- * Pre-warms the Android-only quick voice button chunk so it can appear and start
- * recording as soon as the dashboard is interactive instead of waiting on a cold chunk load.
- */
-export function preloadVoiceQuickButton(): void {
-  if (!isAndroidNativePlatform()) {
-    return;
-  }
-
-  runQuietPreload("voice quick button", preloadVoiceQuickButtonOnce);
-}
 
 const preloadEasySetupOnce = createRetryablePreloader(
   () => import("@/features/easy-setup/public/EasySetupWorkspace"),
@@ -165,7 +148,6 @@ function preloadFrequentWorkspaceSections(): void {
   runQuietPreload("automation context", preloadAutomationContextOnce);
   runQuietPreload("automation list", preloadAutomationListOnce);
   runQuietPreload("lighting workspace", preloadLightingWorkspaceOnce);
-  preloadVoiceQuickButton();
 }
 
 /**
@@ -174,7 +156,7 @@ function preloadFrequentWorkspaceSections(): void {
  */
 export function scheduleFrequentWorkspacePrefetch(settleDelayMs = 1600): () => void {
   if (frequentPrefetchStarted || typeof window === "undefined") {
-    return () => {};
+    return () => { };
   }
 
   let idleCancel: (() => void) | null = null;

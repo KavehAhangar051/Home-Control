@@ -23,11 +23,6 @@ import {
 import type { EspConfig } from "@/features/iot/services/config/types";
 import { cancelIdleStorageWrite } from "@/lib/asyncScheduler";
 import {
-  readVoiceJournal,
-  reconcileVoiceCommands,
-  voiceScope,
-} from "../../services/voiceCommandJournal";
-import {
   applyPendingSegmentRules,
   readSegmentRuleJournal,
   reconcileSegmentRules,
@@ -236,7 +231,6 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       return {
         ...parsed,
         segments: applyPendingSegmentRules(parsed.segments),
-        voiceCommands: readVoiceJournal()?.commands ?? parsed.voiceCommands,
       };
     } catch (error) {
       debugLog.error("ConfigSync", "Could not read optional configuration cache.", error);
@@ -304,8 +298,6 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       const requestGeneration = ++syncGenerationRef.current;
       await hydrateLocalStorageVault();
 
-      const scope = voiceScope();
-
       const outcome = await executeCloudflareInitSync(
         {
           configLocalCacheEnabled: FEATURE_FLAGS.configLocalCache,
@@ -314,12 +306,10 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
           isBypassed: () => bypassedRef.current,
           fetchConfig: (timeoutMs) => fetchConfigFromCloudflare({ timeoutMs, retryAttempts: 1 }),
           getLocalConfigSignature: () => JSON.stringify(buildEspConfig(useIoTStore.getState())),
-          isCurrentRequest: () =>
-            requestGeneration === syncGenerationRef.current && scope === voiceScope(),
+          isCurrentRequest: () => requestGeneration === syncGenerationRef.current,
           reconcileRemote: (config) => ({
             ...config,
             segments: reconcileSegmentRules(config.segments),
-            voiceCommands: reconcileVoiceCommands(config.voiceCommands),
           }),
           readLocalCache,
           writeLocalCache: (cfConfig) => {
@@ -380,23 +370,20 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
 
       const user = getActiveAuthUserSnapshot();
 
-      const hasPendingVoice = Boolean(readVoiceJournal()?.pending.length);
-
       const hasPendingRules =
         !options?.silent && Object.keys(readSegmentRuleJournal()?.rules ?? {}).length > 0;
 
       if (
         outcome.kind === "remote_applied" &&
         requestGeneration === syncGenerationRef.current &&
-        scope === voiceScope() &&
         user &&
         canBridgeUserEditHardwareConfig(user) &&
-        (hasPendingVoice || hasPendingRules)
+        hasPendingRules
       ) {
         const state = useIoTStore.getState();
 
         if (state.manualSaveMode) {
-          if (hasPendingVoice || state.unsavedChangesCount === 0) {
+          if (state.unsavedChangesCount === 0) {
             state.incrementUnsavedChanges();
           }
         } else {
