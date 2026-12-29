@@ -60,16 +60,6 @@ export function ThermostatIcon(props: IconProps) {
   );
 }
 
-export function GaugeIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M4 15a8 8 0 1 1 16 0" />
-      <path d="m12 15 4-3.5" />
-      <circle cx="12" cy="15" r="1.2" fill="currentColor" stroke="none" />
-    </Svg>
-  );
-}
-
 export function WifiIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -122,25 +112,6 @@ export function WindIcon(props: IconProps) {
       <path d="M3 9h11a2.5 2.5 0 1 0-2.5-2.5" />
       <path d="M3 13h15a2.5 2.5 0 1 1-2.5 2.5" />
       <path d="M3 17h8a2 2 0 1 1-2 2" />
-    </Svg>
-  );
-}
-
-export function PlugIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M9 3v5M15 3v5" />
-      <path d="M7 8h10v3a5 5 0 0 1-10 0V8Z" />
-      <path d="M12 16v5" />
-    </Svg>
-  );
-}
-
-export function SearchIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <circle cx="11" cy="11" r="6.5" />
-      <path d="m20 20-3.5-3.5" />
     </Svg>
   );
 }

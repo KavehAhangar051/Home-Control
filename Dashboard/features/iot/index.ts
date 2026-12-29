@@ -98,7 +98,6 @@ export {
   cloudflareCircuitBreaker,
   deserializeFromCloudflare,
   fetchConfigFromCloudflare,
-  getCloudflareReliabilityHealth,
   getCloudflareWorkerUrl,
   isCloudflareEnabled,
   isMixedContentWorkerUrl,

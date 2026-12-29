@@ -31,7 +31,3 @@ export function getDashboardInputEvents(nowMs = Date.now()): readonly MacroInput
 
   return recentInputEvents;
 }
-
-export function clearDashboardInputEvents(): void {
-  recentInputEvents = [];
-}

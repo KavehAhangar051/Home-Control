@@ -301,16 +301,6 @@ function canBridgeUserExecuteMacros(user: BridgeAuthUserSnapshot | null): boolea
   return user.permissions.canExecuteMacros && canBridgeUserControlOutputs(user);
 }
 
-export function canBridgeUserUseVoice(user: BridgeAuthUserSnapshot | null): boolean {
-  if (!user) return false;
-
-  if (user.status !== "active") return false;
-
-  if (user.role === "owner") return true;
-
-  return user.permissions.canUseVoiceCommands && user.permissions.canControlOutputs;
-}
-
 function isSegmentVisibleInAnyGroup(
   user: BridgeAuthUserSnapshot | null,
   seg: BridgeSegmentLike,

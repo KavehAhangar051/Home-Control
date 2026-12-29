@@ -3,7 +3,6 @@ import { parseStoredCachedTrack, STORAGE_KEYS } from "@/lib/contracts/storageCon
 import { debugLog } from "@/lib/debug";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import { readKvSync } from "@/lib/localDb/indexedKv";
-import { createTimeoutSignal } from "@/lib/resilience";
 import { audioContextManager } from "./context";
 import { getFallbackAudioUrl, getInstrumentalPlaylist, resolvePlaylistTrack } from "./playlist";
 import type { PlaylistTrackItem, Track } from "./types";
@@ -88,19 +87,13 @@ function findMatchingPlaylistIndex(
 }
 
 async function fetchAudioResponse(fetchFn: typeof fetch, url: string): Promise<Response> {
-  const timeout = createTimeoutSignal(AUDIO_DOWNLOAD_TIMEOUT_MS);
+  const response = await fetchFn(url, { signal: AbortSignal.timeout(AUDIO_DOWNLOAD_TIMEOUT_MS) });
 
-  try {
-    const response = await fetchFn(url, { signal: timeout.signal });
-
-    if (!response.ok) {
-      throw new Error(`Audio request failed: ${response.status} ${response.statusText}`);
-    }
-
-    return response;
-  } finally {
-    timeout.cleanup();
+  if (!response.ok) {
+    throw new Error(`Audio request failed: ${response.status} ${response.statusText}`);
   }
+
+  return response;
 }
 
 export class AmbientManager {

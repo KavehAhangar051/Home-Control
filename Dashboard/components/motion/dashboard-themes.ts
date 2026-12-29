@@ -131,7 +131,3 @@ export function getPersonaRecommendation(
 
   return place ? place.recommendedTheme : null;
 }
-
-export function getDashboardThemeOption(id: DashboardThemeId): DashboardThemeOption {
-  return DASHBOARD_THEME_OPTIONS.find((theme) => theme.id === id) ?? DASHBOARD_THEME_OPTIONS[0]!;
-}

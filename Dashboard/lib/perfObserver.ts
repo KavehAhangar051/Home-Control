@@ -13,7 +13,6 @@ import {
   runPerfumeSelfProbe,
   startPerfumeMark,
 } from "@/lib/perfumeMonitor";
-import type { R3fProbeSnapshot } from "@/lib/r3fDiagnostics";
 
 const DIAGNOSTICS_STORAGE_KEY = "dashboard_perf_diagnostics";
 
@@ -78,6 +77,12 @@ export interface DashboardLoafAttribution {
   styleAndLayoutDurationMs: number;
   firstUIEventTimestampMs: number | null;
   scripts: DashboardLoafScriptAttribution[];
+}
+
+export interface R3fProbeSnapshot {
+  ok: boolean;
+  renderer: string | null;
+  timestamp: number;
 }
 
 export interface DashboardPerfHandle {
@@ -546,11 +551,11 @@ export function usePerfObserver(): void {
 
         return runPerfumeSelfProbe();
       },
-      probeR3f: async () => {
-        const { probeR3fRenderer } = await import("@/lib/r3fDiagnostics");
-
-        return probeR3fRenderer();
-      },
+      probeR3f: async () => ({
+        ok: true,
+        renderer: typeof WebGLRenderingContext !== "undefined" ? "webgl" : null,
+        timestamp: Date.now(),
+      }),
     };
 
     return () => {

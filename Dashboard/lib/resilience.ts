@@ -1,22 +1,3 @@
-export interface TimeoutSignalHandle {
-  signal: AbortSignal;
-  cleanup: () => void;
-}
-
-export function createTimeoutSignal(timeoutMs: number): TimeoutSignalHandle {
-  const controller = new AbortController();
-  const timer = globalThis.setTimeout(() => {
-    controller.abort(new DOMException(`Timed out after ${timeoutMs}ms`, "TimeoutError"));
-  }, Math.max(1, timeoutMs));
-
-  return {
-    signal: controller.signal,
-    cleanup: () => {
-      globalThis.clearTimeout(timer);
-    },
-  };
-}
-
 export function computeFullJitterDelayMs(
   attempt: number,
   baseDelayMs: number,
@@ -132,64 +113,4 @@ export async function retryWithBackoff<T>(
     }
   }
   throw lastError;
-}
-
-export interface IntegrationReliabilityMetrics {
-  requests: number;
-  failures: number;
-  retries: number;
-  circuitOpens: number;
-  lastLatencyMs: number | null;
-}
-
-export interface ReliabilityHealthSnapshot {
-  integrations: Record<string, IntegrationReliabilityMetrics>;
-  circuits: Record<string, CircuitState>;
-  updatedAt: number;
-}
-
-const metricsByService = new Map<string, IntegrationReliabilityMetrics>();
-
-function ensureMetrics(service: string): IntegrationReliabilityMetrics {
-  let entry = metricsByService.get(service);
-  if (!entry) {
-    entry = { requests: 0, failures: 0, retries: 0, circuitOpens: 0, lastLatencyMs: null };
-    metricsByService.set(service, entry);
-  }
-  return entry;
-}
-
-export function recordIntegrationRequest(service: string, latencyMs: number, ok: boolean): void {
-  const entry = ensureMetrics(service);
-  entry.requests += 1;
-  entry.lastLatencyMs = Math.max(0, Math.round(latencyMs));
-  if (!ok) entry.failures += 1;
-}
-
-export function recordIntegrationRetry(service: string): void {
-  const entry = ensureMetrics(service);
-  entry.retries += 1;
-}
-
-export function recordCircuitOpen(service: string): void {
-  const entry = ensureMetrics(service);
-  entry.circuitOpens += 1;
-}
-
-export function getReliabilityHealthSnapshot(
-  breakers: Record<string, CircuitBreaker> = {},
-): ReliabilityHealthSnapshot {
-  const integrations: Record<string, IntegrationReliabilityMetrics> = {};
-  for (const [k, v] of metricsByService.entries()) {
-    integrations[k] = { ...v };
-  }
-  const circuits: Record<string, CircuitState> = {};
-  for (const [k, b] of Object.entries(breakers)) {
-    circuits[k] = b.getState();
-  }
-  return {
-    integrations,
-    circuits,
-    updatedAt: Date.now(),
-  };
 }

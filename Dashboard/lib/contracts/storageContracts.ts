@@ -146,14 +146,3 @@ export function parseStoredCachedTrack(
     return null;
   }
 }
-
-/**
- * Parses the early-boot motion flag written to `localStorage` (`"0"` / `"1"`).
- */
-export function parseMotionBootFlag(raw: string | null | undefined): boolean | null {
-  if (raw === "0") return false;
-
-  if (raw === "1") return true;
-
-  return null;
-}

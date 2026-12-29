@@ -102,19 +102,6 @@ export function invertEdgeShape(kind: EdgeShapeKind): EdgeShapeKind {
   return "flat";
 }
 
-export function oppositeEdgeSide(side: CanvasSegmentEdgeSide): CanvasSegmentEdgeSide {
-  switch (side) {
-    case "top":
-      return "bottom";
-    case "bottom":
-      return "top";
-    case "left":
-      return "right";
-    case "right":
-      return "left";
-  }
-}
-
 export function invertSegmentEdges(edges: CanvasSegmentEdgeShapes): CanvasSegmentEdgeShapes {
   return {
     top: invertEdgeShape(edges.top),

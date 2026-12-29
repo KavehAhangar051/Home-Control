@@ -64,7 +64,6 @@ export const EASE_DRAWER = [0.32, 0.72, 0, 1] as const; // Bottom drawer/panel r
 
 /** CSS string representations for inline styles, WAAPI keyframes, and dynamic stylesheets */
 export const CSS_EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
-export const CSS_EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)";
 export const CSS_EASE_DRAWER = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 /**

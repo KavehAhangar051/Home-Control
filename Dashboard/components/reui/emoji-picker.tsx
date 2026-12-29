@@ -68,7 +68,6 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { isJsonNumber, isJsonObject, isJsonString, isJsonValue, type JsonValue } from "@/lib/json";
 import { readKvSync, subscribeKvHydration, writeKvSync } from "@/lib/localDb/indexedKv";
-import { createTimeoutSignal } from "@/lib/resilience";
 import { cn } from "@/lib/utils";
 import { bare, getEmojiValue, isEmojiBareMatch, searchEmojis } from "./emoji-picker-search";
 
@@ -505,21 +504,17 @@ async function fetchEmojiPickerData(options: EmojiPickerDataOptions): Promise<Em
   const base = (options.url ?? EMOJI_PICKER_DATA_URL).replace(/\/+$/, "");
 
   const json = async (path: string): Promise<JsonValue> => {
-    const { signal, cleanup } = createTimeoutSignal(EMOJI_PICKER_FETCH_TIMEOUT_MS);
+    const response = await fetch(`${base}/${path}`, {
+      signal: AbortSignal.timeout(EMOJI_PICKER_FETCH_TIMEOUT_MS),
+    });
 
-    try {
-      const response = await fetch(`${base}/${path}`, { signal });
+    if (!response.ok) throw new Error(`${response.status} for ${path}`);
 
-      if (!response.ok) throw new Error(`${response.status} for ${path}`);
+    const payload: unknown = await response.json();
 
-      const payload: unknown = await response.json();
+    if (!isJsonValue(payload)) throw new Error(`Invalid JSON payload for ${path}`);
 
-      if (!isJsonValue(payload)) throw new Error(`Invalid JSON payload for ${path}`);
-
-      return payload;
-    } finally {
-      cleanup();
-    }
+    return payload;
   };
 
   /* Only the emoji themselves are required; names and codes degrade. */

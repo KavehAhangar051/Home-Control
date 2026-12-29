@@ -12,7 +12,6 @@ import {
   summarizeReleaseNotes,
 } from "@/features/settings/services/ota/otaReleaseService";
 import { AndroidRuntimePermissions } from "@/lib/capacitor/android-permissions";
-import { createTimeoutSignal } from "@/lib/resilience";
 import { compareSemVer } from "@/lib/versioning/semver";
 import {
   PlatformHeading,
@@ -44,23 +43,12 @@ export default function NativeUpdateCard({
 
   useEffect(() => {
     let mounted = true;
-    let activeTimeoutCleanup: (() => void) | null = null;
 
     const check = async () => {
-      const timeoutHandle = createTimeoutSignal(15000);
-      activeTimeoutCleanup = timeoutHandle.cleanup;
-
-      const [releaseResult, deviceResult] = await (async () => {
-        try {
-          return await Promise.allSettled([
-            fetchLatestNativeRelease(timeoutHandle.signal),
-            AndroidRuntimePermissions.getDeviceInfo(),
-          ]);
-        } finally {
-          timeoutHandle.cleanup();
-          activeTimeoutCleanup = null;
-        }
-      })();
+      const [releaseResult, deviceResult] = await Promise.allSettled([
+        fetchLatestNativeRelease(AbortSignal.timeout(15000)),
+        AndroidRuntimePermissions.getDeviceInfo(),
+      ]);
 
       if (!mounted) return;
 
@@ -154,7 +142,6 @@ export default function NativeUpdateCard({
 
     return () => {
       mounted = false;
-      activeTimeoutCleanup?.();
     };
   }, [currentVersion]);
 

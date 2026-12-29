@@ -75,40 +75,6 @@ export function createMirrorRenderContract(): FireRenderContract {
   return createContract();
 }
 
-function isFireExports(mod: FireExports): mod is FireExports {
-  return (
-    typeof mod.next_frame_slot === "function" &&
-    typeof mod.safe_luminance_milli === "function" &&
-    typeof mod.lerp_coord_milli === "function" &&
-    typeof mod.blend_byte === "function"
-  );
-}
-
-export async function loadFireRenderContract(): Promise<FireRenderContract> {
-  // Fire's --ts wrapper embeds Wasm bytes and exports synchronous scalar functions.
-  // The optional public asset is copied by fire:wasm; this URL also works in static exports.
-  try {
-    const base = process.env["NEXT_PUBLIC_DASHBOARD_BASE_PATH"] || "";
-    const url = `${base}/wasm/render_bounds.mjs`;
-
-    const mod: FireExports = await import(
-      /* webpackIgnore: true */ /* turbopackIgnore: true */ url
-    );
-
-    if (isFireExports(mod)) {
-      return createContract(mod);
-    }
-  } catch {
-    /* Optional artifact is absent or unsupported. */
-  }
-
-  return createMirrorRenderContract();
-}
-
 export function clamp01(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
-}
-
-export function toMilliBigInt(value: number, maxUnits = 1000): bigint {
-  return BigInt(Number.isFinite(value) ? Math.max(0, Math.min(maxUnits, Math.round(value))) : 0);
 }
