@@ -55,7 +55,6 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@typescript/typescript6": "6.0.2",
     "assemblyscript": "0.28.21",
     "babel-plugin-react-compiler": "^1.0.0",
     "naga-wasm": "^31.1.0",
