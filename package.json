@@ -49,7 +49,6 @@
     "@biomejs/biome": "^2.6.12",
     "@capacitor/android": "9.2.1",
     "@capacitor/cli": "9.2.1",
-    "@codspeed/tinybench-pnug": "",
     "@codspeed/tinybench-plugin": "^6.1.1",
     "@oxlint/plugins": "1.99.0",
     "@tailwindcss/postcss": "^4.3.5",
