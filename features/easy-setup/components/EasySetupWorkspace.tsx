@@ -83,6 +83,14 @@ function isGraphLens(tab: EasySetupTabId): tab is EasySetupCanvasLens {
   return tab !== "board_rules" && tab !== "workflows";
 }
 
+function resolvePrimaryQuickActionId(lens: EasySetupCanvasLens, canEditHardware: boolean): string {
+  if (lens === "macros") return "add-macro";
+
+  if (lens === "system") return canEditHardware ? "add-aux" : "add-macro";
+
+  return canEditHardware ? "add-segment" : "add-macro";
+}
+
 export default function EasySetupWorkspace({
   onAddSegment,
   onRemoveSegment,
@@ -663,16 +671,7 @@ export default function EasySetupWorkspace({
 
   const showUnifiedCanvas = isGraphLens(activeTab);
 
-  const primaryQuickActionId =
-    lens === "macros"
-      ? "add-macro"
-      : lens === "system"
-        ? canEditHardware
-          ? "add-aux"
-          : "add-macro"
-        : canEditHardware
-          ? "add-segment"
-          : "add-macro";
+  const primaryQuickActionId = resolvePrimaryQuickActionId(lens, canEditHardware);
 
   const quickActions = [
     ...(canEditHardware
