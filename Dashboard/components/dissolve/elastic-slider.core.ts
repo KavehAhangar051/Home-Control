@@ -161,7 +161,7 @@ export function createElasticSlider(
   const sc = scope();
   const isReduced = () => Boolean(p().reducedMotion) || dashboardMotionReduced();
 
-  host.dataset.dissolve = "elastic-slider";
+  host.dataset["dissolve"] = "elastic-slider";
   host.setAttribute("role", "slider");
   host.tabIndex = p().disabled ? -1 : 0;
   Object.assign(host.style, { touchAction: "pan-y", cursor: "pointer", direction: "ltr" });
@@ -329,12 +329,12 @@ export function createElasticSlider(
       const nodes = Array.from(x.val.children) as HTMLElement[];
 
       if (
-        x.val.dataset.shape !== glyphSignature ||
+        x.val.dataset["shape"] !== glyphSignature ||
         nodes.length !== chars.length ||
         force ||
         lineChanged
       ) {
-        x.val.dataset.shape = glyphSignature;
+        x.val.dataset["shape"] = glyphSignature;
         x.val.replaceChildren(
           ...chars.map((c) => {
             const parsed = digitIndex(c);

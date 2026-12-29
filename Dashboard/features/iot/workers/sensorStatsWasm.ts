@@ -22,8 +22,8 @@ function isWasmFunction(
  * `summarize` entry point is rejected as a whole instead of being called partially.
  */
 function readSensorStatsExports(exports: WebAssembly.Exports): SensorStatsExports | null {
-  const memory = exports.memory;
-  const summarize = exports.summarize;
+  const memory = exports["memory"];
+  const summarize = exports["summarize"];
 
   if (!(memory instanceof WebAssembly.Memory) || !isWasmFunction(summarize)) return null;
 

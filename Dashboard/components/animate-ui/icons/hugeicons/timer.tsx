@@ -53,7 +53,7 @@ function IconComponent({ size, ...props }: TimerProps) {
         d="M11.0809 13.152L8 7L13.4196 11.2796C14.1901 11.888 14.1941 13.0472 13.4277 13.6607C12.6614 14.2743 11.5189 14.0266 11.0809 13.152Z"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.line1}
+        variants={variants["line1"]}
         initial="initial"
         animate={controls}
       />

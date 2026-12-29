@@ -166,7 +166,7 @@ export function createNumberTicker(
   const sc = scope();
   const isReduced = () => p().reducedMotion || dashboardMotionReduced();
 
-  host.dataset.dissolve = "number-ticker";
+  host.dataset["dissolve"] = "number-ticker";
   host.setAttribute("role", "img");
   const prefix = el("span");
   const suffix = el("span");

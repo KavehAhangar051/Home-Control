@@ -31,7 +31,7 @@ const activeAnimations = new Set<Animation>();
 let visibilityListenerAttached = false;
 
 function isPageHidden(): boolean {
-  const dashboardState = document.documentElement.dataset.pageHidden;
+  const dashboardState = document.documentElement.dataset["pageHidden"];
 
   return dashboardState === undefined ? document.hidden : dashboardState === "true";
 }

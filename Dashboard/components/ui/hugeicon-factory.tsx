@@ -50,7 +50,7 @@ function shouldEnableParentHoverListeners(): boolean {
   cachedHoverMql ??= window.matchMedia("(hover: none)");
   cachedReducedMotionMql ??= window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  const dashboardMotion = document.documentElement.dataset.dashboardMotion;
+  const dashboardMotion = document.documentElement.dataset["dashboardMotion"];
 
   const motionDisabled =
     dashboardMotion !== undefined ? dashboardMotion === "reduced" : cachedReducedMotionMql.matches;

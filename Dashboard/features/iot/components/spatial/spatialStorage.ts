@@ -68,10 +68,10 @@ export function readStoredSpatialSettings(): SpatialSettings {
 
     return {
       schemaVersion: SPATIAL_SCHEMA_VERSION,
-      subMode: parsed.subMode === "groups" ? "groups" : "segments",
-      snapToGrid: isJsonBoolean(parsed.snapToGrid) ? parsed.snapToGrid : true,
-      isLocked: isJsonBoolean(parsed.isLocked) ? parsed.isLocked : false,
-      navMode: parsed.navMode === "pan" ? "pan" : "orbit",
+      subMode: parsed["subMode"] === "groups" ? "groups" : "segments",
+      snapToGrid: isJsonBoolean(parsed["snapToGrid"]) ? parsed["snapToGrid"] : true,
+      isLocked: isJsonBoolean(parsed["isLocked"]) ? parsed["isLocked"] : false,
+      navMode: parsed["navMode"] === "pan" ? "pan" : "orbit",
     };
   } catch {
     return { ...DEFAULT_SPATIAL_SETTINGS };
@@ -105,12 +105,12 @@ export function readStoredSpatialLayout(
 
     const parsed: unknown = JSON.parse(raw);
 
-    if (!isJsonObject(parsed) || !isJsonObject(parsed.nodes)) {
+    if (!isJsonObject(parsed) || !isJsonObject(parsed["nodes"])) {
       return null;
     }
 
     const validated: Record<string, SpatialNodeTransform> = {};
-    const entries = Object.entries(parsed.nodes);
+    const entries = Object.entries(parsed["nodes"]);
 
     for (let i = 0; i < entries.length; i++) {
       const [id, rawNode] = entries[i];
@@ -169,20 +169,20 @@ export function readStoredSpatialCamera(subMode: SpatialSubMode): SpatialCameraS
 
     const parsed: unknown = JSON.parse(raw);
 
-    if (!isJsonObject(parsed) || !isValidSpatialCameraState(parsed.camera)) {
+    if (!isJsonObject(parsed) || !isValidSpatialCameraState(parsed["camera"])) {
       return null;
     }
 
     const valid: SpatialCameraState = {
-      position: { ...parsed.camera.position },
-      target: { ...parsed.camera.target },
+      position: { ...parsed["camera"].position },
+      target: { ...parsed["camera"].target },
       fov:
-        parsed.camera.fov >= 24 && parsed.camera.fov <= 75
-          ? parsed.camera.fov
+        parsed["camera"].fov >= 24 && parsed["camera"].fov <= 75
+          ? parsed["camera"].fov
           : SPATIAL_DEFAULT_FOV,
       preset:
-        parsed.camera.preset === "top" || parsed.camera.preset === "oblique"
-          ? parsed.camera.preset
+        parsed["camera"].preset === "top" || parsed["camera"].preset === "oblique"
+          ? parsed["camera"].preset
           : "custom",
     };
 

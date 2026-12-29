@@ -43,12 +43,12 @@ function IconComponent({ size, ...props }: FanProps) {
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
-      variants={variants.group}
+      variants={variants["group"]}
       initial="initial"
       animate={controls}
       {...props}
     >
-      <m.g variants={variants.group} initial="initial" animate={controls}>
+      <m.g variants={variants["group"]} initial="initial" animate={controls}>
         <path
           d="M9.26281 12.2458C7.19268 12.0545 4.64013 12.1232 3.2361 12.9338L3.08751 13.0196C2.62814 13.2848 2.28791 13.723 2.25891 14.2527C2.21535 15.0482 2.30808 16.3264 3.07103 17.6479C4.42486 19.9928 6.77519 21.0713 7.76997 21.4394C8.06576 21.5489 8.38955 21.5054 8.66269 21.3477C9.16614 21.0571 9.37976 20.4464 9.24709 19.8804C8.87657 18.2997 8.79308 16.0301 9.9787 14.2647C9.52837 13.8126 9.25 13.189 9.25 12.5005C9.25 12.4145 9.25434 12.3296 9.26281 12.2458Z"
           strokeLinejoin="round"

@@ -59,7 +59,7 @@ function IconComponent({ size, ...props }: Clock03Props) {
         d="M18.952 8.60639L21.4621 8.45358C19.6628 3.70459 14.497 0.999731 9.46036 2.34456C4.09594 3.77692 0.909585 9.26089 2.34343 14.5933C3.77727 19.9258 9.28834 23.0874 14.6528 21.6551C18.6358 20.5916 21.418 17.2945 22 13.4842"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.face1}
+        variants={variants["face1"]}
         initial="initial"
         animate={controls}
       />
@@ -67,7 +67,7 @@ function IconComponent({ size, ...props }: Clock03Props) {
         d="M12 7.99982L12 11.9998"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.minute}
+        variants={variants["minute"]}
         initial="initial"
         animate={controls}
       />
@@ -75,7 +75,7 @@ function IconComponent({ size, ...props }: Clock03Props) {
         d="M14 13.9998L12 11.9998"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.hour}
+        variants={variants["hour"]}
         initial="initial"
         animate={controls}
       />

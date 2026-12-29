@@ -15,13 +15,13 @@ function getDraftStorageKey(): string {
 }
 
 function isValidDraftEntry(value: unknown): value is StoredBoardRuleDraft {
-  if (!isJsonObject(value) || !isJsonObject(value.rule)) return false;
+  if (!isJsonObject(value) || !isJsonObject(value["rule"])) return false;
 
-  if (value.graph !== undefined) {
+  if (value["graph"] !== undefined) {
     if (
-      !isJsonObject(value.graph) ||
-      !Array.isArray(value.graph.nodes) ||
-      !Array.isArray(value.graph.edges)
+      !isJsonObject(value["graph"]) ||
+      !Array.isArray(value["graph"]["nodes"]) ||
+      !Array.isArray(value["graph"]["edges"])
     ) {
       return false;
     }

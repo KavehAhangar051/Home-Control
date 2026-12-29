@@ -416,7 +416,7 @@ export function TabsList({
       for (let i = 0; i < tabs.length; i += 1) {
         const tab = tabs[i];
 
-        if (tab.dataset.tabsValue === value) {
+        if (tab.dataset["tabsValue"] === value) {
           target = tab.parentElement;
           break;
         }
@@ -474,7 +474,7 @@ export function TabsList({
     const indicator = list.querySelector<HTMLElement>("[data-tabs-indicator]");
     const target = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
 
-    if (!indicator || !target || target.dataset.tabsValue !== value) {
+    if (!indicator || !target || target.dataset["tabsValue"] !== value) {
       for (let i = 0; i < labelNodes.length; i += 1) {
         labelNodes[i].style.clipPath = "inset(0 100% 0 0)";
       }

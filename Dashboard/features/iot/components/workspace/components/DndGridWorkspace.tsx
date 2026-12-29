@@ -22,10 +22,10 @@ export default function DndGridWorkspace(props: IoTWorkspaceProps) {
     if (!isDragging || typeof document === "undefined") return;
 
     const root = document.documentElement;
-    root.dataset.dragging = "true";
+    root.dataset["dragging"] = "true";
 
     return () => {
-      delete root.dataset.dragging;
+      delete root.dataset["dragging"];
     };
   }, [isDragging]);
 

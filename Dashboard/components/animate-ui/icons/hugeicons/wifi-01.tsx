@@ -168,7 +168,7 @@ function IconComponent({ size, ...props }: Wifi01Props) {
         r={1.5}
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.circle}
+        variants={variants["circle"]}
         initial="initial"
         animate={controls}
       />
@@ -176,7 +176,7 @@ function IconComponent({ size, ...props }: Wifi01Props) {
         d="M8.25 14.5C10.25 12.5 13.75 12.5 15.75 14.5"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.arc1}
+        variants={variants["arc1"]}
         initial="initial"
         animate={controls}
       />
@@ -184,7 +184,7 @@ function IconComponent({ size, ...props }: Wifi01Props) {
         d="M18.5 11.5C14.7324 8.16667 9.5 8.16667 5.5 11.5"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.arc2}
+        variants={variants["arc2"]}
         initial="initial"
         animate={controls}
       />
@@ -192,7 +192,7 @@ function IconComponent({ size, ...props }: Wifi01Props) {
         d="M2 8.5C8.31579 3.16669 15.6842 3.16668 22 8.49989"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.arc3}
+        variants={variants["arc3"]}
         initial="initial"
         animate={controls}
       />

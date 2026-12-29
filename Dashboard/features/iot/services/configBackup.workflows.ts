@@ -26,34 +26,34 @@ function isWorkflowNode(value: unknown): value is WorkflowNode {
   if (!isJsonObject(value)) return false;
 
   return (
-    isJsonString(value.id) &&
-    isJsonString(value.kind) &&
-    WORKFLOW_NODE_KINDS.has(value.kind) &&
-    isJsonNumber(value.x) &&
-    isJsonNumber(value.y) &&
-    isJsonNumber(value.width) &&
-    isJsonNumber(value.height) &&
-    isJsonNumber(value.zIndex) &&
-    isJsonString(value.label) &&
-    (!("segmentId" in value) || isJsonString(value.segmentId)) &&
+    isJsonString(value["id"]) &&
+    isJsonString(value["kind"]) &&
+    WORKFLOW_NODE_KINDS.has(value["kind"]) &&
+    isJsonNumber(value["x"]) &&
+    isJsonNumber(value["y"]) &&
+    isJsonNumber(value["width"]) &&
+    isJsonNumber(value["height"]) &&
+    isJsonNumber(value["zIndex"]) &&
+    isJsonString(value["label"]) &&
+    (!("segmentId" in value) || isJsonString(value["segmentId"])) &&
     (!("actionMode" in value) ||
-      (isJsonString(value.actionMode) && WORKFLOW_ACTION_MODES.has(value.actionMode))) &&
-    (!("groupName" in value) || isJsonString(value.groupName)) &&
-    (!("isCustomGroup" in value) || isJsonBoolean(value.isCustomGroup)) &&
+      (isJsonString(value["actionMode"]) && WORKFLOW_ACTION_MODES.has(value["actionMode"]))) &&
+    (!("groupName" in value) || isJsonString(value["groupName"])) &&
+    (!("isCustomGroup" in value) || isJsonBoolean(value["isCustomGroup"])) &&
     (!("memberSegmentIds" in value) ||
-      (Array.isArray(value.memberSegmentIds) &&
-        value.memberSegmentIds.every((item) => isJsonString(item)))) &&
+      (Array.isArray(value["memberSegmentIds"]) &&
+        value["memberSegmentIds"].every((item) => isJsonString(item)))) &&
     (!("groupEvalMode" in value) ||
-      (isJsonString(value.groupEvalMode) && WORKFLOW_GROUP_EVAL_MODES.has(value.groupEvalMode))) &&
-    (!("timerSeconds" in value) || isJsonNumber(value.timerSeconds)) &&
+      (isJsonString(value["groupEvalMode"]) && WORKFLOW_GROUP_EVAL_MODES.has(value["groupEvalMode"]))) &&
+    (!("timerSeconds" in value) || isJsonNumber(value["timerSeconds"])) &&
     (!("timerMode" in value) ||
-      (isJsonString(value.timerMode) && WORKFLOW_TIMER_MODES.has(value.timerMode))) &&
-    (!("scheduleTime" in value) || isJsonString(value.scheduleTime)) &&
+      (isJsonString(value["timerMode"]) && WORKFLOW_TIMER_MODES.has(value["timerMode"]))) &&
+    (!("scheduleTime" in value) || isJsonString(value["scheduleTime"])) &&
     (!("scheduleDays" in value) ||
-      (Array.isArray(value.scheduleDays) &&
-        value.scheduleDays.every((day) => isJsonNumber(day)))) &&
-    (!("inputCount" in value) || isJsonNumber(value.inputCount)) &&
-    (!("parentGroupId" in value) || isJsonString(value.parentGroupId))
+      (Array.isArray(value["scheduleDays"]) &&
+        value["scheduleDays"].every((day) => isJsonNumber(day)))) &&
+    (!("inputCount" in value) || isJsonNumber(value["inputCount"])) &&
+    (!("parentGroupId" in value) || isJsonString(value["parentGroupId"]))
   );
 }
 
@@ -61,28 +61,28 @@ function isWorkflowEdge(value: unknown): value is WorkflowEdge {
   if (!isJsonObject(value)) return false;
 
   return (
-    isJsonString(value.id) &&
-    isJsonString(value.sourceId) &&
-    isJsonString(value.targetId) &&
-    (!("targetPortIndex" in value) || isJsonNumber(value.targetPortIndex))
+    isJsonString(value["id"]) &&
+    isJsonString(value["sourceId"]) &&
+    isJsonString(value["targetId"]) &&
+    (!("targetPortIndex" in value) || isJsonNumber(value["targetPortIndex"]))
   );
 }
 
 function isWorkflowDefinition(value: unknown): value is WorkflowDefinition {
-  if (!isJsonObject(value) || !isJsonObject(value.viewport)) return false;
+  if (!isJsonObject(value) || !isJsonObject(value["viewport"])) return false;
 
   return (
-    isJsonString(value.id) &&
-    isJsonString(value.name) &&
-    isJsonBoolean(value.enabled) &&
-    Array.isArray(value.nodes) &&
-    value.nodes.every(isWorkflowNode) &&
-    Array.isArray(value.edges) &&
-    value.edges.every(isWorkflowEdge) &&
-    isJsonNumber(value.viewport.x) &&
-    isJsonNumber(value.viewport.y) &&
-    isJsonNumber(value.viewport.zoom) &&
-    isJsonNumber(value.updatedAt)
+    isJsonString(value["id"]) &&
+    isJsonString(value["name"]) &&
+    isJsonBoolean(value["enabled"]) &&
+    Array.isArray(value["nodes"]) &&
+    value["nodes"].every(isWorkflowNode) &&
+    Array.isArray(value["edges"]) &&
+    value["edges"].every(isWorkflowEdge) &&
+    isJsonNumber(value["viewport"]["x"]) &&
+    isJsonNumber(value["viewport"]["y"]) &&
+    isJsonNumber(value["viewport"]["zoom"]) &&
+    isJsonNumber(value["updatedAt"])
   );
 }
 
@@ -90,8 +90,8 @@ export function isWorkflowStudioState(value: unknown): value is WorkflowStudioSt
   if (!isJsonObject(value)) return false;
 
   return (
-    Array.isArray(value.workflows) &&
-    value.workflows.every(isWorkflowDefinition) &&
-    (isJsonString(value.activeWorkflowId) || value.activeWorkflowId === null)
+    Array.isArray(value["workflows"]) &&
+    value["workflows"].every(isWorkflowDefinition) &&
+    (isJsonString(value["activeWorkflowId"]) || value["activeWorkflowId"] === null)
   );
 }

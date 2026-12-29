@@ -75,7 +75,7 @@ function DashboardStyles({
   // Structural theme mode: applied on the root element so every dashboard
   // element inherits the theme's shape, type, canvas-texture and shadows.
   useEffect(() => {
-    document.documentElement.dataset.theme = dashboardTheme;
+    document.documentElement.dataset["theme"] = dashboardTheme;
 
     if (dashboardTheme === "pixel") {
       void ensureDashboardPixelFont();
@@ -95,7 +95,7 @@ function DashboardStyles({
 
     const syncPageVisibility = () => {
       const isVisible = !document.hidden;
-      root.dataset.pageHidden = String(!isVisible);
+      root.dataset["pageHidden"] = String(!isVisible);
       dispatchDashboardPageVisibility(isVisible);
     };
 
@@ -104,7 +104,7 @@ function DashboardStyles({
 
     return () => {
       document.removeEventListener("visibilitychange", syncPageVisibility);
-      delete root.dataset.pageHidden;
+      delete root.dataset["pageHidden"];
     };
   }, []);
 
@@ -112,10 +112,10 @@ function DashboardStyles({
     if (typeof CSS === "undefined" || !("registerProperty" in CSS)) return;
 
     const root = document.documentElement;
-    root.dataset.accent4CycleSupported = "true";
+    root.dataset["accent4CycleSupported"] = "true";
 
     return () => {
-      delete root.dataset.accent4CycleSupported;
+      delete root.dataset["accent4CycleSupported"];
     };
   }, []);
 

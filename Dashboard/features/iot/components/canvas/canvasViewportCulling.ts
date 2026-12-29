@@ -45,7 +45,7 @@ function supportsContentVisibility(): boolean {
 const SUPPORTS_CONTENT_VISIBILITY = supportsContentVisibility();
 
 function isNodeCulled(element: HTMLElement): boolean {
-  return element.dataset.canvasCulled === "true";
+  return element.dataset["canvasCulled"] === "true";
 }
 
 function syncNodeIntrinsicSize(node: CanvasNodeBounds): void {
@@ -66,8 +66,8 @@ function syncNodeIntrinsicSize(node: CanvasNodeBounds): void {
  */
 function setNodeCulled(element: HTMLElement, culled: boolean): void {
   if (culled) {
-    if (element.dataset.canvasCulled === "true") return;
-    element.dataset.canvasCulled = "true";
+    if (element.dataset["canvasCulled"] === "true") return;
+    element.dataset["canvasCulled"] = "true";
     element.style.visibility = "hidden";
     element.style.pointerEvents = "none";
 
@@ -75,8 +75,8 @@ function setNodeCulled(element: HTMLElement, culled: boolean): void {
       element.style.contentVisibility = "hidden";
     }
   } else {
-    if (element.dataset.canvasCulled === "true") {
-      delete element.dataset.canvasCulled;
+    if (element.dataset["canvasCulled"] === "true") {
+      delete element.dataset["canvasCulled"];
       element.style.visibility = "";
       element.style.pointerEvents = "";
     }
@@ -88,8 +88,8 @@ function setNodeCulled(element: HTMLElement, culled: boolean): void {
 }
 
 function clearNodeCullingStyles(element: HTMLElement): void {
-  if (element.dataset.canvasCulled !== undefined) {
-    delete element.dataset.canvasCulled;
+  if (element.dataset["canvasCulled"] !== undefined) {
+    delete element.dataset["canvasCulled"];
   }
 
   element.style.visibility = "";
@@ -104,11 +104,11 @@ function clearNodeCullingStyles(element: HTMLElement): void {
 function readNodeBounds(element: HTMLElement): CanvasNodeBounds {
   return {
     element,
-    x: Number(element.dataset.canvasNodeX) || 0,
-    y: Number(element.dataset.canvasNodeY) || 0,
-    width: Number(element.dataset.canvasNodeWidth) || 0,
-    height: Number(element.dataset.canvasNodeHeight) || 0,
-    active: element.dataset.canvasNodeActive === "true",
+    x: Number(element.dataset["canvasNodeX"]) || 0,
+    y: Number(element.dataset["canvasNodeY"]) || 0,
+    width: Number(element.dataset["canvasNodeWidth"]) || 0,
+    height: Number(element.dataset["canvasNodeHeight"]) || 0,
+    active: element.dataset["canvasNodeActive"] === "true",
   };
 }
 
@@ -176,7 +176,7 @@ function createCanvasViewportCuller(
   const apply = (force = false) => {
     if (!spatialIndex || nodes.length === 0) return;
 
-    const isInteracting = worldPlane.dataset.sheetInteracting === "true";
+    const isInteracting = worldPlane.dataset["sheetInteracting"] === "true";
     const zoom = Math.max(0.001, latestViewport.zoom);
     const width = containerWidth / zoom;
     const height = containerHeight / zoom;

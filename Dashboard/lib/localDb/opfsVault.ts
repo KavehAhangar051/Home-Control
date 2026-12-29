@@ -117,11 +117,11 @@ function parseOpfsEnvelope(raw: string): OpfsEnvelope | null {
   try {
     const parsed: unknown = JSON.parse(raw);
 
-    if (isJsonObject(parsed) && isJsonString(parsed.k) && isJsonString(parsed.v)) {
+    if (isJsonObject(parsed) && isJsonString(parsed["k"]) && isJsonString(parsed["v"])) {
       return {
-        k: parsed.k,
-        v: parsed.v,
-        t: isJsonNumber(parsed.t) ? parsed.t : Date.now(),
+        k: parsed["k"],
+        v: parsed["v"],
+        t: isJsonNumber(parsed["t"]) ? parsed["t"] : Date.now(),
       };
     }
 

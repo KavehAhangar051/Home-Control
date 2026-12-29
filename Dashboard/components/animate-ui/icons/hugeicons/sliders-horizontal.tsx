@@ -176,63 +176,63 @@ function IconComponent({ size, ...props }: SlidersHorizontalProps) {
       <m.path
         d="M3.99963 5.00055L9.99963 5.00031"
         strokeLinecap="round"
-        variants={variants.line1}
+        variants={variants["line1"]}
         initial="initial"
         animate={controls}
       />
       <m.path
         d="M9.99963 2.00031L9.99963 8.00031"
         strokeLinecap="round"
-        variants={variants.line2}
+        variants={variants["line2"]}
         initial="initial"
         animate={controls}
       />
       <m.path
         d="M12.9996 5.00031L19.9996 5.00031"
         strokeLinecap="round"
-        variants={variants.line3}
+        variants={variants["line3"]}
         initial="initial"
         animate={controls}
       />
       <m.path
         d="M3.99963 12.0005L12.9996 12.0003"
         strokeLinecap="round"
-        variants={variants.line4}
+        variants={variants["line4"]}
         initial="initial"
         animate={controls}
       />
       <m.path
         d="M15.9996 9.00031L15.9996 15.0003"
         strokeLinecap="round"
-        variants={variants.line5}
+        variants={variants["line5"]}
         initial="initial"
         animate={controls}
       />
       <m.path
         d="M15.9996 12.0001L19.9996 12.0003"
         strokeLinecap="round"
-        variants={variants.line6}
+        variants={variants["line6"]}
         initial="initial"
         animate={controls}
       />
       <m.path
         d="M3.99963 19.0005L8.99963 19.0003"
         strokeLinecap="round"
-        variants={variants.line7}
+        variants={variants["line7"]}
         initial="initial"
         animate={controls}
       />
       <m.path
         d="M11.9996 16.0003L11.9996 22.0003"
         strokeLinecap="round"
-        variants={variants.line8}
+        variants={variants["line8"]}
         initial="initial"
         animate={controls}
       />
       <m.path
         d="M11.9996 19.0003L19.9996 19.0003"
         strokeLinecap="round"
-        variants={variants.line9}
+        variants={variants["line9"]}
         initial="initial"
         animate={controls}
       />

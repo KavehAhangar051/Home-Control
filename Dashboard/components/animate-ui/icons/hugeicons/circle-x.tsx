@@ -57,7 +57,7 @@ function IconComponent({ size, ...props }: CircleXProps) {
         r={10}
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.circle}
+        variants={variants["circle"]}
         initial="initial"
         animate={controls}
       />
@@ -65,7 +65,7 @@ function IconComponent({ size, ...props }: CircleXProps) {
         d="M9 15L15 9"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.line1}
+        variants={variants["line1"]}
         initial="initial"
         animate={controls}
       />
@@ -73,7 +73,7 @@ function IconComponent({ size, ...props }: CircleXProps) {
         d="M9 9L15 15"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.line2}
+        variants={variants["line2"]}
         initial="initial"
         animate={controls}
       />

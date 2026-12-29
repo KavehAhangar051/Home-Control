@@ -454,24 +454,24 @@ function normalizeEmojibaseData(
   const categories: EmojiPickerData["categories"] = {};
   const messages = options.messages;
 
-  const groups = isJsonObject(messages) ? messages.groups : undefined;
+  const groups = isJsonObject(messages) ? messages["groups"] : undefined;
 
   for (const group of Array.isArray(groups) ? groups : []) {
     if (
       !isJsonObject(group) ||
       !("key" in group) ||
-      !isJsonString(group.key) ||
-      !isMessageGroupKey(group.key) ||
+      !isJsonString(group["key"]) ||
+      !isMessageGroupKey(group["key"]) ||
       !("message" in group) ||
-      !isJsonString(group.message) ||
-      !group.message
+      !isJsonString(group["message"]) ||
+      !group["message"]
     ) {
       continue;
     }
 
-    const category = MESSAGE_GROUPS[group.key];
+    const category = MESSAGE_GROUPS[group["key"]];
     categories[category] =
-      group.message.charAt(0).toLocaleUpperCase(locale) + group.message.slice(1);
+      group["message"].charAt(0).toLocaleUpperCase(locale) + group["message"].slice(1);
   }
 
   return { locale, emojis, categories };
@@ -827,8 +827,8 @@ function parseRecent(raw: string | null): EmojiPickerRecentEntry[] | null {
     if (!Array.isArray(list)) return null;
 
     return list.flatMap((entry) =>
-      isJsonObject(entry) && isJsonString(entry.id)
-        ? [{ id: entry.id, count: Math.max(1, asNumber(entry.count)) }]
+      isJsonObject(entry) && isJsonString(entry["id"])
+        ? [{ id: entry["id"], count: Math.max(1, asNumber(entry["count"])) }]
         : [],
     );
   } catch {

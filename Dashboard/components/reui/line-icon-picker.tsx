@@ -226,7 +226,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
 
           if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) continue;
 
-          const categoryId = entry.target.dataset.categoryId;
+          const categoryId = entry.target.dataset["categoryId"];
 
           if (isIconCategoryId(categoryId)) {
             newlyVisible.push(categoryId);

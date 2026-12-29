@@ -26,8 +26,8 @@ function setSharedPerformanceTier(next: PerformanceTier): void {
   if (typeof globalThis.document !== "undefined") {
     const root = globalThis.document.documentElement;
 
-    if (root.dataset.perfTier !== next) {
-      root.dataset.perfTier = next;
+    if (root.dataset["perfTier"] !== next) {
+      root.dataset["perfTier"] = next;
     }
   }
 
@@ -52,7 +52,7 @@ const getSnapshot = (): PerformanceTier => currentTier;
 const getServerSnapshot = (): PerformanceTier => "full";
 
 function isDashboardHidden(): boolean {
-  const dashboardState = document.documentElement.dataset.pageHidden;
+  const dashboardState = document.documentElement.dataset["pageHidden"];
 
   return dashboardState === undefined ? document.hidden : dashboardState === "true";
 }
@@ -96,7 +96,7 @@ export function usePerformanceTierObserver(params: { animationsEnabled: boolean 
 
   useLayoutEffect(() => {
     if (typeof document !== "undefined") {
-      document.documentElement.dataset.animationsEnabled = animationsEnabled ? "true" : "false";
+      document.documentElement.dataset["animationsEnabled"] = animationsEnabled ? "true" : "false";
     }
 
     setSharedPerformanceTier(resolveEffectivePerformanceTier({ animationsEnabled }));

@@ -359,7 +359,7 @@ function PageTransition({
     }
 
     const durationMs = duration ?? EFFECT_DEFAULT_DURATION_MS[concreteEffect];
-    const themeTransitionInFlight = Boolean(root.dataset.beuiVt);
+    const themeTransitionInFlight = Boolean(root.dataset["beuiVt"]);
 
     const preferNative =
       mode !== "compositor" &&
@@ -389,7 +389,7 @@ function PageTransition({
       container.style.viewTransitionName = "";
       container.style.contain = "";
 
-      if (root.dataset.pageTransitionScope === name) {
+      if (root.dataset["pageTransitionScope"] === name) {
         root.removeAttribute("data-page-transition");
         root.removeAttribute("data-page-transition-scope");
         root.removeAttribute("data-page-transition-dir");
@@ -406,9 +406,9 @@ function PageTransition({
     pendingWaapiRef.current = null;
     container.style.viewTransitionName = name;
     container.style.contain = "layout style";
-    root.dataset.pageTransition = concreteEffect;
-    root.dataset.pageTransitionScope = name;
-    root.dataset.pageTransitionDir = resolvedDir;
+    root.dataset["pageTransition"] = concreteEffect;
+    root.dataset["pageTransitionScope"] = name;
+    root.dataset["pageTransitionDir"] = resolvedDir;
     root.style.setProperty("--page-transition-duration", `${durationMs}ms`);
     root.style.setProperty(
       "--page-transition-exit-duration",

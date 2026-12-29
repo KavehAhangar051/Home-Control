@@ -475,7 +475,7 @@ export function createSpatialNodeMesh(
 ): SpatialNodeMeshEntry {
   const group = new THREE.Group();
   group.name = `spatial-node:${nodeId}`;
-  group.userData.spatialNodeId = nodeId;
+  group.userData["spatialNodeId"] = nodeId;
 
   const bodyMatParams: THREE.MeshPhysicalMaterialParameters = {
     color: palette.chassisBody.clone(),
@@ -542,26 +542,26 @@ export function createSpatialNodeMesh(
   const rubberFoot = new THREE.Mesh(tiers.footGeom, pool.footMaterial);
   rubberFoot.castShadow = enableShadows;
   rubberFoot.receiveShadow = enableShadows;
-  rubberFoot.userData.spatialNodeId = nodeId;
+  rubberFoot.userData["spatialNodeId"] = nodeId;
   group.add(rubberFoot);
 
   // 3. Sculpted chamfered anodized rounded body
   const body = new THREE.Mesh(tiers.bodyGeom, bodyMaterial);
   body.castShadow = enableShadows;
   body.receiveShadow = enableShadows;
-  body.userData.spatialNodeId = nodeId;
+  body.userData["spatialNodeId"] = nodeId;
   group.add(body);
 
   // 4. Recessed perimeter LED status groove
   const statusRing = new THREE.Mesh(tiers.ringGeom, statusRingMaterial);
-  statusRing.userData.spatialNodeId = nodeId;
+  statusRing.userData["spatialNodeId"] = nodeId;
   group.add(statusRing);
 
   // 5. Precision metallic chamfered top bezel collar
   const topBezel = new THREE.Mesh(tiers.bezelGeom, bezelMaterial);
   topBezel.castShadow = enableShadows;
   topBezel.receiveShadow = enableShadows;
-  topBezel.userData.spatialNodeId = nodeId;
+  topBezel.userData["spatialNodeId"] = nodeId;
   group.add(topBezel);
 
   // 6. Top-deck UI anchor rotated -90 deg around X so the live React card lies flat facing the sky (+Y)

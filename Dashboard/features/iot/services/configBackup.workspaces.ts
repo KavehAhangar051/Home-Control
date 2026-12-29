@@ -50,14 +50,14 @@ function isLayoutDocument(value: unknown): value is JsonValue & SavedTrellisLayo
   if (!isJsonObject(value)) return false;
 
   return (
-    value.schema === 1 &&
-    (value.version === undefined || isJsonString(value.version) || isJsonNumber(value.version)) &&
-    (value.root === null || isJsonObject(value.root)) &&
-    Array.isArray(value.floating) &&
-    value.floating.every(isJsonObject) &&
-    Array.isArray(value.hidden) &&
-    value.hidden.every(isJsonObject) &&
-    isJsonObject(value.views)
+    value["schema"] === 1 &&
+    (value["version"] === undefined || isJsonString(value["version"]) || isJsonNumber(value["version"])) &&
+    (value["root"] === null || isJsonObject(value["root"])) &&
+    Array.isArray(value["floating"]) &&
+    value["floating"].every(isJsonObject) &&
+    Array.isArray(value["hidden"]) &&
+    value["hidden"].every(isJsonObject) &&
+    isJsonObject(value["views"])
   );
 }
 
@@ -93,14 +93,14 @@ export function readTrellisWorkspaceBackup(): DashboardBackupBundle["trellisWork
 export function parseBackupTrellisWorkspace(
   raw: JsonObject,
 ): DashboardBackupBundle["trellisWorkspace"] {
-  if (!isJsonString(raw.activePreset) || !isTrellisLayoutPreset(raw.activePreset)) return undefined;
+  if (!isJsonString(raw["activePreset"]) || !isTrellisLayoutPreset(raw["activePreset"])) return undefined;
   const documents: Partial<Record<TrellisLayoutPreset, SavedTrellisLayout["document"]>> = {};
 
-  if (isJsonObject(raw.documents)) {
+  if (isJsonObject(raw["documents"])) {
     const presets: TrellisLayoutPreset[] = ["groups", "segments", "wall-panel"];
 
     for (const preset of presets) {
-      const candidate = raw.documents[preset];
+      const candidate = raw["documents"][preset];
 
       if (candidate !== undefined && isLayoutDocument(candidate)) {
         documents[preset] = candidate;
@@ -108,7 +108,7 @@ export function parseBackupTrellisWorkspace(
     }
   }
 
-  return { activePreset: raw.activePreset, documents };
+  return { activePreset: raw["activePreset"], documents };
 }
 
 type CanvasBackupSubMode = "groups" | "segments";
@@ -149,20 +149,20 @@ function parseCanvasNodeMap(
     if (!isJsonObject(candidate)) continue;
 
     if (
-      isJsonNumber(candidate.x) &&
-      isJsonNumber(candidate.y) &&
-      isJsonNumber(candidate.width) &&
-      candidate.width > 0 &&
-      isJsonNumber(candidate.height) &&
-      candidate.height > 0 &&
-      isJsonNumber(candidate.zIndex)
+      isJsonNumber(candidate["x"]) &&
+      isJsonNumber(candidate["y"]) &&
+      isJsonNumber(candidate["width"]) &&
+      candidate["width"] > 0 &&
+      isJsonNumber(candidate["height"]) &&
+      candidate["height"] > 0 &&
+      isJsonNumber(candidate["zIndex"])
     ) {
       result[id] = {
-        x: candidate.x,
-        y: candidate.y,
-        width: candidate.width,
-        height: candidate.height,
-        zIndex: candidate.zIndex,
+        x: candidate["x"],
+        y: candidate["y"],
+        width: candidate["width"],
+        height: candidate["height"],
+        zIndex: candidate["zIndex"],
       };
     }
   }
@@ -173,44 +173,44 @@ function parseCanvasNodeMap(
 function parseCanvasViewport(value: JsonValue | undefined): CanvasViewport | undefined {
   if (
     !isJsonObject(value) ||
-    !isJsonNumber(value.x) ||
-    !isJsonNumber(value.y) ||
-    !isJsonNumber(value.zoom)
+    !isJsonNumber(value["x"]) ||
+    !isJsonNumber(value["y"]) ||
+    !isJsonNumber(value["zoom"])
   ) {
     return undefined;
   }
 
-  return { x: value.x, y: value.y, zoom: clampCanvasZoom(value.zoom) };
+  return { x: value["x"], y: value["y"], zoom: clampCanvasZoom(value["zoom"]) };
 }
 
 export function parseBackupCanvasWorkspace(
   raw: JsonObject,
 ): DashboardBackupBundle["canvasWorkspace"] {
-  if (!isJsonObject(raw.settings)) return undefined;
-  const source = raw.settings;
+  if (!isJsonObject(raw["settings"])) return undefined;
+  const source = raw["settings"];
 
-  if (source.subMode !== "groups" && source.subMode !== "segments") return undefined;
+  if (source["subMode"] !== "groups" && source["subMode"] !== "segments") return undefined;
 
   const settings: StoredCanvasSettings = {
-    subMode: source.subMode,
-    compactView: isJsonBoolean(source.compactView) ? source.compactView : false,
-    snapToGrid: isJsonBoolean(source.snapToGrid) ? source.snapToGrid : true,
-    isLocked: isJsonBoolean(source.isLocked) ? source.isLocked : false,
-    cascadeGroupDrag: isJsonBoolean(source.cascadeGroupDrag) ? source.cascadeGroupDrag : true,
+    subMode: source["subMode"],
+    compactView: isJsonBoolean(source["compactView"]) ? source["compactView"] : false,
+    snapToGrid: isJsonBoolean(source["snapToGrid"]) ? source["snapToGrid"] : true,
+    isLocked: isJsonBoolean(source["isLocked"]) ? source["isLocked"] : false,
+    cascadeGroupDrag: isJsonBoolean(source["cascadeGroupDrag"]) ? source["cascadeGroupDrag"] : true,
   };
 
   const nodes: Partial<Record<CanvasBackupSubMode, Record<string, CanvasNodeRect>>> = {};
   const viewports: Partial<Record<CanvasBackupSubMode, CanvasViewport>> = {};
 
   for (const subMode of CANVAS_BACKUP_SUBMODES) {
-    if (isJsonObject(raw.nodes)) {
-      const parsedNodes = parseCanvasNodeMap(raw.nodes[subMode]);
+    if (isJsonObject(raw["nodes"])) {
+      const parsedNodes = parseCanvasNodeMap(raw["nodes"][subMode]);
 
       if (parsedNodes) nodes[subMode] = parsedNodes;
     }
 
-    if (isJsonObject(raw.viewports)) {
-      const parsedViewport = parseCanvasViewport(raw.viewports[subMode]);
+    if (isJsonObject(raw["viewports"])) {
+      const parsedViewport = parseCanvasViewport(raw["viewports"][subMode]);
 
       if (parsedViewport) viewports[subMode] = parsedViewport;
     }
@@ -291,29 +291,29 @@ function parseSpatialCamera(value: JsonValue | undefined): SpatialCameraState | 
 export function parseBackupSpatialWorkspace(
   raw: JsonObject,
 ): DashboardBackupBundle["spatialWorkspace"] {
-  if (!isJsonObject(raw.settings)) return undefined;
-  const source = raw.settings;
+  if (!isJsonObject(raw["settings"])) return undefined;
+  const source = raw["settings"];
 
   const settings: SpatialSettings = {
     schemaVersion: SPATIAL_SCHEMA_VERSION,
-    subMode: source.subMode === "groups" ? "groups" : "segments",
-    snapToGrid: isJsonBoolean(source.snapToGrid) ? source.snapToGrid : true,
-    isLocked: isJsonBoolean(source.isLocked) ? source.isLocked : false,
-    navMode: source.navMode === "pan" ? "pan" : "orbit",
+    subMode: source["subMode"] === "groups" ? "groups" : "segments",
+    snapToGrid: isJsonBoolean(source["snapToGrid"]) ? source["snapToGrid"] : true,
+    isLocked: isJsonBoolean(source["isLocked"]) ? source["isLocked"] : false,
+    navMode: source["navMode"] === "pan" ? "pan" : "orbit",
   };
 
   const layouts: Partial<Record<SpatialSubMode, Record<string, SpatialNodeTransform>>> = {};
   const cameras: Partial<Record<SpatialSubMode, SpatialCameraState>> = {};
 
   for (const subMode of SPATIAL_BACKUP_SUBMODES) {
-    if (isJsonObject(raw.layouts)) {
-      const parsedLayout = parseSpatialNodeMap(raw.layouts[subMode]);
+    if (isJsonObject(raw["layouts"])) {
+      const parsedLayout = parseSpatialNodeMap(raw["layouts"][subMode]);
 
       if (parsedLayout) layouts[subMode] = parsedLayout;
     }
 
-    if (isJsonObject(raw.cameras)) {
-      const parsedCamera = parseSpatialCamera(raw.cameras[subMode]);
+    if (isJsonObject(raw["cameras"])) {
+      const parsedCamera = parseSpatialCamera(raw["cameras"][subMode]);
 
       if (parsedCamera) cameras[subMode] = parsedCamera;
     }
@@ -380,12 +380,12 @@ export function isSavedTrellisLayout(value: unknown): value is JsonValue & Saved
   if (!isJsonObject(value)) return false;
 
   return (
-    isJsonString(value.id) &&
-    isJsonString(value.name) &&
-    isJsonString(value.preset) &&
-    isTrellisLayoutPreset(value.preset) &&
-    isJsonNumber(value.updatedAt) &&
+    isJsonString(value["id"]) &&
+    isJsonString(value["name"]) &&
+    isJsonString(value["preset"]) &&
+    isTrellisLayoutPreset(value["preset"]) &&
+    isJsonNumber(value["updatedAt"]) &&
     "document" in value &&
-    isLayoutDocument(value.document)
+    isLayoutDocument(value["document"])
   );
 }

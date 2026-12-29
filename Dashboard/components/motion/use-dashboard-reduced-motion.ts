@@ -14,7 +14,7 @@ import { usePreferencesHydrated } from "./use-preferences-hydrated";
 export function readDomDashboardMotion(): boolean | null {
   if (typeof document === "undefined") return null;
 
-  const value = document.documentElement.dataset.dashboardMotion;
+  const value = document.documentElement.dataset["dashboardMotion"];
 
   if (value === "reduced") return true;
 

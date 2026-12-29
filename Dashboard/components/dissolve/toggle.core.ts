@@ -243,7 +243,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
   const sc = scope();
   const isInteractive = p().interactive !== false;
 
-  host.dataset.dissolve = "toggle";
+  host.dataset["dissolve"] = "toggle";
 
   if (isInteractive) {
     host.setAttribute("role", "switch");

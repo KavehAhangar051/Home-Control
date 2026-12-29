@@ -206,21 +206,21 @@ function parsePartialPermissions(raw: unknown): Partial<UserPermissions> | undef
 
   const parsed: Partial<UserPermissions> = {};
 
-  if (Array.isArray(obj.output.allowedViews)) {
-    parsed.allowedViews = obj.output.allowedViews.filter((view): view is WorkspaceAccessView =>
+  if (Array.isArray(obj.output["allowedViews"])) {
+    parsed.allowedViews = obj.output["allowedViews"].filter((view): view is WorkspaceAccessView =>
       v.safeParse(WorkspaceAccessViewSchema, view).success,
     );
   }
 
-  const deviceAccess = v.safeParse(JsonObjectSchema, obj.output.deviceAccess);
+  const deviceAccess = v.safeParse(JsonObjectSchema, obj.output["deviceAccess"]);
 
   if (deviceAccess.success) {
-    const mode = v.safeParse(DeviceAccessModeSchema, deviceAccess.output.mode);
-    const groups = v.safeParse(StringArraySchema, deviceAccess.output.groups);
-    const segmentIds = v.safeParse(StringArraySchema, deviceAccess.output.segmentIds);
+    const mode = v.safeParse(DeviceAccessModeSchema, deviceAccess.output["mode"]);
+    const groups = v.safeParse(StringArraySchema, deviceAccess.output["groups"]);
+    const segmentIds = v.safeParse(StringArraySchema, deviceAccess.output["segmentIds"]);
     const compositeDeviceIds = v.safeParse(
       StringArraySchema,
-      deviceAccess.output.compositeDeviceIds,
+      deviceAccess.output["compositeDeviceIds"],
     );
 
     parsed.deviceAccess = {
@@ -231,16 +231,16 @@ function parsePartialPermissions(raw: unknown): Partial<UserPermissions> | undef
     };
   }
 
-  const canControlOutputs = v.safeParse(v.boolean(), obj.output.canControlOutputs);
+  const canControlOutputs = v.safeParse(v.boolean(), obj.output["canControlOutputs"]);
   if (canControlOutputs.success) parsed.canControlOutputs = canControlOutputs.output;
 
-  const canExecuteMacros = v.safeParse(v.boolean(), obj.output.canExecuteMacros);
+  const canExecuteMacros = v.safeParse(v.boolean(), obj.output["canExecuteMacros"]);
   if (canExecuteMacros.success) parsed.canExecuteMacros = canExecuteMacros.output;
 
-  const canUseVoiceCommands = v.safeParse(v.boolean(), obj.output.canUseVoiceCommands);
+  const canUseVoiceCommands = v.safeParse(v.boolean(), obj.output["canUseVoiceCommands"]);
   if (canUseVoiceCommands.success) parsed.canUseVoiceCommands = canUseVoiceCommands.output;
 
-  const canEditHardwareConfig = v.safeParse(v.boolean(), obj.output.canEditHardwareConfig);
+  const canEditHardwareConfig = v.safeParse(v.boolean(), obj.output["canEditHardwareConfig"]);
   if (canEditHardwareConfig.success) parsed.canEditHardwareConfig = canEditHardwareConfig.output;
 
   return parsed;
@@ -254,12 +254,12 @@ function parseStoredUser(raw: unknown): StoredVaultUser | null {
   const user = parsed.output;
   const rawProfile = user.profile;
 
-  const firstName = v.safeParse(v.string(), rawProfile.firstName);
-  const lastName = v.safeParse(v.string(), rawProfile.lastName);
-  const displayName = v.safeParse(v.string(), rawProfile.displayName);
-  const age = v.safeParse(FiniteNumberSchema, rawProfile.age);
-  const gender = v.safeParse(UserProfileGenderSchema, rawProfile.gender);
-  const avatarDataUrl = v.safeParse(v.string(), rawProfile.avatarDataUrl);
+  const firstName = v.safeParse(v.string(), rawProfile["firstName"]);
+  const lastName = v.safeParse(v.string(), rawProfile["lastName"]);
+  const displayName = v.safeParse(v.string(), rawProfile["displayName"]);
+  const age = v.safeParse(FiniteNumberSchema, rawProfile["age"]);
+  const gender = v.safeParse(UserProfileGenderSchema, rawProfile["gender"]);
+  const avatarDataUrl = v.safeParse(v.string(), rawProfile["avatarDataUrl"]);
 
   const profile: UserAccountProfile = {
     firstName: firstName.success ? firstName.output : "",
@@ -270,8 +270,8 @@ function parseStoredUser(raw: unknown): StoredVaultUser | null {
     avatarDataUrl: avatarDataUrl.success ? avatarDataUrl.output : null,
   };
 
-  const lastLoginAt = v.safeParse(FiniteNumberSchema, user.lastLoginAt);
-  const quickLocalStart = v.safeParse(v.boolean(), user.quickLocalStart);
+  const lastLoginAt = v.safeParse(FiniteNumberSchema, user["lastLoginAt"]);
+  const quickLocalStart = v.safeParse(v.boolean(), user["quickLocalStart"]);
 
   const storedUser: StoredVaultUser = {
     id: user.id,
@@ -279,9 +279,9 @@ function parseStoredUser(raw: unknown): StoredVaultUser | null {
     role: user.role,
     status: user.status,
     profile,
-    permissions: normalizeUserPermissions(parsePartialPermissions(user.permissions), user.role),
+    permissions: normalizeUserPermissions(parsePartialPermissions(user["permissions"]), user.role),
     passwordHash: user.passwordHash,
-    sessions: user.status === "active" ? parseLocalSessions(user.sessions) : [],
+    sessions: user.status === "active" ? parseLocalSessions(user["sessions"]) : [],
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
     lastLoginAt: lastLoginAt.success ? lastLoginAt.output : null,
@@ -308,9 +308,9 @@ export function parseVaultDocument(rawText: string | null): LocalAuthVaultDocume
     const parsed = envelope.output;
     const users: StoredVaultUser[] = [];
 
-    if (Array.isArray(parsed.users)) {
-      for (let i = 0; i < parsed.users.length; i += 1) {
-        const user = parseStoredUser(parsed.users[i]);
+    if (Array.isArray(parsed["users"])) {
+      for (let i = 0; i < parsed["users"].length; i += 1) {
+        const user = parseStoredUser(parsed["users"][i]);
 
         if (user) users.push(user);
       }
@@ -318,15 +318,15 @@ export function parseVaultDocument(rawText: string | null): LocalAuthVaultDocume
 
     const auditLogs: AuditLogEntry[] = [];
 
-    if (Array.isArray(parsed.auditLogs)) {
-      for (let i = 0; i < parsed.auditLogs.length; i += 1) {
-        const entryResult = v.safeParse(RawAuditLogEntrySchema, parsed.auditLogs[i]);
+    if (Array.isArray(parsed["auditLogs"])) {
+      for (let i = 0; i < parsed["auditLogs"].length; i += 1) {
+        const entryResult = v.safeParse(RawAuditLogEntrySchema, parsed["auditLogs"][i]);
 
         if (!entryResult.success) continue;
 
         const entry = entryResult.output;
-        const actorRole = v.safeParse(UserRoleSchema, entry.actorRole);
-        const actorUserId = v.safeParse(v.string(), entry.actorUserId);
+        const actorRole = v.safeParse(UserRoleSchema, entry["actorRole"]);
+        const actorUserId = v.safeParse(v.string(), entry["actorUserId"]);
 
         auditLogs.push({
           id: entry.id,
@@ -344,7 +344,7 @@ export function parseVaultDocument(rawText: string | null): LocalAuthVaultDocume
     }
 
     const preferencesByUserId: Record<string, UserPreferencesSnapshot> = {};
-    const rawPreferences = v.safeParse(JsonObjectSchema, parsed.preferencesByUserId);
+    const rawPreferences = v.safeParse(JsonObjectSchema, parsed["preferencesByUserId"]);
 
     if (rawPreferences.success) {
       for (const [userId, prefs] of Object.entries(rawPreferences.output)) {
@@ -360,7 +360,7 @@ export function parseVaultDocument(rawText: string | null): LocalAuthVaultDocume
     }
 
     const failedAttempts: Record<string, StoredFailedAttempt> = {};
-    const rawFailedAttempts = v.safeParse(JsonObjectSchema, parsed.failedAttempts);
+    const rawFailedAttempts = v.safeParse(JsonObjectSchema, parsed["failedAttempts"]);
 
     if (rawFailedAttempts.success) {
       for (const [key, item] of Object.entries(rawFailedAttempts.output)) {
@@ -372,8 +372,8 @@ export function parseVaultDocument(rawText: string | null): LocalAuthVaultDocume
       }
     }
 
-    const workspaceNameResult = v.safeParse(v.string(), parsed.workspaceName);
-    const localOnlyResult = v.safeParse(v.boolean(), parsed.localOnly);
+    const workspaceNameResult = v.safeParse(v.string(), parsed["workspaceName"]);
+    const localOnlyResult = v.safeParse(v.boolean(), parsed["localOnly"]);
 
     const document: LocalAuthVaultDocument = {
       version: 1,

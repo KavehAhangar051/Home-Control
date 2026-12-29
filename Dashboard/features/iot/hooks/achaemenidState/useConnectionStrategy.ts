@@ -517,7 +517,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
   };
 
   let isPageVisible =
-    typeof document === "undefined" || document.documentElement.dataset.pageHidden !== "true";
+    typeof document === "undefined" || document.documentElement.dataset["pageHidden"] !== "true";
 
   const WS_CONNECTING = 0;
   const WS_OPEN = 1;
@@ -820,13 +820,13 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
         const data = parsed;
 
-        if (data.type === "pong") {
+        if (data["type"] === "pong") {
           return;
         }
 
-        if (data.type === "transport_ack") {
-          if (data.mode === "sta" && isJsonString(data.ip)) {
-            const normalizedStaIp = normalizeLocalWsHost(data.ip);
+        if (data["type"] === "transport_ack") {
+          if (data["mode"] === "sta" && isJsonString(data["ip"])) {
+            const normalizedStaIp = normalizeLocalWsHost(data["ip"]);
 
             if (
               normalizedStaIp &&
@@ -841,9 +841,9 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           return;
         }
 
-        const pinStates = parsePinStateMap(data.states);
+        const pinStates = parsePinStateMap(data["states"]);
 
-        if (data.type === "state_sync" && pinStates && !isConnected) {
+        if (data["type"] === "state_sync" && pinStates && !isConnected) {
           isConnected = true;
           reconnectAttempt = 0;
           candidateFailures = 0;
@@ -879,12 +879,12 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           console.info("[LocalWS] ESP32 state handshake confirmed; local transport is active.");
         }
 
-        if (data.type === "state_sync" && pinStates) {
+        if (data["type"] === "state_sync" && pinStates) {
           clearPendingTelemetry();
           const snapshot = useIoTStore.getState();
           const rawValues: Record<string, number> = {};
-          if (isJsonObject(data.values)) {
-            for (const [rawPin, value] of Object.entries(data.values)) {
+          if (isJsonObject(data["values"])) {
+            for (const [rawPin, value] of Object.entries(data["values"])) {
               const pin = normalizeManagedPinIdentifier(rawPin);
               const num = Number(value);
               if (pin !== null && Number.isFinite(num))
@@ -892,8 +892,8 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             }
           }
           const resolutions: Record<string, number> = {};
-          if (isJsonObject(data.resolutions)) {
-            for (const [rawPin, value] of Object.entries(data.resolutions)) {
+          if (isJsonObject(data["resolutions"])) {
+            for (const [rawPin, value] of Object.entries(data["resolutions"])) {
               const pin = normalizeManagedPinIdentifier(rawPin);
               if (pin !== null && isJsonNumber(value) && value >= 8 && value <= 12)
                 resolutions[pin] = Math.round(value);
@@ -912,8 +912,8 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             synchronizedTimers.set(pin, 0);
           }
 
-          if (isJsonObject(data.timers)) {
-            for (const [rawPin, value] of Object.entries(data.timers)) {
+          if (isJsonObject(data["timers"])) {
+            for (const [rawPin, value] of Object.entries(data["timers"])) {
               const pin = normalizeManagedPinIdentifier(rawPin);
 
               if (pin === null) continue;
@@ -932,7 +932,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
           deps.setAutoOffRemaining?.(Object.fromEntries(synchronizedTimers));
 
-          if (isJsonObject(data.values)) {
+          if (isJsonObject(data["values"])) {
             const syncedValues = logical.values ?? {};
             const syncedValueEntries = Object.entries(syncedValues);
             deps.setPinsAnalogValue?.(syncedValues);
@@ -947,10 +947,10 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             });
           }
 
-          if (isJsonObject(data.resolutions)) {
+          if (isJsonObject(data["resolutions"])) {
             const syncedResolutionEntries: Array<[string, number]> = [];
 
-            for (const [rawPin, res] of Object.entries(data.resolutions)) {
+            for (const [rawPin, res] of Object.entries(data["resolutions"])) {
               const pin = normalizeManagedPinIdentifier(rawPin);
 
               if (pin === null) continue;
@@ -965,15 +965,15 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             deps.setPinsPwmResolution?.(Object.fromEntries(syncedResolutionEntries));
           }
 
-          if (Array.isArray(data.nodes)) {
+          if (Array.isArray(data["nodes"])) {
             const parsedNodes: Array<{ id: number; online: boolean }> = [];
 
-            for (const entry of data.nodes) {
+            for (const entry of data["nodes"]) {
               if (!isJsonObject(entry)) continue;
-              const id = Number(entry.id);
+              const id = Number(entry["id"]);
 
               if (!Number.isInteger(id) || id < 1 || id > 16) continue;
-              parsedNodes.push({ id, online: Boolean(entry.online) });
+              parsedNodes.push({ id, online: Boolean(entry["online"]) });
             }
 
             if (parsedNodes.length > 0) {
@@ -985,29 +985,29 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             pinCount: Object.keys(pinStates).length,
             timerCount: synchronizedTimers.size,
           });
-        } else if (data.type === "ir_learned") {
-          if (isJsonNumber(data.busId) && isJsonNumber(data.enc) && isJsonString(data.hex)) {
+        } else if (data["type"] === "ir_learned") {
+          if (isJsonNumber(data["busId"]) && isJsonNumber(data["enc"]) && isJsonString(data["hex"])) {
             dispatchIrLearned({
-              busId: data.busId,
-              encoding: data.enc === 5 ? 5 : 4,
-              hex: data.hex,
+              busId: data["busId"],
+              encoding: data["enc"] === 5 ? 5 : 4,
+              hex: data["hex"],
             });
           }
-        } else if (data.type === "aux_node_ack") {
+        } else if (data["type"] === "aux_node_ack") {
           const actionText =
-            data.action === "delete"
-              ? `برد کمکی #${data.id ?? ""} از ESP32 مرکزی حذف شد.`
-              : `برد کمکی #${data.id ?? ""} در حافظه ESP32 مرکزی ذخیره شد.`;
+            data["action"] === "delete"
+              ? `برد کمکی #${data["id"] ?? ""} از ESP32 مرکزی حذف شد.`
+              : `برد کمکی #${data["id"] ?? ""} در حافظه ESP32 مرکزی ذخیره شد.`;
 
           deps.showToast?.(actionText, "success");
         } else if (
-          (data.type === undefined || data.type === "pin_update") &&
-          (data.state !== undefined || data.value !== undefined)
+          (data["type"] === undefined || data["type"] === "pin_update") &&
+          (data["state"] !== undefined || data["value"] !== undefined)
         ) {
-          const pinKey = normalizeManagedPinIdentifier(data.pin);
+          const pinKey = normalizeManagedPinIdentifier(data["pin"]);
 
           if (pinKey === null) return;
-          const numericValue = isJsonNumber(data.value) ? data.value : undefined;
+          const numericValue = isJsonNumber(data["value"]) ? data["value"] : undefined;
 
           const analogVal =
             numericValue === undefined
@@ -1015,15 +1015,15 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
               : Math.min(4095, Math.max(0, Math.round(numericValue)));
 
           const pinBool =
-            data.state !== undefined
-              ? data.state === 1 || data.state === true
+            data["state"] !== undefined
+              ? data["state"] === 1 || data["state"] === true
               : analogVal !== undefined
                 ? analogVal > 0
                 : false;
 
           const resolution =
-            isJsonNumber(data.resolution) && data.resolution >= 8 && data.resolution <= 12
-              ? Math.round(data.resolution)
+            isJsonNumber(data["resolution"]) && data["resolution"] >= 8 && data["resolution"] <= 12
+              ? Math.round(data["resolution"])
               : undefined;
 
           const snapshot = useIoTStore.getState();

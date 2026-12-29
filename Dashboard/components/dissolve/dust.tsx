@@ -19,7 +19,7 @@ import type { Box, BurstHandle, DissolvePreset, Origin, Point } from "./engine";
 function isDashboardMotionReduced(): boolean {
   return (
     typeof document !== "undefined" &&
-    document.documentElement.dataset.dashboardMotion === "reduced"
+    document.documentElement.dataset["dashboardMotion"] === "reduced"
   );
 }
 

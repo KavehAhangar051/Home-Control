@@ -67,25 +67,25 @@ function parseCanvasNodes(
 
 /** Validates the portable, presentation-only portion of a shared free-canvas layout. */
 export function normalizeSharedCanvasWorkspace(value: DecodedJson): SharedCanvasWorkspace | null {
-  if (!isJsonRecord(value) || !isJsonRecord(value.settings)) return null;
+  if (!isJsonRecord(value) || !isJsonRecord(value["settings"])) return null;
 
-  const settings: JsonRecord = value.settings;
-  const subMode = settings.subMode;
+  const settings: JsonRecord = value["settings"];
+  const subMode = settings["subMode"];
 
   if (subMode !== "groups" && subMode !== "segments") return null;
 
-  const nodes: JsonRecord = isJsonRecord(value.nodes) ? value.nodes : {};
+  const nodes: JsonRecord = isJsonRecord(value["nodes"]) ? value["nodes"] : {};
 
   return {
     settings: {
       subMode,
-      snapToGrid: isJsonBoolean(settings.snapToGrid) ? settings.snapToGrid : true,
-      cascadeGroupDrag: isJsonBoolean(settings.cascadeGroupDrag) ? settings.cascadeGroupDrag : true,
-      compactView: isJsonBoolean(settings.compactView) ? settings.compactView : false,
+      snapToGrid: isJsonBoolean(settings["snapToGrid"]) ? settings["snapToGrid"] : true,
+      cascadeGroupDrag: isJsonBoolean(settings["cascadeGroupDrag"]) ? settings["cascadeGroupDrag"] : true,
+      compactView: isJsonBoolean(settings["compactView"]) ? settings["compactView"] : false,
     },
     nodes: {
-      groups: parseCanvasNodes(nodes.groups, subMode),
-      segments: parseCanvasNodes(nodes.segments, subMode),
+      groups: parseCanvasNodes(nodes["groups"], subMode),
+      segments: parseCanvasNodes(nodes["segments"], subMode),
     },
   };
 }

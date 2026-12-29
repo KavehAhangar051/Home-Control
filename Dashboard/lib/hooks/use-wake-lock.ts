@@ -29,7 +29,7 @@ export function useScreenWakeLockObserver(): void {
     }
 
     let disposed = false;
-    let dashboardPageHidden = document.documentElement.dataset.pageHidden === "true";
+    let dashboardPageHidden = document.documentElement.dataset["pageHidden"] === "true";
     let sentinel: WakeLockSentinel | null = null;
     let acquirePromise: Promise<void> | null = null;
 

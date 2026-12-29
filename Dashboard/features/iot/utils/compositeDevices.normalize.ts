@@ -92,16 +92,16 @@ function normalizeThermostatOutputs(
   for (let i = 0; i < rawOutputs.length && out.length < MAX_THERMOSTAT_OUTPUTS; i++) {
     const item = rawOutputs[i];
 
-    if (!isJsonObject(item) || !isJsonString(item.segmentId)) continue;
+    if (!isJsonObject(item) || !isJsonString(item["segmentId"])) continue;
 
-    const segmentId = item.segmentId.trim();
+    const segmentId = item["segmentId"].trim();
 
     if (!segmentId || seen.has(segmentId)) continue;
 
     seen.add(segmentId);
     out.push({
       segmentId,
-      role: item.role === "cooling" ? "cooling" : "heating",
+      role: item["role"] === "cooling" ? "cooling" : "heating",
     });
   }
 
@@ -142,8 +142,8 @@ export function normalizeCompositeDevice(
 ): CompositeDevice | null {
   if (!isJsonObject(raw)) return null;
 
-  const id = isJsonString(raw.id) ? raw.id.trim() : "";
-  const kind = raw.kind;
+  const id = isJsonString(raw["id"]) ? raw["id"].trim() : "";
+  const kind = raw["kind"];
 
   if (
     !id ||
@@ -156,21 +156,21 @@ export function normalizeCompositeDevice(
   }
 
   const meta = getCompositeDeviceKindMeta(kind);
-  const rawTitle = isJsonString(raw.title) ? raw.title.trim() : "";
+  const rawTitle = isJsonString(raw["title"]) ? raw["title"].trim() : "";
   const title = (rawTitle || meta.defaultTitle).slice(0, MAX_COMPOSITE_TITLE_LENGTH);
-  const group = resolveCompositeGroupName(isJsonString(raw.group) ? raw.group : undefined);
-  const icon = isJsonString(raw.icon) && raw.icon.trim() ? raw.icon.trim() : undefined;
+  const group = resolveCompositeGroupName(isJsonString(raw["group"]) ? raw["group"] : undefined);
+  const icon = isJsonString(raw["icon"]) && raw["icon"].trim() ? raw["icon"].trim() : undefined;
 
-  const hideMemberSegments = isJsonBoolean(raw.hideMemberSegments) ? raw.hideMemberSegments : true;
+  const hideMemberSegments = isJsonBoolean(raw["hideMemberSegments"]) ? raw["hideMemberSegments"] : true;
 
   if (kind === "thermostat") {
-    if (!isJsonObject(raw.thermostat)) return null;
+    if (!isJsonObject(raw["thermostat"])) return null;
 
-    const sensorSegmentId = isJsonString(raw.thermostat.sensorSegmentId)
-      ? raw.thermostat.sensorSegmentId.trim()
+    const sensorSegmentId = isJsonString(raw["thermostat"]["sensorSegmentId"])
+      ? raw["thermostat"]["sensorSegmentId"].trim()
       : "";
 
-    const outputs = normalizeThermostatOutputs(raw.thermostat.outputs);
+    const outputs = normalizeThermostatOutputs(raw["thermostat"]["outputs"]);
 
     if (!sensorSegmentId || outputs.length === 0) return null;
 
@@ -184,16 +184,16 @@ export function normalizeCompositeDevice(
         sensorSegmentId,
         outputs,
         targetTempC: clampThermostatTargetC(
-          isJsonNumber(raw.thermostat.targetTempC) ? raw.thermostat.targetTempC : undefined,
+          isJsonNumber(raw["thermostat"]["targetTempC"]) ? raw["thermostat"]["targetTempC"] : undefined,
         ),
         hysteresisC: clampThermostatHysteresisC(
-          isJsonNumber(raw.thermostat.hysteresisC) ? raw.thermostat.hysteresisC : undefined,
+          isJsonNumber(raw["thermostat"]["hysteresisC"]) ? raw["thermostat"]["hysteresisC"] : undefined,
         ),
         mode: normalizeThermostatMode(
-          isJsonString(raw.thermostat.mode) ? raw.thermostat.mode : undefined,
+          isJsonString(raw["thermostat"]["mode"]) ? raw["thermostat"]["mode"] : undefined,
         ),
-        syncHardwareRules: isJsonBoolean(raw.thermostat.syncHardwareRules)
-          ? raw.thermostat.syncHardwareRules
+        syncHardwareRules: isJsonBoolean(raw["thermostat"]["syncHardwareRules"])
+          ? raw["thermostat"]["syncHardwareRules"]
           : true,
       },
     };
@@ -204,21 +204,21 @@ export function normalizeCompositeDevice(
   }
 
   if (kind === "smart_door") {
-    if (!isJsonObject(raw.smartDoor)) return null;
+    if (!isJsonObject(raw["smartDoor"])) return null;
 
-    const sensorSegmentId = isJsonString(raw.smartDoor.sensorSegmentId)
-      ? raw.smartDoor.sensorSegmentId.trim()
+    const sensorSegmentId = isJsonString(raw["smartDoor"]["sensorSegmentId"])
+      ? raw["smartDoor"]["sensorSegmentId"].trim()
       : "";
 
-    const controlSegmentId = isJsonString(raw.smartDoor.controlSegmentId)
-      ? raw.smartDoor.controlSegmentId.trim()
+    const controlSegmentId = isJsonString(raw["smartDoor"]["controlSegmentId"])
+      ? raw["smartDoor"]["controlSegmentId"].trim()
       : "";
 
     if (!sensorSegmentId || !controlSegmentId) return null;
 
     const lockSegmentId =
-      isJsonString(raw.smartDoor.lockSegmentId) && raw.smartDoor.lockSegmentId.trim()
-        ? raw.smartDoor.lockSegmentId.trim()
+      isJsonString(raw["smartDoor"]["lockSegmentId"]) && raw["smartDoor"]["lockSegmentId"].trim()
+        ? raw["smartDoor"]["lockSegmentId"].trim()
         : undefined;
 
     const device: SmartDoorCompositeDevice = {
@@ -230,10 +230,10 @@ export function normalizeCompositeDevice(
       smartDoor: {
         sensorSegmentId,
         controlSegmentId,
-        activeMeansOpen: isJsonBoolean(raw.smartDoor.activeMeansOpen)
-          ? raw.smartDoor.activeMeansOpen
+        activeMeansOpen: isJsonBoolean(raw["smartDoor"]["activeMeansOpen"])
+          ? raw["smartDoor"]["activeMeansOpen"]
           : true,
-        actionMode: raw.smartDoor.actionMode === "toggle" ? "toggle" : "pulse",
+        actionMode: raw["smartDoor"]["actionMode"] === "toggle" ? "toggle" : "pulse",
       },
     };
 
@@ -247,18 +247,18 @@ export function normalizeCompositeDevice(
   }
 
   if (kind === "rgb_controller") {
-    if (!isJsonObject(raw.rgbController)) return null;
+    if (!isJsonObject(raw["rgbController"])) return null;
 
-    const redSegmentId = isJsonString(raw.rgbController.redSegmentId)
-      ? raw.rgbController.redSegmentId.trim()
+    const redSegmentId = isJsonString(raw["rgbController"]["redSegmentId"])
+      ? raw["rgbController"]["redSegmentId"].trim()
       : "";
 
-    const greenSegmentId = isJsonString(raw.rgbController.greenSegmentId)
-      ? raw.rgbController.greenSegmentId.trim()
+    const greenSegmentId = isJsonString(raw["rgbController"]["greenSegmentId"])
+      ? raw["rgbController"]["greenSegmentId"].trim()
       : "";
 
-    const blueSegmentId = isJsonString(raw.rgbController.blueSegmentId)
-      ? raw.rgbController.blueSegmentId.trim()
+    const blueSegmentId = isJsonString(raw["rgbController"]["blueSegmentId"])
+      ? raw["rgbController"]["blueSegmentId"].trim()
       : "";
 
     if (!redSegmentId || !greenSegmentId || !blueSegmentId) return null;
@@ -272,8 +272,8 @@ export function normalizeCompositeDevice(
     }
 
     const whiteSegmentId =
-      isJsonString(raw.rgbController.whiteSegmentId) && raw.rgbController.whiteSegmentId.trim()
-        ? raw.rgbController.whiteSegmentId.trim()
+      isJsonString(raw["rgbController"]["whiteSegmentId"]) && raw["rgbController"]["whiteSegmentId"].trim()
+        ? raw["rgbController"]["whiteSegmentId"].trim()
         : undefined;
 
     const device: RgbControllerCompositeDevice = {
@@ -287,8 +287,8 @@ export function normalizeCompositeDevice(
         greenSegmentId,
         blueSegmentId,
         lastNonZeroHex: normalizeHexColor(
-          isJsonString(raw.rgbController.lastNonZeroHex)
-            ? raw.rgbController.lastNonZeroHex
+          isJsonString(raw["rgbController"]["lastNonZeroHex"])
+            ? raw["rgbController"]["lastNonZeroHex"]
             : undefined,
           DEFAULT_RGB_HEX,
         ),
@@ -309,10 +309,10 @@ export function normalizeCompositeDevice(
     return device;
   }
 
-  if (!isJsonObject(raw.customBundle)) return null;
+  if (!isJsonObject(raw["customBundle"])) return null;
 
   const memberSegmentIds = normalizeStringIdList(
-    raw.customBundle.memberSegmentIds,
+    raw["customBundle"]["memberSegmentIds"],
     MAX_CUSTOM_BUNDLE_MEMBERS,
   );
 

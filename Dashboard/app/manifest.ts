@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export const dynamic = "force-static";
 
-const BASE_PATH = process.env.GITHUB_PAGES === "true" ? "/Home-Control-Dashboard" : "";
+const BASE_PATH = process.env["GITHUB_PAGES"] === "true" ? "/Home-Control-Dashboard" : "";
 
 export default function manifest(): MetadataRoute.Manifest {
   const startUrl = `${BASE_PATH}/`;

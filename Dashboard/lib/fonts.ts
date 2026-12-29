@@ -370,7 +370,7 @@ export function applyDashboardFontToDocument(fontId: DashboardFontId): void {
 
   const fontCss = getDashboardFontFamilyCss(option.id);
   const root = document.documentElement;
-  root.dataset.font = option.id;
+  root.dataset["font"] = option.id;
   root.style.setProperty("--selected-font", fontCss);
   root.style.setProperty("--font-sans", fontCss);
 }

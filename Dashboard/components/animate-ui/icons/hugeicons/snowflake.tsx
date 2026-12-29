@@ -38,7 +38,7 @@ function IconComponent({ size, ...props }: SnowflakeProps) {
       strokeWidth={2}
       {...props}
     >
-      <m.g variants={variants.group} initial="initial" animate={controls}>
+      <m.g variants={variants["group"]} initial="initial" animate={controls}>
         <path
           d="M14.244 3.00632C13.801 3.40963 12.6212 5.00086 11.991 5C11.3608 4.99909 10.1858 3.40451 9.744 3"
           strokeLinecap="round"

@@ -46,10 +46,10 @@ const VersionedBackupEnvelopeSchema = v.intersect([
 const StandaloneConfigRootSchema = v.pipe(
   JsonObjectSchema,
   v.check((raw) => {
-    const hasSegments = Array.isArray(raw.segments);
-    const hasDefinitions = Array.isArray(raw.segments_definition);
-    const hasPreferences = isJsonObject(raw.preferences);
-    const hasLayout = isJsonObject(raw.layout);
+    const hasSegments = Array.isArray(raw["segments"]);
+    const hasDefinitions = Array.isArray(raw["segments_definition"]);
+    const hasPreferences = isJsonObject(raw["preferences"]);
+    const hasLayout = isJsonObject(raw["layout"]);
 
     return hasSegments || hasDefinitions || hasPreferences || hasLayout;
   }, "فایل انتخاب‌شده شامل پیکربندی معتبر داشبورد نیست."),

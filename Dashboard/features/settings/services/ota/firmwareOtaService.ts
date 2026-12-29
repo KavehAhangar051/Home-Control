@@ -66,23 +66,23 @@ export async function fetchLatestFirmwareRelease(
 
   const raw: unknown = await response.json();
 
-  if (!isJsonObject(raw) || !Array.isArray(raw.assets)) {
+  if (!isJsonObject(raw) || !Array.isArray(raw["assets"])) {
     throw new Error("پاسخ سرور به‌روزرسانی معتبر نبود. دوباره تلاش کن.");
   }
 
-  const tagName = isJsonString(raw.tag_name) ? raw.tag_name : "unknown";
-  const publishedAt = isJsonString(raw.published_at) ? raw.published_at : "";
+  const tagName = isJsonString(raw["tag_name"]) ? raw["tag_name"] : "unknown";
+  const publishedAt = isJsonString(raw["published_at"]) ? raw["published_at"] : "";
 
   let binUrl = "";
   let binSize = 0;
   let manifestUrl = "";
 
-  for (const asset of raw.assets) {
+  for (const asset of raw["assets"]) {
     if (!isJsonObject(asset)) continue;
 
-    const name = isJsonString(asset.name) ? asset.name : "";
-    const url = isJsonString(asset.browser_download_url) ? asset.browser_download_url : "";
-    const size = isJsonNumber(asset.size) ? asset.size : 0;
+    const name = isJsonString(asset["name"]) ? asset["name"] : "";
+    const url = isJsonString(asset["browser_download_url"]) ? asset["browser_download_url"] : "";
+    const size = isJsonNumber(asset["size"]) ? asset["size"] : 0;
 
     if (name === `${env}-firmware.bin` || (name === "firmware.bin" && !binUrl)) {
       binUrl = url;
@@ -104,14 +104,14 @@ export async function fetchLatestFirmwareRelease(
     if (manifestRes.ok) {
       const manifestRaw: unknown = await manifestRes.json();
 
-      if (isJsonObject(manifestRaw) && Array.isArray(manifestRaw.images)) {
-        for (const img of manifestRaw.images) {
-          if (isJsonObject(img) && img.file === "firmware.bin" && isJsonString(img.sha256)) {
-            sha256 = img.sha256;
+      if (isJsonObject(manifestRaw) && Array.isArray(manifestRaw["images"])) {
+        for (const img of manifestRaw["images"]) {
+          if (isJsonObject(img) && img["file"] === "firmware.bin" && isJsonString(img["sha256"])) {
+            sha256 = img["sha256"];
           }
         }
-      } else if (isJsonObject(manifestRaw) && isJsonString(manifestRaw.sha256)) {
-        sha256 = manifestRaw.sha256;
+      } else if (isJsonObject(manifestRaw) && isJsonString(manifestRaw["sha256"])) {
+        sha256 = manifestRaw["sha256"];
       }
     }
   }
@@ -187,20 +187,20 @@ export async function streamFirmwareOverLocalWs({
     try {
       const parsed: unknown = JSON.parse(event.data);
 
-      if (isJsonObject(parsed) && parsed.type === "ota_ack" && pendingResolve) {
+      if (isJsonObject(parsed) && parsed["type"] === "ota_ack" && pendingResolve) {
         const ack: OtaAckMessage = {};
 
-        if (isJsonString(parsed.stage)) ack.stage = parsed.stage;
+        if (isJsonString(parsed["stage"])) ack.stage = parsed["stage"];
 
-        if (isJsonBoolean(parsed.ok)) ack.ok = parsed.ok;
+        if (isJsonBoolean(parsed["ok"])) ack.ok = parsed["ok"];
 
-        if (isJsonNumber(parsed.offset)) ack.offset = parsed.offset;
+        if (isJsonNumber(parsed["offset"])) ack.offset = parsed["offset"];
 
-        if (isJsonNumber(parsed.chunkMax)) ack.chunkMax = parsed.chunkMax;
+        if (isJsonNumber(parsed["chunkMax"])) ack.chunkMax = parsed["chunkMax"];
 
-        if (isJsonString(parsed.err)) ack.err = parsed.err;
+        if (isJsonString(parsed["err"])) ack.err = parsed["err"];
 
-        if (isJsonString(parsed.fw)) ack.fw = parsed.fw;
+        if (isJsonString(parsed["fw"])) ack.fw = parsed["fw"];
 
         pendingResolve(ack);
       }

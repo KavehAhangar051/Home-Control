@@ -80,7 +80,7 @@ function hasCloudSession(): boolean {
 }
 
 function getDashboardScope(): URL {
-  const basePath = (process.env.NEXT_PUBLIC_DASHBOARD_BASE_PATH ?? "").replace(/\/$/, "");
+  const basePath = (process.env["NEXT_PUBLIC_DASHBOARD_BASE_PATH"] ?? "").replace(/\/$/, "");
   return new URL(`${basePath || ""}/`, window.location.origin);
 }
 
@@ -195,11 +195,11 @@ async function syncExistingBrowserSubscription(): Promise<void> {
     if (!subscription) return;
 
     const serialized = subscription.toJSON();
-    if (!serialized.endpoint || !serialized.keys?.p256dh || !serialized.keys.auth) return;
+    if (!serialized.endpoint || !serialized.keys?.["p256dh"] || !serialized.keys["auth"]) return;
     const saved = await saveBrowserPushSubscription({
       endpoint: serialized.endpoint,
       expirationTime: serialized.expirationTime ?? null,
-      keys: { p256dh: serialized.keys.p256dh, auth: serialized.keys.auth },
+      keys: { p256dh: serialized.keys["p256dh"], auth: serialized.keys["auth"] },
     });
     if (saved.ok) {
       publish({
@@ -443,13 +443,13 @@ export async function enableBackgroundNotifications(): Promise<void> {
     }
 
     const serialized = subscription.toJSON();
-    if (!serialized.endpoint || !serialized.keys?.p256dh || !serialized.keys.auth) {
+    if (!serialized.endpoint || !serialized.keys?.["p256dh"] || !serialized.keys["auth"]) {
       throw new Error("اشتراک Web Push از مرورگر ناقص دریافت شد.");
     }
     const saved = await saveBrowserPushSubscription({
       endpoint: serialized.endpoint,
       expirationTime: serialized.expirationTime ?? null,
-      keys: { p256dh: serialized.keys.p256dh, auth: serialized.keys.auth },
+      keys: { p256dh: serialized.keys["p256dh"], auth: serialized.keys["auth"] },
     });
     if (!saved.ok) throw new Error(saved.error);
 

@@ -265,7 +265,7 @@ let idleDisposeTimer: ReturnType<typeof setTimeout> | null = null;
 let hiddenAt: number | null = null;
 
 function isPageHidden(): boolean {
-  return document.hidden || document.documentElement.dataset.pageHidden === "true";
+  return document.hidden || document.documentElement.dataset["pageHidden"] === "true";
 }
 
 function cancelIdleStageDispose() {

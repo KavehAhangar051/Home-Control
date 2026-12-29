@@ -548,22 +548,22 @@ export function computeSpatialFitCamera(
 }
 
 export function isValidSpatialCameraState(input: unknown): input is SpatialCameraState {
-  if (!isJsonObject(input) || !isJsonObject(input.position) || !isJsonObject(input.target)) {
+  if (!isJsonObject(input) || !isJsonObject(input["position"]) || !isJsonObject(input["target"])) {
     return false;
   }
 
-  const position = input.position;
-  const target = input.target;
+  const position = input["position"];
+  const target = input["target"];
 
   return (
-    isJsonNumber(position.x) &&
-    isJsonNumber(position.y) &&
-    isJsonNumber(position.z) &&
-    position.z >= 0.35 &&
-    isJsonNumber(target.x) &&
-    isJsonNumber(target.y) &&
-    isJsonNumber(target.z) &&
-    isJsonNumber(input.fov)
+    isJsonNumber(position["x"]) &&
+    isJsonNumber(position["y"]) &&
+    isJsonNumber(position["z"]) &&
+    position["z"] >= 0.35 &&
+    isJsonNumber(target["x"]) &&
+    isJsonNumber(target["y"]) &&
+    isJsonNumber(target["z"]) &&
+    isJsonNumber(input["fov"])
   );
 }
 

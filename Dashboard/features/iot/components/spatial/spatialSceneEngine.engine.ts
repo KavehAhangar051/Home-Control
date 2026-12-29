@@ -902,7 +902,7 @@ export class SpatialSceneEngine {
 
     if (hits.length === 0) return null;
 
-    const hitId = hits[0].object.userData.spatialNodeId;
+    const hitId = hits[0].object.userData["spatialNodeId"];
 
     return isJsonString(hitId) ? hitId : null;
   }

@@ -121,12 +121,12 @@ function isWasmFunction(value: WebAssembly.ExportValue): value is (...args: numb
 }
 
 function readCanvasWasmExports(exports: WebAssembly.Exports): CanvasWasmExports | null {
-  const memory = exports.memory;
-  const allocF64 = exports.alloc_f64;
-  const allocF32 = exports.alloc_f32;
-  const deallocF64 = exports.dealloc_f64;
-  const deallocF32 = exports.dealloc_f32;
-  const sampleBezierTracks = exports.sample_bezier_tracks;
+  const memory = exports["memory"];
+  const allocF64 = exports["alloc_f64"];
+  const allocF32 = exports["alloc_f32"];
+  const deallocF64 = exports["dealloc_f64"];
+  const deallocF32 = exports["dealloc_f32"];
+  const sampleBezierTracks = exports["sample_bezier_tracks"];
 
   if (!(memory instanceof WebAssembly.Memory)) return null;
 

@@ -302,11 +302,11 @@ export function parseImportedWorkflowsPayload(
   if (Array.isArray(raw)) {
     rawCandidates.push(...raw);
   } else if (isObjectRecord(raw)) {
-    if (Array.isArray(raw.workflows)) {
-      rawCandidates.push(...raw.workflows);
-    } else if (isObjectRecord(raw.workflows) && Array.isArray(raw.workflows.workflows)) {
-      rawCandidates.push(...raw.workflows.workflows);
-    } else if (Array.isArray(raw.nodes) && Array.isArray(raw.edges)) {
+    if (Array.isArray(raw["workflows"])) {
+      rawCandidates.push(...raw["workflows"]);
+    } else if (isObjectRecord(raw["workflows"]) && Array.isArray(raw["workflows"]["workflows"])) {
+      rawCandidates.push(...raw["workflows"]["workflows"]);
+    } else if (Array.isArray(raw["nodes"]) && Array.isArray(raw["edges"])) {
       rawCandidates.push(raw);
     }
   }

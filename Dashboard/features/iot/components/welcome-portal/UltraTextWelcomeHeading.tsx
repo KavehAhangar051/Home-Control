@@ -143,7 +143,7 @@ export function UltraTextWelcomeHeading() {
     let lastStyleSignature = getSourceStyleSignature(source);
     let lastAnimationFrameAt = 0;
     let isIntersecting = false;
-    let pageIsVisible = !document.hidden && document.documentElement.dataset.pageHidden !== "true";
+    let pageIsVisible = !document.hidden && document.documentElement.dataset["pageHidden"] !== "true";
 
     const isActive = () => !cancelled && !failed && !abortController.signal.aborted;
 
@@ -330,7 +330,7 @@ export function UltraTextWelcomeHeading() {
     }
 
     function syncPageVisibility() {
-      pageIsVisible = !document.hidden && document.documentElement.dataset.pageHidden !== "true";
+      pageIsVisible = !document.hidden && document.documentElement.dataset["pageHidden"] !== "true";
       scheduleRender();
     }
 
@@ -339,7 +339,7 @@ export function UltraTextWelcomeHeading() {
 
       pageIsVisible =
         isVisible === null
-          ? !document.hidden && document.documentElement.dataset.pageHidden !== "true"
+          ? !document.hidden && document.documentElement.dataset["pageHidden"] !== "true"
           : isVisible && !document.hidden;
       scheduleRender();
     }

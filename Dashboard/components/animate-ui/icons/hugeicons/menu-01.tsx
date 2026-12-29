@@ -67,7 +67,7 @@ function IconComponent({ size, ...props }: Menu01Props) {
         d="M4 5L20 5"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.line1}
+        variants={variants["line1"]}
         initial="initial"
         animate={controls}
       />
@@ -75,7 +75,7 @@ function IconComponent({ size, ...props }: Menu01Props) {
         d="M4 12L20 12"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.line2}
+        variants={variants["line2"]}
         initial="initial"
         animate={controls}
       />
@@ -83,7 +83,7 @@ function IconComponent({ size, ...props }: Menu01Props) {
         d="M4 19L20 19"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.line3}
+        variants={variants["line3"]}
         initial="initial"
         animate={controls}
       />

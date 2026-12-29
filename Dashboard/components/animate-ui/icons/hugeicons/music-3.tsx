@@ -41,7 +41,7 @@ function IconComponent({ size, ...props }: Music3Props) {
       strokeWidth={2}
       {...props}
     >
-      <m.g variants={variants.group} initial="initial" animate={controls}>
+      <m.g variants={variants["group"]} initial="initial" animate={controls}>
         <circle cx={18} cy={16} r={3} />
         <circle cx={6} cy={18} r={3} />
         <path

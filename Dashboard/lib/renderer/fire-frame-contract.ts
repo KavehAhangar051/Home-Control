@@ -88,7 +88,7 @@ export async function loadFireRenderContract(): Promise<FireRenderContract> {
   // Fire's --ts wrapper embeds Wasm bytes and exports synchronous scalar functions.
   // The optional public asset is copied by fire:wasm; this URL also works in static exports.
   try {
-    const base = process.env.NEXT_PUBLIC_DASHBOARD_BASE_PATH || "";
+    const base = process.env["NEXT_PUBLIC_DASHBOARD_BASE_PATH"] || "";
     const url = `${base}/wasm/render_bounds.mjs`;
 
     const mod: FireExports = await import(

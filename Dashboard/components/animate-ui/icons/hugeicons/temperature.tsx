@@ -50,7 +50,7 @@ function IconComponent({ size, ...props }: TemperatureProps) {
         d="M12 15V8"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants.mercury}
+        variants={variants["mercury"]}
         initial="initial"
         animate={controls}
       />

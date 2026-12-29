@@ -20,7 +20,7 @@ interface BackupConnectionConfig {
 }
 
 export function parseBackupConnection(raw: JsonObject): BackupConnectionConfig {
-  const candidate = raw.cloudflareWorkerUrl;
+  const candidate = raw["cloudflareWorkerUrl"];
 
   if (!isJsonString(candidate)) return {};
 
@@ -38,11 +38,11 @@ const THEME_VARIANT_SET = new Set<string>(THEME_VARIANTS);
 export function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferences> {
   const result: Partial<BackupPreferences> = {};
 
-  if (Array.isArray(raw.groupsOrder)) {
+  if (Array.isArray(raw["groupsOrder"])) {
     const groupsOrder: string[] = [];
 
-    for (let i = 0; i < raw.groupsOrder.length; i++) {
-      const item = raw.groupsOrder[i];
+    for (let i = 0; i < raw["groupsOrder"].length; i++) {
+      const item = raw["groupsOrder"][i];
 
       if (isJsonString(item)) groupsOrder.push(item);
     }
@@ -50,12 +50,12 @@ export function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferenc
     result.groupsOrder = groupsOrder;
   }
 
-  if (isJsonObject(raw.segmentOrderByGroup)) {
+  if (isJsonObject(raw["segmentOrderByGroup"])) {
     const segOrder: Record<string, string[]> = {};
 
-    for (const key in raw.segmentOrderByGroup) {
-      if (!Object.hasOwn(raw.segmentOrderByGroup, key)) continue;
-      const value = raw.segmentOrderByGroup[key];
+    for (const key in raw["segmentOrderByGroup"]) {
+      if (!Object.hasOwn(raw["segmentOrderByGroup"], key)) continue;
+      const value = raw["segmentOrderByGroup"][key];
 
       if (Array.isArray(value)) {
         const clean: string[] = [];
@@ -75,21 +75,21 @@ export function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferenc
     result.segmentOrderByGroup = segOrder;
   }
 
-  if (isJsonObject(raw.groupConfigs)) {
+  if (isJsonObject(raw["groupConfigs"])) {
     const configs: BackupPreferences["groupConfigs"] = {};
 
-    for (const key in raw.groupConfigs) {
-      if (!Object.hasOwn(raw.groupConfigs, key)) continue;
-      const value = raw.groupConfigs[key];
+    for (const key in raw["groupConfigs"]) {
+      if (!Object.hasOwn(raw["groupConfigs"], key)) continue;
+      const value = raw["groupConfigs"][key];
 
-      if (!isJsonObject(value) || !isJsonNumber(value.maxCols)) continue;
+      if (!isJsonObject(value) || !isJsonNumber(value["maxCols"])) continue;
 
       const groupConfig: BackupPreferences["groupConfigs"][string] = {
-        maxCols: value.maxCols,
+        maxCols: value["maxCols"],
       };
 
-      if (isJsonString(value.icon)) {
-        groupConfig.icon = value.icon;
+      if (isJsonString(value["icon"])) {
+        groupConfig.icon = value["icon"];
       }
 
       configs[key] = groupConfig;
@@ -98,69 +98,69 @@ export function parseBackupPreferences(raw: JsonObject): Partial<BackupPreferenc
     result.groupConfigs = configs;
   }
 
-  if (isJsonBoolean(raw.isDark)) result.isDark = raw.isDark;
+  if (isJsonBoolean(raw["isDark"])) result.isDark = raw["isDark"];
 
-  if (isJsonBoolean(raw.animationsEnabled)) result.animationsEnabled = raw.animationsEnabled;
+  if (isJsonBoolean(raw["animationsEnabled"])) result.animationsEnabled = raw["animationsEnabled"];
 
-  if (isJsonBoolean(raw.showSegmentSettingsMenus)) {
-    result.showSegmentSettingsMenus = raw.showSegmentSettingsMenus;
+  if (isJsonBoolean(raw["showSegmentSettingsMenus"])) {
+    result.showSegmentSettingsMenus = raw["showSegmentSettingsMenus"];
   }
 
-  if (isJsonBoolean(raw.isSidebarCollapsed)) result.isSidebarCollapsed = raw.isSidebarCollapsed;
+  if (isJsonBoolean(raw["isSidebarCollapsed"])) result.isSidebarCollapsed = raw["isSidebarCollapsed"];
 
-  if (isJsonBoolean(raw.manualSaveMode)) result.manualSaveMode = raw.manualSaveMode;
+  if (isJsonBoolean(raw["manualSaveMode"])) result.manualSaveMode = raw["manualSaveMode"];
 
-  if (isJsonBoolean(raw.hasMigratedLegacyDashboardSettings)) {
-    result.hasMigratedLegacyDashboardSettings = raw.hasMigratedLegacyDashboardSettings;
+  if (isJsonBoolean(raw["hasMigratedLegacyDashboardSettings"])) {
+    result.hasMigratedLegacyDashboardSettings = raw["hasMigratedLegacyDashboardSettings"];
   }
 
-  if (isJsonBoolean(raw.hapticsEnabled)) result.hapticsEnabled = raw.hapticsEnabled;
+  if (isJsonBoolean(raw["hapticsEnabled"])) result.hapticsEnabled = raw["hapticsEnabled"];
 
-  if (isJsonBoolean(raw.wakeLockEnabled)) result.wakeLockEnabled = raw.wakeLockEnabled;
+  if (isJsonBoolean(raw["wakeLockEnabled"])) result.wakeLockEnabled = raw["wakeLockEnabled"];
 
-  if (isJsonNumber(raw.groupsCols)) result.groupsCols = raw.groupsCols;
+  if (isJsonNumber(raw["groupsCols"])) result.groupsCols = raw["groupsCols"];
 
-  if (isJsonNumber(raw.darkBlackness)) result.darkBlackness = raw.darkBlackness;
+  if (isJsonNumber(raw["darkBlackness"])) result.darkBlackness = raw["darkBlackness"];
 
-  if (isJsonNumber(raw.lightWhiteness)) result.lightWhiteness = raw.lightWhiteness;
+  if (isJsonNumber(raw["lightWhiteness"])) result.lightWhiteness = raw["lightWhiteness"];
 
-  if (isJsonString(raw.accent3)) result.accent3 = raw.accent3;
+  if (isJsonString(raw["accent3"])) result.accent3 = raw["accent3"];
 
-  if (isJsonString(raw.accent4)) result.accent4 = raw.accent4;
+  if (isJsonString(raw["accent4"])) result.accent4 = raw["accent4"];
 
-  if (isJsonString(raw.headerTitle)) result.headerTitle = raw.headerTitle;
+  if (isJsonString(raw["headerTitle"])) result.headerTitle = raw["headerTitle"];
 
-  if (isJsonString(raw.selectedFont)) {
-    result.selectedFont = resolveDashboardFontId(raw.selectedFont);
+  if (isJsonString(raw["selectedFont"])) {
+    result.selectedFont = resolveDashboardFontId(raw["selectedFont"]);
   }
 
-  switch (raw.workspaceDisplayMode) {
+  switch (raw["workspaceDisplayMode"]) {
     case "grid":
     case "trellis":
     case "canvas":
     case "spatial":
-      result.workspaceDisplayMode = raw.workspaceDisplayMode;
+      result.workspaceDisplayMode = raw["workspaceDisplayMode"];
       break;
   }
 
   if (
-    isJsonString(raw.themeTransitionVariant) &&
-    THEME_VARIANT_SET.has(raw.themeTransitionVariant)
+    isJsonString(raw["themeTransitionVariant"]) &&
+    THEME_VARIANT_SET.has(raw["themeTransitionVariant"])
   ) {
     // SAFETY: THEME_VARIANT_SET contains exactly the literal members of BackupPreferences["themeTransitionVariant"].
     result.themeTransitionVariant =
-      raw.themeTransitionVariant as BackupPreferences["themeTransitionVariant"];
+      raw["themeTransitionVariant"] as BackupPreferences["themeTransitionVariant"];
   }
 
-  if (isJsonString(raw.sliderStyle)) {
-    result.sliderStyle = resolveSliderStyle(raw.sliderStyle);
+  if (isJsonString(raw["sliderStyle"])) {
+    result.sliderStyle = resolveSliderStyle(raw["sliderStyle"]);
   }
 
-  if (Array.isArray(raw.savedTrellisLayouts)) {
+  if (Array.isArray(raw["savedTrellisLayouts"])) {
     const saved: SavedTrellisLayout[] = [];
 
-    for (let i = 0; i < raw.savedTrellisLayouts.length && saved.length < 12; i++) {
-      const item = raw.savedTrellisLayouts[i];
+    for (let i = 0; i < raw["savedTrellisLayouts"].length && saved.length < 12; i++) {
+      const item = raw["savedTrellisLayouts"][i];
 
       if (isSavedTrellisLayout(item)) saved.push(item);
     }

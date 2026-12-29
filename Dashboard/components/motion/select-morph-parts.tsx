@@ -190,7 +190,7 @@ export function MorphSelectContent({
 
       const option = Array.from(
         listRef.current?.querySelectorAll<HTMLButtonElement>("[data-morph-option]") ?? [],
-      ).find((element) => element.dataset.morphOption === value);
+      ).find((element) => element.dataset["morphOption"] === value);
 
       option?.focus({ preventScroll: true });
       option?.scrollIntoView({ block: "nearest" });
@@ -209,7 +209,7 @@ export function MorphSelectContent({
     const frame = requestAnimationFrame(() => {
       const option = Array.from(
         listRef.current?.querySelectorAll<HTMLButtonElement>("[data-morph-option]") ?? [],
-      ).find((element) => element.dataset.morphOption === initial);
+      ).find((element) => element.dataset["morphOption"] === initial);
 
       option?.focus({ preventScroll: true });
     });

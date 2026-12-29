@@ -75,23 +75,23 @@ function parseSharedPersonalizationSummary(value: JsonValue): SharedPersonalizat
   if (!isJsonObject(value)) return null;
 
   if (
-    !isJsonString(value.id) ||
-    !isJsonString(value.title) ||
-    !isJsonString(value.authorDisplayName) ||
-    !isJsonNumber(value.createdAt) ||
-    !isJsonNumber(value.updatedAt) ||
-    !isJsonBoolean(value.isOwner)
+    !isJsonString(value["id"]) ||
+    !isJsonString(value["title"]) ||
+    !isJsonString(value["authorDisplayName"]) ||
+    !isJsonNumber(value["createdAt"]) ||
+    !isJsonNumber(value["updatedAt"]) ||
+    !isJsonBoolean(value["isOwner"])
   ) {
     return null;
   }
 
   return {
-    id: value.id,
-    title: value.title,
-    authorDisplayName: value.authorDisplayName,
-    createdAt: value.createdAt,
-    updatedAt: value.updatedAt,
-    isOwner: value.isOwner,
+    id: value["id"],
+    title: value["title"],
+    authorDisplayName: value["authorDisplayName"],
+    createdAt: value["createdAt"],
+    updatedAt: value["updatedAt"],
+    isOwner: value["isOwner"],
   };
 }
 
@@ -138,7 +138,7 @@ function readBearerToken(headers: RequestInit["headers"]): string | null {
     return authorization?.startsWith("Bearer ") ? authorization.slice("Bearer ".length) : null;
   }
 
-  const authorization = headers.Authorization;
+  const authorization = headers["Authorization"];
 
   return authorization?.startsWith("Bearer ") ? authorization.slice("Bearer ".length) : null;
 }
@@ -202,8 +202,8 @@ async function readWorkerError(
     if (!isJsonObject(json)) return { error: fallback };
 
     return {
-      error: isJsonString(json.error) && json.error.trim() ? json.error : fallback,
-      retryAfterSeconds: isJsonNumber(json.retryAfterSeconds) ? json.retryAfterSeconds : undefined,
+      error: isJsonString(json["error"]) && json["error"].trim() ? json["error"] : fallback,
+      retryAfterSeconds: isJsonNumber(json["retryAfterSeconds"]) ? json["retryAfterSeconds"] : undefined,
     };
   } catch {
     return { error: fallback };
@@ -218,7 +218,7 @@ function isAuthStatusResponse(json: JsonValue): json is {
 } {
   if (!isJsonObject(json)) return false;
 
-  return isJsonBoolean(json.initialized) && isJsonBoolean(json.authEnabled);
+  return isJsonBoolean(json["initialized"]) && isJsonBoolean(json["authEnabled"]);
 }
 
 function resolveAuthStatusResponse(
@@ -1002,11 +1002,11 @@ export async function listSharedPersonalizations(): Promise<
 
   if (!result.ok) return { ok: false, error: result.error };
 
-  if (!isJsonObject(result.data) || !Array.isArray(result.data.personalizations)) {
+  if (!isJsonObject(result.data) || !Array.isArray(result.data["personalizations"])) {
     return { ok: false, error: "پاسخ فهرست تنظیمات اشتراکی معتبر نیست." };
   }
 
-  const personalizations = result.data.personalizations.flatMap((item) => {
+  const personalizations = result.data["personalizations"].flatMap((item) => {
     const parsed = parseSharedPersonalizationSummary(item);
 
     return parsed === null ? [] : [parsed];
@@ -1044,11 +1044,11 @@ export async function createSharedPersonalization(
 
   if (!result.ok) return { ok: false, error: result.error };
 
-  if (!isJsonObject(result.data) || !isJsonObject(result.data.personalization)) {
+  if (!isJsonObject(result.data) || !isJsonObject(result.data["personalization"])) {
     return { ok: false, error: "پاسخ انتشار تنظیمات اشتراکی معتبر نیست." };
   }
 
-  const personalization = parseSharedPersonalizationSummary(result.data.personalization);
+  const personalization = parseSharedPersonalizationSummary(result.data["personalization"]);
 
   return personalization
     ? { ok: true, data: personalization }
@@ -1070,12 +1070,12 @@ export async function fetchSharedPersonalization(
 
   if (!result.ok) return { ok: false, error: result.error };
 
-  if (!isJsonObject(result.data) || !isJsonObject(result.data.personalization)) {
+  if (!isJsonObject(result.data) || !isJsonObject(result.data["personalization"])) {
     return { ok: false, error: "پاسخ تنظیمات اشتراکی معتبر نیست." };
   }
 
-  const summary = parseSharedPersonalizationSummary(result.data.personalization);
-  const snapshot = result.data.personalization.snapshot;
+  const summary = parseSharedPersonalizationSummary(result.data["personalization"]);
+  const snapshot = result.data["personalization"]["snapshot"];
 
   if (!summary || !isJsonObject(snapshot)) {
     return { ok: false, error: "محتوای تنظیمات اشتراکی معتبر نیست." };
@@ -1178,19 +1178,19 @@ export async function fetchBackgroundPushConfig(): Promise<BackgroundPushConfigR
   }
   if (
     !isJsonObject(result.data) ||
-    !isJsonBoolean(result.data.webEnabled) ||
-    !isJsonBoolean(result.data.androidEnabled)
+    !isJsonBoolean(result.data["webEnabled"]) ||
+    !isJsonBoolean(result.data["androidEnabled"])
   ) {
     return { ok: false, error: "پاسخ تنظیمات اعلان از سرور معتبر نیست." };
   }
 
-  const webPublicKey = isJsonString(result.data.webPublicKey) ? result.data.webPublicKey : null;
+  const webPublicKey = isJsonString(result.data["webPublicKey"]) ? result.data["webPublicKey"] : null;
   return {
     ok: true,
     data: {
-      webEnabled: result.data.webEnabled,
+      webEnabled: result.data["webEnabled"],
       webPublicKey,
-      androidEnabled: result.data.androidEnabled,
+      androidEnabled: result.data["androidEnabled"],
     },
   };
 }
