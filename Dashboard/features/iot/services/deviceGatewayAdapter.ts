@@ -9,7 +9,7 @@ import {
   normalizeAnalogInputConfig,
 } from "@/features/iot/utils/analogInput";
 import { getActiveAuthBackend } from "@/lib/authSessionBridge";
-import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+import type { CommandOrigin } from "@/lib/iot/types";
 import { outputDuty, outputState } from "../utils/outputPolarity";
 import { isBleConnected, sendBleBinaryFrame, sendBleCommand } from "./ble/client";
 import {

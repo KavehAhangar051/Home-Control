@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Vazirmatn } from "next/font/google";
 import { PageTransition } from "@/components/animate-ui/primitives/effects/page-transition";
 import { DissolveProvider } from "@/components/dissolve/dust";
-import { HardwareActionConfirmModal } from "@/components/iot/HardwareActionConfirmModal";
 import { GlobalToastProvider } from "@/components/dissolve/global-toast-provider";
 import InstantPressFeedback from "@/components/InstantPressFeedback";
 import { MotionProvider } from "@/components/MotionProvider";
@@ -123,7 +122,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <MotionProvider>
           <DissolveProvider>
             <GlobalToastProvider>
-              <HardwareActionConfirmModal />
               <PageTransition effect="fade" name="route-page" className="min-h-dvh">
                 {children}
               </PageTransition>

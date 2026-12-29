@@ -1,4 +1,4 @@
-import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+import type { CommandOrigin } from "@/lib/iot/types";
 import { MAX_ANALOG_OUTPUT_VALUE } from "@/features/iot/utils/analogOutput";
 import { getIoTStoreSnapshot } from "../storeBridge";
 import { publishMqttCommand } from "./client";

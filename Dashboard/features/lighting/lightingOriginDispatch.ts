@@ -1,7 +1,7 @@
 import type { Segment } from "@/features/iot";
 import type { SetPinAnalogOptions } from "@/features/iot/public/pinOperations";
 import { clampPwmResolution, isAnalogOutputSegment, percentToAnalogDuty } from "@/features/iot";
-import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+import type { CommandOrigin } from "@/lib/iot/types";
 
 interface LightingDispatch {
   batch: (actions: Array<{ targetPin: string; actionOn: boolean }>, origin: CommandOrigin) => void;

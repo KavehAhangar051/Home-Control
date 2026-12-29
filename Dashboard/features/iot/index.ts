@@ -66,7 +66,6 @@ export {
   type UiSlice,
   type UiToastAction,
   type UiToastType,
-  type VoiceCommand,
   type WifiAccessPointConfig,
   type WifiNetwork,
   type WorkspaceDisplayMode,
