@@ -7,7 +7,7 @@ import {
   subscribeActiveAuthUserSnapshot,
 } from "@/lib/authSessionBridge";
 import { isAndroidNativeRuntime } from "@/lib/capacitor/android-permissions";
-import { isIosNativeRuntime } from "@/lib/capacitor/ios-speech-recognition";
+import { isIosNativeRuntime } from "@/lib/capacitor/ios-runtime";
 import {
   fetchBackgroundPushConfig,
   removeAndroidPushToken,

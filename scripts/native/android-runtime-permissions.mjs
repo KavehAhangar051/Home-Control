@@ -65,8 +65,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @CapacitorPlugin(
     name = "AndroidRuntimePermissions",
     permissions = {
-        @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }),
-        @Permission(alias = "microphone", strings = { Manifest.permission.RECORD_AUDIO })
+        @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })
     }
 )
 public class AndroidRuntimePermissionsPlugin extends Plugin {
@@ -460,7 +459,6 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     public void checkPermissions(PluginCall call) {
         JSObject result = new JSObject();
         result.put("notifications", notificationStatus());
-        result.put("microphone", permissionStatus("microphone"));
         call.resolve(result);
     }
 
@@ -468,7 +466,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     public void requestPermission(PluginCall call) {
         String alias = call.getString("alias");
 
-        if (!"notifications".equals(alias) && !"microphone".equals(alias)) {
+        if (!"notifications".equals(alias)) {
             call.reject("Unsupported Android permission alias.");
             return;
         }
