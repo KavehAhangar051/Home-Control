@@ -35,7 +35,7 @@ export function createRetryableLazy<P extends object>(
       };
     }
 
-    componentDidMount(): void {
+    override componentDidMount(): void {
       if (options.clientOnly) {
         this.setState({ isMounted: true });
       }
@@ -48,7 +48,7 @@ export function createRetryableLazy<P extends object>(
       }));
     };
 
-    render(): ReactNode {
+    override render(): ReactNode {
       const { attempt, isMounted, LazyComponent } = this.state;
 
       if (!isMounted) {
