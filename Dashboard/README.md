@@ -8,7 +8,7 @@
 
 # Home Control Dashboard
 
-**Persian (RTL-first) smart-home client for web, Android, and iOS — fast, accessible, and offline-capable.**
+**Persian (RTL-first) smart-home client for web, Android, and iOS. It works offline and installs as a PWA or a native app.**
 
 <p>
   <a href="https://kavehahangar051.github.io/Home-Control-Dashboard/">
@@ -33,12 +33,12 @@
 </p>
 
 <p>
-  <a href="#get-started-in-60-seconds">Get Started</a> &bull;
+  <a href="#get-started">Get started</a> &bull;
   <a href="#highlights">Highlights</a> &bull;
   <a href="#architecture">Architecture</a> &bull;
-  <a href="#ai-first-engineering">Engineering</a> &bull;
+  <a href="#repository-layout">Repository layout</a> &bull;
   <a href="#releases">Releases</a> &bull;
-  <a href="#quick-start">Quick Start</a>
+  <a href="#quick-start">Quick start</a>
 </p>
 
 </div>
@@ -62,30 +62,26 @@
 > [!NOTE]
 > This repository contains **only the client application** (current `dashboard` and `native` versions are tracked in [`version.json`](version.json) and [GitHub Releases](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest)). Device firmware, MQTT brokers, and external backend services are maintained separately.
 
-## Get Started in 60 Seconds
+## Get started
 
-1. **Open the live Web/PWA:** Launch [Home Control Dashboard on GitHub Pages](https://kavehahangar051.github.io/Home-Control-Dashboard/) in any modern browser.
-2. **Install on Android:** Download the latest signed APK from **published GitHub Releases** at [releases/latest](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest).
-3. **Run locally:** Clone the repo and start the dev server:
+1. Open the [live Web/PWA on GitHub Pages](https://kavehahangar051.github.io/Home-Control-Dashboard/) in a modern browser.
+2. For Android, download the latest signed APK from **published GitHub Releases** at [releases/latest](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest).
+3. To run locally, clone the repo and start the dev server:
 
 ```sh
 bun install && bun dev
 ```
 
-<p align="right"><a href="#readme-top">Back to top &uarr;</a></p>
-
 ---
 
 ## Highlights
 
-| Capability | What It Does | Targets |
+| Feature | What it does | Runs on |
 | :--- | :--- | :---: |
-| **Multi-Transport Control** | MQTT, local ESP32 WebSocket, Bluetooth LE, and optional remote sync bridges | Web &bull; Android &bull; iOS |
-| **Persian RTL-First UI** | Accessible layout, custom themes & typography, reduced motion, and 2D/3D spatial views | Web &bull; Android &bull; iOS |
-| **Offline-First Client** | Device-local owner login, IndexedDB persistence, LAN WebSocket & BLE without internet | Web &bull; Android &bull; iOS |
-| **Native OTA Delivery** | Capacitor 9 bundles updated directly from **published GitHub Releases** | Android &bull; iOS |
-
-<p align="right"><a href="#readme-top">Back to top &uarr;</a></p>
+| Device control | MQTT, local ESP32 WebSocket, Bluetooth LE, and optional remote sync bridges | Web &bull; Android &bull; iOS |
+| Persian RTL interface | Accessible layout, theme and typography settings, reduced motion, 2D and 3D views | Web &bull; Android &bull; iOS |
+| Offline use | Device-local owner login, IndexedDB storage, and LAN WebSocket or BLE without internet | Web &bull; Android &bull; iOS |
+| App updates | Capacitor 9 bundles updated from published GitHub Releases | Android &bull; iOS |
 
 ---
 
@@ -94,7 +90,7 @@ bun install && bun dev
 ```mermaid
 flowchart LR
   subgraph UI["Dashboard UI (app/ & features/*)"]
-    Pages["Next.js 15 App Router<br/>React 19 · Tailwind CSS 4"]
+    Pages["Next.js 16 App Router<br/>React 19 · Tailwind CSS 4"]
     Modules["features/<br/>auth · dashboard · easy-setup<br/>iot · lighting · settings · design-specs"]
     Pages --> Modules
   end
@@ -158,19 +154,13 @@ Home-Control-Dashboard/
 
 </details>
 
-<p align="right"><a href="#readme-top">Back to top &uarr;</a></p>
-
 ---
 
-## AI-First Engineering
+## Repository layout
 
-The repository is structured for predictable human and agent collaboration:
-
-- **Explicit domain boundaries:** Feature code is isolated under `features/` (`auth`, `dashboard`, `design-specs`, `easy-setup`, `iot`, `lighting`, `settings`), with shared UI in `components/` and platform/persistence bridges in `lib/`.
-- **Deterministic checks:** Core workflows run through the five verified scripts in [`package.json`](package.json) (`dev`, `build`, `start`, `lint`, `typecheck`), complemented by custom lint rules in `tools/oxlint/` and standalone checks in `scripts/`.
-- **Root guides on `main`:**
-  - [`AGENTS.md`](AGENTS.md) — Engineering conventions and AI assistant workflow guide (Persian).
-  - [`VERSIONING.md`](VERSIONING.md) — Dual-track versioning (`dashboard-vX.Y.Z` / `native-vX.Y.Z`) and release automation.
+- Feature code lives under `features/` (`auth`, `dashboard`, `design-specs`, `easy-setup`, `iot`, `lighting`, `settings`). Shared UI is in `components/`. Platform and storage bridges are in `lib/`.
+- [`package.json`](package.json) defines five scripts: `dev`, `build`, `start`, `lint`, and `typecheck`. The `lint` script runs Biome and `typecheck` runs `tsc --noEmit`. Custom lint rules live in `tools/oxlint/`, and standalone checks live in `scripts/`.
+- [`AGENTS.md`](AGENTS.md) (Persian) lists the coding conventions and the workflow for AI assistants. [`VERSIONING.md`](VERSIONING.md) covers the two release tracks (`dashboard-vX.Y.Z` and `native-vX.Y.Z`) and the tag automation.
 
 > [!IMPORTANT]
 > **AI coding agents:** Read [`AGENTS.md`](AGENTS.md) before modifying repository code. Keep live devices, brokers, and production credentials out of tests and previews, and report exact check output.
@@ -189,24 +179,20 @@ The repository is structured for predictable human and agent collaboration:
 
 </details>
 
-<p align="right"><a href="#readme-top">Back to top &uarr;</a></p>
-
 ---
 
 ## Releases
 
 > [!TIP]
-> **Android APK & Mobile Updates:** Download the latest signed build from [GitHub Releases](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest).
-> The mobile updater **only** consumes **published GitHub Releases** — tags, drafts, and workflow artifacts alone will not trigger client updates.
+> Download the latest signed APK from [GitHub Releases](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest).
+> The mobile updater reads **published GitHub Releases** only. Tags, drafts, and workflow artifacts do not trigger client updates.
 
 - Official Android releases share a persistent signing certificate; verify source and checksum rather than bypassing a signature mismatch.
 - Product tags (`dashboard-vX.Y.Z` / `native-vX.Y.Z`) are managed by release workflows; see [`VERSIONING.md`](VERSIONING.md).
 
-<p align="right"><a href="#readme-top">Back to top &uarr;</a></p>
-
 ---
 
-## Quick Start
+## Quick start
 
 <details>
 <summary><strong>Local setup, environment variables &amp; verification commands</strong></summary>
@@ -228,7 +214,7 @@ bun run dev
 | :--- | :--- |
 | `bun run dev` | Start Next.js dev server on port 3000 (`0.0.0.0`) |
 | `bun run typecheck` | Run TypeScript type checking (`tsc --noEmit`) |
-| `bun run lint` | Run ESLint checks (`next lint`) |
+| `bun run lint` | Run Biome lint checks |
 | `bun run build` | Create production build (`next build`) |
 | `bun run start` | Start production server on port 3000 (`0.0.0.0`) |
 
@@ -240,12 +226,7 @@ bun run dev
 | `NEXT_PUBLIC_ENABLE_DEV_RESET` | `false` | Enables the destructive developer reset utility; keep `false` for production. |
 
 > [!CAUTION]
-> Never store secrets, API tokens, or signing material in `NEXT_PUBLIC_*` variables — they are embedded directly into client-side bundles.
+> Never store secrets, API tokens, or signing material in `NEXT_PUBLIC_*` variables. They are embedded directly into client-side bundles.
 
 </details>
 
----
-
-<div align="center">
-  Built for Persian RTL smart homes.
-</div>

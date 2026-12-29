@@ -12,7 +12,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "سامانه هوشمند اینترنت اشیاء",
     short_name: "خانه هوشمند",
     description:
-      "داشبورد مدرن و هوشمند کنترل و پایش دستگاه‌های اینترنت اشیاء مبتنی بر میکروکنترلر ESP32",
+      "داشبورد کنترل و پایش دستگاه‌های اینترنت اشیاء مبتنی بر میکروکنترلر ESP32",
     start_url: startUrl,
     scope: startUrl,
     display: "standalone",

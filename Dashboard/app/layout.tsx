@@ -36,7 +36,7 @@ const BASE_PATH = process.env["GITHUB_PAGES"] === "true" ? "/Home-Control-Dashbo
 const APP_TITLE = "سامانه هوشمند اینترنت اشیاء | Smart IoT Dashboard";
 
 const APP_DESCRIPTION =
-  "داشبورد مدرن و هوشمند کنترل و پایش دستگاه‌های اینترنت اشیاء مبتنی بر میکروکنترلر ESP32";
+  "داشبورد کنترل و پایش دستگاه‌های اینترنت اشیاء مبتنی بر میکروکنترلر ESP32";
 
 const PWA_ICON_URL = `${BASE_PATH}/icons/pwa-512x512.png`;
 const SHARE_IMAGE_URL = `${BASE_PATH}/icons/pwa-512x512.png`;

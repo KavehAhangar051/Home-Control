@@ -23,9 +23,9 @@ import {
 } from "@/components/editorial/icons";
 
 export const metadata: Metadata = {
-  title: "Editorial System — Home Control Dashboard",
+  title: "Editorial layout, Home Control Dashboard",
   description:
-    "A quiet, document-style interface for the smart home: warm monochrome surfaces, editorial typography, and flat bento grids.",
+    "A document-style smart home layout with warm monochrome surfaces, editorial typography, and a flat bento grid.",
 };
 
 const devices = [
@@ -84,7 +84,7 @@ const bento = [
     tone: "neutral" as const,
     tag: "Indoor",
     span: "ed-cell--wide",
-    extra: "Ventilation idle — windows recommended open before dusk.",
+    extra: "Ventilation idle. Open windows before dusk.",
   },
   {
     icon: WifiIcon,
@@ -101,15 +101,15 @@ const bento = [
 const principles = [
   {
     title: "One surface",
-    body: "Every light, lock, and sensor reports to a single, calm view. No tab-hopping, no noise.",
+    body: "Every light, lock, and sensor shows up in one view, so you do not switch tabs to find a device.",
   },
   {
     title: "Read at a glance",
-    body: "State is primary. The interface shows what changed, not a wall of controls.",
+    body: "Each card leads with current state. Controls open only when you need them.",
   },
   {
     title: "Yours to extend",
-    body: "Open device protocols and a typed API. Add a node, and it appears where it belongs.",
+    body: "Devices use open protocols and a typed API. When you add a node, the dashboard places it in the right group.",
   },
 ];
 
@@ -124,12 +124,12 @@ const faqs = [
   {
     question: "Does the dashboard need the cloud to work?",
     answer:
-      "No. Devices talk over a local MQTT broker on the ESP32 gateway. The cloud is optional for remote access and over-the-air updates only.",
+      "No. Devices talk to a local MQTT broker on the ESP32 gateway. The cloud is optional, and only used for remote access and over-the-air updates.",
   },
   {
     question: "Can I run my own device types?",
     answer:
-      "Yes. Any node that publishes a typed state message appears automatically. The UI renders from the schema, so new hardware needs no custom views.",
+      "Yes. Any node that publishes a typed state message appears automatically. The UI builds its view from the schema, so new hardware needs no custom views.",
   },
   {
     question: "How are scenes and automations stored?",
@@ -139,7 +139,7 @@ const faqs = [
   {
     question: "Is the interface accessible?",
     answer:
-      "The layout follows a flat, high-contrast structure with keyboard shortcuts, visible focus, and motion that can be turned off entirely.",
+      "The layout is flat and high contrast, with keyboard shortcuts, visible focus, and motion you can turn off.",
   },
 ];
 
@@ -172,13 +172,12 @@ export default function EditorialPage() {
       {/* Hero */}
       <header className="ed-hero ed-container" id="top">
         <ScrollReveal index={1}>
-          <h1 className="ed-h1">A calmer way to run the home.</h1>
+          <h1 className="ed-h1">Every device in the house, on one screen.</h1>
         </ScrollReveal>
         <ScrollReveal index={2}>
           <p className="ed-lead">
-            Home Control Dashboard gives every light, lock, and sensor a single, quiet surface. No
-            noise, no clutter — just the state of your home at a glance, and the few controls you
-            actually reach for.
+            Home Control Dashboard shows every light, lock, and sensor in one place. You see what
+            changed at a glance, and the controls you use every day stay one tap away.
           </p>
         </ScrollReveal>
         <ScrollReveal index={3}>
@@ -230,8 +229,7 @@ export default function EditorialPage() {
           </ScrollReveal>
           <ScrollReveal index={2}>
             <p className="ed-section__sub">
-              Flat cards, a single hairline border, and muted pastels reserved for meaning — not
-              decoration.
+              Flat cards with one hairline border. Pastel colors mark state, not decoration.
             </p>
           </ScrollReveal>
         </div>
@@ -264,7 +262,7 @@ export default function EditorialPage() {
       <section className="ed-section ed-container" id="principles">
         <div className="ed-section__head">
           <ScrollReveal index={1}>
-            <h2 className="ed-h2">Built to disappear.</h2>
+            <h2 className="ed-h2">How the layout works</h2>
           </ScrollReveal>
         </div>
 
@@ -279,10 +277,9 @@ export default function EditorialPage() {
 
         <ScrollReveal index={1} className="ed-prose">
           <blockquote className="ed-pullquote">
-            “The best home interface is the one you stop noticing — it simply tells you the truth
-            about the house, then gets out of the way.”
+            Show state first and keep controls one tap away. Colour marks meaning, and nothing moves
+            unless a value changes.
           </blockquote>
-          <p className="ed-byline">— Design note, Home Control Dashboard</p>
         </ScrollReveal>
       </section>
 
@@ -290,7 +287,7 @@ export default function EditorialPage() {
       <section className="ed-section ed-container">
         <div className="ed-section__head">
           <ScrollReveal index={1}>
-            <h2 className="ed-h2">Hands on the keyboard.</h2>
+            <h2 className="ed-h2">Keyboard shortcuts</h2>
           </ScrollReveal>
         </div>
         <div className="ed-keys">
@@ -314,7 +311,7 @@ export default function EditorialPage() {
       <section className="ed-section ed-container" id="faq">
         <div className="ed-section__head">
           <ScrollReveal index={1}>
-            <h2 className="ed-h2">What people ask.</h2>
+            <h2 className="ed-h2">Common questions</h2>
           </ScrollReveal>
         </div>
         <ScrollReveal index={1} className="ed-faq">
@@ -327,7 +324,7 @@ export default function EditorialPage() {
           <ActivityIcon size={16} />
           <span>Home Control Dashboard</span>
         </div>
-        <p className="ed-footer__meta">Editorial system · warm monochrome · flat bento grids</p>
+        <p className="ed-footer__meta">Warm monochrome theme with a flat bento grid</p>
         <a className="ed-footer__back" href="#top">
           Back to top <ArrowRightIcon size={14} />
         </a>
