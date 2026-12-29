@@ -1,4 +1,4 @@
-/* شیم JNI روی C API موتور tinyasr (فایل tinyasr.h موقع بیلد کنار این فایل کپی می‌شود). */
+/* شیم JNI روی C API موتور tinyasr و مسیر سریع Silero VAD + ContextGraph تک‌مرحله‌ای. */
 #define _GNU_SOURCE
 #include <jni.h>
 #include <sched.h>
@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "tinyasr.h"
+#include "tinyasr_fast.h"
 
 static _Thread_local char g_err[1024];
 
@@ -51,14 +52,7 @@ JNIEXPORT jint JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeVersion(
   return (jint)tinyasr_version();
 }
 
-JNIEXPORT jint JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeChunkMs(
-    JNIEnv *env, jclass clazz, jlong models) {
-  (void)env;
-  (void)clazz;
-  return (jint)tinyasr_chunk_ms((const tinyasr_models *)(intptr_t)models);
-}
-
-/* برگرفته از توصیهٔ هدر خود موتور: چفت‌کردن به هسته‌هایی که cpu_capacity نزدیک بیشینه دارند. */
+/* توصیهٔ رسمی هدر tinyasr: چفت‌کردن رشتهٔ صدا به هسته‌های بزرگ/اصلی. */
 JNIEXPORT jint JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativePinBigCores(
     JNIEnv *env, jclass clazz) {
   (void)env;
@@ -95,48 +89,73 @@ JNIEXPORT void JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeSetThread
   tinyasr_set_threads((tinyasr_models *)(intptr_t)models, (uint32_t)threads);
 }
 
-JNIEXPORT jlong JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeNewSession(
-    JNIEnv *env, jclass clazz, jlong models) {
-  (void)env;
-  (void)clazz;
-  tinyasr_session *session = tinyasr_session_new(
-      (const tinyasr_models *)(intptr_t)models, "fa", NULL, NULL, 1, 0);
-  set_err(session == NULL ? "tinyasr_session_new returned NULL" : "");
-  return (jlong)(intptr_t)session;
-}
-
-JNIEXPORT jstring JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativePush(
-    JNIEnv *env, jclass clazz, jlong session, jfloatArray pcm) {
-  (void)clazz;
-  jsize len = (*env)->GetArrayLength(env, pcm);
-  jfloat *data = (*env)->GetFloatArrayElements(env, pcm, NULL);
-  const char *json = "[]";
-  if (data != NULL) {
-    const char *result = tinyasr_session_push(
-        (tinyasr_session *)(intptr_t)session, data, (size_t)len);
-    if (result != NULL) json = result;
-    (*env)->ReleaseFloatArrayElements(env, pcm, data, JNI_ABORT);
-  }
-  return to_jstring(env, json);
-}
-
-JNIEXPORT jstring JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeFinish(
-    JNIEnv *env, jclass clazz, jlong session) {
-  (void)clazz;
-  const char *json = tinyasr_session_finish((tinyasr_session *)(intptr_t)session);
-  return to_jstring(env, json != NULL ? json : "[]");
-}
-
-JNIEXPORT void JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeFreeSession(
-    JNIEnv *env, jclass clazz, jlong session) {
-  (void)env;
-  (void)clazz;
-  tinyasr_session_free((tinyasr_session *)(intptr_t)session);
-}
-
 JNIEXPORT void JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeFreeModels(
     JNIEnv *env, jclass clazz, jlong models) {
   (void)env;
   (void)clazz;
   tinyasr_free((tinyasr_models *)(intptr_t)models);
+}
+
+JNIEXPORT jlong JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeFastNew(
+    JNIEnv *env, jclass clazz, jlong models, jint beam) {
+  (void)env;
+  (void)clazz;
+  tinyasr_fast *fast = tinyasr_fast_new(
+      (const tinyasr_models *)(intptr_t)models, "fa", (uint32_t)beam);
+  set_err(fast == NULL ? "tinyasr_fast_new returned NULL" : "");
+  return (jlong)(intptr_t)fast;
+}
+
+JNIEXPORT void JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeFastSetContext(
+    JNIEnv *env, jclass clazz, jlong fast, jstring phrasesNewline, jfloat score) {
+  (void)clazz;
+  const char *phrases = phrasesNewline != NULL
+      ? (*env)->GetStringUTFChars(env, phrasesNewline, NULL)
+      : NULL;
+  tinyasr_fast_set_context((tinyasr_fast *)(intptr_t)fast, phrases, (float)score);
+  if (phrases != NULL) {
+    (*env)->ReleaseStringUTFChars(env, phrasesNewline, phrases);
+  }
+}
+
+JNIEXPORT jint JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeFastVad(
+    JNIEnv *env, jclass clazz, jlong fast, jfloatArray pcm) {
+  (void)clazz;
+  jsize len = (*env)->GetArrayLength(env, pcm);
+  jfloat *data = (*env)->GetFloatArrayElements(env, pcm, NULL);
+  int voiced = 0;
+  if (data != NULL) {
+    voiced = tinyasr_fast_vad((tinyasr_fast *)(intptr_t)fast, data, (size_t)len);
+    (*env)->ReleaseFloatArrayElements(env, pcm, data, JNI_ABORT);
+  }
+  return (jint)voiced;
+}
+
+JNIEXPORT void JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeFastResetVad(
+    JNIEnv *env, jclass clazz, jlong fast) {
+  (void)env;
+  (void)clazz;
+  tinyasr_fast_reset_vad((tinyasr_fast *)(intptr_t)fast);
+}
+
+JNIEXPORT jstring JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeFastDecode(
+    JNIEnv *env, jclass clazz, jlong fast, jfloatArray pcm) {
+  (void)clazz;
+  jsize len = (*env)->GetArrayLength(env, pcm);
+  jfloat *data = (*env)->GetFloatArrayElements(env, pcm, NULL);
+  const char *text = "";
+  if (data != NULL) {
+    const char *result = tinyasr_fast_decode(
+        (tinyasr_fast *)(intptr_t)fast, data, (size_t)len);
+    if (result != NULL) text = result;
+    (*env)->ReleaseFloatArrayElements(env, pcm, data, JNI_ABORT);
+  }
+  return to_jstring(env, text);
+}
+
+JNIEXPORT void JNICALL Java_com_homecontrol_dashboard_TinyAsrJni_nativeFastFree(
+    JNIEnv *env, jclass clazz, jlong fast) {
+  (void)env;
+  (void)clazz;
+  tinyasr_fast_free((tinyasr_fast *)(intptr_t)fast);
 }

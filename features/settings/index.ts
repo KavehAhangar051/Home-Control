@@ -18,4 +18,6 @@ export { default as OtaSection } from "./components/ota-section/OtaSection";
 
 export { default as StabilitySection } from "./components/stability-section/StabilitySection";
 
+export { default as VoiceAssistantSection } from "./components/voice-section/VoiceAssistantSection";
+
 export { default as WifiSection } from "./components/wifi-section/WifiSection";

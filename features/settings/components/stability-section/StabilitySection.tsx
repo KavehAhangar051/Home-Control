@@ -1,7 +1,6 @@
 "use client";
 
 import { ConnectivityBanner } from "@/components/connectivity/ConnectivityBanner";
-import VoiceControlCard from "../voice-section/VoiceControlCard";
 import BackupRestoreSection from "./BackupRestoreSection";
 import CloudflareIntegration from "./CloudflareIntegration";
 import LowDataToggle from "./LowDataToggle";
@@ -23,22 +22,6 @@ export default function StabilitySection() {
           </p>
         </div>
         <LowDataToggle />
-      </section>
-
-      <section
-        aria-labelledby="voice-control-heading"
-        className="min-w-0 space-y-fluid-sm border-t border-border-color pt-fluid-md"
-      >
-        <div className="space-y-1">
-          <h2 id="voice-control-heading" className="heading-panel">
-            کنترل صوتی آفلاین
-          </h2>
-          <p className="text-xs leading-5 text-text-secondary">
-            با گفتن «هی خانه» خانه بیدار می‌شود و فرمان صوتی روی سگمنت‌ها اجرا می‌شود؛ صدا از گوشی خارج
-            نمی‌شود.
-          </p>
-        </div>
-        <VoiceControlCard />
       </section>
 
       <section

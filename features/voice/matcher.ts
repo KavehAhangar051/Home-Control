@@ -1,12 +1,20 @@
 /**
  * تطبیق متن شنیده‌شده با فرمان‌های تعریف‌شدهٔ کاربر.
  *
- * اول تطبیق دقیق روی فرم فشرده، وگرنه نزدیک‌ترین عبارت با شباهت حداقل ۰٫۸۸ و حاشیهٔ
- * ابهام حداقل ۰٫۰۵ نسبت به گزینهٔ دوم. فرمان‌های با حالت «دقیق» فقط با تطبیق دقیق اجرا می‌شوند.
+ * اول تطبیق دقیق روی هستهٔ قصد (بعد از حذف بیدارباش «هی خانه» و افعال کمکی مثل «بشه/بشود»)،
+ * وگرنه نزدیک‌ترین عبارت با شباهت حداقل ۰٫۸۶ و حاشیهٔ ابهام حداقل ۰٫۰۵ و رعایت قطبیت روشن/خاموش.
  */
 
 import type { VoiceCommand } from "@/features/iot/hooks/store/types";
-import { compactVoiceText, voiceTextSimilarity } from "./normalize";
+import {
+  compactVoiceIntent,
+  compactVoiceText,
+  detectVoicePolarity,
+  voiceTextSimilarity,
+} from "./normalize";
+
+/** عبارت بیدارباش ثابت سیستم. */
+export const VOICE_WAKE_WORD = "هی خانه";
 
 /** نتیجهٔ موفق تطبیق: فرمان، امتیاز شباهت و دقیق‌بودن تطبیق. */
 export interface VoiceMatch {
@@ -15,53 +23,79 @@ export interface VoiceMatch {
   exact: boolean;
 }
 
-/** حداقل شباهت برای پذیرش تطبیق غیر‌دقیق. */
-export const VOICE_MATCH_THRESHOLD = 0.88;
+/** حداقل شباهت برای پذیرش تطبیق غیر‌دقیق روی هستهٔ فرمان. */
+export const VOICE_MATCH_THRESHOLD = 0.86;
 
 /** حداقل فاصلهٔ امتیاز بهترین گزینه با گزینهٔ دوم. */
 export const VOICE_MATCH_MARGIN = 0.05;
 
-/** آیا متن فقط عبارت بیدارباش است (بدون فرمان)؟ */
-export function isWakeOnlyText(text: string, wakeWord: string): boolean {
+/** آیا متن فقط عبارت بیدارباش «هی خانه» است (بدون فرمان)؟ */
+export function isWakeOnlyText(text: string): boolean {
   const compact = compactVoiceText(text);
-  return compact.length > 0 && compact === compactVoiceText(wakeWord);
+  return compact.length > 0 && compact === compactVoiceText(VOICE_WAKE_WORD);
 }
 
 /**
- * پیشوند بیدارباش را از متن حذف می‌کند تا بخش فرمان بماند.
- * ورودی: متن شنیده‌شده و عبارت بیدارباش. خروجی: فرم فشردهٔ بخش فرمان (یا کل متن).
+ * پیشوند بیدارباش «هی خانه» را از متن حذف می‌کند تا بخش فرمان بماند.
  */
-function stripWakePrefix(text: string, wakeWord: string): string {
+function stripWakePrefix(text: string): string {
   const compact = compactVoiceText(text);
-  const wake = compactVoiceText(wakeWord);
+  const wake = compactVoiceText(VOICE_WAKE_WORD);
   if (wake.length > 0 && compact.startsWith(wake)) {
     return compact.slice(wake.length);
   }
   return compact;
 }
 
+function stripWakePrefixFromSpaced(text: string): string {
+  const trimmed = text.trim();
+  const compact = compactVoiceText(trimmed);
+  const wake = compactVoiceText(VOICE_WAKE_WORD);
+  if (!compact.startsWith(wake)) return trimmed;
+  // حذف کلمات پیشوند «هی خانه» با حفظ فاصلهٔ بقیه کلمات برای تحلیل پرکننده و قطبیت.
+  return trimmed.replace(/^\s*هی\s*خانه\s*/u, "").trim();
+}
+
 /**
  * بهترین فرمان برای متن شنیده‌شده را پیدا می‌کند.
- * ورودی: متن ASR، فهرست فرمان‌ها و عبارت بیدارباش.
+ * ورودی: متن ASR و فهرست فرمان‌ها.
  * خروجی: فرمان برنده با امتیاز، یا null اگر هیچ‌کدام به آستانه نرسیدند.
  */
 export function matchVoiceText(
   text: string,
   commands: readonly VoiceCommand[],
-  wakeWord: string,
 ): VoiceMatch | null {
-  const candidate = stripWakePrefix(text, wakeWord);
-  if (candidate.length === 0) return null;
+  const rawWithoutWake = stripWakePrefix(text);
+  if (rawWithoutWake.length === 0) return null;
+
+  const spacedWithoutWake = stripWakePrefixFromSpaced(text);
+  const candidateIntent = compactVoiceIntent(spacedWithoutWake);
+  const candidatePolarity = detectVoicePolarity(spacedWithoutWake);
 
   const scored: Array<VoiceMatch & { exactOnly: boolean }> = [];
   for (const command of commands) {
-    const phrase = compactVoiceText(command.phrase);
-    if (phrase.length === 0) continue;
-    const score = voiceTextSimilarity(candidate, phrase);
+    const phraseRaw = compactVoiceText(command.phrase);
+    const phraseIntent = compactVoiceIntent(command.phrase);
+    if (phraseRaw.length === 0 || phraseIntent.length === 0) continue;
+
+    // گارد قطبیت: فرمان «روشن» هرگز نباید با گفتار «خاموش» اجرا شود (و برعکس).
+    const phrasePolarity = detectVoicePolarity(command.phrase);
+    if (
+      (candidatePolarity === "on" && phrasePolarity === "off") ||
+      (candidatePolarity === "off" && phrasePolarity === "on")
+    ) {
+      continue;
+    }
+
+    const isExactMatch =
+      command.matchingMode === "exact"
+        ? rawWithoutWake === phraseRaw
+        : rawWithoutWake === phraseRaw || candidateIntent === phraseIntent;
+    const score = isExactMatch ? 1 : voiceTextSimilarity(candidateIntent, phraseIntent);
     scored.push({
       command,
       score,
-      exact: score === 1,
+      exact: isExactMatch,
       exactOnly: command.matchingMode === "exact",
     });
   }
@@ -72,7 +106,6 @@ export function matchVoiceText(
   if (best.exact) return { command: best.command, score: 1, exact: true };
   if (best.exactOnly || best.score < VOICE_MATCH_THRESHOLD) return null;
 
-  // گزینهٔ دومِ غیرهم‌ارزش: اگر حاشیه کافی نبود، حدس نزن.
   const second = scored[1];
   if (second && best.score - second.score < VOICE_MATCH_MARGIN) return null;
 

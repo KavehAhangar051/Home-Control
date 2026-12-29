@@ -1,31 +1,31 @@
 "use client";
 
 import { useState } from "react";
-import { Mic } from "@/components/ui/hugeicons-groups/shell";
+import { Button } from "@/components/ui/button";
+import { Mic, RefreshCw, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { importVoiceModelAndMaybeStart, useVoiceControlStatus } from "@/features/voice/controller";
+import { VOICE_WAKE_WORD } from "@/features/voice/matcher";
+import { cn } from "@/lib/utils";
+import { PlatformIcon, UpdateNotice } from "../PlatformSettingsUI";
 import SettingsSwitchRow from "../SettingsSwitchRow";
 
 /** فرمت خوانای حجم فایل مدل. */
 function formatModelSize(bytes: number): string {
   if (bytes <= 0) return "";
-  return `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 /**
- * کارت کنترل صوتی آفلاین در تنظیمات: کلید روشن/خاموش، ورود فایل مدل و وضعیت شنود.
- *
- * خروجی: بخش کنترل صوتی که مستقیم روی سرویس نیتیو شنود کار می‌کند.
+ * کارت وضعیت و کنترل موتور صوتی آفلاین در تب «دستیار هوش مصنوعی».
  */
 export default function VoiceControlCard() {
   const enabled = usePreferencesStore((s) => s.alwaysOnVoiceEnabled);
   const setVoicePreference = usePreferencesStore((s) => s.setVoicePreference);
-  const wakeWord = usePreferencesStore((s) => s.alwaysOnWakeWord);
   const status = useVoiceControlStatus();
   const [importing, setImporting] = useState(false);
 
   const handleToggle = (pressed: boolean) => {
-    // روشن‌شدن از مسیر اشتراک controller انجام می‌شود؛ اینجا فقط ترجیح ذخیره می‌شود.
     setVoicePreference("alwaysOnVoiceEnabled", pressed);
   };
 
@@ -38,60 +38,118 @@ export default function VoiceControlCard() {
     }
   };
 
-  const toggleDescription = !status.supported
-    ? "کنترل صوتی فقط در اپ اندروید فعال است."
-    : enabled
-      ? status.listening
-        ? `روشن · در حال شنیدن · بیدارباش: «${wakeWord}»`
-        : `روشن · منتظر شروع شنود · بیدارباش: «${wakeWord}»`
-      : "خاموش · با صدا «هی خانه» را بگویید تا خانه بیدار شود.";
+  const statusBadge = !status.supported
+    ? {
+        label: "پیش‌نمایش وب",
+        className: "border-border-color bg-bg-primary text-text-secondary",
+        dotClassName: "bg-text-muted",
+      }
+    : !status.hasModel
+      ? {
+          label: "نیاز به مدل",
+          className: "border-warning/40 bg-warning-soft text-warning",
+          dotClassName: "bg-warning",
+        }
+      : enabled && status.listening
+        ? {
+            label: "در حال شنود",
+            className: "border-emerald-500/40 bg-emerald-500/12 text-emerald-400",
+            dotClassName: "bg-emerald-400 animate-pulse",
+          }
+        : enabled
+          ? {
+              label: "در انتظار شروع",
+              className: "border-accent3/40 bg-accent3/12 text-accent3",
+              dotClassName: "bg-accent3",
+            }
+          : {
+              label: "آماده",
+              className: "border-border-color bg-bg-primary text-text-secondary",
+              dotClassName: "bg-text-secondary",
+            };
+
+  const switchDescription = !status.supported
+    ? "شنود زنده فقط در اپ اندروید فعال است؛ ثبت دستورها و تست متنی اینجا در دسترس است."
+    : !status.hasModel
+      ? "ابتدا فایل مدل فارسی (.tzf) را از حافظهٔ گوشی وارد کنید."
+      : enabled
+        ? "موتور آفلاین فعال است و پس از «هی خانه» دستور را اجرا می‌کند."
+        : "با روشن کردن، دستیار به‌صورت آفلاین منتظر شنیدن «هی خانه» می‌ماند.";
+
+  const modelSize = formatModelSize(status.modelBytes);
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="min-w-0 space-y-3 rounded-2xl border border-border-color bg-card-bg-solid p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold",
+              statusBadge.className,
+            )}
+          >
+            <span className={cn("size-1.5 rounded-full", statusBadge.dotClassName)} />
+            {statusBadge.label}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-border-color bg-bg-primary px-2.5 py-1 text-text-secondary">
+            <PlatformIcon icon={Zap} className="size-3.5 text-accent3" />
+            <span>بیدارباش:</span>
+            <strong className="font-semibold text-text-primary">«{VOICE_WAKE_WORD}»</strong>
+          </span>
+        </div>
+
+        {status.supported ? (
+          <Button
+            type="button"
+            variant={status.hasModel ? "outline" : "accent"}
+            size="sm"
+            onClick={handleImport}
+            disabled={importing}
+            className="min-h-9 text-xs font-semibold"
+          >
+            <PlatformIcon
+              icon={RefreshCw}
+              className={cn("size-3.5", importing && "animate-spin")}
+            />
+            <span>
+              {importing
+                ? "در حال ورود…"
+                : status.hasModel
+                  ? `تعویض مدل${modelSize ? ` (${modelSize})` : ""}`
+                  : "وارد کردن مدل (.tzf)"}
+            </span>
+          </Button>
+        ) : null}
+      </div>
+
       <SettingsSwitchRow
-        label="کنترل صوتی آفلاین"
+        label="شنود آفلاین دستیار"
         icon={Mic}
         pressed={enabled}
         onPressedChange={handleToggle}
-        description={toggleDescription}
+        description={switchDescription}
         disabled={!status.supported}
       />
 
-      {status.supported ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleImport}
-            disabled={importing}
-            className="min-h-11 rounded-xl border border-border-color bg-card-bg px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-card-hover-bg disabled:opacity-60"
-          >
-            {importing
-              ? "در حال ورود مدل…"
-              : status.hasModel
-                ? `تعویض فایل مدل${formatModelSize(status.modelBytes) ? ` (${formatModelSize(status.modelBytes)})` : ""}`
-                : "وارد کردن فایل مدل صوتی (.tzf)"}
-          </button>
-          <span className="text-xs leading-5 text-text-secondary">
-            {status.hasModel
-              ? "مدل وارد شده و آمادهٔ شنیدن است."
-              : "مدل شنوا v1.6 را از گوشی انتخاب کنید."}
-          </span>
-        </div>
-      ) : null}
+      {status.error ? <UpdateNotice tone="error">{status.error}</UpdateNotice> : null}
 
-      {status.lastHeard ? (
-        <p className="text-xs leading-5 text-text-secondary">
-          آخرین متن شنیده‌شده:{" "}
-          <span className="font-semibold text-text-primary">{status.lastHeard}</span>
-        </p>
-      ) : null}
-      {status.lastResult ? (
-        <p className="text-xs leading-5 text-text-secondary">{status.lastResult}</p>
-      ) : null}
-      {status.error ? (
-        <p className="rounded-md border border-warning/40 bg-warning-soft px-2 py-1.5 text-xs leading-5 text-warning">
-          {status.error}
-        </p>
+      {status.lastHeard || status.lastResult ? (
+        <div className="space-y-1 rounded-xl border border-border-color/80 bg-bg-primary/70 px-3 py-2 text-xs leading-5">
+          {status.lastHeard ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-text-secondary">
+              <span>
+                آخرین گفتار:{" "}
+                <strong className="font-semibold text-text-primary">{status.lastHeard}</strong>
+              </span>
+              {status.lastDecodeMs !== null ? (
+                <span className="rounded-md border border-border-color bg-bg-main px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-text-secondary">
+                  {status.lastDecodeMs} ms
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+          {status.lastResult ? <p className="text-text-secondary">{status.lastResult}</p> : null}
+        </div>
       ) : null}
     </div>
   );

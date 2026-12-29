@@ -1,28 +1,27 @@
 /**
- * کنترل‌کنندهٔ مرکزی کنترل صوتی.
+ * کنترل‌کنندهٔ مرکزی دستیار هوش مصنوعی آفلاین.
  *
- * لایهٔ نیتیو صدا را می‌شنود و متن کاندید را روی سکوت لحظه‌ای می‌فرستد؛ این ماژول آن را
- * با فرمان‌های کاربر تطبیق می‌دهد و اجرای واقعی را به executor می‌سپارد. وضعیت برای
- * نمایش در تنظیمات با یک store سبک خارجی نگه داشته می‌شود.
+ * عبارت‌های فرمان کاربر را برای ContextGraph به موتور نیتیو می‌فرستد، خروجی تشخیص
+ * گفتار را با matcher فارسی تطبیق می‌دهد و اجرا را به executor می‌سپارد.
  */
 
 import { useSyncExternalStore } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 import {
   addVoiceAsrListener,
   getVoiceAsrStatus,
   importVoiceModel,
   requestVoiceMicrophonePermission,
-  setVoiceAsrConfig,
+  setVoiceContextPhrases,
   startVoiceListening,
   stopVoiceListening,
 } from "@/lib/capacitor/voice-asr";
-import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 import { executeVoiceCommand } from "./executor";
 import { isWakeOnlyText, matchVoiceText } from "./matcher";
 
-/** وضعیت قابل‌نمایش کنترل صوتی. */
+/** وضعیت قابل‌نمایش دستیار هوش مصنوعی. */
 export interface VoiceControlState {
   supported: boolean;
   hasModel: boolean;
@@ -31,6 +30,7 @@ export interface VoiceControlState {
   listening: boolean;
   lastHeard: string;
   lastResult: string;
+  lastDecodeMs: number | null;
   error: string;
 }
 
@@ -42,6 +42,7 @@ const INITIAL_STATE: VoiceControlState = {
   listening: false,
   lastHeard: "",
   lastResult: "",
+  lastDecodeMs: null,
   error: "",
 };
 
@@ -49,13 +50,11 @@ let snapshot: VoiceControlState = INITIAL_STATE;
 const listeners = new Set<() => void>();
 let initialized = false;
 
-/** جایگزینی snapshot و خبرکردن شنونده‌ها. */
 function setSnapshot(patch: Partial<VoiceControlState>): void {
   snapshot = { ...snapshot, ...patch };
   for (const listener of listeners) listener();
 }
 
-/** اشتراک در تغییر وضعیت (برای useSyncExternalStore). */
 function subscribeToState(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -72,20 +71,47 @@ export function useVoiceControlStatus(): VoiceControlState {
   );
 }
 
-/** پیکربندی فعلی (بیدارباش، حساسیت و بوق) را به سرویس نیتیو می‌فرستد. */
-async function syncConfigToNative(): Promise<void> {
-  const prefs = usePreferencesStore.getState();
-  await setVoiceAsrConfig({
-    wakeWord: prefs.alwaysOnWakeWord.trim() || "هی خانه",
-    sensitivity: prefs.alwaysOnSensitivity,
-    feedbackEnabled: prefs.alwaysOnWakeFeedbackEnabled,
-  });
+/** ارسال لیست عبارت‌های فرمان به سرویس نیتیو برای بایاس ContextGraph. */
+async function syncContextToNative(): Promise<void> {
+  const phrases = useIoTStore
+    .getState()
+    .voiceCommands.map((cmd) => cmd.phrase.trim())
+    .filter(Boolean);
+  await setVoiceContextPhrases(phrases);
 }
 
-/**
- * اگر مدل وارد شده و مجوز میکروفون هست، سرویس شنود را شروع می‌کند.
- * خروجی: true یعنی شنود شروع شد.
- */
+/** پردازش متن کاندید (چه از میکروفون و چه از دکمهٔ تست متنی در تنظیمات). */
+export async function processVoiceCandidateText(
+  text: string,
+  decodeMs: number | null = null,
+): Promise<string> {
+  const trimmed = text.trim();
+  if (!trimmed) return "";
+
+  setSnapshot({
+    lastHeard: trimmed,
+    ...(decodeMs !== null ? { lastDecodeMs: decodeMs } : {}),
+  });
+
+  if (isWakeOnlyText(trimmed)) {
+    const message = "بیدار شدم؛ فرمان را بگویید.";
+    setSnapshot({ lastResult: message });
+    return message;
+  }
+
+  const match = matchVoiceText(trimmed, useIoTStore.getState().voiceCommands);
+  if (!match) {
+    const message = `فرمانی با این متن پیدا نشد: ${trimmed}`;
+    setSnapshot({ lastResult: message });
+    return message;
+  }
+
+  const result = await executeVoiceCommand(match.command);
+  setSnapshot({ lastResult: result.message });
+  return result.message;
+}
+
+/** اگر مدل وارد شده و مجوز میکروفون هست، سرویس شنود را شروع می‌کند. */
 export async function startVoiceControl(): Promise<boolean> {
   if (!isAndroidNativePlatform()) return false;
   const status = await getVoiceAsrStatus();
@@ -111,7 +137,7 @@ export async function startVoiceControl(): Promise<boolean> {
     setSnapshot({ error: "مجوز میکروفون داده نشد؛ بدون آن شنود ممکن نیست." });
     return false;
   }
-  await syncConfigToNative();
+  await syncContextToNative();
   await startVoiceListening();
   setSnapshot({ listening: true, error: "" });
   return true;
@@ -124,10 +150,7 @@ export async function stopVoiceControl(): Promise<void> {
   setSnapshot({ listening: false });
 }
 
-/**
- * ورود فایل مدل با انتخاب‌گر سیستم و شروع خودکار شنود اگر کلید روشن باشد.
- * خروجی: نتیجهٔ ورود (حجم و هش) یا null در صورت لغو/خطا.
- */
+/** ورود فایل مدل با انتخاب‌گر سیستم و شروع خودکار شنود اگر کلید روشن باشد. */
 export async function importVoiceModelAndMaybeStart(): Promise<{
   bytes: number;
   sha256: string;
@@ -145,16 +168,13 @@ export async function importVoiceModelAndMaybeStart(): Promise<{
   }
 }
 
-/**
- * راه‌اندازی کنترل صوتی برای عمر اپ: شنونده‌های رویداد نیتیو و اشتراک تغییر تنظیمات/فرمان‌ها.
- * خروجی: تابع پاک‌سازی برای unmount ریشه.
- */
+/** راه‌اندازی دستیار صوتی برای عمر اپ. */
 export function initVoiceControl(): () => void {
   if (initialized) return () => {};
   initialized = true;
 
   if (!isAndroidNativePlatform()) {
-    setSnapshot({ supported: false, error: "کنترل صوتی فقط در اپ اندروید فعال است." });
+    setSnapshot({ supported: false, error: "کنترل صوتی آفلاین فقط در اپ اندروید فعال است." });
     return () => {
       initialized = false;
     };
@@ -163,24 +183,6 @@ export function initVoiceControl(): () => void {
   const removals: Array<() => void> = [];
   const unsubscribes: Array<() => void> = [];
   let disposed = false;
-
-  const handleCandidate = async (text: string): Promise<void> => {
-    const prefs = usePreferencesStore.getState();
-    if (!prefs.alwaysOnVoiceEnabled || text.trim().length === 0) return;
-    setSnapshot({ lastHeard: text });
-    const wakeWord = prefs.alwaysOnWakeWord.trim() || "هی خانه";
-    if (isWakeOnlyText(text, wakeWord)) {
-      setSnapshot({ lastResult: "بیدار شدم؛ فرمان را بگویید." });
-      return;
-    }
-    const match = matchVoiceText(text, useIoTStore.getState().voiceCommands, wakeWord);
-    if (!match) {
-      setSnapshot({ lastResult: `فرمانی با این متن پیدا نشد: ${text}` });
-      return;
-    }
-    const result = await executeVoiceCommand(match.command);
-    if (!disposed) setSnapshot({ lastResult: result.message });
-  };
 
   void (async () => {
     const status = await getVoiceAsrStatus();
@@ -193,17 +195,19 @@ export function initVoiceControl(): () => void {
       listening: status.listening,
       error: status.error ?? "",
     });
-    await syncConfigToNative();
+    await syncContextToNative();
 
     removals.push(
       await addVoiceAsrListener("candidate", (event) => {
-        void handleCandidate(event.text);
+        if (!usePreferencesStore.getState().alwaysOnVoiceEnabled) return;
+        void processVoiceCandidateText(event.text, event.decodeMs ?? null);
       }),
-      await addVoiceAsrListener("partial", (event) => {
-        if (event.text && event.text !== snapshot.lastHeard) setSnapshot({ lastHeard: event.text });
-      }),
-      await addVoiceAsrListener("wake", () => {
-        setSnapshot({ lastResult: "بیدار شدم؛ فرمان را بگویید." });
+      await addVoiceAsrListener("wake", (event) => {
+        setSnapshot({
+          lastHeard: event.text,
+          lastResult: "بیدار شدم؛ فرمان را بگویید.",
+          ...(event.decodeMs !== undefined ? { lastDecodeMs: event.decodeMs } : {}),
+        });
       }),
       await addVoiceAsrListener("state", (event) => {
         setSnapshot({ listening: event.listening });
@@ -214,30 +218,11 @@ export function initVoiceControl(): () => void {
     );
     if (disposed) return;
 
-    // با تغییر فرمان‌ها یا تنظیمات صدا، پیکربندی نیتیو به‌روز می‌شود.
     unsubscribes.push(
       useIoTStore.subscribe(
         (state) => state.voiceCommands,
         () => {
-          void syncConfigToNative();
-        },
-      ),
-      usePreferencesStore.subscribe(
-        (state) => state.alwaysOnWakeWord,
-        () => {
-          void syncConfigToNative();
-        },
-      ),
-      usePreferencesStore.subscribe(
-        (state) => state.alwaysOnSensitivity,
-        () => {
-          void syncConfigToNative();
-        },
-      ),
-      usePreferencesStore.subscribe(
-        (state) => state.alwaysOnWakeFeedbackEnabled,
-        () => {
-          void syncConfigToNative();
+          void syncContextToNative();
         },
       ),
       usePreferencesStore.subscribe(
@@ -252,14 +237,8 @@ export function initVoiceControl(): () => void {
       ),
     );
 
-    // اگر کلید از قبل روشن است و مدل وارد شده، شنود همیشه‌روشن را برگردان.
     const prefs = usePreferencesStore.getState();
-    if (
-      prefs.alwaysOnVoiceEnabled &&
-      prefs.alwaysOnWakeWordEnabled &&
-      status.hasModel &&
-      status.hasVad
-    ) {
+    if (prefs.alwaysOnVoiceEnabled && status.hasModel && status.hasVad) {
       await startVoiceControl();
     }
   })();

@@ -1,16 +1,17 @@
 /**
- * اجرای واقعی فرمان صوتی روی سگمنت‌ها.
+ * اجرای واقعی فرمان صوتی فقط روی سگمنت‌های خروجی دیجیتال.
  *
- * همهٔ عملیات فرمان در یک فریم دسته‌ای از `syncBatchPins` می‌روند تا اینورژن خروجی و
- * تایمر `auto_off` سگمنت‌ها در همان لایهٔ موجود پروژه اعمال شود. سگمنتی که از قبل در
- * وضعیت خواسته‌شده است، فریم نمی‌گیرد.
+ * همهٔ عملیات فرمان در یک فریم دسته‌ای از `syncBatchPins` می‌روند. اگر المان(های) هدف
+ * از قبل در وضعیت خواسته‌شده باشند، هیچ فریمی ارسال نمی‌شود و پیام دقیق «المان مربوطه در
+ * حالتی که میخواستید بود و تغییری ایجاد نشد» نمایش داده می‌شود.
  */
 
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import type { VoiceCommand } from "@/features/iot/hooks/store/types";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { defaultDeviceSyncGateway } from "@/features/iot/services/deviceGatewayAdapter";
 import { getIoTStoreSnapshot } from "@/features/iot/services/storeBridge";
 import { isAnalogOutputType } from "@/features/iot/utils/analogOutput";
+import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 
 /** نتیجهٔ اجرای یک فرمان صوتی. */
 export type VoiceExecutionStatus = "executed" | "partial" | "already" | "no-segment" | "failed";
@@ -22,8 +23,7 @@ export interface VoiceExecutionResult {
 }
 
 /**
- * فرمان صوتی را اجرا و پیام مناسب را نشان می‌دهد.
- * ورودی: فرمان تطبیق‌خورده. خروجی: وضعیت اجرا و پیام نمایش‌داده‌شده.
+ * فرمان صوتی را فقط روی سگمنت‌های دیجیتال خروجی اجرا و پیام مناسب را نشان می‌دهد.
  */
 export async function executeVoiceCommand(command: VoiceCommand): Promise<VoiceExecutionResult> {
   const state = useIoTStore.getState();
@@ -35,9 +35,8 @@ export async function executeVoiceCommand(command: VoiceCommand): Promise<VoiceE
   let alreadyCount = 0;
 
   for (const action of command.actions) {
-    // نسخهٔ اول فقط سگمنت دیجیتال را با صدا اجرا می‌کند؛ اعلان و ماکرو دست نمی‌خورند.
     if (
-      action.actionKind === "notify" ||
+      (action.actionKind !== undefined && action.actionKind !== "segment") ||
       !action.targetPin ||
       typeof action.actionOn !== "boolean"
     ) {
@@ -48,11 +47,15 @@ export async function executeVoiceCommand(command: VoiceCommand): Promise<VoiceE
     seenPins.add(pin);
 
     const segment = segmentByPin.get(pin);
-    if (!segment || isAnalogOutputType(segment.type)) {
+    if (
+      !segment ||
+      segment.type === "placeholder" ||
+      isReadOnlyInputSegment(segment) ||
+      isAnalogOutputType(segment.type)
+    ) {
       continue;
     }
 
-    // سگمنت push لحظه‌ای است و وضعیت «از قبل» ندارد؛ همیشه اجرا می‌شود.
     const isPush = segment.mode === "push";
     if (!isPush && state.pinsState[pin] === action.actionOn) {
       alreadyCount += 1;
@@ -62,13 +65,13 @@ export async function executeVoiceCommand(command: VoiceCommand): Promise<VoiceE
   }
 
   if (todo.length === 0 && alreadyCount > 0) {
-    const message = "تغییری ایجاد نشد؛ المان مربوطه از قبل در حالتی بود که می‌خواستید.";
+    const message = "المان مربوطه در حالتی که میخواستید بود و تغییری ایجاد نشد";
     showToast(message, "success");
     return { status: "already", message };
   }
 
   if (todo.length === 0) {
-    const message = "سگمنت مربوط به این فرمان پیدا نشد.";
+    const message = "سگمنت خروجی دیجیتال مربوط به این فرمان پیدا نشد.";
     showToast(message, "error");
     return { status: "no-segment", message };
   }

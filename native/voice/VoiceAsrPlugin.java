@@ -9,6 +9,7 @@ import android.os.Build;
 
 import androidx.activity.result.ActivityResult;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -24,10 +25,7 @@ import java.security.MessageDigest;
 import java.util.Locale;
 
 /**
- * پلاگین Capacitor کنترل صوتی: ورود مدل، پیکربندی بیدارباش و شروع/توقف سرویس شنود.
- *
- * مجوز میکروفون با مکانیزم استاندارد Capacitor (`microphone`) گرفته می‌شود و شنود واقعی
- * در VoiceListenService پس‌زمینه انجام می‌شود.
+ * پلاگین Capacitor دستیار هوش مصنوعی آفلاین: ورود مدل، تزریق عبارت‌های فرمان و شروع/توقف شنود.
  */
 @CapacitorPlugin(
     name = "VoiceAsr",
@@ -44,10 +42,7 @@ public class VoiceAsrPlugin extends Plugin {
         super.load();
         instance = this;
         SharedPreferences prefs = getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        VoiceListenService.applyConfig(
-                prefs.getString("wakeWord", "هی خانه"),
-                prefs.getString("sensitivity", "balanced"),
-                prefs.getBoolean("feedbackEnabled", true));
+        VoiceListenService.applyContextPhrases(prefs.getString("phrasesNewline", ""));
     }
 
     /** ارسال رویداد به JS (از سرویس پس‌زمینه). */
@@ -75,7 +70,7 @@ public class VoiceAsrPlugin extends Plugin {
         call.resolve(result);
     }
 
-    /** VAD سیلرو به‌صورت asset داخل APK هست یا قبلاً به حافظهٔ داخلی کپی شده است؟ */
+    /** VAD سیلرو به‌صورت asset داخل APK هست یا قبلاً کپی شده است؟ */
     private boolean hasVadAsset(Context context) {
         File copied = new File(VoiceListenService.voiceDir(context), "silero_vad.onnx");
         if (copied.isFile() && copied.length() > 0) return true;
@@ -153,18 +148,24 @@ public class VoiceAsrPlugin extends Plugin {
         worker.start();
     }
 
-    /** ذخیرهٔ پیکربندی بیدارباش/حساسیت/بازخورد و اعمال روی سرویس در حال اجرا. */
+    /** به‌روزرسانی لیست عبارت‌های فرمان در موتور جهت بایاس ContextGraph. */
     @PluginMethod
-    public void setConfig(PluginCall call) {
-        String wakeWord = call.getString("wakeWord", "هی خانه");
-        String sensitivity = call.getString("sensitivity", "balanced");
-        boolean feedbackEnabled = call.getBoolean("feedbackEnabled", true);
-        VoiceListenService.applyConfig(wakeWord, sensitivity, feedbackEnabled);
+    public void setContextPhrases(PluginCall call) {
+        JSArray phrasesArray = call.getArray("phrases");
+        StringBuilder joined = new StringBuilder();
+        if (phrasesArray != null) {
+            for (int i = 0; i < phrasesArray.length(); i++) {
+                String item = phrasesArray.optString(i, "").trim();
+                if (item.isEmpty()) continue;
+                if (joined.length() > 0) joined.append('\n');
+                joined.append(item);
+            }
+        }
+        String phrasesNewline = joined.toString();
+        VoiceListenService.applyContextPhrases(phrasesNewline);
         getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit()
-                .putString("wakeWord", wakeWord)
-                .putString("sensitivity", sensitivity)
-                .putBoolean("feedbackEnabled", feedbackEnabled)
+                .putString("phrasesNewline", phrasesNewline)
                 .apply();
         call.resolve();
     }

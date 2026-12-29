@@ -5,6 +5,7 @@ import { Cpu, Layers, Lightbulb, Settings2 } from "@/components/ui/hugeicons-gro
 import {
   CheckCircle,
   Menu,
+  Mic,
   Plus,
   Sliders,
   Sun,
@@ -169,6 +170,7 @@ export type SettingsTabId =
   | "mqtt"
   | "wifi"
   | "audio"
+  | "voice"
   | "macros"
   | "stability"
   | "updates"
@@ -214,6 +216,12 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
     title: "صدا و بازخورد",
     compactTitle: "صدا و بازخورد",
     icon: Volume2,
+  },
+  {
+    id: "voice",
+    title: "دستیار هوش مصنوعی",
+    compactTitle: "دستیار هوشمند",
+    icon: Mic,
   },
   {
     id: "macros",
@@ -276,8 +284,8 @@ export function resolveSettingsTabId(tab: string, isAndroidNative?: boolean): Se
     return isAndroidNative === false ? "updates" : "android";
   }
 
-  if (tab === "voice" || tab === "voice-commands") {
-    return "layout";
+  if (tab === "voice" || tab === "voice-commands" || tab === "ai" || tab === "assistant") {
+    return "voice";
   }
 
   if (tab === "updates" && isAndroidNative === true) {

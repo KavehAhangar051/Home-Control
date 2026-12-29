@@ -1,0 +1,26 @@
+#ifndef TINYASR_FAST_H
+#define TINYASR_FAST_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include "tinyasr.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct tinyasr_fast tinyasr_fast;
+
+tinyasr_fast *tinyasr_fast_new(const tinyasr_models *m, const char *lang, uint32_t beam);
+void tinyasr_fast_set_context(tinyasr_fast *f, const char *phrases_newline, float score);
+void tinyasr_fast_reset_vad(tinyasr_fast *f);
+int tinyasr_fast_vad(tinyasr_fast *f, const float *pcm, size_t n);
+const char *tinyasr_fast_decode(tinyasr_fast *f, const float *pcm, size_t n);
+void tinyasr_fast_free(tinyasr_fast *f);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
+

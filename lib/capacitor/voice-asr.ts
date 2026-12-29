@@ -13,26 +13,22 @@ export interface VoiceAsrStatus {
   hasVad: boolean;
   /** سرویس شنود پس‌زمینه در حال اجراست. */
   listening: boolean;
-  /** نسخهٔ API موتور (۱۰ برای tinyasr فعلی). */
+  /** نسخهٔ API موتور. */
   version: number;
   /** پیام خطای آخر، اگر باشد. */
   error?: string;
 }
 
-/** کاندید فرمان که نیتیو روی سکوت (F1) یا پایان اجباری (F2) فرستاده است. */
+/** کاندید فرمان که نیتیو پس از تشخیص پایان جمله (Silero VAD) فرستاده است. */
 export interface VoiceAsrCandidate {
   text: string;
-  path: "F1" | "F2";
+  decodeMs?: number;
 }
 
 interface VoiceAsrPlugin {
   getStatus(): Promise<VoiceAsrStatus>;
   importModel(): Promise<{ bytes: number; sha256: string }>;
-  setConfig(options: {
-    wakeWord: string;
-    sensitivity: "quiet" | "balanced" | "noisy";
-    feedbackEnabled: boolean;
-  }): Promise<void>;
+  setContextPhrases(options: { phrases: string[] }): Promise<void>;
   startListening(): Promise<void>;
   stopListening(): Promise<void>;
   requestPermissions(options?: { permissions: ["microphone"] }): Promise<{
@@ -44,12 +40,8 @@ interface VoiceAsrPlugin {
     listenerFunc: (event: VoiceAsrCandidate) => void,
   ): Promise<{ remove: () => Promise<void> }>;
   addListener(
-    eventName: "partial",
-    listenerFunc: (event: { text: string }) => void,
-  ): Promise<{ remove: () => Promise<void> }>;
-  addListener(
     eventName: "wake",
-    listenerFunc: (event: { text: string }) => void,
+    listenerFunc: (event: { text: string; decodeMs?: number }) => void,
   ): Promise<{ remove: () => Promise<void> }>;
   addListener(
     eventName: "state",
@@ -95,14 +87,10 @@ export async function importVoiceModel(): Promise<{ bytes: number; sha256: strin
   return nativeVoiceAsr.importModel();
 }
 
-/** پیکربندی عبارت بیدارباش و حساسیت VAD به سرویس نیتیو. */
-export async function setVoiceAsrConfig(options: {
-  wakeWord: string;
-  sensitivity: "quiet" | "balanced" | "noisy";
-  feedbackEnabled: boolean;
-}): Promise<void> {
+/** ارسال لیست عبارت‌های فرمان به سرویس نیتیو برای ساخت ContextGraph موتور. */
+export async function setVoiceContextPhrases(phrases: string[]): Promise<void> {
   if (!isAndroidNativePlatform()) return;
-  await nativeVoiceAsr.setConfig(options);
+  await nativeVoiceAsr.setContextPhrases({ phrases });
 }
 
 /** شروع سرویس شنود پس‌زمینه (مجوز میکروفون باید قبلاً گرفته شده باشد). */
@@ -134,15 +122,10 @@ export function addVoiceAsrListener(
   eventName: "candidate",
   listener: (event: VoiceAsrCandidate) => void,
 ): Promise<() => void>;
-/** شنوندهٔ متن زندهٔ جزئی. */
-export function addVoiceAsrListener(
-  eventName: "partial",
-  listener: (event: { text: string }) => void,
-): Promise<() => void>;
 /** شنوندهٔ بیدارباش. */
 export function addVoiceAsrListener(
   eventName: "wake",
-  listener: (event: { text: string }) => void,
+  listener: (event: { text: string; decodeMs?: number }) => void,
 ): Promise<() => void>;
 /** شنوندهٔ تغییر وضعیت شنود. */
 export function addVoiceAsrListener(
@@ -155,7 +138,7 @@ export function addVoiceAsrListener(
   listener: (event: { message: string }) => void,
 ): Promise<() => void>;
 export async function addVoiceAsrListener(
-  eventName: "candidate" | "partial" | "wake" | "state" | "error",
+  eventName: "candidate" | "wake" | "state" | "error",
   listener: (event: never) => void,
 ): Promise<() => void> {
   if (!isAndroidNativePlatform()) return () => {};
