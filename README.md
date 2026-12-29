@@ -15,9 +15,6 @@ Monitor and control supported home devices over MQTT, local ESP32 WebSocket, Blu
   <a href="https://kavehahangar051.github.io/Home-Control-Dashboard/">
     <img src="https://img.shields.io/badge/Live_Demo-GitHub_Pages-0F172A?style=for-the-badge&logo=githubpages&logoColor=white" alt="Live Demo" />
   </a>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-MIT-2563EB?style=for-the-badge" alt="MIT License" />
-  </a>
   <img src="https://img.shields.io/badge/RTL-Persian_First-059669?style=for-the-badge" alt="Persian RTL-first" />
   <img src="https://img.shields.io/badge/Mode-Offline_First-7C3AED?style=for-the-badge" alt="Offline First" />
 </p>
@@ -52,13 +49,11 @@ Monitor and control supported home devices over MQTT, local ESP32 WebSocket, Blu
 > This repository contains **only the client application**. Device firmware, MQTT brokers, and external backend services are maintained in separate systems.
 
 > [!IMPORTANT]
-> **AI/SI coding agents:** Read [`AGENTS.md`](AGENTS.md) and [`docs/AI-HARDWARE-ACTION-BOUNDARY.md`](docs/AI-HARDWARE-ACTION-BOUNDARY.md) before modifying any device, protocol, relay, lock, HVAC, or live-action code.
+> **AI/SI coding agents:** Read [`AGENTS.md`](AGENTS.md) before modifying repository code.
 
 ---
 
 ## Features
-
-<p align="center"><img src="docs/assets/readme/dashboard-overview.svg" alt="Home Control Dashboard overview" width="100%" /></p>
 
 | Capability | Highlights | Supported Targets |
 | :--- | :--- | :---: |
@@ -67,8 +62,6 @@ Monitor and control supported home devices over MQTT, local ESP32 WebSocket, Blu
 | **Offline-first client** | Device-local owner login, browser/IndexedDB persistence, LAN WebSocket & BLE without internet | Web &bull; Android &bull; iOS |
 | **On-device Persian voice** | Offline Vosk speech recognition with user-supplied models, foreground service & conversation guards | Android |
 | **Native OTA delivery** | Capacitor 9 bundles updated directly from **published GitHub Releases** | Android &bull; iOS |
-
-- **Offline-first auth:** See [`docs/OFFLINE-FIRST-AUTH.md`](docs/OFFLINE-FIRST-AUTH.md) for device-local login, offline fallback, and migration rules.
 
 <details>
 <summary><strong>Explore capability matrix</strong></summary>
@@ -121,15 +114,17 @@ flowchart LR
 ```text
 Home-Control-Dashboard/
 ├── app/              # Next.js App Router pages, layout, metadata, PWA
-├── features/         # Domain modules: auth, dashboard, IoT, lighting, settings
+├── features/         # Domain modules: auth, dashboard, design-specs, easy-setup, iot, lighting, settings
 ├── components/       # Shared UI primitives, charts, and motion components
 ├── lib/              # Persistence, hooks, audio handling, and platform bridges
-├── rust/             # Optional Rust WebAssembly compute modules
-├── assemblyscript/   # Optional AssemblyScript WebAssembly compute modules
-├── tests/            # Node regression tests (tests/*.test.mjs)
-├── scripts/          # Build, verification, and release helper scripts
-├── tools/            # Custom lint and engineering tooling
-└── docs/             # Protocols, architecture, safety boundaries, and ops guides
+├── styles/           # Global CSS helpers and view-transition styles
+├── public/           # Static assets, fonts, icons, service worker, and WASM artifacts
+├── rust/             # Optional Rust WebAssembly compute engine (canvas-engine)
+├── assemblyscript/   # Optional AssemblyScript WebAssembly compute module (sensor-stats)
+├── fire/             # Safety and render-bounds definitions
+├── benchmarks/       # Performance benchmark scripts
+├── scripts/          # Build, WASM, native preparation, and release helper scripts
+└── tools/            # Custom oxlint tooling
 ```
 
 <p align="right"><a href="#readme-top">Back to top &uarr;</a></p>
@@ -142,7 +137,7 @@ Home-Control-Dashboard/
 > Ensure you are running **Node.js 24** (CI toolchain), **Bun 1.5.0**, and a modern browser (Chrome/Edge 111+, Safari 16.4+, or Firefox 113+).
 
 ```sh
-# 1. Install strictly from the committed lockfile
+# 1. Install dependencies from the committed lockfile
 bun ci
 
 # 2. (Optional) Override default settings
@@ -156,8 +151,8 @@ Open [`http://localhost:3000`](http://localhost:3000) in your browser.
 
 | Task | Command |
 | :--- | :--- |
-| Preview production static export | `bun run build && bun run serve:static` |
-| Clean generated output (`.next`, `out`, TS cache) | `bun run clean` |
+| Build production bundle | `bun run build` |
+| Start production server | `bun run start` |
 
 <details>
 <summary><strong>Environment variables</strong></summary>
@@ -180,32 +175,25 @@ Copy [`.env.example`](.env.example) to `.env.local` if you need non-default valu
 
 ## Checks & Builds
 
-Run the narrowest checks relevant to your change, or execute the full CI pipeline with `bun run verify:ci`:
+Run the scripts defined in [`package.json`](package.json):
 
 | Command | Scope | Area |
 | :--- | :--- | :---: |
+| `bun run dev` | Local Next.js dev server on port 3000 | Dev |
 | `bun run typecheck` | TypeScript checking (`tsc --noEmit`) | Types |
-| `bun run lint` | Biome lint across `app`, `components`, `features`, and `lib` | Quality |
-| `bun run lint:ox` | Oxlint checks, including architecture and anti-slop rules | Architecture |
-| `bun run format:check` | Repository formatting contract | Style |
-| `bun run test` | Node regression tests in `tests/*.test.mjs` | Tests |
-| `bun run docs:check` | Canonical documentation links and release contracts | Docs |
-| `bun run build` | Production build (including configured WASM & static export steps) | Build |
+| `bun run lint` | Next.js ESLint checks (`next lint`) | Quality |
+| `bun run build` | Production build (`next build`) | Build |
+| `bun run start` | Start production server on port 3000 | Serve |
 
 <details>
-<summary><strong>Native mobile commands (Android &amp; iOS)</strong></summary>
+<summary><strong>Helper scripts (native &amp; maintenance)</strong></summary>
 
-```sh
-# Android
-bun run android:prepare
-bun run android:sync
+Standalone Node.js/Python helpers under `scripts/` include:
 
-# iOS
-bun run ios:prepare
-bun run ios:sync
-```
-
-See [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) and [`docs/native/RELEASE-OPERATIONS.md`](docs/native/RELEASE-OPERATIONS.md) for signing, build prerequisites, and release steps.
+- `scripts/prepare-android.mjs` and `scripts/prepare-ios.mjs` — native platform preparation
+- `scripts/check-format.mjs` — repository formatting check
+- `scripts/validate-version.mjs` — version consistency check
+- `scripts/validate-doc-links.mjs` — documentation link check
 
 </details>
 
@@ -217,21 +205,8 @@ See [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) and [`docs/na
 
 | Category | Guide | Purpose |
 | :--- | :--- | :--- |
-| **Architecture** | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Module boundaries, runtime data flow, and task entry points |
-| **Architecture** | [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md) | Concise overview of current architecture and ownership |
-| **Agents** | [`AGENTS.md`](AGENTS.md) | Engineering conventions, safety priority, and agent workflow |
-| **Agents** | [`docs/AGENT-INSTRUCTIONS.md`](docs/AGENT-INSTRUCTIONS.md) | Canonical agent-facing doc and how adapters relate |
-| **Design & Safety** | [`DESIGN.md`](DESIGN.md) | Persian RTL guidelines, visual system, and Android signing policy |
-| **Design & Safety** | [`docs/AI-HARDWARE-ACTION-BOUNDARY.md`](docs/AI-HARDWARE-ACTION-BOUNDARY.md) | Physical-device safety and confirmation boundaries |
-| **Testing** | [`docs/TESTING.md`](docs/TESTING.md) | Verification commands, check scope, and test safety rules |
-| **Transports** | [`docs/BLE-TRANSPORT.md`](docs/BLE-TRANSPORT.md) | Bluetooth LE transport, protocol UUIDs, and permissions |
-| **Transports** | [`docs/OFFLINE-FIRST-AUTH.md`](docs/OFFLINE-FIRST-AUTH.md) | Device-local login, offline fallback, and migration rules |
-| **Mobile** | [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) | Android build and installation guide |
-| **Mobile** | [`docs/native/RELEASE-OPERATIONS.md`](docs/native/RELEASE-OPERATIONS.md) | Native and OTA release operations |
-| **Workflow** | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branching, PR workflow, and code boundaries |
+| **Agents** | [`AGENTS.md`](AGENTS.md) | Engineering conventions and AI assistant workflow guide (Persian) |
 | **Workflow** | [`VERSIONING.md`](VERSIONING.md) | Dual-track versioning (`dashboard` / `native`) and tag automation |
-| **Workflow** | [`CHANGELOG.md`](CHANGELOG.md) | Release notes and change history for dashboard and native tracks |
-| **Security** | [`SECURITY.md`](SECURITY.md) | Vulnerability repor`ing and credential handling |
 
 <p align="right"><a href="#readme-top">Back to top &uarr;</a></p>
 
@@ -249,7 +224,7 @@ Starting the dashboard alone does not configure MQTT, WebSocket, BLE, Cloudflare
 <details>
 <summary><strong>Android rejects an APK update</strong></summary>
 
-Official releases share one persistent signing certificate. Verify the file source and checksum instead of bypassing a signature conflict. See [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) and [`docs/ANDROID-RELEASE-SIGNING.md`](docs/ANDROID-RELEASE-SIGNING.md).
+Official releases share one persistent signing certificate. Verify the file source and checksum instead of bypassing a signature conflict.
 
 </details>
 
@@ -261,9 +236,9 @@ Always install from the committed lockfile with `bun ci`. Do not mix package man
 </details>
 
 <details>
-<summary><strong>Checks fail after editing docs or UI</strong></summary>
+<summary><strong>Checks fail after editing code or UI</strong></summary>
 
-Run the targeted checks in [`docs/TESTING.md`](docs/TESTING.md) and report exact output. For UI changes, verify RTL layout, keyboard navigation (e.g., <kbd>Tab</kbd>, <kbd>Enter</kbd>, <kbd>Esc</kbd>), responsive sizing, and reduced motion.
+Run `bun run typecheck`, `bun run lint`, and `bun run build`, and report exact output. For UI changes, verify RTL layout, keyboard navigation (e.g., <kbd>Tab</kbd>, <kbd>Enter</kbd>, <kbd>Esc</kbd>), responsive sizing, and reduced motion.
 
 </details>
 
@@ -271,29 +246,22 @@ Run the targeted checks in [`docs/TESTING.md`](docs/TESTING.md) and report exact
 
 ## Releases & Mobile Updates
 
-<p align="center">
-  <a href="https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest">
-    <img src="docs/assets/readme/android-download.svg" alt="Download latest Android APK from GitHub Releases" width="100%" />
-  </a>
-</p>
+Download the latest Android APK from [GitHub Releases](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases/latest).
 
 > [!WARNING]
 > The mobile updater **only** consumes **published GitHub Releases**. Tags, drafts, and workflow artifacts alone will not trigger client updates.
 
-- Android updates must retain the persistent signing identity documented in [`DESIGN.md`](DESIGN.md) and [`docs/ANDROID-RELEASE-SIGNING.md`](docs/ANDROID-RELEASE-SIGNING.md).
 - Product tags (`dashboard-vX.Y.Z` / `native-vX.Y.Z`) are managed automatically by release workflows; see [`VERSIONING.md`](VERSIONING.md).
 
 ---
 
 ## For AI/SI Coding Agents
 
-- [ ] Read [`docs/AI-HARDWARE-ACTION-BOUNDARY.md`](docs/AI-HARDWARE-ACTION-BOUNDARY.md) before any device, protocol, relay, lock, HVAC, or live-action change.
-- [ ] Follow [`AGENTS.md`](AGENTS.md) and [`.ai-architect/architecture-contract.yaml`](.ai-architect/architecture-contract.yaml).
-- [ ] Treat [`AGENTS.md`](AGENTS.md) as the source of truth for workflow, boundaries, and reporting format.
+- [ ] Read [`AGENTS.md`](AGENTS.md) before modifying repository code.
 - [ ] Keep live devices, brokers, and production credentials out of tests and previews, and report exact check results (including any skipped checks).
 
 ---
 
 <div align="center">
-  Released under the <a href="LICENSE"><strong>MIT License</strong></a> &bull; Built for Persian RTL smart homes.
+  Built for Persian RTL smart homes.
 </div>
