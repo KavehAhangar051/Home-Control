@@ -179,25 +179,27 @@ export function buildValidatedAutomationDraft(
         .filter((c): c is RuleGuardCondition => Boolean(c))
     : [];
 
+  const targetTimestamp =
+    input.autoType === "timer"
+      ? now.getTime() +
+        ((Math.max(0, Math.floor(Number(input.delayHours) || 0)) * 60 +
+          Math.max(0, Math.floor(Number(input.delayMinutes) || 0))) *
+          60 +
+          Math.max(0, Math.floor(Number(input.delaySeconds) || 0))) *
+          1000
+      : undefined;
+
   const automation: Automation = {
     id: input.editingId || `auto_${now.getTime()}`,
     title: input.title,
     time,
     days,
-    repeatCount,
-    targetTimestamp:
-      input.autoType === "timer"
-        ? now.getTime() +
-          ((Math.max(0, Math.floor(Number(input.delayHours) || 0)) * 60 +
-            Math.max(0, Math.floor(Number(input.delayMinutes) || 0))) *
-            60 +
-            Math.max(0, Math.floor(Number(input.delaySeconds) || 0))) *
-            1000
-        : undefined,
-    intervalMinutes: finalIntervalMinutes,
+    ...(repeatCount !== undefined ? { repeatCount } : {}),
+    ...(targetTimestamp !== undefined ? { targetTimestamp } : {}),
+    ...(finalIntervalMinutes !== undefined ? { intervalMinutes: finalIntervalMinutes } : {}),
     conditionType,
     city: input.city,
-    temperatureThreshold: finalTempThresh,
+    ...(finalTempThresh !== undefined ? { temperatureThreshold: finalTempThresh } : {}),
     temperatureCondition: input.temperatureCondition,
     actions: input.actions,
     enabled: true,

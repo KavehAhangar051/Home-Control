@@ -173,7 +173,6 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
           isUltraCompact={isUltraCompact}
           isMobileTwoCol={isMobileTwoCol}
           densityFactor={densityFactor}
-          handleRef={undefined}
         />
       </div>
     );
@@ -200,7 +199,9 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
         <PlaceholderCard
           segment={segment}
           onRemove={handleRemoveWithDust}
-          onSetupPlaceholder={props.onSetupPlaceholder}
+          {...(props.onSetupPlaceholder !== undefined
+            ? { onSetupPlaceholder: props.onSetupPlaceholder }
+            : {})}
           handleRef={handleRef}
           isCompact={isCompact}
           isUltraCompact={isUltraCompact}

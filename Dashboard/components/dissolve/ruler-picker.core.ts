@@ -450,7 +450,13 @@ export function createRulerPicker(
 
   function animTo(to: number, ms: number, done?: () => void) {
     mode = "anim";
-    anim = { from: off, to, ms, t0: performance.now(), done };
+    anim = {
+      from: off,
+      to,
+      ms,
+      t0: performance.now(),
+      ...(done !== undefined ? { done } : {}),
+    };
     last = performance.now();
     kick();
   }

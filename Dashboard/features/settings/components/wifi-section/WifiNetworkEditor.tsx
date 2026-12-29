@@ -107,7 +107,7 @@ export function WifiNetworkEditor({
             autoComplete="new-password"
             dir="ltr"
             className="min-h-11 bg-card-bg-solid pe-12 text-base sm:text-sm"
-            aria-invalid={Boolean(errors.password) || undefined}
+            {...(errors.password ? { "aria-invalid": true } : {})}
             aria-describedby={errors.password ? `${passwordId}-error` : `${passwordId}-help`}
           />
           <div>

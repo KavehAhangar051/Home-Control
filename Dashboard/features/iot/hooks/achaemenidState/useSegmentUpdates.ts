@@ -118,7 +118,13 @@ export function useSegmentUpdates() {
         };
 
         saveSegmentRuleEdits([
-          { segmentId: id, rule: nextRule, adcResolution: targetSegment.adcResolution },
+          {
+            segmentId: id,
+            rule: nextRule,
+            ...(targetSegment.adcResolution !== undefined
+              ? { adcResolution: targetSegment.adcResolution }
+              : {}),
+          },
         ]);
         setSegments((prev) => prev.map((s) => (s.id === id ? { ...s, rule: nextRule } : s)));
         void persistLocalEspConfigSnapshot();
@@ -147,7 +153,13 @@ export function useSegmentUpdates() {
       };
 
       saveSegmentRuleEdits([
-        { segmentId: id, rule: nextRule, adcResolution: targetSegment.adcResolution },
+        {
+          segmentId: id,
+          rule: nextRule,
+          ...(targetSegment.adcResolution !== undefined
+            ? { adcResolution: targetSegment.adcResolution }
+            : {}),
+        },
       ]);
       setSegments((prev) => prev.map((s) => (s.id === id ? { ...s, rule: nextRule } : s)));
       void persistLocalEspConfigSnapshot();
@@ -183,12 +195,23 @@ export function useSegmentUpdates() {
       const previousResolution = clampAdcResolution(targetSegment.adcResolution);
       const nextSource = config.source ?? targetSegment.analogInputSource ?? "sensor";
 
+      const nextAdcResolution = config.adcResolution ?? targetSegment.adcResolution;
+      const nextAdcSampleIntervalMs =
+        config.adcSampleIntervalMs ?? targetSegment.adcSampleIntervalMs;
+      const nextAdcDeltaThreshold = config.adcDeltaThreshold ?? targetSegment.adcDeltaThreshold;
+      const nextAdcHighThreshold = config.adcHighThreshold ?? targetSegment.adcHighThreshold;
+      const nextAdcLowThreshold = config.adcLowThreshold ?? targetSegment.adcLowThreshold;
+
       const normalized = normalizeAnalogInputConfig({
-        adcResolution: config.adcResolution ?? targetSegment.adcResolution,
-        adcSampleIntervalMs: config.adcSampleIntervalMs ?? targetSegment.adcSampleIntervalMs,
-        adcDeltaThreshold: config.adcDeltaThreshold ?? targetSegment.adcDeltaThreshold,
-        adcHighThreshold: config.adcHighThreshold ?? targetSegment.adcHighThreshold,
-        adcLowThreshold: config.adcLowThreshold ?? targetSegment.adcLowThreshold,
+        ...(nextAdcResolution !== undefined ? { adcResolution: nextAdcResolution } : {}),
+        ...(nextAdcSampleIntervalMs !== undefined
+          ? { adcSampleIntervalMs: nextAdcSampleIntervalMs }
+          : {}),
+        ...(nextAdcDeltaThreshold !== undefined
+          ? { adcDeltaThreshold: nextAdcDeltaThreshold }
+          : {}),
+        ...(nextAdcHighThreshold !== undefined ? { adcHighThreshold: nextAdcHighThreshold } : {}),
+        ...(nextAdcLowThreshold !== undefined ? { adcLowThreshold: nextAdcLowThreshold } : {}),
       });
 
       const currentInterpretation =
@@ -241,11 +264,13 @@ export function useSegmentUpdates() {
         normalized.adcHighThreshold !== previousAdcConfig.adcHighThreshold ||
         normalized.adcLowThreshold !== previousAdcConfig.adcLowThreshold;
 
+      const { adcResolution: _prevAdcRes, ...normalizedWithoutRes } = normalized;
       const delivered = hasAdcChanges
         ? defaultDeviceSyncGateway.updateAnalogInputConfig(targetSegment.pin, {
-            ...normalized,
-            adcResolution:
-              config.adcResolution !== undefined ? normalized.adcResolution : undefined,
+            ...normalizedWithoutRes,
+            ...(config.adcResolution !== undefined
+              ? { adcResolution: normalized.adcResolution }
+              : {}),
           })
         : true;
 

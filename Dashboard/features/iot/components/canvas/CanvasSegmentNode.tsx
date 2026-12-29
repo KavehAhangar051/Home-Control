@@ -304,8 +304,8 @@ const CanvasSegmentHeader = React.memo(function CanvasSegmentHeader({
             isCompact={isCompact}
             inHeaderBar
             onRemove={onRemoveSegment}
-            onUpdateSegmentMode={onUpdateSegmentMode}
-            onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
+            {...(onUpdateSegmentMode !== undefined ? { onUpdateSegmentMode } : {})}
+            {...(onUpdateSegmentAutoOff !== undefined ? { onUpdateSegmentAutoOff } : {})}
             mode={mode}
             countdown={countdown}
             isSettingsOpen={isSettingsOpen}
@@ -576,8 +576,8 @@ export default React.memo(function CanvasSegmentNode({
             }
             onStartDrag={onStartDrag}
             onRemoveSegment={onRemoveSegment}
-            onUpdateSegmentMode={onUpdateSegmentMode}
-            onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
+            {...(onUpdateSegmentMode !== undefined ? { onUpdateSegmentMode } : {})}
+            {...(onUpdateSegmentAutoOff !== undefined ? { onUpdateSegmentAutoOff } : {})}
           />
 
           <div
@@ -603,7 +603,7 @@ export default React.memo(function CanvasSegmentNode({
                 }
                 isUltraCompact={isUltraCompact}
                 canEditHardware={canEditHardware}
-                onSetupPlaceholder={onSetupPlaceholder}
+                {...(onSetupPlaceholder !== undefined ? { onSetupPlaceholder } : {})}
               />
             ) : (
               <CardBody

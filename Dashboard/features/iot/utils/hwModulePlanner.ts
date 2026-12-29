@@ -216,7 +216,7 @@ export function planSaveHwModule(params: {
     pins: input.pins,
     segments,
     hwModules,
-    excludeModuleId: existing?.moduleId,
+    ...(existing?.moduleId !== undefined ? { excludeModuleId: existing.moduleId } : {}),
   });
 
   if (!pinValidation.ok) return pinValidation;

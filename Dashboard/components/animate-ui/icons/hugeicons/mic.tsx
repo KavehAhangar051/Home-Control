@@ -47,14 +47,14 @@ function IconComponent({ size, ...props }: MicProps) {
       strokeWidth={2}
       {...props}
     >
-      <m.g variants={variants["group"]} initial="initial" animate={controls}>
+      <m.g {...(variants["group"] !== undefined ? { variants: variants["group"] } : {})} initial="initial" {...(controls !== undefined ? { animate: controls } : {})}>
         <m.path
           d="M7 6.5C7 4.01472 9.01472 2 11.5 2C13.9853 2 16 4.01472 16 6.5V11.5C16 13.9853 13.9853 16 11.5 16C9.01472 16 7 13.9853 7 11.5V6.5Z"
           strokeLinecap="round"
           strokeLinejoin="round"
-          variants={variants["capsule"]}
+          {...(variants["capsule"] !== undefined ? { variants: variants["capsule"] } : {})}
           initial="initial"
-          animate={controls}
+          {...(controls !== undefined ? { animate: controls } : {})}
         />
         <path
           d="M11.5 19H11.0828C7.57267 19 4.57706 16.4623 4 13"

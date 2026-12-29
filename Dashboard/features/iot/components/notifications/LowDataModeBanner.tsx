@@ -63,8 +63,8 @@ function WarningBannerCard({
             type="button"
             onClick={onAction}
             disabled={disabled}
-            whileTap={reduceMotion || disabled ? undefined : { scale: 0.96 }}
-            transition={reduceMotion ? undefined : SPRING_PRESS}
+            {...(!(reduceMotion || disabled) ? { whileTap: { scale: 0.96 } } : {})}
+            {...(!reduceMotion ? { transition: SPRING_PRESS } : {})}
             className={ACTION_BUTTON_CLASS}
           >
             {actionLabel}
@@ -103,7 +103,7 @@ export default function LowDataModeBanner({
               title="حالت صرفه‌جویی در مصرف اینترنت فعال است"
               description="دریافت خودکار داده‌ها متوقف شده است"
               actionLabel="به‌روزرسانی کنونی"
-              onAction={refetchIot}
+              {...(refetchIot !== undefined ? { onAction: refetchIot } : {})}
               reduceMotion={reduceMotion}
             />
           )}
@@ -128,7 +128,7 @@ export default function LowDataModeBanner({
                 </>
               }
               actionLabel="ذخیره‌سازی تغییرات"
-              onAction={triggerCloudflarePush}
+              {...(triggerCloudflarePush !== undefined ? { onAction: triggerCloudflarePush } : {})}
               disabled={!triggerCloudflarePush}
               reduceMotion={reduceMotion}
             />

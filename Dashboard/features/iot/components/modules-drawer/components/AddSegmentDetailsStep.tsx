@@ -63,7 +63,7 @@ export default function AddSegmentDetailsStep({
         groupIcon={groupIcon}
         setGroupIcon={setGroupIcon}
         existingGroups={existingGroups}
-        lockedGroupName={lockedGroupName}
+        {...(lockedGroupName !== undefined ? { lockedGroupName } : {})}
         titleSuggestions={typeMeta.titleSuggestions}
       />
     </div>

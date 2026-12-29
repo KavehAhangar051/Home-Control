@@ -95,10 +95,10 @@ function CardHeader({
         isUltraCompact={isUltraCompact}
         isCompact={isCompact}
         onRemove={onRemove}
-        onUpdateSegmentMode={onUpdateSegmentMode}
-        onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
+        {...(onUpdateSegmentMode !== undefined ? { onUpdateSegmentMode } : {})}
+        {...(onUpdateSegmentAutoOff !== undefined ? { onUpdateSegmentAutoOff } : {})}
         mode={mode}
-        countdown={countdown}
+        {...(countdown !== undefined ? { countdown } : {})}
         isSettingsOpen={isSettingsOpen}
         setIsSettingsOpen={setIsSettingsOpen}
         menuPosition={menuPosition}

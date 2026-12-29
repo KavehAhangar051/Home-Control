@@ -107,7 +107,10 @@ const MacroMenuRow = React.memo(function MacroMenuRow({
             isMultiCharTextIcon(macro.icon) ? "min-w-9 px-1.5" : "w-9",
           )}
         >
-          <MacroGlyph icon={macro.icon} className="size-4" />
+          <MacroGlyph
+            {...(macro.icon !== undefined ? { icon: macro.icon } : {})}
+            className="size-4"
+          />
         </span>
         <span className="min-w-0 flex-1">
           <span
@@ -349,7 +352,10 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
                       <Check aria-hidden="true" strokeWidth={2.4} className="size-3.5" />
                     </m.span>
                   ) : (
-                    <MacroGlyph icon={singleMacro.icon} className="size-3.5" />
+                    <MacroGlyph
+                      {...(singleMacro.icon !== undefined ? { icon: singleMacro.icon } : {})}
+                      className="size-3.5"
+                    />
                   )}
                 </span>
                 <span

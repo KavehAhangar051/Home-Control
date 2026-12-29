@@ -64,6 +64,9 @@ export function buildDashboardBackupBundle(): DashboardBackupBundle {
   const iotState = useIoTStore.getState();
   const prefsState = usePreferencesStore.getState();
   const workflowsState = readStoredWorkflowState();
+  const trellisWorkspace = readTrellisWorkspaceBackup();
+  const canvasWorkspace = readCanvasWorkspaceBackup();
+  const spatialWorkspace = readSpatialWorkspaceBackup();
 
   return {
     schema: DASHBOARD_BACKUP_SCHEMA,
@@ -87,16 +90,18 @@ export function buildDashboardBackupBundle(): DashboardBackupBundle {
       selectedFont: prefsState.selectedFont,
       isSidebarCollapsed: prefsState.isSidebarCollapsed,
       manualSaveMode: prefsState.manualSaveMode,
-      hasMigratedLegacyDashboardSettings: prefsState.hasMigratedLegacyDashboardSettings,
+      ...(prefsState.hasMigratedLegacyDashboardSettings !== undefined
+        ? { hasMigratedLegacyDashboardSettings: prefsState.hasMigratedLegacyDashboardSettings }
+        : {}),
       hapticsEnabled: prefsState.hapticsEnabled,
       wakeLockEnabled: prefsState.wakeLockEnabled,
       sliderStyle: prefsState.sliderStyle,
       savedTrellisLayouts: prefsState.savedTrellisLayouts,
     },
     connection: { cloudflareWorkerUrl: getCloudflareWorkerUrl() },
-    trellisWorkspace: readTrellisWorkspaceBackup(),
-    canvasWorkspace: readCanvasWorkspaceBackup(),
-    spatialWorkspace: readSpatialWorkspaceBackup(),
+    ...(trellisWorkspace !== undefined ? { trellisWorkspace } : {}),
+    ...(canvasWorkspace !== undefined ? { canvasWorkspace } : {}),
+    ...(spatialWorkspace !== undefined ? { spatialWorkspace } : {}),
     workflows: workflowsState,
   };
 }
@@ -129,7 +134,7 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
     (bundle.espConfig.segments ?? []).map((segment) => ({
       segmentId: segment.id,
       rule: segment.rule ?? { highActions: [], lowActions: [], analogRanges: [] },
-      adcResolution: segment.adcResolution,
+      ...(segment.adcResolution !== undefined ? { adcResolution: segment.adcResolution } : {}),
     })),
   );
   useIoTStore.getState().applyEspConfig(bundle.espConfig);

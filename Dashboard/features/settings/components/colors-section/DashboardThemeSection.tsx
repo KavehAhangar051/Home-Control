@@ -251,7 +251,7 @@ export default function DashboardThemeSection() {
               title={theme.title}
               description={theme.description}
               tags={theme.tags}
-              isDefault={theme.isDefault}
+              {...(theme.isDefault !== undefined ? { isDefault: theme.isDefault } : {})}
               isRecommended={recommendation === theme.id && personaPlace !== ""}
               selected={dashboardTheme === theme.id}
               onClick={() => pickTheme(theme.id)}

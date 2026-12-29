@@ -118,9 +118,11 @@ export function toggleNodeSubflowGroup(params: {
     return {
       workflow: {
         ...workflow,
-        nodes: workflow.nodes.map((n) =>
-          n.id === targetNode.id ? { ...n, parentGroupId: undefined } : n,
-        ),
+        nodes: workflow.nodes.map((n) => {
+          if (n.id !== targetNode.id) return n;
+          const { parentGroupId: _removed, ...rest } = n;
+          return rest;
+        }),
       },
       action: "ungrouped",
       groupNodeId: null,
@@ -138,9 +140,11 @@ export function toggleNodeSubflowGroup(params: {
     return {
       workflow: {
         ...workflow,
-        nodes: workflow.nodes.map((n) =>
-          n.parentGroupId === targetNode.id ? { ...n, parentGroupId: undefined } : n,
-        ),
+        nodes: workflow.nodes.map((n) => {
+          if (n.parentGroupId !== targetNode.id) return n;
+          const { parentGroupId: _removed, ...rest } = n;
+          return rest;
+        }),
       },
       action: "ungrouped",
       groupNodeId: targetNode.id,
@@ -256,13 +260,15 @@ export function cloneClipboardNodesAndEdges(params: {
     const newId = idMap.get(src.id) ?? createWorkflowId("node");
     const mappedParentId = src.parentGroupId ? idMap.get(src.parentGroupId) : undefined;
 
+    const nextParentGroupId = mappedParentId ?? src.parentGroupId;
+    const { parentGroupId: _prevParent, ...srcWithoutParent } = src;
     return {
-      ...src,
+      ...srcWithoutParent,
       id: newId,
       x: snapCanvasCoordinate(src.x + delta, snapToGrid),
       y: snapCanvasCoordinate(src.y + delta, snapToGrid),
       zIndex: maxZ + index + 1,
-      parentGroupId: mappedParentId ?? src.parentGroupId,
+      ...(nextParentGroupId !== undefined ? { parentGroupId: nextParentGroupId } : {}),
     };
   });
 

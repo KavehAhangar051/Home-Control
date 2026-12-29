@@ -957,7 +957,7 @@ export default function EasySetupWorkspace({
               onCreateCustomGroupFromSelection={handleCreateCustomGroupFromSelection}
               onDuplicateSelectedBlock={handleDuplicateSelectedBlock}
               onDeleteSelectedBlock={handleDeleteSelectedBlock}
-              emptyState={emptyState}
+              {...(emptyState !== undefined ? { emptyState } : {})}
             />
 
             {lens === "segments" && graph.nodes.length === 0 && !searchQuery.trim() && (
@@ -993,8 +993,8 @@ export default function EasySetupWorkspace({
                 selectedFrame={selectedFrame}
                 selectedFrameEnclosedCount={selectedFrameEnclosedCount}
                 selectedEdge={selectedEdge}
-                selectedEdgeSourceTitle={selectedEdgeSourceTitle}
-                selectedEdgeTargetTitle={selectedEdgeTargetTitle}
+              {...(selectedEdgeSourceTitle !== undefined ? { selectedEdgeSourceTitle } : {})}
+              {...(selectedEdgeTargetTitle !== undefined ? { selectedEdgeTargetTitle } : {})}
                 segments={segments}
                 pinsState={pinsStateMap}
                 customGroups={customGroups}
@@ -1087,7 +1087,9 @@ export default function EasySetupWorkspace({
               aria-label="شرط‌های برد"
               className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
             >
-              <BoardWorkflowEditor inputRequest={boardInputRequest} />
+              <BoardWorkflowEditor
+                {...(boardInputRequest !== undefined ? { inputRequest: boardInputRequest } : {})}
+              />
             </section>
           </Activity>
         )}
@@ -1095,7 +1097,7 @@ export default function EasySetupWorkspace({
         <Activity mode={activeTab === "workflows" ? "visible" : "hidden"}>
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
             <WorkflowStudio
-              onOpenInputRules={canEditHardware ? handleOpenBoardRules : undefined}
+              {...(canEditHardware ? { onOpenInputRules: handleOpenBoardRules } : {})}
               onTogglePin={(pin) => onTogglePin(pin, "ui")}
               onSetPinState={onSetPinState}
             />

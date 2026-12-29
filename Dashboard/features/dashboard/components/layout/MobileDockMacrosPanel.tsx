@@ -65,7 +65,10 @@ export default function MobileDockMacrosPanel({
                   isMultiCharTextIcon(macro.icon) && "min-w-8 px-1.5",
                 )}
               >
-                <MacroGlyph icon={macro.icon} className="size-4" />
+                <MacroGlyph
+                  {...(macro.icon !== undefined ? { icon: macro.icon } : {})}
+                  className="size-4"
+                />
               </span>
               <span className="min-w-0 flex-1">
                 <span

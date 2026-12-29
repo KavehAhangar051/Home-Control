@@ -30,7 +30,7 @@ export function ActionSwapIcon({
           variants={ICON_VARIANTS[coreAnimation]}
           initial={reduce ? false : "initial"}
           animate={reduce ? { opacity: 1, scale: 1, y: 0 } : "animate"}
-          exit={reduce ? undefined : "exit"}
+          {...(!reduce ? { exit: "exit" } : {})}
           className={cn("col-start-1 row-start-1 inline-flex items-center justify-center")}
         >
           {children}

@@ -338,7 +338,7 @@ export function decodeV2UplinkFrame(bytes: Uint8Array): DecodedV2Uplink | null {
           state,
           origin,
           value: readU16LE(bytes, 3),
-          resolution: res >= 8 && res <= 12 ? res : undefined,
+          ...(res >= 8 && res <= 12 ? { resolution: res } : {}),
         };
       }
 
@@ -364,7 +364,7 @@ export function decodeV2UplinkFrame(bytes: Uint8Array): DecodedV2Uplink | null {
           ok,
           state,
           value: readU16LE(bytes, 3),
-          resolution: res >= 8 && res <= 12 ? res : undefined,
+          ...(res >= 8 && res <= 12 ? { resolution: res } : {}),
         };
       }
 
@@ -402,8 +402,8 @@ export function decodeV2UplinkFrame(bytes: Uint8Array): DecodedV2Uplink | null {
         nodeId,
         ok,
         mac: formatMacUpper(bytes, 2),
-        cap: bytes[8],
-        chip: bytes[9],
+        ...(bytes[8] !== undefined ? { cap: bytes[8] } : {}),
+        ...(bytes[9] !== undefined ? { chip: bytes[9] } : {}),
       };
     }
 

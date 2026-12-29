@@ -40,7 +40,7 @@ export function MacroTimingFields({ action, index, onChange }: MacroTimingFields
     if (nextType === actionType) return;
 
     if (nextType === 0) {
-      onChange({ actionType: 0, delay: undefined, periodicIntervalSec: undefined });
+      onChange({ actionType: 0 });
 
       return;
     }
@@ -58,7 +58,6 @@ export function MacroTimingFields({ action, index, onChange }: MacroTimingFields
     onChange({
       actionType: nextType,
       delay: delaySec,
-      periodicIntervalSec: undefined,
     });
   };
 

@@ -112,10 +112,10 @@ function IconComponent({ size, ...props }: RadioProps) {
         strokeLinejoin="round"
       />
       <path d="M10 5L14 2" strokeLinecap="round" />
-      <m.g variants={variants["path1"]} initial="initial" animate={controls}>
+      <m.g {...(variants["path1"] !== undefined ? { variants: variants["path1"] } : {})} initial="initial" {...(controls !== undefined ? { animate: controls } : {})}>
         <circle cx={14.5} cy={13.5} r={3.5} />
       </m.g>
-      <m.g variants={variants["path2"]} initial="initial" animate={controls}>
+      <m.g {...(variants["path2"] !== undefined ? { variants: variants["path2"] } : {})} initial="initial" {...(controls !== undefined ? { animate: controls } : {})}>
         <path d="M6 12H7" strokeLinecap="round" />
         <path d="M6 15H7" strokeLinecap="round" />
       </m.g>

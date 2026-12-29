@@ -427,18 +427,21 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
           aria-label="فهرست قطعات ثبت‌شده"
           className="relative m-0 grid list-none grid-cols-1 gap-fluid-xs p-0 @xl/seglist:grid-cols-2"
         >
-          {filteredSegments.map((seg) => (
-            <SegmentListItem
-              key={seg.id}
-              seg={seg}
-              pinLabel={seg.type === "placeholder" ? "جایگاه" : formatSegmentPinLabel(seg)}
-              groupLabel={resolveSegmentGroup(seg.group)}
-              categoryLabel={getSegmentCategoryLabel(seg)}
-              specLabel={getSegmentSpecLabel(seg)}
-              compositeTitles={compositeUsageMap.get(seg.id)}
-              onRemoveSegment={onRemoveSegment}
-            />
-          ))}
+          {filteredSegments.map((seg) => {
+            const compositeTitles = compositeUsageMap.get(seg.id);
+            return (
+              <SegmentListItem
+                key={seg.id}
+                seg={seg}
+                pinLabel={seg.type === "placeholder" ? "جایگاه" : formatSegmentPinLabel(seg)}
+                groupLabel={resolveSegmentGroup(seg.group)}
+                categoryLabel={getSegmentCategoryLabel(seg)}
+                specLabel={getSegmentSpecLabel(seg)}
+                {...(compositeTitles !== undefined ? { compositeTitles } : {})}
+                onRemoveSegment={onRemoveSegment}
+              />
+            );
+          })}
           {filteredMacros.map((macro) => (
             <MacroListItem key={macro.id} macro={macro} />
           ))}

@@ -498,7 +498,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
         existing.analogValue = patch.analogValue;
         existing.clearAnalogOnOff = false;
       } else if (patch.clearAnalogOnOff) {
-        existing.analogValue = undefined;
+        delete existing.analogValue;
         existing.clearAnalogOnOff = true;
       }
 
@@ -808,9 +808,9 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           recordDigitalInputTelemetryValue(segment, logical.state);
           queueLocalPinUpdate(frame.pinId, {
             state: logical.state,
-            analogValue: logical.value,
+            ...(logical.value !== undefined ? { analogValue: logical.value } : {}),
             clearAnalogOnOff: logical.value === undefined && !logical.state,
-            resolution: frame.resolution,
+            ...(frame.resolution !== undefined ? { resolution: frame.resolution } : {}),
           });
         }
 
@@ -1042,9 +1042,9 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           recordDigitalInputTelemetryValue(segment, logical.state);
           queueLocalPinUpdate(pinKey, {
             state: logical.state,
-            analogValue: logical.value,
+            ...(logical.value !== undefined ? { analogValue: logical.value } : {}),
             clearAnalogOnOff: logical.value === undefined && !logical.state,
-            resolution,
+            ...(resolution !== undefined ? { resolution } : {}),
           });
         }
       } catch (e) {

@@ -277,7 +277,7 @@ export default function AddSegmentForm({
                       slideOffset={slideOffset}
                       reduceMotion={reduceMotion}
                       label={STEP_LABELS[1] ?? ""}
-                      focusTargetId={focusTargetId}
+                      {...(focusTargetId !== undefined ? { focusTargetId } : {})}
                     >
                       <Suspense fallback={<StepLoadingFallback label="تنظیمات سخت‌افزاری" />}>
                         <TooltipProvider delay={110}>
@@ -354,9 +354,9 @@ export default function AddSegmentForm({
                             groupIcon={groupIcon}
                             setGroupIcon={setGroupIcon}
                             existingGroups={groupsOrder}
-                            lockedGroupName={
-                              sourceMode === "virtual" ? selectedAuxNode?.groupName : undefined
-                            }
+                            {...(sourceMode === "virtual" && selectedAuxNode?.groupName !== undefined
+                              ? { lockedGroupName: selectedAuxNode.groupName }
+                              : {})}
                           />
                         </TooltipProvider>
                       </Suspense>

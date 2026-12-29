@@ -407,7 +407,7 @@ function AnalogOutputBody({
       <div className="flex size-full items-center px-3 pb-2 pt-5" data-canvas-slider="true">
         <DashboardSlider
           defaultVariant="fluid"
-          variantOverride={sliderVariantOverride}
+          {...(sliderVariantOverride !== undefined ? { variantOverride: sliderVariantOverride } : {})}
           size="compact"
           min={0}
           max={maxDuty}
@@ -534,7 +534,7 @@ function AnalogOutputBody({
         <div className="min-w-0 flex-1" data-canvas-slider="true" onPointerDown={STOP_POINTER_DOWN}>
           <DashboardSlider
             defaultVariant="fluid"
-            variantOverride={sliderVariantOverride}
+            {...(sliderVariantOverride !== undefined ? { variantOverride: sliderVariantOverride } : {})}
             size={isUltraCompact ? "ultra" : "compact"}
             matchControlHeight
             min={0}

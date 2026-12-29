@@ -254,14 +254,21 @@ export function WifiNetworksSection() {
                       setTempSsid={(val) => {
                         setTempSsid(val);
 
-                        if (errors.ssid) setErrors((prev) => ({ ...prev, ssid: undefined }));
+                        if (errors.ssid)
+                          setErrors((prev) => {
+                            const { ssid: _ssid, ...rest } = prev;
+                            return rest;
+                          });
                       }}
                       tempPassword={tempPassword}
                       setTempPassword={(val) => {
                         setTempPassword(val);
 
                         if (errors.password)
-                          setErrors((prev) => ({ ...prev, password: undefined }));
+                          setErrors((prev) => {
+                            const { password: _password, ...rest } = prev;
+                            return rest;
+                          });
                       }}
                       errors={errors}
                       isSaving={isSaving}
@@ -293,13 +300,21 @@ export function WifiNetworksSection() {
                     setTempSsid={(val) => {
                       setTempSsid(val);
 
-                      if (errors.ssid) setErrors((prev) => ({ ...prev, ssid: undefined }));
+                      if (errors.ssid)
+                          setErrors((prev) => {
+                            const { ssid: _ssid, ...rest } = prev;
+                            return rest;
+                          });
                     }}
                     tempPassword={tempPassword}
                     setTempPassword={(val) => {
                       setTempPassword(val);
 
-                      if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                      if (errors.password)
+                        setErrors((prev) => {
+                          const { password: _password, ...rest } = prev;
+                          return rest;
+                        });
                     }}
                     errors={errors}
                     isSaving={isSaving}

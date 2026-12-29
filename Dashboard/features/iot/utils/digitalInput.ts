@@ -15,8 +15,9 @@ export function normalizeDigitalInputConfig(
 
   return {
     source: normalizedSource,
-    sensorModel:
-      normalizedSource === "sensor" ? (sensorModel === "pir" ? "pir" : "generic") : undefined,
+    ...(normalizedSource === "sensor"
+      ? { sensorModel: sensorModel === "pir" ? "pir" : "generic" }
+      : {}),
   };
 }
 

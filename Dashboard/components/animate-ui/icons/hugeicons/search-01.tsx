@@ -50,26 +50,26 @@ function IconComponent({ size, ...props }: Search01Props) {
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
-      variants={variants["group"]}
+      {...(variants["group"] !== undefined ? { variants: variants["group"] } : {})}
       initial="initial"
-      animate={controls}
+      {...(controls !== undefined ? { animate: controls } : {})}
       {...props}
     >
       <m.path
         d="M17 17L21 21"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["path1"]}
+        {...(variants["path1"] !== undefined ? { variants: variants["path1"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["path2"]}
+        {...(variants["path2"] !== undefined ? { variants: variants["path2"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
     </m.svg>
   );

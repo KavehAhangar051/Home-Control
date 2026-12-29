@@ -252,9 +252,9 @@ export default function CloudflareIntegration() {
       const { result } = await persistStoreConfigToCloudflare({
         overrides: {
           segments: cfg.segments,
-          automations: cfg.automations,
-          macros: cfg.macros,
-          voiceCommands: cfg.voiceCommands,
+          ...(cfg.automations !== undefined ? { automations: cfg.automations } : {}),
+          ...(cfg.macros !== undefined ? { macros: cfg.macros } : {}),
+          ...(cfg.voiceCommands !== undefined ? { voiceCommands: cfg.voiceCommands } : {}),
           auxNodes: cfg.auxNodes ?? [],
           hwModules: cfg.hwModules ?? [],
           compositeDevices: cfg.compositeDevices ?? [],

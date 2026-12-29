@@ -328,7 +328,7 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
         existing.clearAnalogOnOff = clearAnalogOnOff;
 
         if (clearAnalogOnOff) {
-          existing.analogValue = undefined;
+          delete existing.analogValue;
         }
       }
 
@@ -350,9 +350,13 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
 
       pendingStateUpdates.set(pinId, {
         state,
-        analogValue,
-        clearAnalogOnOff: analogValue !== undefined ? false : clearAnalogOnOff,
-        resolution,
+        ...(analogValue !== undefined ? { analogValue } : {}),
+        ...(analogValue !== undefined
+          ? { clearAnalogOnOff: false }
+          : clearAnalogOnOff !== undefined
+            ? { clearAnalogOnOff }
+            : {}),
+        ...(resolution !== undefined ? { resolution } : {}),
         clearAutoOffTimer: Boolean(clearAutoOffTimer),
       });
     }
@@ -526,9 +530,9 @@ export function createMqttMessageHandler(
       recordAnalogInputTelemetryValue(segment, logical.value);
       recordDigitalInputTelemetryValue(segment, logical.state);
       deps.queueStateUpdate(parsedState.pinId, logical.state, {
-        analogValue: logical.value,
+        ...(logical.value !== undefined ? { analogValue: logical.value } : {}),
         clearAnalogOnOff: logical.value === undefined && !logical.state,
-        resolution: parsedState.resolution,
+        ...(parsedState.resolution !== undefined ? { resolution: parsedState.resolution } : {}),
         clearAutoOffTimer: true,
       });
     } else if (parsedState.kind === "state_sync") {
@@ -677,8 +681,8 @@ export const initMqtt = (): Promise<void> => {
         keepalive: 60,
         reschedulePings: true,
         clean: true,
-        username: settings.username || undefined,
-        password: settings.password || undefined,
+        ...(settings.username ? { username: settings.username } : {}),
+        ...(settings.password ? { password: settings.password } : {}),
       });
       setMqttClient(client);
 

@@ -55,8 +55,8 @@ const DEFAULT_EFFECT_EXIT_TRANSITION: Transition = {
 };
 
 interface TransitionTiming {
-  duration?: number;
-  delay?: number;
+  duration?: number | undefined;
+  delay?: number | undefined;
 }
 
 function parseTransitionTiming(value: Transition | undefined): TransitionTiming {
@@ -92,7 +92,7 @@ function buildEffectTargets(params: {
   fade: EffectFade;
   zoom: EffectZoom;
   blur: EffectBlur;
-  transition?: Transition;
+  transition?: Transition | undefined;
 }) {
   const { slide, fade, zoom, blur, transition } = params;
   const hidden: TargetAndTransition = {};
@@ -276,9 +276,8 @@ function Effect({
       <m.div
         {...props}
         className={cn(className)}
-        style={style}
+        {...(style !== undefined ? { style } : {})}
         initial={false}
-        animate={undefined}
         exit={exit ?? { opacity: 0, transition: { duration: 0 } }}
         transition={{ duration: 0 }}
       >
@@ -297,10 +296,10 @@ function Effect({
         delay={delay}
         inViewMargin={inViewMargin}
         inViewOnce={inViewOnce}
-        transition={transition}
-        exit={exit}
-        className={className}
-        style={style}
+        {...(transition !== undefined ? { transition } : {})}
+        {...(exit !== undefined ? { exit } : {})}
+        {...(className !== undefined ? { className } : {})}
+        {...(style !== undefined ? { style } : {})}
         {...props}
       >
         {children}
@@ -330,15 +329,17 @@ function Effect({
       exit={exit ?? defaultExit}
       transition={buildEffectTransition(transition, delay)}
       className={cn(className)}
-      style={
-        skipMountAnim
-          ? style
-          : {
+      {...(skipMountAnim
+        ? style !== undefined
+          ? { style }
+          : {}
+        : {
+            style: {
               willChange,
-              backfaceVisibility: "hidden",
+              backfaceVisibility: "hidden" as const,
               ...style,
-            }
-      }
+            },
+          })}
       {...props}
     >
       {children}

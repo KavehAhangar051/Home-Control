@@ -46,7 +46,7 @@ export function WifiPasswordInput({
     <div className="relative" dir={dir}>
       <Input
         id={id}
-        ref={inputRef}
+        {...(inputRef !== undefined ? { ref: inputRef } : {})}
         name={name}
         type={showPassword ? "text" : "password"}
         value={value}

@@ -22,7 +22,7 @@ export function MacroConditionEditor({
     <ActionConditionsEditor
       actionLabel={`عملیات ${index + 1}`}
       conditions={conditions}
-      conditionLogic={conditionLogic}
+      {...(conditionLogic !== undefined ? { conditionLogic } : {})}
       segments={segments}
       allowTimeRange
       allowInputEvent

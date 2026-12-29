@@ -208,7 +208,7 @@ export default function CanvasWorkspace({
                   onUpdateSegmentAutoOff={handleUpdateSegmentAutoOff}
                   onSetupPlaceholder={handleSetupPlaceholder}
                   workspaceMacros={workspaceMacros}
-                  handleExecuteMacro={handleExecuteMacro}
+                  {...(handleExecuteMacro !== undefined ? { handleExecuteMacro } : {})}
                 />
               </div>
             );
@@ -238,7 +238,7 @@ export default function CanvasWorkspace({
                   showPort={settings.subMode === "graph"}
                   compactView={settings.compactView}
                   animationsEnabled={animationsEnabled}
-                  shapeConfig={nodeAppearanceConfigs[nodeId]}
+                  {...(nodeAppearanceConfigs[nodeId] !== undefined ? { shapeConfig: nodeAppearanceConfigs[nodeId] } : {})}
                   onSelect={bringNodeToFront}
                   onStartDrag={startNodeDrag}
                   onStartResize={startNodeResize}
@@ -307,7 +307,7 @@ export default function CanvasWorkspace({
                 >
                   <MacroWorkspaceCard
                     macro={macro}
-                    onExecute={handleExecuteMacro}
+                    {...(handleExecuteMacro !== undefined ? { onExecute: handleExecuteMacro } : {})}
                     isCompact={isCompact}
                     isUltraCompact={isUltraCompact}
                     isSelected={isSelected}

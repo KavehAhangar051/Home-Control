@@ -275,14 +275,18 @@ export default function TrellisGroupView({
                 onRemoveSegment={onRemoveSegment}
                 onTogglePin={onTogglePin}
                 onSetPinState={onSetPinState}
-                onUpdateSegmentMode={onUpdateSegmentMode}
-                onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
-                onSetupPlaceholder={onSetupPlaceholder}
+                {...(onUpdateSegmentMode !== undefined ? { onUpdateSegmentMode } : {})}
+                {...(onUpdateSegmentAutoOff !== undefined ? { onUpdateSegmentAutoOff } : {})}
+                {...(onSetupPlaceholder !== undefined ? { onSetupPlaceholder } : {})}
                 onPopOutSegment={handlePopOutSegment}
               />
             ))}
             {groupMacros.map((macro) => (
-              <MacroWorkspaceCard key={macro.id} macro={macro} onExecute={onExecuteMacro} />
+              <MacroWorkspaceCard
+                key={macro.id}
+                macro={macro}
+                {...(onExecuteMacro !== undefined ? { onExecute: onExecuteMacro } : {})}
+              />
             ))}
           </div>
         )}

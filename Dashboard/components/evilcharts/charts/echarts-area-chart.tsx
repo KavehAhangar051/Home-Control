@@ -266,8 +266,8 @@ type AreaSeriesConfig = {
   variant: AreaVariant;
   strokeVariant: StrokeVariant;
   strokeWidth: number;
-  curveType?: CurveType;
-  animationType?: AreaAnimationType;
+  curveType?: CurveType | undefined;
+  animationType?: AreaAnimationType | undefined;
   connectNulls: boolean;
   isClickable: boolean;
   enableBufferLine: boolean;
@@ -277,16 +277,16 @@ type AreaSeriesConfig = {
 
 type XAxisSlot = {
   present: boolean;
-  dataKey?: string;
-  tickFormatter?: (value: string, index: number) => string;
-  label?: string;
+  dataKey?: string | undefined;
+  tickFormatter?: ((value: string, index: number) => string) | undefined;
+  label?: string | undefined;
   hideDots: boolean;
 };
 type YAxisSlot = {
   present: boolean;
-  dataKey?: string;
-  tickFormatter?: (value: number, index: number) => string;
-  label?: string;
+  dataKey?: string | undefined;
+  tickFormatter?: ((value: number, index: number) => string) | undefined;
+  label?: string | undefined;
   hideDots: boolean;
 };
 type TooltipSlot = {
@@ -305,9 +305,9 @@ type LegendSlot = {
 };
 type BrushSlot = {
   present: boolean; // a <Brush> child was passed — replaces the old showBrush prop
-  height?: number;
-  formatLabel?: (value: string, index: number) => string;
-  onChange?: (range: { startIndex: number; endIndex: number }) => void;
+  height?: number | undefined;
+  formatLabel?: ((value: string, index: number) => string) | undefined;
+  onChange?: ((range: { startIndex: number; endIndex: number }) => void) | undefined;
 };
 
 type CollectedConfig = {
@@ -805,7 +805,7 @@ function buildMainAxes(ctx: OptionBuildContext): { xAxis: XAxisOption; yAxis: YA
     show: true,
     data: isLoading ? loadingData().map((_, i) => i) : categories,
     // Axis title — same size/color as the tick labels, pushed clear of them.
-    name: isLoading ? undefined : xAxisSlot.label,
+    ...(!isLoading && xAxisSlot.label !== undefined ? { name: xAxisSlot.label } : {}),
     nameLocation: "middle",
     nameGap: 30,
     nameTextStyle: { color: axisLabelColor, fontSize: 10 },
@@ -827,9 +827,9 @@ function buildMainAxes(ctx: OptionBuildContext): { xAxis: XAxisOption; yAxis: YA
       color: axisLabelColor,
       fontSize: 10,
       margin: 8,
-      formatter: xTickFormatter
-        ? (value: string, index: number) => xTickFormatter(value, index)
-        : undefined,
+      ...(xTickFormatter
+        ? { formatter: (value: string, index: number) => xTickFormatter(value, index) }
+        : {}),
     },
   };
 
@@ -839,9 +839,9 @@ function buildMainAxes(ctx: OptionBuildContext): { xAxis: XAxisOption; yAxis: YA
   const yAxis: YAxisOption = {
     type: "value",
     show: yAxisSlot.present || showGrid,
-    max: isExpanded ? 1 : undefined,
+    ...(isExpanded ? { max: 1 } : {}),
     // Axis title — rendered rotated alongside the tick labels, same styling.
-    name: isLoading ? undefined : yAxisSlot.label,
+    ...(!isLoading && yAxisSlot.label !== undefined ? { name: yAxisSlot.label } : {}),
     nameLocation: "middle",
     nameGap: 38,
     nameTextStyle: { color: axisLabelColor, fontSize: 10 },
@@ -866,11 +866,11 @@ function buildMainAxes(ctx: OptionBuildContext): { xAxis: XAxisOption; yAxis: YA
       color: axisLabelColor,
       fontSize: 10,
       margin: 8,
-      formatter: isExpanded
-        ? (value: number) => `${Math.round(value * 100)}%`
+      ...(isExpanded
+        ? { formatter: (value: number) => `${Math.round(value * 100)}%` }
         : yTickFormatter
-          ? (value: number, index: number) => yTickFormatter(value, index)
-          : undefined,
+          ? { formatter: (value: number, index: number) => yTickFormatter(value, index) }
+          : {}),
     },
   };
 
@@ -1023,7 +1023,7 @@ function buildBrushOption(
       xAxisIndex: 1,
       yAxisIndex: 1,
       data: data.map((row) => (row[key] == null ? null : Number(row[key]) || 0)),
-      stack: isStacked ? "__mini-total" : undefined,
+      ...(isStacked ? { stack: "__mini-total" } : {}),
       smooth: curve.smooth,
       step: curve.step,
       connectNulls: area.connectNulls,
@@ -1227,7 +1227,7 @@ function buildAreaSeries(ctx: OptionBuildContext): LineSeriesOption[] {
       name: typeof config[key]?.label === "string" ? config[key]?.label : key,
       type: "line",
       data: toPoints(mainValues),
-      stack: isStacked ? "total" : undefined,
+      ...(isStacked ? { stack: "total" } : {}),
       smooth: curve.smooth,
       step: curve.step,
       connectNulls: area.connectNulls,
@@ -1293,7 +1293,7 @@ function buildAreaSeries(ctx: OptionBuildContext): LineSeriesOption[] {
         // Its OWN stack, not "total" — a second series in the real stack would
         // double every key's contribution (broken geometry). This mirror stack
         // reproduces the same cumulative shape in a separate layer.
-        stack: isStacked ? "__reveal-total" : undefined,
+        ...(isStacked ? { stack: "__reveal-total" } : {}),
         smooth: curve.smooth,
         step: curve.step,
         connectNulls: false,
@@ -1329,7 +1329,7 @@ function buildAreaSeries(ctx: OptionBuildContext): LineSeriesOption[] {
       // Own mirror stack — a second series in "total" would double the last
       // points' stacked height (buffer drawn too high). Same values in the same
       // order give the identical cumulative height, so the dash lines up.
-      stack: isStacked ? "__buffer-total" : undefined,
+      ...(isStacked ? { stack: "__buffer-total" } : {}),
       smooth: curve.smooth,
       step: curve.step,
       connectNulls: true,
@@ -1374,7 +1374,7 @@ function buildAreaSeries(ctx: OptionBuildContext): LineSeriesOption[] {
       id: `${BUFFERFILL_PREFIX}${key}`,
       type: "line",
       data: toPoints(bufferValues),
-      stack: isStacked ? "__bufferfill-total" : undefined,
+      ...(isStacked ? { stack: "__bufferfill-total" } : {}),
       smooth: curve.smooth,
       step: curve.step,
       connectNulls: true,
@@ -1503,11 +1503,11 @@ type LiveState = {
   brushHover: { inside: boolean; left: boolean; right: boolean };
   // Latest callbacks/flags for the imperative ECharts event handlers.
   handlers: {
-    onBrushChange?: (range: { startIndex: number; endIndex: number }) => void;
-    onSelectionChange?: (key: string | null) => void;
+    onBrushChange?: ((range: { startIndex: number; endIndex: number }) => void) | undefined;
+    onSelectionChange?: ((key: string | null) => void) | undefined;
     clickableKeys: Set<string>;
     selectedDataKey: string | null;
-    brushFormatLabel?: (value: string, index: number) => string;
+    brushFormatLabel?: ((value: string, index: number) => string) | undefined;
     seriesKeys: string[];
     enableHoverHighlight: boolean;
     enableHoverReveal: boolean;
@@ -1823,7 +1823,7 @@ export function EChartsAreaChart<TData extends Record<string, unknown>>({
       xAxis: brush ? [xAxis, brush.miniXAxis] : xAxis,
       yAxis: brush ? [yAxis, brush.miniYAxis] : yAxis,
       tooltip: buildTooltipOption(ctx),
-      dataZoom: brush?.dataZoom,
+      ...(brush ? { dataZoom: brush.dataZoom } : {}),
       series,
     };
   }, [

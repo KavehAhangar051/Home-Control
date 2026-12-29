@@ -276,7 +276,9 @@ export function parseEasySetupFrames(raw: string | null | undefined): EasySetupF
         y: Math.round(Number(item["y"])),
         width: Math.max(MIN_FRAME_WIDTH, Math.round(Number(item["width"]))),
         height: Math.max(MIN_FRAME_HEIGHT, Math.round(Number(item["height"]))),
-        note: typeof item["note"] === "string" && item["note"].trim() ? item["note"].trim() : undefined,
+        ...(typeof item["note"] === "string" && item["note"].trim()
+          ? { note: item["note"].trim() }
+          : {}),
       });
     }
     return result;
@@ -341,10 +343,9 @@ export function parseEasySetupCustomGroups(raw: string | null | undefined): Easy
         title: item["title"].trim() || "گره گروهی",
         color,
         memberSegmentIds: memberIds,
-        description:
-          typeof item["description"] === "string" && item["description"].trim()
-            ? item["description"].trim()
-            : undefined,
+        ...(typeof item["description"] === "string" && item["description"].trim()
+          ? { description: item["description"].trim() }
+          : {}),
       });
     }
     return result;

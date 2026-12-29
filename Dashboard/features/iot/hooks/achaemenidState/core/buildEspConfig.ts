@@ -96,14 +96,15 @@ export function buildEspConfig(params: EspConfigBuildSource): EspConfig {
     auxNodes: params.auxNodes ?? [],
     hwModules: params.hwModules ?? [],
     compositeDevices: params.compositeDevices ?? [],
-    wifi:
-      params.wifiNetworksConfigured || accessPoint
-        ? {
-            networks: params.wifiNetworksConfigured ? params.wifiNetworks : undefined,
-            access_point: accessPoint || undefined,
-          }
-        : undefined,
-    mqtt: params.mqttConfig || undefined,
+    ...(params.wifiNetworksConfigured || accessPoint
+      ? {
+          wifi: {
+            ...(params.wifiNetworksConfigured ? { networks: params.wifiNetworks } : {}),
+            ...(accessPoint ? { access_point: accessPoint } : {}),
+          },
+        }
+      : {}),
+    ...(params.mqttConfig ? { mqtt: params.mqttConfig } : {}),
     worker_url: getCloudflareWorkerUrl(),
   };
 }

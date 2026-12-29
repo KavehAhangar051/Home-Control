@@ -514,7 +514,7 @@ export function buildConditionCircuitGraph(
         blockCode: `B${String(rangeIdx + 1).padStart(2, "0")} · CMP`,
         title: `بازه ${rangeIdx + 1} (${fmt(dispMin)} تا ${fmt(dispMax)} ${displayRange.unit})`,
         subtitle: `هیسترزیس: ±${fmt(dispHyst)} ${displayRange.unit}`,
-        badge: enabled ? undefined : "غیرفعال",
+        ...(enabled ? {} : { badge: "غیرفعال" }),
         tone,
         enabled,
         selection: { kind: "analog_range", rangeIndex: rangeIdx },
@@ -754,7 +754,7 @@ export function buildConditionCircuitGraph(
               actionIndex: actionIdx,
               targetPin: act.targetPin,
               isHttp: act.actionKind === "http",
-              timingLabel: timing ?? undefined,
+              ...(timing != null ? { timingLabel: timing } : {}),
             },
           });
 
@@ -765,12 +765,9 @@ export function buildConditionCircuitGraph(
             targetNodeId: outNodeId,
             targetPortId: "in",
             kind: edgeKind,
-            label:
-              sourceForOutNode === rangeNodeId
-                ? edgeKind === "enter"
-                  ? "ورود"
-                  : "خروج"
-                : undefined,
+            ...(sourceForOutNode === rangeNodeId
+              ? { label: edgeKind === "enter" ? "ورود" : "خروج" }
+              : {}),
             selection: {
               kind: "analog_action",
               rangeIndex: rangeIdx,
@@ -975,7 +972,7 @@ export function buildConditionCircuitGraph(
             actionIndex,
             guardCount: enabledGuards.length,
             conditionLogic: action.conditionLogic ?? "and",
-            timingLabel: timing ?? undefined,
+            ...(timing != null ? { timingLabel: timing } : {}),
           },
         });
 
@@ -1018,7 +1015,7 @@ export function buildConditionCircuitGraph(
           actionIndex,
           targetPin: action.targetPin,
           isHttp: action.actionKind === "http",
-          timingLabel: timing ?? undefined,
+          ...(timing != null ? { timingLabel: timing } : {}),
         },
       });
 

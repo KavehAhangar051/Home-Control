@@ -302,7 +302,9 @@ const canvas2d = (
   }
 
   if (!context && options?.desynchronized) {
-    context = canvas.getContext("2d", { ...options, desynchronized: undefined });
+    const fallbackOptions: CanvasRenderingContext2DSettings = { ...options };
+    delete fallbackOptions.desynchronized;
+    context = canvas.getContext("2d", fallbackOptions);
   }
 
   if (!context) {

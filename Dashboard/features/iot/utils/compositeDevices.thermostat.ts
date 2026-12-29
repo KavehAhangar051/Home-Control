@@ -150,7 +150,7 @@ export function evaluateThermostatState(params: {
       role: binding.role,
       desiredOn,
       isAnalogOutput: isAnalogOutputSegment(targetSeg),
-      pwmResolution: targetSeg.pwmResolution,
+      ...(targetSeg.pwmResolution !== undefined ? { pwmResolution: targetSeg.pwmResolution } : {}),
     });
   }
 

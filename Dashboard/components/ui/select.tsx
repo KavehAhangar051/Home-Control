@@ -305,7 +305,7 @@ export function Select({
       ) : null}
       <MorphSelect value={internalValue} onValueChange={handleValueChange} disabled={disabled}>
         <MorphSelectTrigger
-          ref={ref}
+          {...(ref !== undefined ? { ref } : {})}
           id={selectId}
           dir={dir}
           aria-label={ariaLabel}

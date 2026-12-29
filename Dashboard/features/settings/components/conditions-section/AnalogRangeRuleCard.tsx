@@ -255,8 +255,8 @@ export function AnalogRangeRuleCard({
         <RuleGuardConditionsEditor
           variant="inline"
           actionLabel={`بازه ${index + 1}`}
-          conditions={rule.conditions}
-          conditionLogic={rule.conditionLogic}
+          {...(rule.conditions !== undefined ? { conditions: rule.conditions } : {})}
+          {...(rule.conditionLogic !== undefined ? { conditionLogic: rule.conditionLogic } : {})}
           segments={segments}
           excludeSourcePin={inputPin}
           onChange={(conditions, conditionLogic) => {
@@ -265,7 +265,10 @@ export function AnalogRangeRuleCard({
                 (condition) => condition.enabled !== false && condition.parameter === "time_range",
               ) ?? false;
 
-            const updates: Partial<typeof rule> = { conditions, conditionLogic };
+            const updates: Partial<typeof rule> = {
+              ...(conditions !== undefined ? { conditions } : {}),
+              ...(conditionLogic !== undefined ? { conditionLogic } : {}),
+            };
 
             if (hasWorkerTimeGuard) {
               updates.onEnterActions = (rule.onEnterActions ?? []).map((action) => ({

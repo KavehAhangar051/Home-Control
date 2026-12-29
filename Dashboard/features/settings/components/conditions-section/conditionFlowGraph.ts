@@ -423,10 +423,10 @@ export function hydrateFlowGraphFromRule(
               targetPin: prop.targetPin,
               actionOn: true,
               isProportional: true,
-              analogActionId: prop.id,
+              ...(prop.id !== undefined ? { analogActionId: prop.id } : {}),
               outMin: prop.outMin,
               outMax: prop.outMax,
-              propUnit: prop.unit,
+              ...(prop.unit !== undefined ? { propUnit: prop.unit } : {}),
             } satisfies FlowOutputData,
           });
 
@@ -482,8 +482,9 @@ export function hydrateFlowGraphFromRule(
               data: {
                 actionType: act.actionType,
                 delay: Math.max(1, act.delay || (act.actionType === 3 ? 10 : 1)),
-                periodicIntervalSec:
-                  act.actionType === 3 ? Math.max(1, act.periodicIntervalSec || 1) : undefined,
+                ...(act.actionType === 3
+                  ? { periodicIntervalSec: Math.max(1, act.periodicIntervalSec || 1) }
+                  : {}),
               } satisfies FlowTimerData,
             });
             edges.push({
@@ -506,7 +507,7 @@ export function hydrateFlowGraphFromRule(
             width: outDims.width,
             height: outDims.height,
             data: {
-              analogActionId: act.id,
+              ...(act.id !== undefined ? { analogActionId: act.id } : {}),
               actionKind:
                 act.actionKind === "http"
                   ? "http"
@@ -515,15 +516,19 @@ export function hydrateFlowGraphFromRule(
                     : "segment",
               targetPin: act.targetPin,
               actionOn: act.actionState ?? true,
-              targetValue: act.targetValue,
-              analogMode: act.analogMode,
-              stepDelta: act.stepDelta,
-              stepUnit: act.stepUnit,
-              powerToggle: act.powerToggle,
-              effectConfig: act.effectConfig ? structuredClone(act.effectConfig) : undefined,
-              httpRequest: act.httpRequest ? structuredClone(act.httpRequest) : undefined,
-              notifyMessage: act.notifyMessage,
-              notifyTone: act.notifyTone,
+              ...(act.targetValue !== undefined ? { targetValue: act.targetValue } : {}),
+              ...(act.analogMode !== undefined ? { analogMode: act.analogMode } : {}),
+              ...(act.stepDelta !== undefined ? { stepDelta: act.stepDelta } : {}),
+              ...(act.stepUnit !== undefined ? { stepUnit: act.stepUnit } : {}),
+              ...(act.powerToggle !== undefined ? { powerToggle: act.powerToggle } : {}),
+              ...(act.effectConfig !== undefined
+                ? { effectConfig: structuredClone(act.effectConfig) }
+                : {}),
+              ...(act.httpRequest !== undefined
+                ? { httpRequest: structuredClone(act.httpRequest) }
+                : {}),
+              ...(act.notifyMessage !== undefined ? { notifyMessage: act.notifyMessage } : {}),
+              ...(act.notifyTone !== undefined ? { notifyTone: act.notifyTone } : {}),
             } satisfies FlowOutputData,
           });
           edges.push({
@@ -686,8 +691,9 @@ export function hydrateFlowGraphFromRule(
           data: {
             actionType: action.actionType,
             delay: Math.max(1, action.delay || (action.actionType === 3 ? 10 : 1)),
-            periodicIntervalSec:
-              action.actionType === 3 ? Math.max(1, action.periodicIntervalSec || 1) : undefined,
+            ...(action.actionType === 3
+              ? { periodicIntervalSec: Math.max(1, action.periodicIntervalSec || 1) }
+              : {}),
           } satisfies FlowTimerData,
         });
         edges.push({
@@ -718,15 +724,19 @@ export function hydrateFlowGraphFromRule(
                 : "segment",
           targetPin: action.targetPin,
           actionOn: action.actionOn,
-          targetValue: action.targetValue,
-          analogMode: action.analogMode,
-          stepDelta: action.stepDelta,
-          stepUnit: action.stepUnit,
-          powerToggle: action.powerToggle,
-          effectConfig: action.effectConfig ? structuredClone(action.effectConfig) : undefined,
-          httpRequest: action.httpRequest ? structuredClone(action.httpRequest) : undefined,
-          notifyMessage: action.notifyMessage,
-          notifyTone: action.notifyTone,
+          ...(action.targetValue !== undefined ? { targetValue: action.targetValue } : {}),
+          ...(action.analogMode !== undefined ? { analogMode: action.analogMode } : {}),
+          ...(action.stepDelta !== undefined ? { stepDelta: action.stepDelta } : {}),
+          ...(action.stepUnit !== undefined ? { stepUnit: action.stepUnit } : {}),
+          ...(action.powerToggle !== undefined ? { powerToggle: action.powerToggle } : {}),
+          ...(action.effectConfig !== undefined
+            ? { effectConfig: structuredClone(action.effectConfig) }
+            : {}),
+          ...(action.httpRequest !== undefined
+            ? { httpRequest: structuredClone(action.httpRequest) }
+            : {}),
+          ...(action.notifyMessage !== undefined ? { notifyMessage: action.notifyMessage } : {}),
+          ...(action.notifyTone !== undefined ? { notifyTone: action.notifyTone } : {}),
         } satisfies FlowOutputData,
       });
 
@@ -1082,22 +1092,28 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
             const targetList = branch === "enter" ? onEnterActions : onExitActions;
             if (targetList.length < MAX_ANALOG_RANGE_ACTIONS_PER_EDGE) {
               targetList.push({
-                id: oData.analogActionId,
+                ...(oData.analogActionId !== undefined ? { id: oData.analogActionId } : {}),
                 targetPin: oData.targetPin,
                 actionState: oData.actionOn,
                 targetValue: oData.targetValue ?? null,
                 actionType: nextType,
                 delay: nextType === 0 ? 0 : nextDelay,
-                periodicIntervalSec: nextType === 3 ? (nextInterval ?? 1) : undefined,
+                ...(nextType === 3 ? { periodicIntervalSec: nextInterval ?? 1 } : {}),
                 actionKind: oData.actionKind,
-                analogMode: oData.analogMode,
-                stepDelta: oData.stepDelta,
-                stepUnit: oData.stepUnit,
-                powerToggle: oData.powerToggle,
-                effectConfig: oData.effectConfig ? structuredClone(oData.effectConfig) : undefined,
-                httpRequest: oData.httpRequest ? structuredClone(oData.httpRequest) : undefined,
-                notifyMessage: oData.notifyMessage,
-                notifyTone: oData.notifyTone,
+                ...(oData.analogMode !== undefined ? { analogMode: oData.analogMode } : {}),
+                ...(oData.stepDelta !== undefined ? { stepDelta: oData.stepDelta } : {}),
+                ...(oData.stepUnit !== undefined ? { stepUnit: oData.stepUnit } : {}),
+                ...(oData.powerToggle !== undefined ? { powerToggle: oData.powerToggle } : {}),
+                ...(oData.effectConfig !== undefined
+                  ? { effectConfig: structuredClone(oData.effectConfig) }
+                  : {}),
+                ...(oData.httpRequest !== undefined
+                  ? { httpRequest: structuredClone(oData.httpRequest) }
+                  : {}),
+                ...(oData.notifyMessage !== undefined
+                  ? { notifyMessage: oData.notifyMessage }
+                  : {}),
+                ...(oData.notifyTone !== undefined ? { notifyTone: oData.notifyTone } : {}),
               });
             }
           }
@@ -1136,8 +1152,9 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
         onEnterActions,
         onExitActions,
         proportionalActions,
-        conditionLogic: mergedGuards.length > 0 ? mergedLogic : undefined,
-        conditions: mergedGuards.length > 0 ? mergedGuards : undefined,
+        ...(mergedGuards.length > 0
+          ? { conditionLogic: mergedLogic, conditions: mergedGuards }
+          : {}),
       });
     }
 
@@ -1194,18 +1211,23 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
           targetValue: oData.targetValue ?? null,
           actionType: nextType,
           delay: nextType === 0 ? 0 : nextDelay,
-          periodicIntervalSec: nextType === 3 ? (nextInterval ?? 1) : undefined,
+          ...(nextType === 3 ? { periodicIntervalSec: nextInterval ?? 1 } : {}),
           actionKind: oData.actionKind,
-          analogMode: oData.analogMode,
-          stepDelta: oData.stepDelta,
-          stepUnit: oData.stepUnit,
-          powerToggle: oData.powerToggle,
-          effectConfig: oData.effectConfig ? structuredClone(oData.effectConfig) : undefined,
-          httpRequest: oData.httpRequest ? structuredClone(oData.httpRequest) : undefined,
-          notifyMessage: oData.notifyMessage,
-          notifyTone: oData.notifyTone,
-          conditionLogic: nextGuards.length > 0 ? nextLogic : undefined,
-          conditions: nextGuards.length > 0 ? nextGuards : undefined,
+          ...(oData.analogMode !== undefined ? { analogMode: oData.analogMode } : {}),
+          ...(oData.stepDelta !== undefined ? { stepDelta: oData.stepDelta } : {}),
+          ...(oData.stepUnit !== undefined ? { stepUnit: oData.stepUnit } : {}),
+          ...(oData.powerToggle !== undefined ? { powerToggle: oData.powerToggle } : {}),
+          ...(oData.effectConfig !== undefined
+            ? { effectConfig: structuredClone(oData.effectConfig) }
+            : {}),
+          ...(oData.httpRequest !== undefined
+            ? { httpRequest: structuredClone(oData.httpRequest) }
+            : {}),
+          ...(oData.notifyMessage !== undefined ? { notifyMessage: oData.notifyMessage } : {}),
+          ...(oData.notifyTone !== undefined ? { notifyTone: oData.notifyTone } : {}),
+          ...(nextGuards.length > 0
+            ? { conditionLogic: nextLogic, conditions: nextGuards }
+            : {}),
         });
       }
       return;
@@ -1549,8 +1571,9 @@ export function createFlowNodeFromPayload(
         data: {
           actionType: payload.actionType,
           delay: Math.max(1, payload.delay),
-          periodicIntervalSec:
-            payload.actionType === 3 ? Math.max(1, payload.periodicIntervalSec ?? 1) : undefined,
+          ...(payload.actionType === 3
+            ? { periodicIntervalSec: Math.max(1, payload.periodicIntervalSec ?? 1) }
+            : {}),
         } satisfies FlowTimerData,
       };
     }
@@ -1597,17 +1620,15 @@ export function createFlowNodeFromPayload(
           actionOn: true,
           targetValue:
             isPwmTarget && !payload.isProportional ? percentToAnalogDuty(80, pwmRes) : null,
-          analogMode: isPwmTarget ? "set" : undefined,
-          httpRequest:
-            payload.actionKind === "http"
-              ? { method: "GET", url: "", headers: [], body: "" }
-              : undefined,
-          notifyMessage: payload.actionKind === "notify" ? "" : undefined,
-          notifyTone: payload.actionKind === "notify" ? "info" : undefined,
-          isProportional: payload.isProportional,
-          outMin: payload.isProportional ? 0 : undefined,
-          outMax: payload.isProportional ? 100 : undefined,
-          propUnit: payload.isProportional ? "percent" : undefined,
+          ...(isPwmTarget ? { analogMode: "set" as const } : {}),
+          ...(payload.actionKind === "http"
+            ? { httpRequest: { method: "GET", url: "", headers: [], body: "" } }
+            : {}),
+          ...(payload.actionKind === "notify" ? { notifyMessage: "", notifyTone: "info" } : {}),
+          ...(payload.isProportional !== undefined
+            ? { isProportional: payload.isProportional }
+            : {}),
+          ...(payload.isProportional ? { outMin: 0, outMax: 100, propUnit: "percent" } : {}),
         } satisfies FlowOutputData,
       };
     }

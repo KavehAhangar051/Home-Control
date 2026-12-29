@@ -26,7 +26,12 @@ export function Button({
       data-variant={variant}
       data-size={size}
       type={type}
-      className={buttonVariants({ variant, size, static: isStatic, className })}
+      className={buttonVariants({
+        variant,
+        size,
+        static: isStatic,
+        ...(className !== undefined ? { className } : {}),
+      })}
       {...props}
     />
   );

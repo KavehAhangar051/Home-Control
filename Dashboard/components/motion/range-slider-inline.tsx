@@ -601,7 +601,7 @@ export function InlineSlider({
       </div>
       <m.div
         aria-hidden="true"
-        animate={reduce ? undefined : dragging ? HANDLE_DRAG_SCALE : HANDLE_IDLE_SCALE}
+        {...(!reduce ? { animate: dragging ? HANDLE_DRAG_SCALE : HANDLE_IDLE_SCALE } : {})}
         transition={SPRING_BOUNCY}
         className="pointer-events-none absolute left-0 top-1/2 h-6 w-1 text-accent3"
         style={{

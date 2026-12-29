@@ -272,10 +272,11 @@ function getTranslatedBuiltinLabel(id: string | undefined, fallbackLabel: string
 }
 
 function translateMenuItem(item: MenuItem): MenuItem {
+  const { items, ...rest } = item;
   return {
-    ...item,
+    ...rest,
     label: getTranslatedBuiltinLabel(item.id, item.label),
-    items: item.items ? item.items.map(translateMenuItem) : undefined,
+    ...(items !== undefined ? { items: items.map(translateMenuItem) } : {}),
   };
 }
 

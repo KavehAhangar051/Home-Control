@@ -50,9 +50,9 @@ function IconComponent({ size, ...props }: TemperatureProps) {
         d="M12 15V8"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["mercury"]}
+        {...(variants["mercury"] !== undefined ? { variants: variants["mercury"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
     </m.svg>
   );

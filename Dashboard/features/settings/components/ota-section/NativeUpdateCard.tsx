@@ -251,7 +251,7 @@ export default function NativeUpdateCard({
                       >
                         <PlatformIcon
                           icon={isOpening ? RefreshCw : Download}
-                          className={isOpening ? "animate-spin" : undefined}
+                          {...(isOpening ? { className: "animate-spin" } : {})}
                         />
                         {isOpening ? "در حال باز کردن…" : "دریافت برنامه"}
                       </button>

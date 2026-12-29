@@ -74,26 +74,35 @@ export function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBund
     const exportedAt = envelope.exportedAt ?? new Date().toISOString();
     // SAFETY: The envelope schema validated espConfig from an external JsonValue payload; the Cloudflare mapper normalizes domain fields.
     const normalizedConfig = deserializeFromCloudflare(envelope.espConfig as CloudflareRawPayload);
+    const trellisWorkspace =
+      envelope.trellisWorkspace !== undefined
+        ? parseBackupTrellisWorkspace(envelope.trellisWorkspace)
+        : undefined;
+    const canvasWorkspace =
+      envelope.canvasWorkspace !== undefined
+        ? parseBackupCanvasWorkspace(envelope.canvasWorkspace)
+        : undefined;
+    const spatialWorkspace =
+      envelope.spatialWorkspace !== undefined
+        ? parseBackupSpatialWorkspace(envelope.spatialWorkspace)
+        : undefined;
 
     return {
       schema: DASHBOARD_BACKUP_SCHEMA,
       exportedAt,
       espConfig: normalizedConfig,
-      preferences: envelope.preferences ? parseBackupPreferences(envelope.preferences) : undefined,
-      connection: envelope.connection ? parseBackupConnection(envelope.connection) : undefined,
-      trellisWorkspace: envelope.trellisWorkspace
-        ? parseBackupTrellisWorkspace(envelope.trellisWorkspace)
-        : undefined,
-      canvasWorkspace: envelope.canvasWorkspace
-        ? parseBackupCanvasWorkspace(envelope.canvasWorkspace)
-        : undefined,
-      spatialWorkspace: envelope.spatialWorkspace
-        ? parseBackupSpatialWorkspace(envelope.spatialWorkspace)
-        : undefined,
-      workflows:
-        envelope.workflows !== undefined && isWorkflowStudioState(envelope.workflows)
-          ? envelope.workflows
-          : undefined,
+      ...(envelope.preferences !== undefined
+        ? { preferences: parseBackupPreferences(envelope.preferences) }
+        : {}),
+      ...(envelope.connection !== undefined
+        ? { connection: parseBackupConnection(envelope.connection) }
+        : {}),
+      ...(trellisWorkspace !== undefined ? { trellisWorkspace } : {}),
+      ...(canvasWorkspace !== undefined ? { canvasWorkspace } : {}),
+      ...(spatialWorkspace !== undefined ? { spatialWorkspace } : {}),
+      ...(envelope.workflows !== undefined && isWorkflowStudioState(envelope.workflows)
+        ? { workflows: envelope.workflows }
+        : {}),
     };
   }
 

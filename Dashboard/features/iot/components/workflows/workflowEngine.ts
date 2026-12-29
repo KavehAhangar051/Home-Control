@@ -216,20 +216,26 @@ export function createWorkflowNode({
     height: dims.height,
     zIndex,
     label: isTimeWindow ? "بازهٔ زمانی" : label,
-    timeWindow: isTimeWindow
-      ? { startTime: "08:00", endTime: "18:00", mode: "inside", timeZone: "Asia/Tehran" }
-      : undefined,
-    inputCount: defaultInputCount > 0 ? defaultInputCount : undefined,
-    segmentId: payload.segmentId,
-    actionMode: payload.kind === "segment" || payload.kind === "group" ? "turn_on" : undefined,
-    groupName: payload.groupName,
-    isCustomGroup: payload.isCustomGroup,
-    memberSegmentIds: payload.kind === "group" ? memberSegmentIds : undefined,
-    groupEvalMode: payload.kind === "group" ? "any_on" : undefined,
-    timerSeconds: payload.kind === "timer" ? DEFAULT_TIMER_SECONDS : undefined,
-    timerMode: payload.kind === "timer" ? "delay" : undefined,
-    scheduleTime: payload.kind === "trigger_schedule" ? DEFAULT_SCHEDULE_TIME : undefined,
-    scheduleDays: payload.kind === "trigger_schedule" ? [...ALL_WEEK_DAYS] : undefined,
+    ...(isTimeWindow
+      ? {
+          timeWindow: {
+            startTime: "08:00",
+            endTime: "18:00",
+            mode: "inside" as const,
+            timeZone: "Asia/Tehran",
+          },
+        }
+      : {}),
+    ...(defaultInputCount > 0 ? { inputCount: defaultInputCount } : {}),
+    ...(payload.segmentId !== undefined ? { segmentId: payload.segmentId } : {}),
+    ...(payload.kind === "segment" || payload.kind === "group" ? { actionMode: "turn_on" as const } : {}),
+    ...(payload.groupName !== undefined ? { groupName: payload.groupName } : {}),
+    ...(payload.isCustomGroup !== undefined ? { isCustomGroup: payload.isCustomGroup } : {}),
+    ...(payload.kind === "group" ? { memberSegmentIds, groupEvalMode: "any_on" as const } : {}),
+    ...(payload.kind === "timer" ? { timerSeconds: DEFAULT_TIMER_SECONDS, timerMode: "delay" as const } : {}),
+    ...(payload.kind === "trigger_schedule"
+      ? { scheduleTime: DEFAULT_SCHEDULE_TIME, scheduleDays: [...ALL_WEEK_DAYS] }
+      : {}),
   };
 }
 
@@ -337,7 +343,7 @@ export function computeFitWorkflowViewport(
 
   return computeCenteredFitViewport(nodes, containerWidth, containerHeight, {
     padding: isMobile ? FIT_VIEW_MOBILE_PADDING : FIT_VIEW_DESKTOP_PADDING,
-    insets: isMobile ? { top: 88, right: 20, bottom: 96, left: 20 } : undefined,
+    ...(isMobile ? { insets: { top: 88, right: 20, bottom: 96, left: 20 } } : {}),
     minBoundsWidth: FIT_VIEW_MIN_BOUNDS_WIDTH,
     minBoundsHeight: FIT_VIEW_MIN_BOUNDS_HEIGHT,
     maxZoom: FIT_VIEW_MAX_ZOOM,

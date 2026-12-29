@@ -364,8 +364,7 @@ export default function useSegmentButtonProps({
   return useMemo(
     () => ({
       ...handlers,
-      "aria-busy": pending || undefined,
-      "data-pin-pending": pending ? ("true" as const) : undefined,
+      ...(pending ? { "aria-busy": true as const, "data-pin-pending": "true" as const } : {}),
     }),
     [handlers, pending],
   );

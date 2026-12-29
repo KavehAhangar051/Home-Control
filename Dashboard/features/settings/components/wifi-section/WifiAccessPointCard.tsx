@@ -136,7 +136,7 @@ function WifiAccessPointEditor({
             dir="ltr"
             placeholder="حداقل 8 کاراکتر"
             className="min-h-11 bg-card-bg-solid text-base sm:text-sm"
-            aria-invalid={Boolean(errors.password) || undefined}
+            {...(errors.password ? { "aria-invalid": true } : {})}
             aria-describedby={errors.password ? `${passwordId}-error` : `${passwordId}-help`}
           />
           <div>
@@ -307,13 +307,21 @@ export function WifiAccessPointCard() {
                 setTempSsid={(val) => {
                   setTempSsid(val);
 
-                  if (errors.ssid) setErrors((prev) => ({ ...prev, ssid: undefined }));
+                  if (errors.ssid)
+                    setErrors((prev) => {
+                      const { ssid: _ssid, ...rest } = prev;
+                      return rest;
+                    });
                 }}
                 tempPassword={tempPassword}
                 setTempPassword={(val) => {
                   setTempPassword(val);
 
-                  if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                  if (errors.password)
+                    setErrors((prev) => {
+                      const { password: _password, ...rest } = prev;
+                      return rest;
+                    });
                 }}
                 errors={errors}
                 isSaving={isSaving}

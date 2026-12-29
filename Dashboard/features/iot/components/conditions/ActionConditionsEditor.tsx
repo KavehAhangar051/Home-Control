@@ -488,9 +488,10 @@ export function ActionConditionsEditor({
                                         ? activeDays.filter((d) => d !== w.day)
                                         : [...activeDays, w.day];
 
+                                      const { days: _prevDays, ...condWithoutDays } = cond;
                                       handleUpdateCondition(idx, {
-                                        ...cond,
-                                        days: nextDays.length > 0 ? nextDays : undefined,
+                                        ...condWithoutDays,
+                                        ...(nextDays.length > 0 ? { days: nextDays } : {}),
                                       });
                                     }}
                                     className={`min-h-9 min-w-9 cursor-pointer rounded-lg border px-2 text-xs font-semibold transition-colors ${
@@ -920,13 +921,13 @@ export function RuleGuardConditionsEditor({
       actionLabel={actionLabel}
       title={title}
       conditions={mapped}
-      conditionLogic={conditionLogic}
+      {...(conditionLogic !== undefined ? { conditionLogic } : {})}
       segments={segments}
       allowTimeRange={true}
       allowInputEvent={true}
       allowFailureMessage={false}
       maxConditions={MAX_RULE_CONDITIONS_PER_ACTION}
-      excludeSourcePin={excludeSourcePin}
+      {...(excludeSourcePin !== undefined ? { excludeSourcePin } : {})}
       variant={variant}
       onChange={(nextList, nextLogic) => {
         const cleaned: RuleGuardCondition[] = nextList.map((condition) => {

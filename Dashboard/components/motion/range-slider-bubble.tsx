@@ -38,9 +38,10 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
   const reduce = useDashboardReducedMotion();
 
   // A bare number needs no valueText — it would only repeat aria-valuenow.
+  const resolvedFormatValueText = options.formatValueText ?? format;
   const { percent, current, dragging, trackProps, sliderProps } = useSlider({
     ...options,
-    formatValueText: options.formatValueText ?? format,
+    ...(resolvedFormatValueText !== undefined ? { formatValueText: resolvedFormatValueText } : {}),
   });
 
   const trackWidth = useMotionValue(0);
@@ -177,7 +178,7 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
         >
           <m.div
             className="size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent3 bg-card-bg-solid shadow-sm [backface-visibility:hidden]"
-            animate={reduce ? undefined : { scale: dragging ? 1.25 : 1 }}
+            {...(!reduce ? { animate: { scale: dragging ? 1.25 : 1 } } : {})}
             transition={SPRING_PRESS}
           />
         </m.div>
@@ -205,18 +206,18 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
                       : { opacity: 0, scale: 0.92, y: 10, transition: TRANSITION_EXIT_QUICK }
                   }
                   transition={reduce ? { duration: 0 } : SPRING_PANEL}
-                  style={
-                    reduce
-                      ? undefined
-                      : {
+                  {...(!reduce
+                    ? {
+                        style: {
                           rotate: tilt,
                           scaleX: squash,
                           scaleY: stretch,
                           originY: 1,
-                          willChange: "transform",
-                          backfaceVisibility: "hidden",
-                        }
-                  }
+                          willChange: "transform" as const,
+                          backfaceVisibility: "hidden" as const,
+                        },
+                      }
+                    : {})}
                   className="relative whitespace-nowrap rounded-xl bg-accent3 px-2.5 py-1 text-sm font-medium tabular-nums text-accent3-foreground shadow-md"
                 >
                   {readout}

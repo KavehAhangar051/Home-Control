@@ -57,7 +57,7 @@ export async function fetchLatestFirmwareRelease(
 ): Promise<GitHubFirmwareReleaseInfo> {
   const response = await fetch(HARDWARE_RELEASE_API, {
     headers: { Accept: "application/vnd.github+json" },
-    signal,
+    signal: signal ?? null,
   });
 
   if (!response.ok) {
@@ -99,7 +99,7 @@ export async function fetchLatestFirmwareRelease(
   let sha256 = "";
 
   if (manifestUrl) {
-    const manifestRes = await fetch(manifestUrl, { signal });
+    const manifestRes = await fetch(manifestUrl, { signal: signal ?? null });
 
     if (manifestRes.ok) {
       const manifestRaw: unknown = await manifestRes.json();

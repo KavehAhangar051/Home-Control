@@ -49,8 +49,8 @@ export function ScheduleFields({
           showSeconds
           className="min-h-11 bg-card-bg [&_button]:min-w-11"
           aria-label="ساعت اجرا"
-          aria-invalid={timeInvalid || undefined}
-          aria-describedby={timeInvalid ? errorMessageId : undefined}
+          {...(timeInvalid ? { "aria-invalid": true as const } : {})}
+          {...(timeInvalid && errorMessageId !== undefined ? { "aria-describedby": errorMessageId } : {})}
         />
       </div>
       <div className="col-span-2 min-w-0 @xl/card:col-span-1">
@@ -206,7 +206,7 @@ export function WeatherIntervalFields({
           setIntervalMinutes(e.target.value === "" ? "" : Number(e.target.value) * 60)
         }
         className="min-h-11 bg-card-bg"
-        error={invalid ? "بازه بررسی آب‌وهوا را مشخص کن" : undefined}
+        {...(invalid ? { error: "بازه بررسی آب‌وهوا را مشخص کن" } : {})}
       >
         <option value="" disabled>
           انتخاب کن…

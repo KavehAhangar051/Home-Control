@@ -81,7 +81,7 @@ function ActiveCard({
     useOptimisticPinState({
       isPinOn,
       onTogglePin,
-      onSetPinState,
+      ...(onSetPinState !== undefined ? { onSetPinState } : {}),
     });
 
   const buttonProps = useSegmentButtonProps({
@@ -97,7 +97,7 @@ function ActiveCard({
     autoOff: segment.auto_off,
     mode,
     pin: segment.pin,
-    onSetPinState,
+    ...(onSetPinState !== undefined ? { onSetPinState } : {}),
   });
 
   const activeSurfaceClass = effectivePinOn
@@ -124,11 +124,11 @@ function ActiveCard({
           isCompact={isCompact}
           mode={mode}
           onRemove={onRemove}
-          onUpdateSegmentMode={onUpdateSegmentMode}
-          handleRef={handleRef}
+          {...(onUpdateSegmentMode !== undefined ? { onUpdateSegmentMode } : {})}
+          {...(handleRef !== undefined ? { handleRef } : {})}
           countdown={countdown}
-          onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
-          groupMaxCols={groupMaxCols}
+          {...(onUpdateSegmentAutoOff !== undefined ? { onUpdateSegmentAutoOff } : {})}
+          {...(groupMaxCols !== undefined ? { groupMaxCols } : {})}
         />
 
         <CardBody
@@ -136,8 +136,8 @@ function ActiveCard({
           isPinOn={effectivePinOn}
           isCompact={isCompact}
           isUltraCompact={isUltraCompact}
-          isMobileTwoCol={isMobileTwoCol}
-          densityFactor={densityFactor}
+          {...(isMobileTwoCol !== undefined ? { isMobileTwoCol } : {})}
+          {...(densityFactor !== undefined ? { densityFactor } : {})}
           mode={mode}
           buttonProps={buttonProps}
           animationsEnabled={shouldAnimate}

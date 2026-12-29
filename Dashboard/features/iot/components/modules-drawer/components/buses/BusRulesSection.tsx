@@ -154,7 +154,7 @@ export default function BusRulesSection({
       busId: sourceBusId,
       codeId: sourceCodeId,
       enabled: true,
-      triggerMode: isPinTrigger ? triggerMode : undefined,
+      ...(isPinTrigger ? { triggerMode } : {}),
       actionKind,
       targetId,
       actionParam,

@@ -78,7 +78,7 @@ export function FluidSlider({
       {...trackProps}
       dir="ltr"
       // Scale only on Y during drag so horizontal pointer hit edges never shift.
-      animate={reduce ? undefined : { scaleY: dragging ? 1.04 : 1 }}
+      {...(!reduce ? { animate: { scaleY: dragging ? 1.04 : 1 } } : {})}
       transition={SPRING_PRESS}
       style={{ willChange: dragging ? "transform" : undefined }}
       className={cn(

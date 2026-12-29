@@ -112,11 +112,16 @@ export default function PermissionsStatusCard() {
     showToast("راه‌اندازی اولیه از نو شروع شد.", "success");
   };
 
-  const rows = STATUS_ROWS.map(({ id, label, Icon }) => ({
-    label,
-    Icon,
-    ...getStatusReading(statuses[id]?.status, statuses[id]?.detail),
-  }));
+  const rows = STATUS_ROWS.map(({ id, label, Icon }) => {
+    const reading = getStatusReading(statuses[id]?.status, statuses[id]?.detail);
+    return {
+      label,
+      Icon,
+      value: reading.value,
+      tone: reading.tone,
+      ...(reading.detail !== undefined ? { detail: reading.detail } : {}),
+    };
+  });
 
   return (
     <section className="min-w-0 space-y-3" aria-labelledby="android-permissions-heading">

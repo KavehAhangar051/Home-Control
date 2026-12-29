@@ -57,7 +57,7 @@ interface Props {
   canAddSameTrigger?: boolean;
   onAddSameTrigger?: () => void;
   onRemove: () => void;
-  onUpdate: (updates: Partial<ConditionAction>) => void;
+  onUpdate: (updates: { [K in keyof ConditionAction]?: ConditionAction[K] | undefined }) => void;
 }
 
 export function ConditionActionItem({
@@ -256,7 +256,7 @@ export function ConditionActionItem({
         {isHttpAction && (
           <MacroHttpActionFields
             index={idx + 1}
-            request={action.httpRequest}
+            {...(action.httpRequest !== undefined ? { request: action.httpRequest } : {})}
             onChange={(httpRequest) => onUpdate({ httpRequest })}
           />
         )}
@@ -512,7 +512,7 @@ export function ConditionActionItem({
           <RuleEffectActionFields
             index={idx + 1}
             isAnalog={false}
-            value={action.effectConfig}
+            {...(action.effectConfig !== undefined ? { value: action.effectConfig } : {})}
             onChange={(nextEffect) =>
               onUpdate({
                 analogMode: "effect",
@@ -713,8 +713,10 @@ export function ConditionActionItem({
           <RuleGuardConditionsEditor
             variant="inline"
             actionLabel={`عملیات ${idx + 1}`}
-            conditions={action.conditions}
-            conditionLogic={action.conditionLogic}
+            {...(action.conditions !== undefined ? { conditions: action.conditions } : {})}
+            {...(action.conditionLogic !== undefined
+              ? { conditionLogic: action.conditionLogic }
+              : {})}
             segments={segments}
             excludeSourcePin={inputPin}
             onChange={(conditions, conditionLogic) => {
@@ -724,7 +726,10 @@ export function ConditionActionItem({
                     condition.enabled !== false && condition.parameter === "time_range",
                 ) ?? false;
 
-              const updates: Partial<ConditionAction> = { conditions, conditionLogic };
+              const updates: { [K in keyof ConditionAction]?: ConditionAction[K] | undefined } = {
+                conditions,
+                conditionLogic,
+              };
 
               if (needsWorker) {
                 updates.reqHold = 0;

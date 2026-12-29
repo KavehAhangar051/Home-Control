@@ -199,7 +199,7 @@ export default function PwaUpdateManager() {
           >
             <PlatformIcon
               icon={RefreshCw}
-              className={state === "checking" ? "animate-spin" : undefined}
+              {...(state === "checking" ? { className: "animate-spin" } : {})}
             />
             {state === "checking" ? (
               <TextShimmer duration={1.6}>در حال بررسی…</TextShimmer>

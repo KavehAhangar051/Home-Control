@@ -173,13 +173,17 @@ export default function CanvasGroupBody({
               onRemoveSegment={onRemoveSegment}
               onTogglePin={onTogglePin}
               onSetPinState={onSetPinState}
-              onUpdateSegmentMode={onUpdateSegmentMode}
-              onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
-              onSetupPlaceholder={onSetupPlaceholder}
+              {...(onUpdateSegmentMode !== undefined ? { onUpdateSegmentMode } : {})}
+              {...(onUpdateSegmentAutoOff !== undefined ? { onUpdateSegmentAutoOff } : {})}
+              {...(onSetupPlaceholder !== undefined ? { onSetupPlaceholder } : {})}
             />
           ))}
           {groupMacros.map((macro) => (
-            <MacroWorkspaceCard key={macro.id} macro={macro} onExecute={onExecuteMacro} />
+            <MacroWorkspaceCard
+              key={macro.id}
+              macro={macro}
+              {...(onExecuteMacro !== undefined ? { onExecute: onExecuteMacro } : {})}
+            />
           ))}
         </div>
       )}

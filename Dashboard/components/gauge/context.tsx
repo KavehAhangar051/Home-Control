@@ -97,39 +97,39 @@ export type GaugeReadingProps = {
    * from `from`, so `[22, 6]` on a 24-hour ring is the night, not the day.
    */
   value: number | GaugeRange
-  min?: number
-  max?: number
+  min?: number | undefined
+  max?: number | undefined
   /**
    * Animate towards new values. `true` uses a gentle spring; pass a
    * `GaugeTransition` to tune it or switch to a timed tween. Omit for
    * instant updates.
    */
-  transition?: GaugeTransition | boolean
+  transition?: GaugeTransition | boolean | undefined
   /** Where the value starts on mount when animating, for a sweep-in effect.
       A single number starts both ends of a range there, so it opens out. */
-  initialValue?: number | GaugeRange
+  initialValue?: number | GaugeRange | undefined
   /**
    * Treat the domain as circular, as a compass rose or clock face is: the
    * value is mapped into the domain modulo its span and animates the
    * shortest way round, so a heading crossing north never swings the long
    * way back. Meant for closed rings, where `min` and `max` read the same.
    */
-  wrap?: boolean
+  wrap?: boolean | undefined
 }
 
 /** The domain, geometry and animation a round gauge takes. */
 export type GaugeDomainProps = GaugeReadingProps & {
   /** Gauge degrees, clockwise from six o'clock. */
-  startAngle?: number
-  endAngle?: number
+  startAngle?: number | undefined
+  endAngle?: number | undefined
   /** Reference radius in SVG units. Every child positions itself against this. */
-  radius?: number
+  radius?: number | undefined
   /**
    * Turn the whole scale this many degrees clockwise, the way a compass card
    * turns under a fixed lubber line. Animated by `transition`, always the
    * shortest way round.
    */
-  rotate?: number
+  rotate?: number | undefined
 }
 
 const useGaugeReading = ({
@@ -163,12 +163,12 @@ const useGaugeReading = ({
 
   const shown = useAnimatedValue(target!, transition, {
     span,
-    initial: initialTo,
+    ...(initialTo !== undefined ? { initial: initialTo } : {}),
     wrap,
   })
   const shownFrom = useAnimatedValue(targetFrom!, transition, {
     span,
-    initial: range ? initialFrom : undefined,
+    ...(range && initialFrom !== undefined ? { initial: initialFrom } : {}),
     wrap,
   })
 
@@ -222,10 +222,10 @@ export const useGaugeContextValue = ({
 /** The domain, geometry and animation a linear gauge takes. */
 export type LinearGaugeDomainProps = GaugeReadingProps & {
   /** Which way the bar runs. A vertical bar fills upward. */
-  orientation?: GaugeOrientation
+  orientation?: GaugeOrientation | undefined
   /** Length of the bar in SVG units, end to end. Every child positions
       itself along it, centred on the origin. */
-  length?: number
+  length?: number | undefined
 }
 
 /** The context a linear gauge root publishes, as `useGaugeContextValue`

@@ -1457,7 +1457,10 @@ export function SystemGraphCanvas({
                   />
                   {node.kind === "macro" ? (
                     <span className="grid shrink-0 place-items-center text-accent3">
-                      <MacroGlyph icon={node.icon} className="size-3.5 shrink-0" />
+                      <MacroGlyph
+                        {...(node.icon !== undefined ? { icon: node.icon } : {})}
+                        className="size-3.5 shrink-0"
+                      />
                     </span>
                   ) : (
                     <IconComp

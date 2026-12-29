@@ -723,7 +723,9 @@ export function ConditionInputRail({
                           kind: "timer",
                           actionType: t.actionType,
                           delay: t.delay,
-                          periodicIntervalSec: t.periodicIntervalSec,
+                          ...(t.periodicIntervalSec !== undefined
+                            ? { periodicIntervalSec: t.periodicIntervalSec }
+                            : {}),
                         })
                       }
                       onClick={() =>
@@ -731,7 +733,9 @@ export function ConditionInputRail({
                           kind: "timer",
                           actionType: t.actionType,
                           delay: t.delay,
-                          periodicIntervalSec: t.periodicIntervalSec,
+                          ...(t.periodicIntervalSec !== undefined
+                            ? { periodicIntervalSec: t.periodicIntervalSec }
+                            : {}),
                         })
                       }
                       className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-border-color bg-bg-main px-2.5 py-2 text-start transition-colors hover:border-warning hover:bg-warning/5 md:cursor-grab md:active:cursor-grabbing"

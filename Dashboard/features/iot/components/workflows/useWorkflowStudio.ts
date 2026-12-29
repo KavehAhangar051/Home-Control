@@ -380,7 +380,7 @@ export function useWorkflowStudio({
     onRecordUndoSnapshot: () => recordUndoRef.current(activeWorkflowRef.current),
     setSelectedNodeId,
     setSelectedEdgeId,
-    showToast,
+    ...(showToast !== undefined ? { showToast } : {}),
   });
 
   const {
@@ -429,7 +429,7 @@ export function useWorkflowStudio({
       pendingDocumentId && pendingDocumentId !== activeWorkflow?.id ? null : activeWorkflow,
     segments,
     dispatchPinState: onSetPinState,
-    showToast,
+    ...(showToast !== undefined ? { showToast } : {}),
   });
 
   const handleStartDesigningFirstWorkflow = React.useCallback(() => {
@@ -572,7 +572,8 @@ export function useWorkflowStudio({
           if (n.id === nodeId) continue;
 
           if (n.parentGroupId === nodeId) {
-            nextNodes.push({ ...n, parentGroupId: undefined });
+            const { parentGroupId: _removed, ...rest } = n;
+            nextNodes.push(rest);
           } else {
             nextNodes.push(n);
           }
@@ -626,7 +627,7 @@ export function useWorkflowStudio({
     setStudioState,
     onDeleteNode: handleDeleteNode,
     onDeleteEdge: handleDeleteEdge,
-    showToast,
+    ...(showToast !== undefined ? { showToast } : {}),
   });
 
   React.useEffect(() => {

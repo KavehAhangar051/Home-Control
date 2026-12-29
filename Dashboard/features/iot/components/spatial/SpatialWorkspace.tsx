@@ -439,7 +439,7 @@ export default function SpatialWorkspace({
                   onUpdateSegmentAutoOff={handleUpdateSegmentAutoOff}
                   onSetupPlaceholder={handleSetupPlaceholder}
                   workspaceMacros={workspaceMacros}
-                  handleExecuteMacro={handleExecuteMacro}
+                  {...(handleExecuteMacro !== undefined ? { handleExecuteMacro } : {})}
                 />
               );
             })}

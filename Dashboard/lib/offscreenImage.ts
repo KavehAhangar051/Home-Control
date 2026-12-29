@@ -20,7 +20,9 @@ export async function encodeBitmapToBlob(
       if (ctx && "convertToBlob" in offscreen && offscreen.convertToBlob instanceof Function) {
         ctx.drawImage(bitmap, 0, 0, safeWidth, safeHeight);
 
-        return await offscreen.convertToBlob({ type: mimeType, quality });
+        return await offscreen.convertToBlob(
+          quality === undefined ? { type: mimeType } : { type: mimeType, quality },
+        );
       }
     } catch {
       // Fall back to DOM canvas when OffscreenCanvas context or mimeType encoding fails.

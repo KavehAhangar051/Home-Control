@@ -93,9 +93,15 @@ export default function SegmentPersonalizationSection() {
 
   useEffect(() => {
     setDraftPersonalization({
-      backgroundColor: personalization.backgroundColor,
-      accentColor: personalization.accentColor,
-      sliderVariant: personalization.sliderVariant,
+      ...(personalization.backgroundColor !== undefined
+        ? { backgroundColor: personalization.backgroundColor }
+        : {}),
+      ...(personalization.accentColor !== undefined
+        ? { accentColor: personalization.accentColor }
+        : {}),
+      ...(personalization.sliderVariant !== undefined
+        ? { sliderVariant: personalization.sliderVariant }
+        : {}),
     });
   }, [personalization.backgroundColor, personalization.accentColor, personalization.sliderVariant]);
 
@@ -219,9 +225,9 @@ export default function SegmentPersonalizationSection() {
                   </div>
                   <DashboardSlider
                     defaultVariant="fluid"
-                    variantOverride={
-                      selectedSliderVariant === "auto" ? undefined : selectedSliderVariant
-                    }
+                    {...(selectedSliderVariant !== "auto"
+                      ? { variantOverride: selectedSliderVariant }
+                      : {})}
                     min={0}
                     max={100}
                     step={1}
@@ -282,10 +288,7 @@ export default function SegmentPersonalizationSection() {
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    setDraftPersonalization((current) => ({
-                      ...current,
-                      backgroundColor: undefined,
-                    }));
+                    setDraftPersonalization(({ backgroundColor: _removed, ...current }) => current);
                   }}
                   className="h-8 px-2 text-xs"
                 >
@@ -337,7 +340,7 @@ export default function SegmentPersonalizationSection() {
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    setDraftPersonalization((current) => ({ ...current, accentColor: undefined }));
+                    setDraftPersonalization(({ accentColor: _removed, ...current }) => current);
                   }}
                   className="h-8 px-2 text-xs"
                 >
@@ -396,9 +399,15 @@ export default function SegmentPersonalizationSection() {
               size="sm"
               onClick={() => {
                 setSegmentPersonalization(selectedSegmentId, {
-                  backgroundColor: draftPersonalization.backgroundColor,
-                  accentColor: draftPersonalization.accentColor,
-                  sliderVariant: draftPersonalization.sliderVariant,
+                  ...(draftPersonalization.backgroundColor !== undefined
+                    ? { backgroundColor: draftPersonalization.backgroundColor }
+                    : {}),
+                  ...(draftPersonalization.accentColor !== undefined
+                    ? { accentColor: draftPersonalization.accentColor }
+                    : {}),
+                  ...(draftPersonalization.sliderVariant !== undefined
+                    ? { sliderVariant: draftPersonalization.sliderVariant }
+                    : {}),
                 });
               }}
               disabled={!hasUnsavedChanges}

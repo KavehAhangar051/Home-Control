@@ -85,7 +85,7 @@ export const buildBatchPinCommandFrame = (
     mapped[i] = {
       pin: Number(action.pin) | 0,
       state: action.state,
-      timer: action.timer,
+      ...(action.timer !== undefined ? { timer: action.timer } : {}),
     };
   }
 

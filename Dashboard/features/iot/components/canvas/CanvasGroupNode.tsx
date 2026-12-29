@@ -379,12 +379,12 @@ export default React.memo(function CanvasGroupNode({
         <CanvasGroupHeader
           nodeId={nodeId}
           groupName={groupName}
-          groupIcon={groupIcon}
+          {...(groupIcon !== undefined ? { groupIcon } : {})}
           segmentCount={groupSegments.length + groupMacros.length}
           activeCount={activeCount}
-          auxNode={auxNode}
+          {...(auxNode !== undefined ? { auxNode } : {})}
           auxUsedCount={auxUsedCount}
-          onEditAuxNode={handleEditAuxNode}
+          {...(handleEditAuxNode !== undefined ? { onEditAuxNode: handleEditAuxNode } : {})}
           canEditHardware={canEditHardware}
           isLocked={isLocked}
           isCompactContainer={rect.width < 320}
@@ -407,11 +407,11 @@ export default React.memo(function CanvasGroupNode({
           onRemoveSegment={onRemoveSegment}
           onTogglePin={onTogglePin}
           onSetPinState={onSetPinState}
-          onUpdateSegmentMode={onUpdateSegmentMode}
-          onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
-          onSetupPlaceholder={onSetupPlaceholder}
-          workspaceMacros={workspaceMacros}
-          onExecuteMacro={handleExecuteMacro}
+          {...(onUpdateSegmentMode !== undefined ? { onUpdateSegmentMode } : {})}
+          {...(onUpdateSegmentAutoOff !== undefined ? { onUpdateSegmentAutoOff } : {})}
+          {...(onSetupPlaceholder !== undefined ? { onSetupPlaceholder } : {})}
+          {...(workspaceMacros !== undefined ? { workspaceMacros } : {})}
+          {...(handleExecuteMacro !== undefined ? { onExecuteMacro: handleExecuteMacro } : {})}
         />
 
         {!isLocked && (

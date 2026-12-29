@@ -198,7 +198,7 @@ function PinToggle({
         segment={segment}
         isPinOn={isPinOn}
         mode={mode}
-        countdown={countdown}
+        {...(countdown !== undefined ? { countdown } : {})}
         animationsEnabled={animationsEnabled}
         isCompact={isCompact}
         isUltraCompact={isUltraCompact}

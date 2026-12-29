@@ -41,8 +41,8 @@ const DEFAULT_BLUR_EXIT = {
 } as const;
 
 interface TransitionTiming {
-  duration?: number;
-  delay?: number;
+  duration?: number | undefined;
+  delay?: number | undefined;
 }
 
 function parseTransitionTiming(value: Transition | undefined): TransitionTiming {
@@ -149,20 +149,22 @@ function BlurInView({
                   willChange: "auto",
                 },
               }
-          : undefined
+          : false
       }
       exit={exit ?? resolveBlurExit(transition, isLiteTier)}
       transition={resolvedTransition}
       className={cn(className)}
-      style={
-        isLiteTier
-          ? style
-          : {
+      {...(isLiteTier
+        ? style !== undefined
+          ? { style }
+          : {}
+        : {
+            style: {
               willChange: "filter, opacity",
-              backfaceVisibility: "hidden",
+              backfaceVisibility: "hidden" as const,
               ...style,
-            }
-      }
+            },
+          })}
       {...props}
     >
       {children}
@@ -199,10 +201,9 @@ function Blur({
     return (
       <m.div
         {...props}
-        className={className}
-        style={style}
+        {...(className !== undefined ? { className } : {})}
+        {...(style !== undefined ? { style } : {})}
         initial={false}
-        animate={undefined}
         exit={exit ?? REDUCED_BLUR_EXIT}
         transition={ZERO_DURATION_TRANSITION}
       >
@@ -220,10 +221,10 @@ function Blur({
         inViewMargin={inViewMargin}
         inViewOnce={inViewOnce}
         isLiteTier={isLiteTier}
-        transition={transition}
-        exit={exit}
-        className={className}
-        style={style}
+        {...(transition !== undefined ? { transition } : {})}
+        {...(exit !== undefined ? { exit } : {})}
+        {...(className !== undefined ? { className } : {})}
+        {...(style !== undefined ? { style } : {})}
         {...props}
       >
         {children}
@@ -255,15 +256,17 @@ function Blur({
       exit={exit ?? resolveBlurExit(transition, isLiteTier)}
       transition={resolvedTransition}
       className={cn(className)}
-      style={
-        skipMountAnim || isLiteTier
-          ? style
-          : {
+      {...(skipMountAnim || isLiteTier
+        ? style !== undefined
+          ? { style }
+          : {}
+        : {
+            style: {
               willChange: "filter, opacity",
-              backfaceVisibility: "hidden",
+              backfaceVisibility: "hidden" as const,
               ...style,
-            }
-      }
+            },
+          })}
       {...props}
     >
       {children}

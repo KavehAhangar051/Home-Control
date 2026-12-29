@@ -131,7 +131,7 @@ export function AnalogRangeBarSlider({
     minValue: orderedMin,
     maxValue: orderedMax,
     hysteresis: safeMaxHyst > 0 ? safeHyst : 0,
-    liveValue,
+    ...(liveValue !== undefined ? { liveValue } : {}),
   });
 
   const formatVal = (val: number) =>

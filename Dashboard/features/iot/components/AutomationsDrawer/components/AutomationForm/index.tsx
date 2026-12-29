@@ -441,7 +441,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
                       <Effect
                         key={autoType}
-                        initial={dashboardReduced ? false : undefined}
+                        {...(dashboardReduced ? { initial: false as const } : {})}
                         fade
                         slide={{ direction: "up", offset: 8 }}
                         blur={{ initialBlur: 3 }}
@@ -527,7 +527,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                       {(autoType === "weather" || hasWeatherCondition) && (
                         <Effect
                           key={`automation-weather-condition-${autoType}-${String(hasWeatherCondition)}`}
-                          initial={dashboardReduced ? false : undefined}
+                          {...(dashboardReduced ? { initial: false as const } : {})}
                           fade
                           slide={{ direction: "up", offset: 8 }}
                           blur={{ initialBlur: 3 }}

@@ -128,7 +128,7 @@ export default function TrellisWorkspace({
             onUpdateSegmentAutoOff={handleUpdateSegmentAutoOff}
             onSetupPlaceholder={handleSetupPlaceholder}
             workspaceMacros={workspaceMacros}
-            onExecuteMacro={handleExecuteMacro}
+            {...(handleExecuteMacro !== undefined ? { onExecuteMacro: handleExecuteMacro } : {})}
           />
         </ViewType>
 

@@ -130,7 +130,7 @@ function GroupHeader({
               isDenseHeader ? "size-7" : "size-7 @sm/group:size-8"
             }`}
           >
-            <GroupAvatar icon={icon} isDenseHeader={isDenseHeader} />
+            <GroupAvatar {...(icon !== undefined ? { icon } : {})} isDenseHeader={isDenseHeader} />
           </div>
 
           <div className="min-w-0 flex-1 text-start leading-normal">
@@ -187,8 +187,9 @@ function GroupHeader({
         parentGroupsCols={parentGroupsCols}
         buttonRef={buttonRef}
         menuRef={menuRef}
-        auxNode={auxNode}
-        onEditAuxNode={auxNode ? () => openAuxNodeModal(auxNode.nodeId) : undefined}
+        {...(auxNode !== undefined
+          ? { auxNode, onEditAuxNode: () => openAuxNodeModal(auxNode.nodeId) }
+          : {})}
       />
     </div>
   );

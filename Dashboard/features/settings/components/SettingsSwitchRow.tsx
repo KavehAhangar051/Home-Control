@@ -59,7 +59,7 @@ export default function SettingsSwitchRow({
       </span>
       <GrainToggleEffect
         value={pressed}
-        effect={effect}
+        {...(effect !== undefined ? { effect } : {})}
         size="sm"
         onColor="var(--accent3)"
         offColor="var(--bg-main)"

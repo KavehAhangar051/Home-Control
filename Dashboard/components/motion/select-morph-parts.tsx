@@ -129,7 +129,7 @@ export function MorphSelectTrigger({
               }
             }}
             transition={context.reduceMotion || context.instant ? INSTANT : MORPH_CLOSE}
-            style={radiusStyle}
+            style={radiusStyle as NonNullable<React.ComponentProps<typeof m.button>["style"]>}
             className={cn(
               ROW,
               "absolute inset-x-0 top-0 z-10 border border-input bg-bg-main text-base text-text-primary outline-none transition-colors hover:border-accent3-medium hover:bg-card-hover-bg/45 focus-visible:ring-2 focus-visible:ring-accent3/25 disabled:pointer-events-none disabled:opacity-50 sm:text-sm",
@@ -318,7 +318,9 @@ export function MorphSelectContent({
                     aria-labelledby={context.headerId}
                     initial="hidden"
                     animate="show"
-                    variants={context.reduceMotion || context.instant ? undefined : listVariants}
+                    {...(!(context.reduceMotion || context.instant)
+                      ? { variants: listVariants }
+                      : {})}
                     onKeyDown={onKeyDown}
                     className={cn(
                       "pointer-events-auto custom-scrollbar max-h-[min(20rem,calc(100dvh-8rem))] overflow-y-auto overscroll-contain p-2",

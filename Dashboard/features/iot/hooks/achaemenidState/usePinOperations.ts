@@ -461,12 +461,12 @@ export async function executeSinglePinUpdate(
       isAnalog && nextAnalogDuty !== undefined
         ? await syncGateway.syncAnalogPin(pin, nextAnalogDuty, origin, {
             persistenceOnly: preventMqtt,
-            autoOff: effectiveTimer,
+            ...(effectiveTimer !== undefined ? { autoOff: effectiveTimer } : {}),
             notifyPersistence: true,
           })
         : await syncGateway.syncSinglePin(pin, pinState, origin, {
             persistenceOnly: preventMqtt,
-            autoOff: effectiveTimer,
+            ...(effectiveTimer !== undefined ? { autoOff: effectiveTimer } : {}),
             isPushMode: segment?.mode === "push",
             notifyPersistence: true,
           });
@@ -626,8 +626,8 @@ async function executeAnalogPinUpdate(
       options?.timer !== undefined ? options.timer : nextBoolState ? segment?.auto_off : 0;
 
     const operationSucceeded = await syncGateway.syncAnalogPin(pin, clampedValue, origin, {
-      persistenceOnly: options?.preventMqtt,
-      autoOff: effectiveTimer,
+      ...(options?.preventMqtt !== undefined ? { persistenceOnly: options.preventMqtt } : {}),
+      ...(effectiveTimer !== undefined ? { autoOff: effectiveTimer } : {}),
       persist: persistToCloud,
       notifyPersistence: true,
     });
@@ -867,9 +867,10 @@ export async function executeBatchPinUpdate(
       if (!action) continue;
       const segment = segmentByPin.get(action.targetPin);
 
+      const nextAutoOff = action.actionOn ? segment?.auto_off : 0;
       dispatches.push(
         syncGateway.syncAnalogPin(action.targetPin, analogUpdates[action.targetPin] ?? 0, origin, {
-          autoOff: action.actionOn ? segment?.auto_off : 0,
+          ...(nextAutoOff !== undefined ? { autoOff: nextAutoOff } : {}),
           notifyPersistence: persistToCloud,
           persist: persistToCloud,
         }),
@@ -940,7 +941,7 @@ async function executeHttpMacroRequests(
         const response = await fetch(request.url, {
           method: request.method,
           headers,
-          body: request.method !== "GET" && request.body ? request.body : undefined,
+          ...(request.method !== "GET" && request.body ? { body: request.body } : {}),
           signal: controller.signal,
         });
 

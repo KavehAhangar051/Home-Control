@@ -419,12 +419,13 @@ export function createWorkflowGraphEvaluator(
       actionMode,
       actionModeCode,
       segmentPin,
-      conditionOutput: node.conditionOutput,
-      timeWindow:
-        node.timeWindow !== undefined ? compileWorkflowTimeWindow(node.timeWindow) : undefined,
-      digitalInputExpectedState,
-      adcGuard,
-      analogInputCondition,
+      ...(node.conditionOutput !== undefined ? { conditionOutput: node.conditionOutput } : {}),
+      ...(node.timeWindow !== undefined
+        ? { timeWindow: compileWorkflowTimeWindow(node.timeWindow) }
+        : {}),
+      ...(digitalInputExpectedState !== undefined ? { digitalInputExpectedState } : {}),
+      ...(adcGuard !== undefined ? { adcGuard } : {}),
+      ...(analogInputCondition !== undefined ? { analogInputCondition } : {}),
       segmentActionable,
       segmentActionKey,
       validMemberCount,
@@ -789,7 +790,7 @@ export function createWorkflowGraphEvaluator(
 
     return {
       nodeOutputs,
-      conditionMatches,
+      ...(conditionMatches !== undefined ? { conditionMatches } : {}),
       hasConditionPulse,
       activeEdgeIds,
       pendingActions:

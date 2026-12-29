@@ -89,9 +89,9 @@ export default function ScrollToTopButton() {
                     render={
                       <m.button
                         type="button"
-                        whileTap={
-                          reduceMotion ? undefined : { scale: 0.96, transition: SPRING_PRESS }
-                        }
+                        {...(!reduceMotion
+                          ? { whileTap: { scale: 0.96, transition: SPRING_PRESS } }
+                          : {})}
                         onClick={scrollToTop}
                         className="inline-flex size-11 min-h-11 min-w-11 items-center justify-center rounded-xl border border-border-color bg-card-hover-bg text-text-secondary hover:text-text-primary hover:bg-accent transition-[background-color,color,border-color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-ring group"
                         aria-label="بازگشت به بالا"

@@ -299,8 +299,8 @@ const Legend: FC<LegendProps> = () => null;
 type BarSeriesConfig = {
   dataKey: string;
   variant: BarVariant;
-  radius?: number;
-  animationType?: BarAnimationType;
+  radius?: number | undefined;
+  animationType?: BarAnimationType | undefined;
   isClickable: boolean;
   enableHoverHighlight: boolean;
   glowing: boolean;
@@ -309,16 +309,16 @@ type BarSeriesConfig = {
 
 type AxisSlot = {
   present: boolean;
-  dataKey?: string;
-  tickFormatter?: (value: string, index: number) => string;
-  label?: string;
+  dataKey?: string | undefined;
+  tickFormatter?: ((value: string, index: number) => string) | undefined;
+  label?: string | undefined;
   hideDots: boolean;
 };
 type TooltipSlot = {
   present: boolean;
   variant: TooltipVariant;
   roundness: TooltipRoundness;
-  defaultIndex?: number;
+  defaultIndex?: number | undefined;
   position: TooltipPosition;
 };
 type LegendSlot = {
@@ -330,9 +330,9 @@ type LegendSlot = {
 };
 type BrushSlot = {
   present: boolean; // a <Brush> child was passed — replaces the old showBrush prop
-  height?: number;
-  formatLabel?: (value: string, index: number) => string;
-  onChange?: (range: { startIndex: number; endIndex: number }) => void;
+  height?: number | undefined;
+  formatLabel?: ((value: string, index: number) => string) | undefined;
+  onChange?: ((range: { startIndex: number; endIndex: number }) => void) | undefined;
 };
 
 type CollectedConfig = {
@@ -787,8 +787,8 @@ type OptionBuildContext = {
   loadingData: () => number[];
   showBrush: boolean;
   brushHeight: number;
-  barGap?: number;
-  barCategoryGap?: number;
+  barGap?: number | undefined;
+  barCategoryGap?: number | undefined;
   resolved: ResolvedColors;
   categories: string[];
   brushRange: BrushRange; // zoom window carried through rebuilds
@@ -881,7 +881,7 @@ function buildMainAxes(ctx: OptionBuildContext): { xAxis: XAxisOption; yAxis: YA
     data: catData,
     // Axis title — same size/color as the tick labels, pushed clear of them. The
     // category axis carries the label of whichever <XAxis>/<YAxis> child renders it.
-    name: isLoading ? undefined : categorySlot.label,
+    ...(!isLoading && categorySlot.label !== undefined ? { name: categorySlot.label } : {}),
     nameLocation: "middle" as const,
     nameGap: categoryNameGap,
     nameTextStyle: { color: axisLabelColor, fontSize: 10 },
@@ -903,9 +903,9 @@ function buildMainAxes(ctx: OptionBuildContext): { xAxis: XAxisOption; yAxis: YA
       color: axisLabelColor,
       fontSize: 10,
       margin: 8,
-      formatter: catFormatter
-        ? (value: string, index: number) => catFormatter(value, index)
-        : undefined,
+      ...(catFormatter
+        ? { formatter: (value: string, index: number) => catFormatter(value, index) }
+        : {}),
     },
   };
 
@@ -915,10 +915,10 @@ function buildMainAxes(ctx: OptionBuildContext): { xAxis: XAxisOption; yAxis: YA
   const valueAxis = {
     type: "value" as const,
     show: valueSlot.present || showGrid,
-    max: isPercent ? 1 : undefined,
+    ...(isPercent ? { max: 1 } : {}),
     // Axis title — same styling as the category axis; the value axis carries the
     // label of the other of the two <XAxis>/<YAxis> children.
-    name: isLoading ? undefined : valueSlot.label,
+    ...(!isLoading && valueSlot.label !== undefined ? { name: valueSlot.label } : {}),
     nameLocation: "middle" as const,
     nameGap: valueNameGap,
     nameTextStyle: { color: axisLabelColor, fontSize: 10 },
@@ -943,11 +943,11 @@ function buildMainAxes(ctx: OptionBuildContext): { xAxis: XAxisOption; yAxis: YA
       color: axisLabelColor,
       fontSize: 10,
       margin: 8,
-      formatter: isPercent
-        ? (value: number) => `${Math.round(value * 100)}%`
+      ...(isPercent
+        ? { formatter: (value: number) => `${Math.round(value * 100)}%` }
         : valFormatter
-          ? (value: number, index: number) => valFormatter(String(value), index)
-          : undefined,
+          ? { formatter: (value: number, index: number) => valFormatter(String(value), index) }
+          : {}),
     },
   };
 
@@ -1077,7 +1077,7 @@ function buildBrushOption(
       xAxisIndex: 1,
       yAxisIndex: 1,
       data: data.map((row) => (row[key] == null ? null : Number(row[key]) || 0)),
-      stack: isStacked ? "__mini-total" : undefined,
+      ...(isStacked ? { stack: "__mini-total" } : {}),
       silent: true,
       barCategoryGap: "20%",
       emphasis: { disabled: true },
@@ -1278,24 +1278,26 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
       name: typeof config[key]?.label === "string" ? config[key]?.label : key,
       type: "bar",
       data: dataPoints,
-      stack: isStacked ? "total" : undefined,
-      barGap,
-      barCategoryGap,
+      ...(isStacked ? { stack: "total" } : {}),
+      ...(barGap !== undefined ? { barGap } : {}),
+      ...(barCategoryGap !== undefined ? { barCategoryGap } : {}),
       cursor: bar.isClickable ? "pointer" : "default",
       // Selected series ride on top; when a selection is active the rest sink below.
       z: isSelected ? 3 : hasSelection ? 1 : 2,
       // The hovered bar names its value above itself (Recharts twin parity).
-      label: isExpandable
+      ...(isExpandable
         ? {
-            show: false,
-            position: "top",
-            color: resolved.tokens.foreground,
-            fontFamily: "var(--font-mono, monospace)",
-            fontSize: 11,
+            label: {
+              show: false,
+              position: "top" as const,
+              color: resolved.tokens.foreground,
+              fontFamily: "var(--font-mono, monospace)",
+              fontSize: 11,
+            },
           }
-        : undefined,
+        : {}),
       showBackground: isBlocks,
-      backgroundStyle: blockTrack ? { color: blockTrack, borderRadius } : undefined,
+      ...(blockTrack ? { backgroundStyle: { color: blockTrack, borderRadius } } : {}),
       itemStyle: {
         color: fill,
         borderRadius,
@@ -1314,10 +1316,9 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
         bar.enableHoverHighlight && !hasSelection
           ? { focus: "self" as const, blurScope: "coordinateSystem" as const }
           : { disabled: true },
-      blur:
-        bar.enableHoverHighlight && !hasSelection
-          ? { itemStyle: { opacity: HOVER_BLUR } }
-          : undefined,
+      ...(bar.enableHoverHighlight && !hasSelection
+        ? { blur: { itemStyle: { opacity: HOVER_BLUR } } }
+        : {}),
       // The grow-in envelope. Only takes effect on the reveal push (top-level
       // `animation: true`); every later push sends `animation: false`, so the
       // per-datum stagger is dormant then.
@@ -1349,7 +1350,7 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
     spaced.push({
       id: `__stackgap-${i}`,
       type: "bar",
-      stack: isStacked ? "total" : undefined,
+      ...(isStacked ? { stack: "total" } : {}),
       data: data.map(() => gapUnits),
       itemStyle: { color: "transparent" },
       silent: true,
@@ -1391,15 +1392,15 @@ type LiveState = {
   brushHover: { inside: boolean; left: boolean; right: boolean };
   // Latest callbacks/flags for the imperative ECharts event handlers.
   handlers: {
-    onBrushChange?: (range: { startIndex: number; endIndex: number }) => void;
+    onBrushChange?: ((range: { startIndex: number; endIndex: number }) => void) | undefined;
     clickableKeys: Set<string>;
-    brushFormatLabel?: (value: string, index: number) => string;
+    brushFormatLabel?: ((value: string, index: number) => string) | undefined;
     seriesKeys: string[];
     hasStripped: boolean; // any visible stripped bar → run the post-layout cap correction
     hasBlocks: boolean; // any blocks bar → re-push once the bar width is measurable
     hasStackGap: boolean; // stacked with >1 series → the segment gap needs the axis scale
     expandableKey: string | null; // the expandable series, if any — drives the column hover
-    barCategoryGap?: number; // consumer's category gap, needed to derive the bar width
+    barCategoryGap?: number | undefined; // consumer's category gap, needed to derive the bar width
     isHorizontal: boolean; // layout, for measuring the value axis in the finished handler
   };
   // Update-style re-push for paths that bypass React entirely (theme flips,
@@ -1692,7 +1693,7 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
       xAxis: brush ? [xAxis, brush.miniXAxis] : xAxis,
       yAxis: brush ? [yAxis, brush.miniYAxis] : yAxis,
       tooltip: buildTooltipOption(ctx),
-      dataZoom: brush?.dataZoom,
+      ...(brush ? { dataZoom: brush.dataZoom } : {}),
       series: [...buildBarSeries(ctx), ...(brush?.miniSeries ?? [])],
     };
   }, [

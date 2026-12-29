@@ -486,7 +486,7 @@ export function useAddSegmentForm(
       selectedType === "input"
         ? {
             source: digitalInputSource,
-            sensorModel: digitalInputSource === "sensor" ? digitalSensorModel : undefined,
+            ...(digitalInputSource === "sensor" ? { sensorModel: digitalSensorModel } : {}),
           }
         : undefined;
 
@@ -494,8 +494,8 @@ export function useAddSegmentForm(
       (selectedType === "gpio_toggle" || selectedType === "input") &&
       (activeStateLabel.trim() || inactiveStateLabel.trim())
         ? {
-            active: activeStateLabel.trim() || undefined,
-            inactive: inactiveStateLabel.trim() || undefined,
+            ...(activeStateLabel.trim() ? { active: activeStateLabel.trim() } : {}),
+            ...(inactiveStateLabel.trim() ? { inactive: inactiveStateLabel.trim() } : {}),
           }
         : undefined;
 

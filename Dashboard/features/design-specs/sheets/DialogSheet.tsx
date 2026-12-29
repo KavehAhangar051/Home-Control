@@ -161,7 +161,10 @@ export function drawDialogSheet(svg: SVGSVGElement): void {
     ];
 
     for (const [a, b, label] of chain) {
-      dimV(py(a), py(b), px(W + 32), px(W), px(W), label, { side: "r", c: label === "EDGE" ? "dts" : undefined });
+      dimV(py(a), py(b), px(W + 32), px(W), px(W), label, {
+        side: "r",
+        ...(label === "EDGE" ? { c: "dts" } : {}),
+      });
     }
 
     rad(px(0), py(H), 20 * k, "bl", "R1", 14);

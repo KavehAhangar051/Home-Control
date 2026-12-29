@@ -15,7 +15,7 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean;
   errorMessage: string;
-  prevResetKeys?: ReadonlyArray<unknown>;
+  prevResetKeys?: ReadonlyArray<unknown> | undefined;
 }
 
 function areResetKeysEqual(
@@ -70,8 +70,8 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
     dispatchRuntimeErrorEvent({
       message: error.message || "خطای غیرمنتظره در رندر React",
-      stack: error.stack,
-      componentStack: info.componentStack,
+      ...(error.stack !== undefined ? { stack: error.stack } : {}),
+      ...(info.componentStack != null ? { componentStack: info.componentStack } : {}),
     });
   }
 

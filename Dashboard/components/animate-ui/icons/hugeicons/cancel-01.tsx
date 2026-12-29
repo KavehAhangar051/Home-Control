@@ -66,17 +66,17 @@ function IconComponent({ size, ...props }: Cancel01Props) {
         d="M18 6L6.00081 17.9992"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["line1"]}
+        {...(variants["line1"] !== undefined ? { variants: variants["line1"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M17.9992 18L6 6.00085"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["line2"]}
+        {...(variants["line2"] !== undefined ? { variants: variants["line2"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
     </m.svg>
   );

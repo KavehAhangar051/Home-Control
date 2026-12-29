@@ -353,7 +353,7 @@ export default function ProfileWorkspace() {
                 maxLength={60}
                 autoComplete="given-name"
                 placeholder="نام"
-                error={formError && !form.firstName.trim() ? formError : undefined}
+                {...(formError && !form.firstName.trim() ? { error: formError } : {})}
               />
             </div>
             <div className="space-y-fluid-xs">
@@ -368,7 +368,7 @@ export default function ProfileWorkspace() {
                 maxLength={80}
                 autoComplete="family-name"
                 placeholder="نام خانوادگی"
-                error={formError && !form.lastName.trim() ? formError : undefined}
+                {...(formError && !form.lastName.trim() ? { error: formError } : {})}
               />
             </div>
             <div className="space-y-fluid-xs">
@@ -388,7 +388,7 @@ export default function ProfileWorkspace() {
                   setFormError("");
                 }}
                 placeholder="مثلاً 30"
-                error={formError.includes("سن") ? formError : undefined}
+                {...(formError.includes("سن") ? { error: formError } : {})}
               />
             </div>
             <div className="space-y-fluid-xs">

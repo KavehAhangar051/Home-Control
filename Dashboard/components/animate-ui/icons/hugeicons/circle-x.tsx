@@ -57,25 +57,25 @@ function IconComponent({ size, ...props }: CircleXProps) {
         r={10}
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["circle"]}
+        {...(variants["circle"] !== undefined ? { variants: variants["circle"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M9 15L15 9"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["line1"]}
+        {...(variants["line1"] !== undefined ? { variants: variants["line1"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
       <m.path
         d="M9 9L15 15"
         strokeLinecap="round"
         strokeLinejoin="round"
-        variants={variants["line2"]}
+        {...(variants["line2"] !== undefined ? { variants: variants["line2"] } : {})}
         initial="initial"
-        animate={controls}
+        {...(controls !== undefined ? { animate: controls } : {})}
       />
     </m.svg>
   );

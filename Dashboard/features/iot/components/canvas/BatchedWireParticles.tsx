@@ -430,7 +430,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
           const visibilityMessage: WireParticlesWorkerRequest = {
             kind: "visibility",
             running: nextRunning,
-            accentColor: nextRunning ? accentColorRef.current : undefined,
+            ...(nextRunning ? { accentColor: accentColorRef.current } : {}),
           };
 
           try {

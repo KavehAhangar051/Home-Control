@@ -65,7 +65,7 @@ export default function WorkflowStudio({
 
   const studio = useWorkflowStudio({
     containerRef,
-    documentRequest,
+    ...(documentRequest !== undefined ? { documentRequest } : {}),
     segments,
     onSetPinState,
     showToast,

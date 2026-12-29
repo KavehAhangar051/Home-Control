@@ -116,7 +116,7 @@ export class AmbientManager {
     void this.loadAmbientTrack("next");
   };
   private readonly deps: Required<Omit<AmbientManagerDeps, "resolvePlayableUrlFn">> & {
-    resolvePlayableUrlFn?: (url: string) => Promise<string>;
+    resolvePlayableUrlFn?: ((url: string) => Promise<string>) | undefined;
   };
 
   constructor(deps: AmbientManagerDeps = {}) {

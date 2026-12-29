@@ -279,7 +279,10 @@ export function BoardWorkflowCanvas({
       const prefix = `${owner.id}::`;
       const localNodes = flowGraph.nodes
         .filter((node) => node.segmentId === owner.id)
-        .map((node) => ({ ...node, id: node.id.slice(prefix.length), segmentId: undefined }));
+        .map(({ segmentId: _segmentId, ...node }) => ({
+          ...node,
+          id: node.id.slice(prefix.length),
+        }));
       const localEdges = flowGraph.edges
         .filter((edge) => edge.id.startsWith(prefix))
         .map((edge) => ({

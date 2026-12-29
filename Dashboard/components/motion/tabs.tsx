@@ -697,7 +697,7 @@ export function TabsList({
           "w-full min-w-0 overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           edges.overflow && "[border-radius:inherit]",
         )}
-        style={viewportMaskStyle}
+        {...(viewportMaskStyle !== undefined ? { style: viewportMaskStyle } : {})}
         onFocusCapture={(event) => {
           if (event.target instanceof HTMLElement && event.target.getAttribute("role") === "tab") {
             reveal(event.target);

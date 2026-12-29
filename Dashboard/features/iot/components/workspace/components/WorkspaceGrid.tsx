@@ -127,18 +127,20 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
         items={segmentIds}
         segmentCount={totalVisibleCards}
         maxCols={groupConfigs[groupName]?.maxCols || 3}
-        icon={groupConfigs[groupName]?.icon}
+        {...(groupConfigs[groupName]?.icon !== undefined
+          ? { icon: groupConfigs[groupName].icon }
+          : {})}
         onColsChange={handleColsChange}
         onAddPlaceholder={handleAddPlaceholder}
         onDeleteGroup={handleRemoveGroup}
         parentGroupsCols={effectiveGroupsCols}
-        animationsEnabled={animationsEnabled}
+        {...(animationsEnabled !== undefined ? { animationsEnabled } : {})}
       >
         {compositeDevices.map((device) => (
           <CompositeDeviceCard
             key={device.id}
             device={device}
-            animationsEnabled={animationsEnabled}
+            {...(animationsEnabled !== undefined ? { animationsEnabled } : {})}
             compact={effectiveGroupsCols === 3}
           />
         ))}
@@ -152,12 +154,16 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
             groupItemsCount={totalVisibleCards}
             parentGroupsCols={effectiveGroupsCols}
             groupMaxCols={groupConfigs[groupName]?.maxCols || 3}
-            animationsEnabled={animationsEnabled}
+            {...(animationsEnabled !== undefined ? { animationsEnabled } : {})}
             isMobilePortrait={isMobilePortrait}
           />
         ))}
         {groupMacros.map((macro) => (
-          <MacroWorkspaceCard key={macro.id} macro={macro} onExecute={handleExecuteMacro} />
+          <MacroWorkspaceCard
+            key={macro.id}
+            macro={macro}
+            {...(handleExecuteMacro !== undefined ? { onExecute: handleExecuteMacro } : {})}
+          />
         ))}
       </SortableGroup>
     </div>
@@ -193,7 +199,7 @@ export default function WorkspaceGrid({
   const { isMobilePortrait, filteredGroupsOrder, groupsCols } = useWorkspaceGrid({
     groupsOrder,
     initialGroupsCols,
-    selectedGroupFilter,
+    ...(selectedGroupFilter !== undefined ? { selectedGroupFilter } : {}),
   });
 
   const segmentProps = React.useMemo(
@@ -203,7 +209,9 @@ export default function WorkspaceGrid({
       onSetPinState: handleSetPinState,
       onUpdateSegmentMode: handleUpdateSegmentMode,
       onUpdateSegmentAutoOff: handleUpdateSegmentAutoOff,
-      onUpdateSegmentRule: handleUpdateSegmentRule,
+      ...(handleUpdateSegmentRule !== undefined
+        ? { onUpdateSegmentRule: handleUpdateSegmentRule }
+        : {}),
       isLoadingIoT: false,
       onSetupPlaceholder: handleSetupPlaceholder,
     }),
@@ -229,13 +237,13 @@ export default function WorkspaceGrid({
             handleGroupColsChange={handleGroupColsChange}
             handleAddPlaceholder={handleAddPlaceholder}
             handleRemoveGroup={handleRemoveGroup}
-            animationsEnabled={animationsEnabled}
+            {...(animationsEnabled !== undefined ? { animationsEnabled } : {})}
             filteredGroupsOrderLength={filteredGroupsOrder.length}
             groupsCols={groupsCols}
             isMobilePortrait={isMobilePortrait}
             segmentProps={segmentProps}
             workspaceMacros={workspaceMacros}
-            handleExecuteMacro={handleExecuteMacro}
+            {...(handleExecuteMacro !== undefined ? { handleExecuteMacro } : {})}
           />
         </LayoutGroup>
       ))}

@@ -127,7 +127,7 @@ export function connectEasySetupNodes(
               actionKind: "segment",
               targetPin: cleanPin,
               actionOn: true,
-              analogMode: isAnalog ? "set" : undefined,
+              ...(isAnalog ? { analogMode: "set" as const } : {}),
               targetValue: isAnalog ? percentToAnalogDuty(80, res) : null,
             },
           ],
@@ -261,7 +261,7 @@ export function connectEasySetupNodes(
                 actionKind: "segment" as const,
                 targetPin: seg.pin.trim(),
                 actionOn: true,
-                analogMode: isAnalog ? ("set" as const) : undefined,
+                ...(isAnalog ? { analogMode: "set" as const } : {}),
                 targetValue: isAnalog ? percentToAnalogDuty(80, res) : null,
               };
             });
