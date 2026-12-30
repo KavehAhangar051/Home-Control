@@ -1,4 +1,9 @@
 /* Dashboard icon pack compatibility helpers. */
+
+/* Active line glyphs without a native filled counterpart render solid from their own paths. */
+.dashboard-icon-filled {
+  fill: currentColor;
+}
 .dashboard-icon-frame {
   display: inline-flex;
   align-items: center;
