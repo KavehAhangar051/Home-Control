@@ -5,7 +5,10 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import React from "react";
 import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-lucide-icons";
 import { PHOSPHOR_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-phosphor-icons";
-import { TABLER_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-tabler-icons";
+import {
+  TABLER_FILLED_ICONS_BY_HUGEICON_NAME,
+  TABLER_ICONS_BY_HUGEICON_NAME,
+} from "@/components/ui/dashboard-tabler-icons";
 import { useActiveIconState } from "@/components/ui/icon-active-state";
 import { BlockprintIcon, InkbrushIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
@@ -166,6 +169,7 @@ export function createHugeIcon(
 
     const styleClassName =
       selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
+    const cssFillClassName = isFilled ? `${styleClassName} dashboard-icon-filled` : styleClassName;
 
     const localRef = React.useRef<SVGSVGElement | null>(null);
 
@@ -234,9 +238,7 @@ export function createHugeIcon(
 
     const PhosphorIcon = displayName ? PHOSPHOR_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
 
-    // Phosphor is the filled source for every line pack: it has a true fill weight with
-    // proper cut-outs, so an active control shows a solid glyph instead of a line glyph.
-    if (PhosphorIcon && (selectedIconStyle === "phosphor" || isFilled)) {
+    if (PhosphorIcon && selectedIconStyle === "phosphor") {
       // SAFETY: Props originate from HugeIconProps and are narrowed to the selected Phosphor component's contract.
       const phosphorProps = {
         ...props,
@@ -257,7 +259,7 @@ export function createHugeIcon(
           icon={registeredHugeiconsGlyph}
           size={Number(size) || 24}
           strokeWidth={Number(strokeWidth) || 2}
-          className={styleClassName}
+          className={cssFillClassName}
         />
       );
     }
@@ -292,22 +294,27 @@ export function createHugeIcon(
 
     if (selectedIconStyle === "tabler") {
       const TablerIcon = displayName ? TABLER_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
+      const TablerFilledIcon = displayName
+        ? TABLER_FILLED_ICONS_BY_HUGEICON_NAME[displayName]
+        : undefined;
+      const NativeFilled = isFilled && TablerFilledIcon ? TablerFilledIcon : undefined;
+      const ResolvedTablerIcon = NativeFilled ?? TablerIcon;
 
-      if (TablerIcon) {
+      if (ResolvedTablerIcon) {
         const tablerProps = {
           ...props,
           ref: setRefs,
           size: Number(size) || 24,
           stroke: strokeWidth,
-          className: styleClassName,
+          className: NativeFilled ? styleClassName : cssFillClassName,
         };
 
         // SAFETY: tablerProps adds only the ref, size, stroke, and class name expected by Tabler's icon contract.
         const normalizedTablerProps = tablerProps as unknown as React.ComponentProps<
-          typeof TablerIcon
+          typeof ResolvedTablerIcon
         >;
 
-        return <TablerIcon {...normalizedTablerProps} />;
+        return <ResolvedTablerIcon {...normalizedTablerProps} />;
       }
     }
 
@@ -317,7 +324,7 @@ export function createHugeIcon(
         ref: setRefs,
         size: Number(size) || 24,
         strokeWidth,
-        className: styleClassName,
+        className: cssFillClassName,
       };
 
       // SAFETY: lucideProps adds only the ref, size, stroke width, and class name expected by the Lucide icon contract.
@@ -336,7 +343,7 @@ export function createHugeIcon(
       ref: setRefs,
       size: Number(size) || 24,
       strokeWidth,
-      className: styleClassName,
+      className: cssFillClassName,
       ...(resolvedAnimate && typeof resolvedAnimate !== "boolean"
         ? { animate: resolvedAnimate }
         : {}),
