@@ -227,9 +227,10 @@ import {
 } from "lucide-react";
 import React from "react";
 import type { HugeIconComponent, HugeIconProps } from "@/components/ui/hugeicon-factory";
+import { useActiveIconState } from "@/components/ui/icon-active-state";
 import { BlockprintIcon, InkbrushIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
-import type { DashboardIconStyle } from "@/lib/dashboardIconStyles";
+import { type DashboardIconStyle, isLineDashboardIconStyle } from "@/lib/dashboardIconStyles";
 import { isJsonBoolean, isJsonString } from "@/lib/json";
 
 function createSegmentIconPackLoader<T>(
@@ -336,15 +337,30 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     animate: _animate,
     ref,
     iconStyleOverride,
+    active: activeOverride,
     "aria-hidden": ariaHidden,
     "aria-label": ariaLabel,
     role,
   }: HugeIconProps) => {
     const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
     const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
+    const [isActiveControl, registerActiveIcon] = useActiveIconState();
+    const isFilled =
+      (activeOverride ?? isActiveControl) && isLineDashboardIconStyle(selectedIconStyle);
+    const needsPhosphorGlyph = selectedIconStyle === "phosphor" || isFilled;
 
     const styleClassName =
       selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
+
+    const setSvgRef = React.useCallback(
+      (node: SVGSVGElement | null) => {
+        registerActiveIcon(node);
+
+        if (typeof ref === "function") ref(node);
+        else if (ref && "current" in ref) ref.current = node;
+      },
+      [ref, registerActiveIcon],
+    );
 
     const [TablerIcon, setTablerIcon] = React.useState<TablerIcon | null>(null);
     const [hugeiconsGlyph, setHugeiconsGlyph] = React.useState<IconSvgElement | null>(null);
@@ -354,7 +370,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     );
 
     React.useEffect(() => {
-      if (selectedIconStyle !== "phosphor") setPhosphorIcon(null);
+      if (!needsPhosphorGlyph) setPhosphorIcon(null);
 
       if (selectedIconStyle !== "hugeicons") setHugeiconsGlyph(null);
 
@@ -362,7 +378,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
 
       let cancelled = false;
 
-      if (selectedIconStyle === "phosphor") {
+      if (needsPhosphorGlyph) {
         void loadPhosphorSegmentIcons()
           .then(({ PHOSPHOR_SEGMENT_ICONS }) => {
             if (!cancelled) setPhosphorIcon(() => PHOSPHOR_SEGMENT_ICONS[displayName] ?? null);
@@ -393,7 +409,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       return () => {
         cancelled = true;
       };
-    }, [selectedIconStyle]);
+    }, [selectedIconStyle, needsPhosphorGlyph]);
 
     const sharedProps = buildSharedIconProps(
       size,
@@ -422,18 +438,20 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       });
     }
 
-    if (selectedIconStyle === "phosphor" && LoadedPhosphorIcon) {
+    // Phosphor is the filled source for every line pack: it has a true fill weight with
+    // proper cut-outs, so an active control shows a solid glyph instead of a line glyph.
+    if (needsPhosphorGlyph && LoadedPhosphorIcon) {
       return React.createElement(LoadedPhosphorIcon, {
         ...sharedProps,
-        ref,
-        weight: "regular",
+        ref: setSvgRef,
+        weight: isFilled ? "fill" : "regular",
       });
     }
 
     if (selectedIconStyle === "tabler" && TablerIcon) {
       return React.createElement(TablerIcon, {
         ...sharedProps,
-        ref,
+        ref: setSvgRef,
         stroke: strokeWidth,
       });
     }
@@ -442,7 +460,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       return React.createElement(HugeiconsIcon, {
         ...sharedProps,
         icon: hugeiconsGlyph,
-        ref,
+        ref: setSvgRef,
         strokeWidth: Number(strokeWidth) || 2,
       });
     }
@@ -450,7 +468,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     // Lucide is this catalog's native glyph set and the fallback when Hugeicons has no equivalent.
     return React.createElement(Icon, {
       ...sharedProps,
-      ref,
+      ref: setSvgRef,
       strokeWidth,
     });
   };

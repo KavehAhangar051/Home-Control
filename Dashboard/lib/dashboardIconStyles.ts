@@ -45,6 +45,11 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
   },
 ] as const;
 
+/** Line packs render a filled glyph when their control is selected. */
+export function isLineDashboardIconStyle(style: DashboardIconStyle): boolean {
+  return style === "hugeicons" || style === "lucide" || style === "tabler" || style === "phosphor";
+}
+
 /** Resolves persisted dashboard icon styles safely. */
 export function resolveDashboardIconStyle(value: string | null | undefined): DashboardIconStyle {
   if (

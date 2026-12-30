@@ -259,6 +259,7 @@ export default function VerticalControls({
         }`}
         aria-current={isParentActive && !hasChildren ? "page" : undefined}
         aria-expanded={hasChildren ? isExpanded : undefined}
+        data-icon-active={isParentActive ? "" : undefined}
         aria-label={tooltipLabel}
       >
         <div className="flex min-w-0 items-center gap-2.5">

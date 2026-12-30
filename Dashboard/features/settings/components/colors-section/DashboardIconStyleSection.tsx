@@ -7,13 +7,13 @@ import { usePreferencesStore } from "@/features/iot";
 import { DASHBOARD_ICON_STYLE_OPTIONS, type DashboardIconStyle } from "@/lib/dashboardIconStyles";
 import { triggerHaptic } from "@/lib/haptics";
 
-function DashboardIconPreview({ style }: { style: DashboardIconStyle }) {
+function DashboardIconPreview({ style, active }: { style: DashboardIconStyle; active: boolean }) {
   return (
     <span
       aria-hidden="true"
       className="grid size-12 shrink-0 place-items-center rounded-xl border border-border-color bg-card-bg-solid text-accent3"
     >
-      <House className="size-7" iconStyleOverride={style} />
+      <House className="size-7" iconStyleOverride={style} active={active} />
     </span>
   );
 }
@@ -66,7 +66,7 @@ export default function DashboardIconStyleSection() {
                       : "border-border-color bg-card-bg-solid hover:border-text-muted/50 hover:bg-card-hover-bg"
                   }`}
                 >
-                  <DashboardIconPreview style={option.id} />
+                  <DashboardIconPreview style={option.id} active={isSelected} />
                   <span className="flex min-w-0 flex-1 flex-col gap-1 @sm/settings-card:flex-none">
                     <span className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-text-primary @sm/settings-card:justify-center">
                       {option.title}

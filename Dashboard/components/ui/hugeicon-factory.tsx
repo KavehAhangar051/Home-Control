@@ -6,9 +6,10 @@ import React from "react";
 import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-lucide-icons";
 import { PHOSPHOR_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-phosphor-icons";
 import { TABLER_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-tabler-icons";
+import { useActiveIconState } from "@/components/ui/icon-active-state";
 import { BlockprintIcon, InkbrushIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
-import type { DashboardIconStyle } from "@/lib/dashboardIconStyles";
+import { type DashboardIconStyle, isLineDashboardIconStyle } from "@/lib/dashboardIconStyles";
 
 export interface HugeIconProps
   extends Omit<IconProps<never>, "size" | "animate" | "animateOnHover" | "ref"> {
@@ -20,6 +21,8 @@ export interface HugeIconProps
   animate?: IconProps<never>["animate"];
   ref?: React.Ref<SVGSVGElement>;
   iconStyleOverride?: DashboardIconStyle;
+  /** Forces the filled selected-state glyph on or off instead of reading it from the DOM. */
+  active?: boolean;
 }
 
 export type HugeIconComponent = React.NamedExoticComponent<HugeIconProps>;
@@ -152,10 +155,14 @@ export function createHugeIcon(
     animate,
     ref: forwardedRef,
     iconStyleOverride,
+    active: activeOverride,
     ...props
   }: HugeIconProps) => {
     const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
     const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
+    const [isActiveControl, registerActiveIcon] = useActiveIconState();
+    const isFilled =
+      (activeOverride ?? isActiveControl) && isLineDashboardIconStyle(selectedIconStyle);
 
     const styleClassName =
       selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
@@ -197,6 +204,7 @@ export function createHugeIcon(
         }
 
         localRef.current = node;
+        registerActiveIcon(node);
 
         if (node && animateOnHover) {
           ensureDelegatedHoverListeners();
@@ -209,7 +217,7 @@ export function createHugeIcon(
           forwardedRef.current = node;
         }
       },
-      [forwardedRef, animateOnHover],
+      [forwardedRef, animateOnHover, registerActiveIcon],
     );
 
     if (!IconComponent) return null;
@@ -218,37 +226,40 @@ export function createHugeIcon(
     const normalizedHugeiconsProps = props as unknown as React.ComponentProps<typeof HugeiconsIcon>;
 
     // SAFETY: The custom SVG icon wrappers render spans and accept the forwarded DOM attributes.
-    const { color: _spanColor, ...spanProps } = props as unknown as React.HTMLAttributes<HTMLSpanElement>;
+    const { color: _spanColor, ...spanProps } =
+      props as unknown as React.HTMLAttributes<HTMLSpanElement>;
 
     // SAFETY: The wrapper refs target the span elements rendered by the custom icon components.
     const spanRef = forwardedRef as React.Ref<HTMLSpanElement>;
+
+    const PhosphorIcon = displayName ? PHOSPHOR_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
+
+    // Phosphor is the filled source for every line pack: it has a true fill weight with
+    // proper cut-outs, so an active control shows a solid glyph instead of a line glyph.
+    if (PhosphorIcon && (selectedIconStyle === "phosphor" || isFilled)) {
+      // SAFETY: Props originate from HugeIconProps and are narrowed to the selected Phosphor component's contract.
+      const phosphorProps = {
+        ...props,
+        ref: setRefs,
+        size: Number(size) || 24,
+        weight: isFilled ? "fill" : "regular",
+        className: styleClassName,
+      } as unknown as React.ComponentPropsWithRef<typeof PhosphorIcon>;
+
+      return <PhosphorIcon {...phosphorProps} />;
+    }
 
     if (resolveHugeiconsGlyph && selectedIconStyle === "hugeicons" && registeredHugeiconsGlyph) {
       return (
         <HugeiconsIcon
           {...normalizedHugeiconsProps}
-          ref={forwardedRef}
+          ref={setRefs}
           icon={registeredHugeiconsGlyph}
           size={Number(size) || 24}
           strokeWidth={Number(strokeWidth) || 2}
           className={styleClassName}
         />
       );
-    }
-
-    const PhosphorIcon = displayName ? PHOSPHOR_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
-
-    if (selectedIconStyle === "phosphor" && PhosphorIcon) {
-      // SAFETY: Props originate from HugeIconProps and are narrowed to the selected Phosphor component's contract.
-      const phosphorProps = {
-        ...props,
-        ref: forwardedRef,
-        size: Number(size) || 24,
-        weight: "regular",
-        className: styleClassName,
-      } as unknown as React.ComponentPropsWithRef<typeof PhosphorIcon>;
-
-      return <PhosphorIcon {...phosphorProps} />;
     }
 
     if (selectedIconStyle === "inkbrush" && displayName) {
@@ -285,7 +296,7 @@ export function createHugeIcon(
       if (TablerIcon) {
         const tablerProps = {
           ...props,
-          ref: forwardedRef,
+          ref: setRefs,
           size: Number(size) || 24,
           stroke: strokeWidth,
           className: styleClassName,
@@ -303,7 +314,7 @@ export function createHugeIcon(
     if (selectedIconStyle === "lucide" && LucideIcon) {
       const lucideProps = {
         ...props,
-        ref: forwardedRef,
+        ref: setRefs,
         size: Number(size) || 24,
         strokeWidth,
         className: styleClassName,
