@@ -87,6 +87,7 @@ const MacroMenuRow = React.memo(function MacroMenuRow({
     <m.button
       type="button"
       role="menuitem"
+      data-icon-active={isRecent ? "" : undefined}
       initial={reduceMotion ? false : ITEM_INITIAL}
       animate={ITEM_ANIMATE}
       transition={transition}

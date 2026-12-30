@@ -49,6 +49,7 @@ export default function MobileDockMacrosPanel({
               type="button"
               onClick={() => onExecuteMacro(macro)}
               aria-label={`اجرای دکمه سفارشی ${macro.title}`}
+              data-icon-active={isRecent ? "" : undefined}
               className={cn(
                 "group flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border px-2 py-1 text-start @max-xs/mobile-macros:gap-1.5 @max-xs/mobile-macros:px-1.5 [-webkit-tap-highlight-color:transparent] transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
                 isRecent
