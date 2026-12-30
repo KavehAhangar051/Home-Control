@@ -3,16 +3,17 @@
 This contract defines core architectural boundaries and invariants for **Home-Control-Dashboard**.
 
 ## 1. Precedence
-1. `docs/AI-HARDWARE-ACTION-BOUNDARY.md` (hardware safety and live/physical action limits)
-2. `.ai-architect/architecture-contract.yaml` (this contract)
-3. `AGENTS.md` (primary engineering guide)
-4. `agents/skills/SKILLS-GUIDE.md` & relevant skills in `agents/skills/`
+1. `.ai-architect/architecture-contract.yaml` (this contract)
+2. `AGENTS.md` (primary engineering guide at repository root)
+3. Module-level `AGENTS.md` (when editing a child repository such as `Dashboard/`, `Hardware/`, or `Database/`)
+
+> Note: Prior prose-only docs (`docs/AI-HARDWARE-ACTION-BOUNDARY.md` and `agents/skills/SKILLS-GUIDE.md`) are not present in `Home-Control-Dashboard`. Do not rely on or link removed files; enforce safety and validation rules in executable code, types, and tests.
 
 ## 2. Layer & Module Boundaries
 - **Presentation & UI (`app/`, `components/`, `features/dashboard/`, `features/lighting/`):** Keep protocol parsing, hardware safety decisions, and low-level device state rules out of presentational UI components.
 - **Domain Features (`features/auth/`, `features/iot/`, `features/settings/`, `features/dashboard/`, `features/lighting/`):** Keep feature state, types, and actions cleanly scoped without leaking internal details across unrelated features.
 - **Shared Runtime & Bridges (`lib/`):** Centralize reusable utilities, session/auth bridges, local storage/DB, audio/notifications, and Capacitor/device capability adapters.
-- **Hardware & Realtime (`docs/websocket-protocol-*.md`, `rust/`, `assemblyscript/`, hardware bridges):** Gate physical actuators, relays/contactors, locks, power/HVAC controls, and live device actions behind `docs/AI-HARDWARE-ACTION-BOUNDARY.md`.
+- **Hardware & Realtime (`rust/`, `assemblyscript/`, `fire/`, hardware bridges):** Gate physical actuators, relays/contactors, locks, power/HVAC controls, and live device actions with explicit code-level validation, bounded numeric contracts, and automated tests rather than prose-only rules.
 
 ## 3. UI Motion & Verification Invariants
 - Preserve UI animations, transitions, and visual polish when **UI animations** are enabled in the dashboard; do not strip or degrade motion solely for performance.
