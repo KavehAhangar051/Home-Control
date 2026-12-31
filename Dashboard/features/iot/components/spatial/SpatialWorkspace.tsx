@@ -209,8 +209,8 @@ export default function SpatialWorkspace({
 
   // Mount Three.js WebGL engine once (or on explicit retry) and dispose cleanly on unmount
   useEffect(() => {
-    // Reference retryNonce so clicking Retry re-initializes the engine cleanly
-    if (retryNonce < 0) return;
+    // Recreate the WebGL engine when switching between the spatial editor and the AHa-3D viewer.
+    if (retryNonce < 0 || isReal2SimOpen) return;
 
     const capability = detectWebGLSupport();
 
@@ -279,7 +279,7 @@ export default function SpatialWorkspace({
       engineRef.current = null;
       engine.dispose();
     };
-  }, [retryNonce]);
+  }, [retryNonce, isReal2SimOpen]);
 
   // Sync nodes & visibility into 3D scene
   useEffect(() => {
