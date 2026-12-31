@@ -23,10 +23,14 @@ const nextConfig: NextConfig = {
   turbopack: {},
   experimental: {
     optimizePackageImports: [
+      "@fortawesome/free-solid-svg-icons",
+      "@fortawesome/free-regular-svg-icons",
+      "@fortawesome/free-brands-svg-icons",
       "@phosphor-icons/react",
       "@tabler/icons-react",
       "@hugeicons/core-free-icons",
       "lucide-react",
+      "pixelarticons/react",
     ],
   },
 };

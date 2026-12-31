@@ -3,13 +3,23 @@
 import type { IconProps } from "@animate-ui/react/icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import React from "react";
+import {
+  FONTAWESOME_ICONS_BY_HUGEICON_NAME,
+  FONTAWESOME_REGULAR_ICONS_BY_HUGEICON_NAME,
+} from "@/components/ui/dashboard-fontawesome-icons";
 import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-lucide-icons";
 import { PHOSPHOR_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-phosphor-icons";
+import { PIXELARTICONS_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-pixelarticons-icons";
 import { TABLER_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-tabler-icons";
 import { useActiveIconState } from "@/components/ui/icon-active-state";
+import { FontAwesomeGlyph } from "@/components/ui/fontawesome-glyph";
 import { BlockprintIcon, InkbrushIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
-import { type DashboardIconStyle, resolvePhosphorIconWeight } from "@/lib/dashboardIconStyles";
+import {
+  type DashboardIconStyle,
+  resolveFontAwesomeIconStyle,
+  resolvePhosphorIconWeight,
+} from "@/lib/dashboardIconStyles";
 
 export interface HugeIconProps
   extends Omit<IconProps<never>, "size" | "animate" | "animateOnHover" | "ref"> {
@@ -231,6 +241,40 @@ export function createHugeIcon(
     // SAFETY: The wrapper refs target the span elements rendered by the custom icon components.
     const spanRef = forwardedRef as React.Ref<HTMLSpanElement>;
 
+    const FontAwesomeIcon = displayName
+      ? FONTAWESOME_ICONS_BY_HUGEICON_NAME[displayName]
+      : undefined;
+
+    if (FontAwesomeIcon && selectedIconStyle === "fontawesome") {
+      const FontAwesomeRegularIcon = displayName
+        ? FONTAWESOME_REGULAR_ICONS_BY_HUGEICON_NAME[displayName]
+        : undefined;
+      const fontAwesomeStyle = resolveFontAwesomeIconStyle(
+        dashboardIconVariant,
+        activeOverride ?? isActiveControl,
+        FontAwesomeRegularIcon !== undefined,
+      );
+      const glyph =
+        fontAwesomeStyle === "regular" && FontAwesomeRegularIcon
+          ? FontAwesomeRegularIcon
+          : FontAwesomeIcon;
+
+      // SAFETY: The glyph renders the forwarded SVG props supported by the icon surface.
+      const normalizedFontAwesomeProps = props as unknown as React.ComponentProps<
+        typeof FontAwesomeGlyph
+      >;
+
+      return (
+        <FontAwesomeGlyph
+          {...normalizedFontAwesomeProps}
+          ref={setRefs}
+          definition={glyph}
+          size={Number(size) || 24}
+          className={styleClassName}
+        />
+      );
+    }
+
     const PhosphorIcon = displayName ? PHOSPHOR_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
 
     if (PhosphorIcon && selectedIconStyle === "phosphor") {
@@ -286,6 +330,27 @@ export function createHugeIcon(
     }
 
     const LucideIcon = displayName ? LUCIDE_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
+
+    const PixelartIcon = displayName
+      ? PIXELARTICONS_ICONS_BY_HUGEICON_NAME[displayName]
+      : undefined;
+
+    if (selectedIconStyle === "pixelarticons" && PixelartIcon) {
+      const pixelartProps = {
+        ...props,
+        ref: setRefs,
+        width: Number(size) || 24,
+        height: Number(size) || 24,
+        className: styleClassName,
+      };
+
+      // SAFETY: pixelarticons renders an SVG element that accepts the forwarded DOM props.
+      const normalizedPixelartProps = pixelartProps as unknown as React.ComponentProps<
+        typeof PixelartIcon
+      >;
+
+      return <PixelartIcon {...normalizedPixelartProps} />;
+    }
 
     if (selectedIconStyle === "tabler") {
       const TablerIcon = displayName ? TABLER_ICONS_BY_HUGEICON_NAME[displayName] : undefined;

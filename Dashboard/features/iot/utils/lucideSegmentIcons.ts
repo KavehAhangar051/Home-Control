@@ -1,5 +1,6 @@
 "use client";
 
+import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import type { Icon as PhosphorIconComponent } from "@phosphor-icons/react";
 import type { TablerIcon } from "@tabler/icons-react";
@@ -227,11 +228,17 @@ import {
 } from "lucide-react";
 import React from "react";
 import type { HugeIconComponent, HugeIconProps } from "@/components/ui/hugeicon-factory";
+import { FontAwesomeGlyph } from "@/components/ui/fontawesome-glyph";
 import { useActiveIconState } from "@/components/ui/icon-active-state";
 import { BlockprintIcon, InkbrushIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
-import { type DashboardIconStyle, resolvePhosphorIconWeight } from "@/lib/dashboardIconStyles";
+import {
+  type DashboardIconStyle,
+  resolveFontAwesomeIconStyle,
+  resolvePhosphorIconWeight,
+} from "@/lib/dashboardIconStyles";
 import { isJsonBoolean, isJsonString } from "@/lib/json";
+import type { PixelartIconComponent } from "./pixelarticonsSegmentIcons";
 
 function createSegmentIconPackLoader<T>(
   load: () => Promise<T>,
@@ -266,6 +273,16 @@ const loadPhosphorSegmentIcons = createSegmentIconPackLoader(
   "بارگذاری آیکون‌های Phosphor ناموفق بود.",
 );
 
+const loadFontAwesomeSegmentIcons = createSegmentIconPackLoader(
+  () => import("./fontawesomeSegmentIcons"),
+  "بارگذاری آیکون‌های Font Awesome ناموفق بود.",
+);
+
+const loadPixelarticonsSegmentIcons = createSegmentIconPackLoader(
+  () => import("./pixelarticonsSegmentIcons"),
+  "بارگذاری آیکون‌های Pixelarticons ناموفق بود.",
+);
+
 /**
  * Warms the segment-icon registry of the selected pack. Segment glyphs resolve through a
  * lazy chunk with a Lucide base as the loading fallback, so starting the fetch before the
@@ -278,6 +295,12 @@ export function preloadSegmentIconPack(style: DashboardIconStyle): void {
   switch (style) {
     case "phosphor":
       loader = loadPhosphorSegmentIcons();
+      break;
+    case "fontawesome":
+      loader = loadFontAwesomeSegmentIcons();
+      break;
+    case "pixelarticons":
+      loader = loadPixelarticonsSegmentIcons();
       break;
     case "tabler":
       loader = loadTablerSegmentIcons();
@@ -347,6 +370,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
     const [isActiveControl, registerActiveIcon] = useActiveIconState();
     const needsPhosphorGlyph = selectedIconStyle === "phosphor";
+    const needsFontAwesomeGlyph = selectedIconStyle === "fontawesome";
 
     const styleClassName =
       selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
@@ -367,14 +391,27 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     const [LoadedPhosphorIcon, setPhosphorIcon] = React.useState<PhosphorIconComponent | null>(
       null,
     );
+    const [LoadedFontAwesomeIcon, setFontAwesomeIcon] = React.useState<IconDefinition | null>(null);
+    const [LoadedFontAwesomeRegularIcon, setFontAwesomeRegularIcon] =
+      React.useState<IconDefinition | null>(null);
+    const [PixelartIcon, setPixelartIcon] = React.useState<PixelartIconComponent | null>(null);
 
     React.useEffect(() => {
       if (!needsPhosphorGlyph) setPhosphorIcon(null);
+
+      if (!needsFontAwesomeGlyph) {
+        setFontAwesomeIcon(null);
+        setFontAwesomeRegularIcon(null);
+      }
 
       if (selectedIconStyle !== "hugeicons") setHugeiconsGlyph(null);
 
       if (selectedIconStyle !== "tabler") {
         setTablerIcon(null);
+      }
+
+      if (selectedIconStyle !== "pixelarticons") {
+        setPixelartIcon(null);
       }
 
       let cancelled = false;
@@ -405,12 +442,38 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
           .catch(() => {
             if (!cancelled) setTablerIcon(null);
           });
+      } else if (needsFontAwesomeGlyph) {
+        void loadFontAwesomeSegmentIcons()
+          .then(({ FONTAWESOME_SEGMENT_ICONS, FONTAWESOME_REGULAR_SEGMENT_ICONS }) => {
+            if (!cancelled) {
+              setFontAwesomeIcon(() => FONTAWESOME_SEGMENT_ICONS[displayName] ?? null);
+              setFontAwesomeRegularIcon(
+                () => FONTAWESOME_REGULAR_SEGMENT_ICONS[displayName] ?? null,
+              );
+            }
+          })
+          .catch(() => {
+            if (!cancelled) {
+              setFontAwesomeIcon(null);
+              setFontAwesomeRegularIcon(null);
+            }
+          });
+      } else if (selectedIconStyle === "pixelarticons") {
+        void loadPixelarticonsSegmentIcons()
+          .then(({ PIXELARTICONS_SEGMENT_ICONS }) => {
+            if (!cancelled) {
+              setPixelartIcon(() => PIXELARTICONS_SEGMENT_ICONS[displayName] ?? null);
+            }
+          })
+          .catch(() => {
+            if (!cancelled) setPixelartIcon(null);
+          });
       }
 
       return () => {
         cancelled = true;
       };
-    }, [selectedIconStyle, needsPhosphorGlyph]);
+    }, [selectedIconStyle, needsPhosphorGlyph, needsFontAwesomeGlyph]);
 
     const sharedProps = buildSharedIconProps(
       size,
@@ -445,6 +508,35 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
         ref: setSvgRef,
         weight: resolvePhosphorIconWeight(dashboardIconVariant, activeOverride ?? isActiveControl),
       });
+    }
+
+    if (needsFontAwesomeGlyph && LoadedFontAwesomeIcon) {
+      const fontAwesomeStyle = resolveFontAwesomeIconStyle(
+        dashboardIconVariant,
+        activeOverride ?? isActiveControl,
+        LoadedFontAwesomeRegularIcon !== null,
+      );
+
+      return React.createElement(FontAwesomeGlyph, {
+        ...sharedProps,
+        ref: setSvgRef,
+        definition:
+          fontAwesomeStyle === "regular" && LoadedFontAwesomeRegularIcon
+            ? LoadedFontAwesomeRegularIcon
+            : LoadedFontAwesomeIcon,
+      });
+    }
+
+    if (selectedIconStyle === "pixelarticons" && PixelartIcon) {
+      const { size: _size, ...pixelartSharedProps } = sharedProps;
+      const pixelartProps = {
+        ...pixelartSharedProps,
+        ref: setSvgRef,
+        width: Number(size) || 24,
+        height: Number(size) || 24,
+      } as unknown as React.ComponentProps<typeof PixelartIcon>;
+
+      return React.createElement(PixelartIcon, pixelartProps);
     }
 
     if (selectedIconStyle === "tabler" && TablerIcon) {
