@@ -170,22 +170,22 @@ export default function SpatialModelViewer({ onClose }: SpatialModelViewerProps)
       const gltf = await new GLTFLoader().loadAsync(nextUrl);
       const scene = sceneRef.current;
       if (!scene) throw new Error("موتور نمایش سه‌بعدی آماده نیست.");
-      if (modelRef.current) {
-        scene.remove(modelRef.current);
-        disposeObject(modelRef.current);
-      }
       gltf.scene.traverse((object) => {
         if (object instanceof THREE.Points && object.material instanceof THREE.PointsMaterial) {
           object.material.size = 2.2;
           object.material.sizeAttenuation = true;
         }
       });
+      fitModel(gltf.scene);
+      if (modelRef.current) {
+        scene.remove(modelRef.current);
+        disposeObject(modelRef.current);
+      }
       scene.add(gltf.scene);
       modelRef.current = gltf.scene;
       if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = nextUrl;
       setFileName(file.name);
-      fitModel(gltf.scene);
     } catch (cause) {
       URL.revokeObjectURL(nextUrl);
       setError(cause instanceof Error ? cause.message : "بارگذاری مدل ناموفق بود.");
