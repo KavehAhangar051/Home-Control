@@ -1,3 +1,5 @@
+import { type D2IconPackId, isD2IconPackId } from "@/lib/d2IconPacks";
+
 /** Available icon packs for the dashboard appearance preference. */
 export type DashboardIconStyle =
   | "hugeicons"
@@ -12,7 +14,8 @@ export type DashboardIconStyle =
   | "geometric"
   | "stick"
   | "cartoon"
-  | "solid";
+  | "solid"
+  | D2IconPackId;
 
 export interface DashboardIconStyleOption {
   id: DashboardIconStyle;
@@ -54,6 +57,51 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
     id: "pixelarticons",
     title: "Pixelarticons",
     description: "آیکون‌های پیکسلی متن‌باز Pixelarticons",
+  },
+  {
+    id: "solar-linear",
+    title: "Solar Linear",
+    description: "آیکون‌های خطی Solar",
+  },
+  {
+    id: "solar-line-duotone",
+    title: "Solar Line Duotone",
+    description: "آیکون‌های خطی دولایهٔ Solar",
+  },
+  {
+    id: "solar-line-dual",
+    title: "Solar Line Dual",
+    description: "آیکون‌های خطی دورنگ Solar",
+  },
+  {
+    id: "solar-broken",
+    title: "Solar Broken",
+    description: "آیکون‌های خطی شکستهٔ Solar",
+  },
+  {
+    id: "solar-outline",
+    title: "Solar Outline",
+    description: "آیکون‌های دورخطی Solar",
+  },
+  {
+    id: "solar-bold",
+    title: "Solar Bold",
+    description: "آیکون‌های ضخیم Solar",
+  },
+  {
+    id: "solar-bold-duotone",
+    title: "Solar Bold Duotone",
+    description: "آیکون‌های ضخیم دولایهٔ Solar",
+  },
+  {
+    id: "sticker",
+    title: "Sticker",
+    description: "آیکون‌های رنگی و برچسبی Sticker",
+  },
+  {
+    id: "vadivam",
+    title: "Vadivam",
+    description: "آیکون‌های دورخطی و متن‌باز Vadivam",
   },
   {
     id: "inkbrush",
@@ -227,7 +275,8 @@ export function resolveDashboardIconStyle(value: string | null | undefined): Das
     value === "geometric" ||
     value === "stick" ||
     value === "cartoon" ||
-    value === "solid"
+    value === "solid" ||
+    (typeof value === "string" && isD2IconPackId(value))
   ) {
     return value;
   }
