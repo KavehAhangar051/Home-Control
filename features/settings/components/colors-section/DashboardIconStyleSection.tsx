@@ -4,7 +4,12 @@ import { useId } from "react";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { House } from "@/components/ui/hugeicons-groups/navigation";
 import { usePreferencesStore } from "@/features/iot";
-import { DASHBOARD_ICON_STYLE_OPTIONS, type DashboardIconStyle } from "@/lib/dashboardIconStyles";
+import {
+  DASHBOARD_ICON_STYLE_OPTIONS,
+  DASHBOARD_ICON_VARIANT_OPTIONS,
+  type DashboardIconStyle,
+  type DashboardIconVariant,
+} from "@/lib/dashboardIconStyles";
 import { triggerHaptic } from "@/lib/haptics";
 
 function DashboardIconPreview({ style, active }: { style: DashboardIconStyle; active: boolean }) {
@@ -22,11 +27,20 @@ export default function DashboardIconStyleSection() {
   const groupId = useId();
   const selectedStyle = usePreferencesStore((state) => state.dashboardIconStyle);
   const setDashboardIconStyle = usePreferencesStore((state) => state.setDashboardIconStyle);
+  const selectedVariant = usePreferencesStore((state) => state.dashboardIconVariant);
+  const setDashboardIconVariant = usePreferencesStore((state) => state.setDashboardIconVariant);
 
   const handleSelect = (style: DashboardIconStyle) => {
     if (selectedStyle === style) return;
 
     setDashboardIconStyle(style);
+    triggerHaptic("tap");
+  };
+
+  const handleSelectVariant = (variant: DashboardIconVariant) => {
+    if (selectedVariant === variant) return;
+
+    setDashboardIconVariant(variant);
     triggerHaptic("tap");
   };
 
@@ -96,6 +110,55 @@ export default function DashboardIconStyleSection() {
           })}
         </div>
       </fieldset>
+
+      <div className="space-y-2 pt-1">
+        <div className="space-y-1">
+          <h4 className="text-xs font-semibold text-text-primary">حالت نمایش آیکون‌ها</h4>
+          <p id={`${groupId}-variant-description`} className="text-xs leading-5 text-text-muted">
+            حالت توپر و دو رنگ برای پک‌هایی اعمال می‌شود که این نسخه‌ها را دارند (مثل Phosphor).
+          </p>
+        </div>
+
+        <fieldset aria-describedby={`${groupId}-variant-description`} className="min-w-0">
+          <legend className="sr-only">انتخاب حالت نمایش آیکون داشبورد</legend>
+          <div className="grid min-w-0 grid-cols-2 gap-2 @sm/settings-card:grid-cols-4">
+            {DASHBOARD_ICON_VARIANT_OPTIONS.map((option) => {
+              const isSelected = selectedVariant === option.id;
+              const inputId = `${groupId}-variant-${option.id}`;
+
+              return (
+                <label key={option.id} htmlFor={inputId} className="block min-w-0 cursor-pointer">
+                  <input
+                    id={inputId}
+                    type="radio"
+                    name={`${groupId}-dashboard-icon-variant`}
+                    value={option.id}
+                    checked={isSelected}
+                    onChange={() => handleSelectVariant(option.id)}
+                    className="peer sr-only"
+                  />
+                  <span
+                    className={`flex min-h-11 w-full min-w-0 items-center rounded-xl border px-3 py-2 text-start transition-[border-color,background-color] duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-accent3 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-ring-offset ${
+                      isSelected
+                        ? "border-accent3 bg-accent3/10"
+                        : "border-border-color bg-card-bg-solid hover:border-text-muted/50 hover:bg-card-hover-bg"
+                    }`}
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-xs font-semibold text-text-primary">
+                        {option.title}
+                      </span>
+                      <span className="text-micro leading-4 text-text-muted">
+                        {option.description}
+                      </span>
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      </div>
     </section>
   );
 }
