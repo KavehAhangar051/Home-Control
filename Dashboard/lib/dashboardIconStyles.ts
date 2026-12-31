@@ -45,9 +45,63 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
   },
 ] as const;
 
-/** Line packs render a filled glyph when their control is selected. */
-export function isLineDashboardIconStyle(style: DashboardIconStyle): boolean {
-  return style === "hugeicons" || style === "lucide" || style === "tabler" || style === "phosphor";
+/** Fill rendering choices for the selected icon pack. */
+export type DashboardIconVariant = "auto" | "line" | "fill" | "duotone";
+
+export interface DashboardIconVariantOption {
+  id: DashboardIconVariant;
+  title: string;
+  description: string;
+}
+
+export const DEFAULT_DASHBOARD_ICON_VARIANT: DashboardIconVariant = "auto";
+
+export const DASHBOARD_ICON_VARIANT_OPTIONS: readonly DashboardIconVariantOption[] = [
+  {
+    id: "auto",
+    title: "خودکار",
+    description: "معمولی خطی، انتخاب‌شده توپر",
+  },
+  {
+    id: "line",
+    title: "خطی",
+    description: "همهٔ آیکون‌ها خطی",
+  },
+  {
+    id: "fill",
+    title: "توپر",
+    description: "همهٔ آیکون‌ها توپر",
+  },
+  {
+    id: "duotone",
+    title: "دو رنگ",
+    description: "همهٔ آیکون‌ها دو رنگ",
+  },
+] as const;
+
+/** Resolves persisted icon variant values safely. */
+export function resolveDashboardIconVariant(
+  value: string | null | undefined,
+): DashboardIconVariant {
+  if (value === "auto" || value === "line" || value === "fill" || value === "duotone") {
+    return value;
+  }
+
+  return DEFAULT_DASHBOARD_ICON_VARIANT;
+}
+
+type PhosphorWeight = "regular" | "fill" | "duotone";
+
+/** Picks the native Phosphor weight for the selected variant; `auto` fills active controls. */
+export function resolvePhosphorIconWeight(
+  variant: DashboardIconVariant,
+  isActive: boolean,
+): PhosphorWeight {
+  if (variant === "line") return "regular";
+  if (variant === "fill") return "fill";
+  if (variant === "duotone") return "duotone";
+
+  return isActive ? "fill" : "regular";
 }
 
 /** Resolves persisted dashboard icon styles safely. */
