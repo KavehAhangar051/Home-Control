@@ -1,0 +1,1554 @@
+{
+  "Accessibility": {
+    "sourcePath": "object/misc/stick-accessibility.svg",
+    "match": "exact"
+  },
+  "Activity": {
+    "sourcePath": "object/health/stick-activity.svg",
+    "match": "exact"
+  },
+  "AirVent": {
+    "sourcePath": "object/home/stick-air-vent.svg",
+    "match": "exact"
+  },
+  "Airplay": {
+    "sourcePath": "object/misc/stick-airplay-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the collection’s AirPlay streaming glyph with a numbered source filename."
+  },
+  "AlarmClock": {
+    "sourcePath": "object/time/stick-alarm-clock.svg",
+    "match": "exact"
+  },
+  "AlertTriangle": {
+    "sourcePath": "mark/status/stick-error-triangle.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Antenna": {
+    "sourcePath": "object/communication/stick-antenna-mast.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Aperture": {
+    "sourcePath": "object/media/stick-aperture.svg",
+    "match": "exact"
+  },
+  "Apple": {
+    "sourcePath": "object/food/stick-apple.svg",
+    "match": "exact"
+  },
+  "Armchair": {
+    "sourcePath": "object/home/stick-armchair.svg",
+    "match": "exact"
+  },
+  "ArrowDown": {
+    "sourcePath": "mark/symbol/stick-arrow-down.svg",
+    "match": "exact"
+  },
+  "ArrowRight": {
+    "sourcePath": "mark/symbol/stick-arrow-right.svg",
+    "match": "exact"
+  },
+  "ArrowUp": {
+    "sourcePath": "mark/symbol/stick-arrow-up.svg",
+    "match": "exact"
+  },
+  "ArrowUpDown": {
+    "sourcePath": "object/interface/stick-sort-arrows-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "ArrowUpLeft": {
+    "sourcePath": "mark/symbol/stick-arrow-left.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "AudioLines": {
+    "sourcePath": "mark/icon/stick-audio-lines.svg",
+    "match": "exact"
+  },
+  "AudioWaveform": {
+    "sourcePath": "mark/icon/stick-audio-waveform.svg",
+    "match": "exact"
+  },
+  "Award": {
+    "sourcePath": "object/misc/stick-award.svg",
+    "match": "exact"
+  },
+  "Baby": {
+    "sourcePath": "object/misc/stick-baby.svg",
+    "match": "exact"
+  },
+  "Banana": {
+    "sourcePath": "object/food/stick-banana.svg",
+    "match": "exact"
+  },
+  "Bath": {
+    "sourcePath": "object/misc/stick-bath.svg",
+    "match": "exact"
+  },
+  "Battery": {
+    "sourcePath": "object/science/stick-battery.svg",
+    "match": "exact"
+  },
+  "BatteryCharging": {
+    "sourcePath": "object/symbol/stick-battery-charging.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "BatteryFull": {
+    "sourcePath": "mark/status/stick-battery-full.svg",
+    "match": "exact"
+  },
+  "BatteryLow": {
+    "sourcePath": "mark/status/stick-battery-low.svg",
+    "match": "exact"
+  },
+  "BatteryMedium": {
+    "sourcePath": "mark/icon/stick-battery-medium.svg",
+    "match": "exact"
+  },
+  "BedDouble": {
+    "sourcePath": "object/home/stick-bed-double.svg",
+    "match": "exact"
+  },
+  "BedSingle": {
+    "sourcePath": "object/home/stick-bed-single.svg",
+    "match": "exact"
+  },
+  "Bell": {
+    "sourcePath": "mark/symbol/stick-bell.svg",
+    "match": "exact"
+  },
+  "BellDot": {
+    "sourcePath": "mark/icon/stick-bell-dot.svg",
+    "match": "exact"
+  },
+  "BellOff": {
+    "sourcePath": "mark/icon/stick-bell-off.svg",
+    "match": "exact"
+  },
+  "BellPlus": {
+    "sourcePath": "mark/icon/stick-bell-plus.svg",
+    "match": "exact"
+  },
+  "BellRing": {
+    "sourcePath": "mark/icon/stick-bell-ring.svg",
+    "match": "exact"
+  },
+  "Blinds": {
+    "sourcePath": "object/misc/stick-blinds.svg",
+    "match": "exact"
+  },
+  "Bluetooth": {
+    "sourcePath": "object/tech/stick-bluetooth.svg",
+    "match": "exact"
+  },
+  "BluetoothConnected": {
+    "sourcePath": "mark/icon/stick-bluetooth-connected.svg",
+    "match": "exact"
+  },
+  "Bolt": {
+    "sourcePath": "object/misc/stick-bolt.svg",
+    "match": "exact"
+  },
+  "Book": {
+    "sourcePath": "mark/icon/stick-book-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses an open-book glyph as the closest match for the generic Book icon."
+  },
+  "BookOpen": {
+    "sourcePath": "mark/icon/stick-book-open.svg",
+    "match": "exact"
+  },
+  "Bookmark": {
+    "sourcePath": "object/symbol/stick-bookmark.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Box": {
+    "sourcePath": "object/misc/stick-box.svg",
+    "match": "exact"
+  },
+  "Boxes": {
+    "sourcePath": "object/misc/stick-boxes.svg",
+    "match": "exact"
+  },
+  "Briefcase": {
+    "sourcePath": "object/business/stick-briefcase.svg",
+    "match": "exact"
+  },
+  "Brush": {
+    "sourcePath": "object/misc/stick-brush.svg",
+    "match": "exact"
+  },
+  "Building": {
+    "sourcePath": "object/place/stick-office-block.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Building2": {
+    "sourcePath": "object/place/stick-office-tower.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Bus": {
+    "sourcePath": "object/vehicle/stick-bus.svg",
+    "match": "exact"
+  },
+  "Cable": {
+    "sourcePath": "object/misc/stick-cable.svg",
+    "match": "exact"
+  },
+  "Cake": {
+    "sourcePath": "object/misc/stick-cake.svg",
+    "match": "exact"
+  },
+  "Calendar": {
+    "sourcePath": "object/stationery/stick-calendar.svg",
+    "match": "exact"
+  },
+  "CalendarCheck": {
+    "sourcePath": "mark/icon/stick-calendar-check.svg",
+    "match": "exact"
+  },
+  "CalendarDays": {
+    "sourcePath": "mark/icon/stick-calendar-days.svg",
+    "match": "exact"
+  },
+  "Camera": {
+    "sourcePath": "object/media/stick-camera.svg",
+    "match": "exact"
+  },
+  "Car": {
+    "sourcePath": "object/vehicle/stick-car.svg",
+    "match": "exact"
+  },
+  "CarFront": {
+    "sourcePath": "object/vehicle/stick-car-from-front.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Cast": {
+    "sourcePath": "object/media/stick-cast.svg",
+    "match": "exact"
+  },
+  "Cctv": {
+    "sourcePath": "object/security/stick-cctv.svg",
+    "match": "exact"
+  },
+  "Check": {
+    "sourcePath": "mark/status/stick-check.svg",
+    "match": "exact"
+  },
+  "CheckCircle": {
+    "sourcePath": "mark/icon/stick-circle-check.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "CheckCircle2": {
+    "sourcePath": "mark/icon/stick-circle-check.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Cherry": {
+    "sourcePath": "object/food/stick-cherry.svg",
+    "match": "exact"
+  },
+  "ChevronDown": {
+    "sourcePath": "mark/symbol/stick-chevron-down.svg",
+    "match": "exact"
+  },
+  "ChevronLeft": {
+    "sourcePath": "mark/icon/stick-chevron-left.svg",
+    "match": "exact"
+  },
+  "ChevronRight": {
+    "sourcePath": "mark/icon/stick-chevron-right.svg",
+    "match": "exact"
+  },
+  "ChevronUp": {
+    "sourcePath": "mark/symbol/stick-chevron-up.svg",
+    "match": "exact"
+  },
+  "CircuitBoard": {
+    "sourcePath": "object/tech/stick-circuit-board.svg",
+    "match": "exact"
+  },
+  "Citrus": {
+    "sourcePath": "object/misc/stick-citrus.svg",
+    "match": "exact"
+  },
+  "Clapperboard": {
+    "sourcePath": "object/media/stick-clapperboard.svg",
+    "match": "exact"
+  },
+  "ClipboardPaste": {
+    "sourcePath": "mark/icon/stick-clipboard-copy.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Clock": {
+    "sourcePath": "mark/symbol/stick-clock.svg",
+    "match": "exact"
+  },
+  "Clock3": {
+    "sourcePath": "mark/symbol/stick-clock-3.svg",
+    "match": "exact"
+  },
+  "Cloud": {
+    "sourcePath": "object/nature/stick-cloud.svg",
+    "match": "exact"
+  },
+  "CloudCog": {
+    "sourcePath": "mark/icon/stick-cloud-cog.svg",
+    "match": "exact"
+  },
+  "CloudDrizzle": {
+    "sourcePath": "mark/icon/stick-cloud-drizzle.svg",
+    "match": "exact"
+  },
+  "CloudFog": {
+    "sourcePath": "mark/icon/stick-cloud-fog.svg",
+    "match": "exact"
+  },
+  "CloudHail": {
+    "sourcePath": "mark/icon/stick-cloud-hail.svg",
+    "match": "exact"
+  },
+  "CloudLightning": {
+    "sourcePath": "mark/icon/stick-cloud-lightning.svg",
+    "match": "exact"
+  },
+  "CloudMoon": {
+    "sourcePath": "mark/icon/stick-cloud-moon.svg",
+    "match": "exact"
+  },
+  "CloudRain": {
+    "sourcePath": "mark/icon/stick-cloud-rain.svg",
+    "match": "exact"
+  },
+  "CloudSnow": {
+    "sourcePath": "mark/icon/stick-cloud-snow.svg",
+    "match": "exact"
+  },
+  "CloudSun": {
+    "sourcePath": "mark/icon/stick-cloud-sun.svg",
+    "match": "exact"
+  },
+  "CloudUpload": {
+    "sourcePath": "mark/icon/stick-cloud-upload.svg",
+    "match": "exact"
+  },
+  "Coffee": {
+    "sourcePath": "object/misc/stick-coffee.svg",
+    "match": "exact"
+  },
+  "Columns2": {
+    "sourcePath": "mark/icon/stick-columns-view.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Columns3": {
+    "sourcePath": "mark/icon/stick-columns-view.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Compass": {
+    "sourcePath": "object/travel/stick-compass.svg",
+    "match": "exact"
+  },
+  "Cookie": {
+    "sourcePath": "object/food/stick-cookie.svg",
+    "match": "exact"
+  },
+  "CookingPot": {
+    "sourcePath": "object/food/stick-cooking-pot.svg",
+    "match": "exact"
+  },
+  "Copy": {
+    "sourcePath": "object/misc/stick-copy.svg",
+    "match": "exact"
+  },
+  "Cpu": {
+    "sourcePath": "object/tech/stick-cpu.svg",
+    "match": "exact"
+  },
+  "Crown": {
+    "sourcePath": "mark/icon/stick-crown-points.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Database": {
+    "sourcePath": "object/data/stick-database.svg",
+    "match": "exact"
+  },
+  "Disc": {
+    "sourcePath": "object/media/stick-disc.svg",
+    "match": "exact"
+  },
+  "Disc2": {
+    "sourcePath": "object/media/stick-disc.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Disc3": {
+    "sourcePath": "object/media/stick-disc.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "DiscAlbum": {
+    "sourcePath": "object/media/stick-disc-album.svg",
+    "match": "exact"
+  },
+  "DoorClosed": {
+    "sourcePath": "mark/icon/stick-door-closed.svg",
+    "match": "exact"
+  },
+  "DoorOpen": {
+    "sourcePath": "mark/icon/stick-door-open.svg",
+    "match": "exact"
+  },
+  "Download": {
+    "sourcePath": "object/misc/stick-download.svg",
+    "match": "exact"
+  },
+  "Droplet": {
+    "sourcePath": "mark/symbol/stick-droplet.svg",
+    "match": "exact"
+  },
+  "Droplets": {
+    "sourcePath": "object/misc/stick-droplets.svg",
+    "match": "exact"
+  },
+  "Dumbbell": {
+    "sourcePath": "object/sport/stick-dumbbell.svg",
+    "match": "exact"
+  },
+  "Edit2": {
+    "sourcePath": "object/content/stick-edit-pencil-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Edit3": {
+    "sourcePath": "object/content/stick-edit-pencil-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Egg": {
+    "sourcePath": "object/misc/stick-egg.svg",
+    "match": "exact"
+  },
+  "EthernetPort": {
+    "sourcePath": "object/tech/stick-ethernet-port.svg",
+    "match": "exact"
+  },
+  "ExternalLink": {
+    "sourcePath": "mark/icon/stick-external-link.svg",
+    "match": "exact"
+  },
+  "Eye": {
+    "sourcePath": "mark/icon/stick-eye-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses an open-eye glyph for the presence-sensor icon; no sensor-specific eye symbol was found."
+  },
+  "EyeOff": {
+    "sourcePath": "mark/icon/stick-eye-off.svg",
+    "match": "exact"
+  },
+  "Fan": {
+    "sourcePath": "object/home/stick-fan.svg",
+    "match": "exact"
+  },
+  "Fence": {
+    "sourcePath": "object/place/stick-fence.svg",
+    "match": "exact"
+  },
+  "Files": {
+    "sourcePath": "object/misc/stick-files.svg",
+    "match": "exact"
+  },
+  "Film": {
+    "sourcePath": "object/misc/stick-film.svg",
+    "match": "exact"
+  },
+  "FilterX": {
+    "sourcePath": "mark/icon/stick-filter-funnel.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the generic filter funnel; no filter-with-X variant was found."
+  },
+  "Fingerprint": {
+    "sourcePath": "mark/icon/stick-fingerprint-pattern.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Flag": {
+    "sourcePath": "mark/symbol/stick-flag.svg",
+    "match": "exact"
+  },
+  "Flame": {
+    "sourcePath": "object/misc/stick-flame.svg",
+    "match": "exact"
+  },
+  "FlameKindling": {
+    "sourcePath": "mark/icon/stick-flame-kindling.svg",
+    "match": "exact"
+  },
+  "Flashlight": {
+    "sourcePath": "object/misc/stick-flashlight.svg",
+    "match": "exact"
+  },
+  "FlashlightOff": {
+    "sourcePath": "mark/icon/stick-flashlight-off.svg",
+    "match": "exact"
+  },
+  "Flower": {
+    "sourcePath": "object/nature/stick-flower.svg",
+    "match": "exact"
+  },
+  "Flower2": {
+    "sourcePath": "object/nature/stick-flower.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Folder": {
+    "sourcePath": "mark/icon/stick-folder-outline.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "FolderOpen": {
+    "sourcePath": "object/file/stick-folder-open.svg",
+    "match": "exact"
+  },
+  "FolderPlus": {
+    "sourcePath": "object/workplace/stick-folder-new.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the folder-new illustration as the closest folder-add glyph."
+  },
+  "FolderTree": {
+    "sourcePath": "object/file/stick-folder-inside-folder.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a folder-inside-folder illustration for the folder hierarchy."
+  },
+  "Footprints": {
+    "sourcePath": "mark/effect/stick-footprints.svg",
+    "match": "exact"
+  },
+  "Frame": {
+    "sourcePath": "object/misc/stick-frame.svg",
+    "match": "exact"
+  },
+  "Frown": {
+    "sourcePath": "face/face/stick-frown.svg",
+    "match": "exact"
+  },
+  "Gamepad2": {
+    "sourcePath": "object/gaming/stick-gamepad.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Gauge": {
+    "sourcePath": "object/business/stick-gauge.svg",
+    "match": "exact"
+  },
+  "Gem": {
+    "sourcePath": "object/misc/stick-gem.svg",
+    "match": "exact"
+  },
+  "Gift": {
+    "sourcePath": "object/misc/stick-gift.svg",
+    "match": "exact"
+  },
+  "GlassWater": {
+    "sourcePath": "object/everyday/stick-glass-water.svg",
+    "match": "exact"
+  },
+  "Globe": {
+    "sourcePath": "object/travel/stick-globe.svg",
+    "match": "exact"
+  },
+  "GraduationCap": {
+    "sourcePath": "object/education/stick-graduation-cap.svg",
+    "match": "exact"
+  },
+  "Grid": {
+    "sourcePath": "object/media/stick-grid.svg",
+    "match": "exact"
+  },
+  "GripHorizontal": {
+    "sourcePath": "mark/icon/stick-grip-horizontal.svg",
+    "match": "exact"
+  },
+  "GripVertical": {
+    "sourcePath": "mark/icon/stick-grip-vertical.svg",
+    "match": "exact"
+  },
+  "Hammer": {
+    "sourcePath": "object/tool/stick-hammer.svg",
+    "match": "exact"
+  },
+  "Hand": {
+    "sourcePath": "object/hand/stick-hand-raised-stop.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "HardDrive": {
+    "sourcePath": "object/tech/stick-ssd-drive.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Headphones": {
+    "sourcePath": "object/media/stick-headphone.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Heart": {
+    "sourcePath": "object/symbol/stick-heart.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "HeartPulse": {
+    "sourcePath": "mark/icon/stick-heart-pulse.svg",
+    "match": "exact"
+  },
+  "Heater": {
+    "sourcePath": "object/home/stick-heater.svg",
+    "match": "exact"
+  },
+  "HelpCircle": {
+    "sourcePath": "mark/status/stick-circle-question-for-unknown.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Home": {
+    "sourcePath": "object/place/stick-house.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the house glyph as the closest Inkbrush match for Home."
+  },
+  "Hourglass": {
+    "sourcePath": "object/time/stick-hourglass.svg",
+    "match": "exact"
+  },
+  "House": {
+    "sourcePath": "object/place/stick-house.svg",
+    "match": "exact"
+  },
+  "HousePlug": {
+    "sourcePath": "mark/icon/stick-house-plug.svg",
+    "match": "exact"
+  },
+  "Image": {
+    "sourcePath": "object/file/stick-image-file.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Images": {
+    "sourcePath": "object/media/stick-images.svg",
+    "match": "exact"
+  },
+  "Info": {
+    "sourcePath": "mark/status/stick-info.svg",
+    "match": "exact"
+  },
+  "Key": {
+    "sourcePath": "object/security/stick-key.svg",
+    "match": "exact"
+  },
+  "KeyRound": {
+    "sourcePath": "object/security/stick-key.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "KeySquare": {
+    "sourcePath": "mark/icon/stick-key-square.svg",
+    "match": "exact"
+  },
+  "Keyboard": {
+    "sourcePath": "mark/icon/stick-keyboard-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Lamp": {
+    "sourcePath": "object/home/stick-lamp.svg",
+    "match": "exact"
+  },
+  "LampCeiling": {
+    "sourcePath": "object/home/stick-lamp-ceiling.svg",
+    "match": "exact"
+  },
+  "LampDesk": {
+    "sourcePath": "object/home/stick-lamp-desk.svg",
+    "match": "exact"
+  },
+  "LampFloor": {
+    "sourcePath": "object/home/stick-lamp-floor.svg",
+    "match": "exact"
+  },
+  "LampWallDown": {
+    "sourcePath": "object/home/stick-lamp.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "LampWallUp": {
+    "sourcePath": "object/home/stick-lamp.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Laptop": {
+    "sourcePath": "object/tech/stick-laptop.svg",
+    "match": "exact"
+  },
+  "Laugh": {
+    "sourcePath": "mark/symbol/stick-laugh.svg",
+    "match": "exact"
+  },
+  "Layers": {
+    "sourcePath": "object/interface/stick-layers.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Layers3": {
+    "sourcePath": "object/interface/stick-layers.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "LayoutGrid": {
+    "sourcePath": "mark/icon/stick-grid-2x2.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a four-cell grid glyph for the layout-grid key."
+  },
+  "Leaf": {
+    "sourcePath": "mark/symbol/stick-leaf.svg",
+    "match": "exact"
+  },
+  "Lightbulb": {
+    "sourcePath": "object/science/stick-lightbulb.svg",
+    "match": "exact"
+  },
+  "LightbulbOff": {
+    "sourcePath": "mark/icon/stick-broken-lightbulb.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Link2": {
+    "sourcePath": "object/interface/stick-link.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "ListMusic": {
+    "sourcePath": "object/education/stick-reading-list-for-music.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Loader2": {
+    "sourcePath": "object/symbol/stick-refresh-circular-arrow.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "LoaderCircle": {
+    "sourcePath": "object/symbol/stick-refresh-circular-arrow.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Locate": {
+    "sourcePath": "object/misc/stick-locate.svg",
+    "match": "exact"
+  },
+  "LocateFixed": {
+    "sourcePath": "object/misc/stick-locate.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Lock": {
+    "sourcePath": "mark/symbol/stick-lock.svg",
+    "match": "exact"
+  },
+  "LockKeyhole": {
+    "sourcePath": "object/security/stick-padlock.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "LockKeyholeOpen": {
+    "sourcePath": "object/symbol/stick-padlock-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "LockOpen": {
+    "sourcePath": "object/symbol/stick-padlock-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "LogIn": {
+    "sourcePath": "object/home/stick-door.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "LogOut": {
+    "sourcePath": "mark/icon/stick-exit.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Magnet": {
+    "sourcePath": "object/science/stick-magnet.svg",
+    "match": "exact"
+  },
+  "Map": {
+    "sourcePath": "object/misc/stick-map.svg",
+    "match": "exact"
+  },
+  "MapPin": {
+    "sourcePath": "object/symbol/stick-map-location-pin.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Maximize": {
+    "sourcePath": "object/misc/stick-maximize.svg",
+    "match": "exact"
+  },
+  "Megaphone": {
+    "sourcePath": "object/communication/stick-megaphone.svg",
+    "match": "exact"
+  },
+  "MemoryStick": {
+    "sourcePath": "object/tech/stick-memory-stick.svg",
+    "match": "exact"
+  },
+  "Menu": {
+    "sourcePath": "object/misc/stick-menu.svg",
+    "match": "exact"
+  },
+  "Mic": {
+    "sourcePath": "object/misc/stick-mic.svg",
+    "match": "exact"
+  },
+  "Microwave": {
+    "sourcePath": "object/food/stick-microwave.svg",
+    "match": "exact"
+  },
+  "Minimize2": {
+    "sourcePath": "object/misc/stick-minimize.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Minus": {
+    "sourcePath": "mark/symbol/stick-minus.svg",
+    "match": "exact"
+  },
+  "Monitor": {
+    "sourcePath": "object/tech/stick-monitor.svg",
+    "match": "exact"
+  },
+  "MonitorSmartphone": {
+    "sourcePath": "object/tech/stick-monitor.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Moon": {
+    "sourcePath": "object/nature/stick-moon.svg",
+    "match": "exact"
+  },
+  "Mountain": {
+    "sourcePath": "object/nature/stick-mountain.svg",
+    "match": "exact"
+  },
+  "Mouse": {
+    "sourcePath": "object/tech/stick-computer-mouse.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "MousePointerClick": {
+    "sourcePath": "object/interface/stick-click-cursor.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Music": {
+    "sourcePath": "object/misc/stick-music.svg",
+    "match": "exact"
+  },
+  "Music2": {
+    "sourcePath": "object/misc/stick-music.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Music3": {
+    "sourcePath": "object/misc/stick-music.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Navigation": {
+    "sourcePath": "object/misc/stick-navigation.svg",
+    "match": "exact"
+  },
+  "Network": {
+    "sourcePath": "object/misc/stick-network.svg",
+    "match": "exact"
+  },
+  "Orbit": {
+    "sourcePath": "object/misc/stick-orbit.svg",
+    "match": "exact"
+  },
+  "Palette": {
+    "sourcePath": "object/concept/stick-paint-brush-palette.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a paintbrush-and-palette illustration."
+  },
+  "PanelLeft": {
+    "sourcePath": "object/interface/stick-window-sidebar.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "PanelLeftClose": {
+    "sourcePath": "object/interface/stick-window-sidebar.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "PanelRightClose": {
+    "sourcePath": "object/interface/stick-window-sidebar.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "PanelsTopLeft": {
+    "sourcePath": "mark/icon/stick-layout-template.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "PartyPopper": {
+    "sourcePath": "object/event/stick-party-popper.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Pause": {
+    "sourcePath": "mark/symbol/stick-pause.svg",
+    "match": "exact"
+  },
+  "Pencil": {
+    "sourcePath": "object/stationery/stick-pencil.svg",
+    "match": "exact"
+  },
+  "PersonStanding": {
+    "sourcePath": "people/person/stick-person-standing.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Phone": {
+    "sourcePath": "object/misc/stick-phone.svg",
+    "match": "exact"
+  },
+  "Pill": {
+    "sourcePath": "object/health/stick-pill.svg",
+    "match": "exact"
+  },
+  "Pipette": {
+    "sourcePath": "object/science/stick-pipette.svg",
+    "match": "exact"
+  },
+  "Pizza": {
+    "sourcePath": "object/food/stick-pizza.svg",
+    "match": "exact"
+  },
+  "Plane": {
+    "sourcePath": "object/aviation/stick-plane.svg",
+    "match": "exact"
+  },
+  "Play": {
+    "sourcePath": "mark/symbol/stick-play.svg",
+    "match": "exact"
+  },
+  "Plug": {
+    "sourcePath": "mark/solid/stick-plug.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Plug2": {
+    "sourcePath": "object/home/stick-plug-socket.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "PlugZap": {
+    "sourcePath": "object/tech/stick-charger-plug.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Plus": {
+    "sourcePath": "mark/symbol/stick-plus.svg",
+    "match": "exact"
+  },
+  "Podcast": {
+    "sourcePath": "object/media/stick-podcast-microphone.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Power": {
+    "sourcePath": "object/interface/stick-power.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "PowerOff": {
+    "sourcePath": "object/interface/stick-power.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Printer": {
+    "sourcePath": "object/workplace/stick-printer-own.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Projector": {
+    "sourcePath": "object/workplace/stick-projector.svg",
+    "match": "exact"
+  },
+  "Radar": {
+    "sourcePath": "object/misc/stick-radar.svg",
+    "match": "exact"
+  },
+  "Radio": {
+    "sourcePath": "object/entertainment/stick-radio-3.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "RadioTower": {
+    "sourcePath": "object/media/stick-radio-tower.svg",
+    "match": "exact"
+  },
+  "Rainbow": {
+    "sourcePath": "object/nature/stick-rainbow.svg",
+    "match": "exact"
+  },
+  "Redo2": {
+    "sourcePath": "object/misc/stick-redo.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "RefreshCw": {
+    "sourcePath": "mark/symbol/stick-refresh-arrows.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Refrigerator": {
+    "sourcePath": "object/home/stick-refrigerator.svg",
+    "match": "exact"
+  },
+  "Repeat": {
+    "sourcePath": "object/misc/stick-repeat.svg",
+    "match": "exact"
+  },
+  "Rocket": {
+    "sourcePath": "object/science/stick-rocket.svg",
+    "match": "exact"
+  },
+  "RotateCcw": {
+    "sourcePath": "object/mark/stick-arrow-anticlockwise.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Router": {
+    "sourcePath": "object/communication/stick-router.svg",
+    "match": "exact"
+  },
+  "Rows2": {
+    "sourcePath": "object/data/stick-table-rows-columns.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Ruler": {
+    "sourcePath": "object/tool/stick-ruler.svg",
+    "match": "exact"
+  },
+  "Salad": {
+    "sourcePath": "object/food/stick-salad.svg",
+    "match": "exact"
+  },
+  "Sandwich": {
+    "sourcePath": "object/food/stick-sandwich.svg",
+    "match": "exact"
+  },
+  "SatelliteDish": {
+    "sourcePath": "object/communication/stick-satellite-dish.svg",
+    "match": "exact"
+  },
+  "Save": {
+    "sourcePath": "object/interface/stick-save.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Scale": {
+    "sourcePath": "object/concept/stick-balance-scale.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a balance-scale illustration, semantically related to weighing/comparison but not an exact name match."
+  },
+  "ScanBarcode": {
+    "sourcePath": "object/misc/stick-barcode.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "ScanEye": {
+    "sourcePath": "mark/icon/stick-eye-circle.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "ScanFace": {
+    "sourcePath": "object/tech/stick-face-scan.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Scissors": {
+    "sourcePath": "object/tool/stick-scissors.svg",
+    "match": "exact"
+  },
+  "Search": {
+    "sourcePath": "mark/symbol/stick-search.svg",
+    "match": "exact"
+  },
+  "Send": {
+    "sourcePath": "object/misc/stick-send.svg",
+    "match": "exact"
+  },
+  "Server": {
+    "sourcePath": "object/tech/stick-server.svg",
+    "match": "exact"
+  },
+  "Settings": {
+    "sourcePath": "object/misc/stick-settings.svg",
+    "match": "exact"
+  },
+  "Settings2": {
+    "sourcePath": "object/misc/stick-settings.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Share": {
+    "sourcePath": "object/misc/stick-share.svg",
+    "match": "exact"
+  },
+  "Share2": {
+    "sourcePath": "object/misc/stick-share.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Shield": {
+    "sourcePath": "object/fantasy/stick-shield.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "ShieldAlert": {
+    "sourcePath": "object/fantasy/stick-shield.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "ShieldCheck": {
+    "sourcePath": "object/symbol/stick-shield-tick.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "ShieldOff": {
+    "sourcePath": "mark/status/stick-shield-cross-status.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "ShieldQuestion": {
+    "sourcePath": "object/fantasy/stick-shield.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Shirt": {
+    "sourcePath": "object/fashion/stick-shirt.svg",
+    "match": "exact"
+  },
+  "ShowerHead": {
+    "sourcePath": "object/home/stick-shower-head.svg",
+    "match": "exact"
+  },
+  "Shuffle": {
+    "sourcePath": "object/compsci/stick-randomised-shuffle-arrows.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Signal": {
+    "sourcePath": "object/mark/stick-signal-pip-row.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "SignalHigh": {
+    "sourcePath": "mark/status/stick-signal-bar-climbing.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "SignalLow": {
+    "sourcePath": "mark/status/stick-signal-two-bars.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Siren": {
+    "sourcePath": "object/tech/stick-alert-siren.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "SkipBack": {
+    "sourcePath": "object/misc/stick-rewind.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "SkipForward": {
+    "sourcePath": "mark/icon/stick-fast-forward.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Sliders": {
+    "sourcePath": "object/interface/stick-slider-control.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "SlidersHorizontal": {
+    "sourcePath": "object/interface/stick-slider-control.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "SlidersVertical": {
+    "sourcePath": "object/interface/stick-slider-control.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Smartphone": {
+    "sourcePath": "object/communication/stick-smartphone-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Smile": {
+    "sourcePath": "face/face/stick-smile.svg",
+    "match": "exact"
+  },
+  "SmilePlus": {
+    "sourcePath": "face/face/stick-smile.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Snowflake": {
+    "sourcePath": "object/nature/stick-snowflake.svg",
+    "match": "exact"
+  },
+  "Sofa": {
+    "sourcePath": "object/home/stick-sofa.svg",
+    "match": "exact"
+  },
+  "Soup": {
+    "sourcePath": "object/food/stick-soup.svg",
+    "match": "exact"
+  },
+  "Sparkle": {
+    "sourcePath": "mark/effect/stick-sparkle.svg",
+    "match": "exact"
+  },
+  "Sparkles": {
+    "sourcePath": "object/misc/stick-sparkles.svg",
+    "match": "exact"
+  },
+  "Speaker": {
+    "sourcePath": "object/misc/stick-volume.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "SprayCan": {
+    "sourcePath": "object/craft/stick-spray-can.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Sprout": {
+    "sourcePath": "object/nature/stick-sprout.svg",
+    "match": "exact"
+  },
+  "Square": {
+    "sourcePath": "object/misc/stick-square.svg",
+    "match": "exact"
+  },
+  "SquareStop": {
+    "sourcePath": "object/ai/stick-stop-generating-square.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Star": {
+    "sourcePath": "mark/symbol/stick-star-filled-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Stethoscope": {
+    "sourcePath": "object/health/stick-stethoscope.svg",
+    "match": "exact"
+  },
+  "Sun": {
+    "sourcePath": "object/nature/stick-sun.svg",
+    "match": "exact"
+  },
+  "SunDim": {
+    "sourcePath": "object/nature/stick-sun.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "SunMedium": {
+    "sourcePath": "object/nature/stick-sun.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "SunMoon": {
+    "sourcePath": "object/nature/stick-sunset.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "SunSnow": {
+    "sourcePath": "mark/icon/stick-cloud-snow.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Sunrise": {
+    "sourcePath": "object/nature/stick-sunrise.svg",
+    "match": "exact"
+  },
+  "Sunset": {
+    "sourcePath": "object/nature/stick-sunset.svg",
+    "match": "exact"
+  },
+  "Syringe": {
+    "sourcePath": "object/health/stick-syringe.svg",
+    "match": "exact"
+  },
+  "Tablet": {
+    "sourcePath": "object/tech/stick-tablet.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Tag": {
+    "sourcePath": "mark/solid/stick-tag.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Tent": {
+    "sourcePath": "object/place/stick-tent.svg",
+    "match": "exact"
+  },
+  "Thermometer": {
+    "sourcePath": "object/science/stick-thermometer.svg",
+    "match": "exact"
+  },
+  "ThermometerSnowflake": {
+    "sourcePath": "object/science/stick-thermometer.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "ThermometerSun": {
+    "sourcePath": "object/health/stick-thermometer-for-fever.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "ThumbsDown": {
+    "sourcePath": "object/workshop/stick-thumb-down-sticker.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "ThumbsUp": {
+    "sourcePath": "object/workshop/stick-thumb-up-sticker.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Timer": {
+    "sourcePath": "object/tool/stick-timer.svg",
+    "match": "exact"
+  },
+  "ToggleLeft": {
+    "sourcePath": "object/mark/stick-toggle-off.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "ToggleRight": {
+    "sourcePath": "object/interface/stick-toggle.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Toilet": {
+    "sourcePath": "object/home/stick-toilet.svg",
+    "match": "exact"
+  },
+  "TrainFront": {
+    "sourcePath": "object/vehicle/stick-train-from-front.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Trash2": {
+    "sourcePath": "object/misc/stick-trash.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "TreePine": {
+    "sourcePath": "object/nature/stick-douglas-fir.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Trees": {
+    "sourcePath": "object/nature/stick-trees.svg",
+    "match": "exact"
+  },
+  "TrendingDown": {
+    "sourcePath": "object/data/stick-trend-down.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "TrendingUp": {
+    "sourcePath": "object/data/stick-trend-up.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Trophy": {
+    "sourcePath": "object/event/stick-trophy.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Tv": {
+    "sourcePath": "object/tech/stick-tv.svg",
+    "match": "exact"
+  },
+  "TvMinimal": {
+    "sourcePath": "object/tech/stick-tv.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Umbrella": {
+    "sourcePath": "object/everyday/stick-umbrella.svg",
+    "match": "exact"
+  },
+  "Undo2": {
+    "sourcePath": "object/misc/stick-undo.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Unlink": {
+    "sourcePath": "object/misc/stick-unlink.svg",
+    "match": "exact"
+  },
+  "Unlock": {
+    "sourcePath": "mark/symbol/stick-unlock.svg",
+    "match": "exact"
+  },
+  "Upload": {
+    "sourcePath": "object/misc/stick-upload.svg",
+    "match": "exact"
+  },
+  "Usb": {
+    "sourcePath": "object/misc/stick-usb.svg",
+    "match": "exact"
+  },
+  "UserPlus": {
+    "sourcePath": "people/person/stick-user-plus.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "UserRound": {
+    "sourcePath": "object/misc/stick-user.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Utensils": {
+    "sourcePath": "object/misc/stick-utensils.svg",
+    "match": "exact"
+  },
+  "Vibrate": {
+    "sourcePath": "object/misc/stick-vibrate.svg",
+    "match": "exact"
+  },
+  "Video": {
+    "sourcePath": "object/misc/stick-video.svg",
+    "match": "exact"
+  },
+  "Volleyball": {
+    "sourcePath": "object/sport/stick-volleyball.svg",
+    "match": "exact"
+  },
+  "Volume2": {
+    "sourcePath": "object/misc/stick-volume.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "VolumeOff": {
+    "sourcePath": "object/social/stick-mute-speaker.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "VolumeX": {
+    "sourcePath": "object/social/stick-mute-speaker.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Warehouse": {
+    "sourcePath": "object/place/stick-warehouse.svg",
+    "match": "exact"
+  },
+  "WashingMachine": {
+    "sourcePath": "object/home/stick-washing-machine.svg",
+    "match": "exact"
+  },
+  "Watch": {
+    "sourcePath": "object/time/stick-watch.svg",
+    "match": "exact"
+  },
+  "Waves": {
+    "sourcePath": "object/nature/stick-wave.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Webcam": {
+    "sourcePath": "object/media/stick-camcorder.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "Wifi": {
+    "sourcePath": "object/tech/stick-wifi.svg",
+    "match": "exact"
+  },
+  "WifiOff": {
+    "sourcePath": "mark/status/stick-wifi-off.svg",
+    "match": "exact"
+  },
+  "Wind": {
+    "sourcePath": "object/misc/stick-wind.svg",
+    "match": "exact"
+  },
+  "Workflow": {
+    "sourcePath": "object/misc/stick-workflow.svg",
+    "match": "exact"
+  },
+  "Wrench": {
+    "sourcePath": "object/tool/stick-wrench.svg",
+    "match": "exact"
+  },
+  "X": {
+    "sourcePath": "object/misc/stick-x.svg",
+    "match": "exact"
+  },
+  "XCircle": {
+    "sourcePath": "mark/icon/stick-circle-x.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Zap": {
+    "sourcePath": "object/misc/stick-zap.svg",
+    "match": "exact"
+  },
+  "ZapOff": {
+    "sourcePath": "object/misc/stick-zap.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "ZoomOut": {
+    "sourcePath": "mark/solid/stick-zoom-out.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Stick Figure glyph; the source filename differs from the project icon name."
+  },
+  "View": {
+    "sourcePath": "mark/icon/stick-eye-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Alias for the existing Eye glyph used by the View icon name."
+  },
+  "Search01": {
+    "sourcePath": "mark/symbol/stick-search.svg",
+    "match": "closest-semantic-match",
+    "note": "Alias for the existing Search glyph used by the Search01 icon name."
+  }
+}

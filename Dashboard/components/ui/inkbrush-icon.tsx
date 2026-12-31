@@ -1,5 +1,10 @@
 import { KOBYO_BLOCKPRINT_ICON_PATHS } from "@/lib/koboyoBlockprintIcons";
+import { KOBYO_CARTOON_ICON_PATHS } from "@/lib/koboyoCartoonIcons";
+import { KOBYO_GEOMETRIC_ICON_PATHS } from "@/lib/koboyoGeometricIcons";
 import { KOBYO_INKBRUSH_ICON_PATHS } from "@/lib/koboyoInkbrushIcons";
+import { KOBYO_ORIGINAL_ICON_PATHS } from "@/lib/koboyoOriginalIcons";
+import { KOBYO_SOLID_ICON_PATHS } from "@/lib/koboyoSolidIcons";
+import { KOBYO_STICK_ICON_PATHS } from "@/lib/koboyoStickIcons";
 
 const DASHBOARD_BASE_PATH = process.env["NEXT_PUBLIC_DASHBOARD_BASE_PATH"] ?? "";
 
@@ -11,7 +16,21 @@ const DASHBOARD_BASE_PATH = process.env["NEXT_PUBLIC_DASHBOARD_BASE_PATH"] ?? ""
  */
 const KOBYO_MASK_SIZE = "92% 92%";
 
-type KoboyoIconCollection = "inkbrush" | "blockprint";
+const KOBYO_ICON_PATHS_BY_COLLECTION = {
+  original: KOBYO_ORIGINAL_ICON_PATHS,
+  geometric: KOBYO_GEOMETRIC_ICON_PATHS,
+  stick: KOBYO_STICK_ICON_PATHS,
+  cartoon: KOBYO_CARTOON_ICON_PATHS,
+  solid: KOBYO_SOLID_ICON_PATHS,
+  inkbrush: KOBYO_INKBRUSH_ICON_PATHS,
+  blockprint: KOBYO_BLOCKPRINT_ICON_PATHS,
+} as const;
+
+export type KoboyoIconCollection = keyof typeof KOBYO_ICON_PATHS_BY_COLLECTION;
+
+export function isKoboyoIconCollection(value: string): value is KoboyoIconCollection {
+  return Object.hasOwn(KOBYO_ICON_PATHS_BY_COLLECTION, value);
+}
 
 interface KoboyoMaskIconProps extends React.HTMLAttributes<HTMLSpanElement> {
   name: string;
@@ -21,28 +40,16 @@ interface KoboyoMaskIconProps extends React.HTMLAttributes<HTMLSpanElement> {
   ref?: React.Ref<HTMLSpanElement>;
 }
 
-export type InkbrushIconProps = Omit<KoboyoMaskIconProps, "collection">;
+export type KoboyoIconProps = Omit<KoboyoMaskIconProps, "collection">;
 
-export type BlockprintIconProps = Omit<KoboyoMaskIconProps, "collection">;
+export type InkbrushIconProps = KoboyoIconProps;
 
-function isBlockprintIconName(name: string): name is keyof typeof KOBYO_BLOCKPRINT_ICON_PATHS {
-  return Object.hasOwn(KOBYO_BLOCKPRINT_ICON_PATHS, name);
-}
-
-function isInkbrushIconName(name: string): name is keyof typeof KOBYO_INKBRUSH_ICON_PATHS {
-  return Object.hasOwn(KOBYO_INKBRUSH_ICON_PATHS, name);
-}
+export type BlockprintIconProps = KoboyoIconProps;
 
 function getKoboyoIconPath(collection: KoboyoIconCollection, name: string): string | null {
-  if (collection === "blockprint" && isBlockprintIconName(name)) {
-    return KOBYO_BLOCKPRINT_ICON_PATHS[name];
-  }
+  const paths = KOBYO_ICON_PATHS_BY_COLLECTION[collection] as Record<string, string>;
 
-  if (collection === "inkbrush" && isInkbrushIconName(name)) {
-    return KOBYO_INKBRUSH_ICON_PATHS[name];
-  }
-
-  return null;
+  return Object.hasOwn(paths, name) ? (paths[name] ?? null) : null;
 }
 
 function KoboyoMaskIcon({
@@ -88,6 +95,11 @@ function KoboyoMaskIcon({
       }}
     />
   );
+}
+
+/** Renders a locally hosted Koboyo glyph from any of the collection's styles as a CSS mask. */
+export function KoboyoIcon(props: KoboyoMaskIconProps) {
+  return <KoboyoMaskIcon {...props} />;
 }
 
 /** Renders a locally hosted Koboyo Inkbrush glyph as a colorable CSS mask. */

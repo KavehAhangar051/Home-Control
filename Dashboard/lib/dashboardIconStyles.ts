@@ -7,7 +7,12 @@ export type DashboardIconStyle =
   | "fontawesome"
   | "pixelarticons"
   | "inkbrush"
-  | "blockprint";
+  | "blockprint"
+  | "original"
+  | "geometric"
+  | "stick"
+  | "cartoon"
+  | "solid";
 
 export interface DashboardIconStyleOption {
   id: DashboardIconStyle;
@@ -59,6 +64,31 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
     id: "blockprint",
     title: "Blockprint",
     description: "نقوش پرکنتراست با حس چاپ چوبی از Koboyo",
+  },
+  {
+    id: "original",
+    title: "Original",
+    description: "آیکون‌های اصیل و سادهٔ Koboyo",
+  },
+  {
+    id: "geometric",
+    title: "Geometric",
+    description: "آیکون‌های هندسی و منظم از Koboyo",
+  },
+  {
+    id: "stick",
+    title: "Stick Figure",
+    description: "آیکون‌های آدم‌خطی از Koboyo",
+  },
+  {
+    id: "cartoon",
+    title: "Cartoon",
+    description: "آیکون‌های کارتونی از Koboyo",
+  },
+  {
+    id: "solid",
+    title: "Solid",
+    description: "آیکون‌های توپر و ساده از Koboyo",
   },
 ] as const;
 
@@ -192,7 +222,12 @@ export function resolveDashboardIconStyle(value: string | null | undefined): Das
     value === "fontawesome" ||
     value === "pixelarticons" ||
     value === "inkbrush" ||
-    value === "blockprint"
+    value === "blockprint" ||
+    value === "original" ||
+    value === "geometric" ||
+    value === "stick" ||
+    value === "cartoon" ||
+    value === "solid"
   ) {
     return value;
   }
