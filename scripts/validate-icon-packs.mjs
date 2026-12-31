@@ -50,6 +50,15 @@ const DASHBOARD_PACKS = [
     file: "lib/koboyoBlockprintIcons.ts",
     exportName: "KOBYO_BLOCKPRINT_ICON_PATHS",
   },
+  { id: "original", file: "lib/koboyoOriginalIcons.ts", exportName: "KOBYO_ORIGINAL_ICON_PATHS" },
+  {
+    id: "geometric",
+    file: "lib/koboyoGeometricIcons.ts",
+    exportName: "KOBYO_GEOMETRIC_ICON_PATHS",
+  },
+  { id: "stick", file: "lib/koboyoStickIcons.ts", exportName: "KOBYO_STICK_ICON_PATHS" },
+  { id: "cartoon", file: "lib/koboyoCartoonIcons.ts", exportName: "KOBYO_CARTOON_ICON_PATHS" },
+  { id: "solid", file: "lib/koboyoSolidIcons.ts", exportName: "KOBYO_SOLID_ICON_PATHS" },
 ];
 
 const SEGMENT_PACKS = [
@@ -79,6 +88,15 @@ const SEGMENT_PACKS = [
     file: "lib/koboyoBlockprintIcons.ts",
     exportName: "KOBYO_BLOCKPRINT_ICON_PATHS",
   },
+  { id: "original", file: "lib/koboyoOriginalIcons.ts", exportName: "KOBYO_ORIGINAL_ICON_PATHS" },
+  {
+    id: "geometric",
+    file: "lib/koboyoGeometricIcons.ts",
+    exportName: "KOBYO_GEOMETRIC_ICON_PATHS",
+  },
+  { id: "stick", file: "lib/koboyoStickIcons.ts", exportName: "KOBYO_STICK_ICON_PATHS" },
+  { id: "cartoon", file: "lib/koboyoCartoonIcons.ts", exportName: "KOBYO_CARTOON_ICON_PATHS" },
+  { id: "solid", file: "lib/koboyoSolidIcons.ts", exportName: "KOBYO_SOLID_ICON_PATHS" },
 ];
 
 /** Direct imports are only legal inside the registries that the factory reads. */

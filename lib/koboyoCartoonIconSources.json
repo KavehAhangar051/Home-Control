@@ -1,0 +1,1502 @@
+{
+  "Accessibility": {
+    "sourcePath": "mark/symbol/cartoon-accessibility.svg",
+    "match": "exact"
+  },
+  "Activity": {
+    "sourcePath": "object/health/cartoon-activity.svg",
+    "match": "exact"
+  },
+  "AirVent": {
+    "sourcePath": "object/home/cartoon-air-vent.svg",
+    "match": "exact"
+  },
+  "Airplay": {
+    "sourcePath": "object/interface/cartoon-airplay.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "AlarmClock": {
+    "sourcePath": "object/time/cartoon-alarm-clock.svg",
+    "match": "exact"
+  },
+  "AlertTriangle": {
+    "sourcePath": "mark/icon/cartoon-triangle-alert.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Antenna": {
+    "sourcePath": "object/communication/cartoon-antenna-mast.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Aperture": {
+    "sourcePath": "object/media/cartoon-aperture.svg",
+    "match": "exact"
+  },
+  "Apple": {
+    "sourcePath": "object/food/cartoon-apple.svg",
+    "match": "exact"
+  },
+  "Armchair": {
+    "sourcePath": "object/home/cartoon-armchair.svg",
+    "match": "exact"
+  },
+  "ArrowDown": {
+    "sourcePath": "mark/symbol/cartoon-arrow-down.svg",
+    "match": "exact"
+  },
+  "ArrowRight": {
+    "sourcePath": "mark/symbol/cartoon-arrow-right.svg",
+    "match": "exact"
+  },
+  "ArrowUp": {
+    "sourcePath": "mark/symbol/cartoon-arrow-up.svg",
+    "match": "exact"
+  },
+  "ArrowUpDown": {
+    "sourcePath": "mark/icon/cartoon-arrow-up-down.svg",
+    "match": "exact"
+  },
+  "ArrowUpLeft": {
+    "sourcePath": "mark/icon/cartoon-arrow-up-left.svg",
+    "match": "exact"
+  },
+  "AudioLines": {
+    "sourcePath": "mark/icon/cartoon-audio-lines.svg",
+    "match": "exact"
+  },
+  "AudioWaveform": {
+    "sourcePath": "mark/icon/cartoon-audio-waveform.svg",
+    "match": "exact"
+  },
+  "Award": {
+    "sourcePath": "object/misc/cartoon-award.svg",
+    "match": "exact"
+  },
+  "Baby": {
+    "sourcePath": "people/misc/cartoon-baby.svg",
+    "match": "exact"
+  },
+  "Banana": {
+    "sourcePath": "object/food/cartoon-banana.svg",
+    "match": "exact"
+  },
+  "Bath": {
+    "sourcePath": "object/home/cartoon-bath.svg",
+    "match": "exact"
+  },
+  "Battery": {
+    "sourcePath": "object/science/cartoon-battery.svg",
+    "match": "exact"
+  },
+  "BatteryCharging": {
+    "sourcePath": "mark/icon/cartoon-battery-charging-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "BatteryFull": {
+    "sourcePath": "mark/status/cartoon-battery-full.svg",
+    "match": "exact"
+  },
+  "BatteryLow": {
+    "sourcePath": "mark/status/cartoon-battery-low.svg",
+    "match": "exact"
+  },
+  "BatteryMedium": {
+    "sourcePath": "mark/icon/cartoon-battery-medium.svg",
+    "match": "exact"
+  },
+  "BedDouble": {
+    "sourcePath": "object/home/cartoon-bed-double.svg",
+    "match": "exact"
+  },
+  "BedSingle": {
+    "sourcePath": "object/home/cartoon-bed-single.svg",
+    "match": "exact"
+  },
+  "Bell": {
+    "sourcePath": "mark/symbol/cartoon-bell.svg",
+    "match": "exact"
+  },
+  "BellDot": {
+    "sourcePath": "mark/icon/cartoon-bell-dot.svg",
+    "match": "exact"
+  },
+  "BellOff": {
+    "sourcePath": "mark/icon/cartoon-bell-off.svg",
+    "match": "exact"
+  },
+  "BellPlus": {
+    "sourcePath": "mark/icon/cartoon-bell-plus.svg",
+    "match": "exact"
+  },
+  "BellRing": {
+    "sourcePath": "mark/icon/cartoon-bell-ring.svg",
+    "match": "exact"
+  },
+  "Blinds": {
+    "sourcePath": "object/home/cartoon-blinds.svg",
+    "match": "exact"
+  },
+  "Bluetooth": {
+    "sourcePath": "object/tech/cartoon-bluetooth.svg",
+    "match": "exact"
+  },
+  "BluetoothConnected": {
+    "sourcePath": "mark/icon/cartoon-bluetooth-connected.svg",
+    "match": "exact"
+  },
+  "Bolt": {
+    "sourcePath": "object/tool/cartoon-bolt.svg",
+    "match": "exact"
+  },
+  "Book": {
+    "sourcePath": "mark/icon/cartoon-book-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses an open-book glyph as the closest match for the generic Book icon."
+  },
+  "BookOpen": {
+    "sourcePath": "mark/icon/cartoon-book-open.svg",
+    "match": "exact"
+  },
+  "Bookmark": {
+    "sourcePath": "object/symbol/cartoon-bookmark.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Box": {
+    "sourcePath": "object/misc/cartoon-box.svg",
+    "match": "exact"
+  },
+  "Boxes": {
+    "sourcePath": "object/misc/cartoon-boxes.svg",
+    "match": "exact"
+  },
+  "Briefcase": {
+    "sourcePath": "object/workplace/cartoon-briefcase.svg",
+    "match": "exact"
+  },
+  "Brush": {
+    "sourcePath": "object/misc/cartoon-brush.svg",
+    "match": "exact"
+  },
+  "Building": {
+    "sourcePath": "object/place/cartoon-office-block.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Building2": {
+    "sourcePath": "object/place/cartoon-office-tower.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Bus": {
+    "sourcePath": "object/vehicle/cartoon-bus.svg",
+    "match": "exact"
+  },
+  "Cable": {
+    "sourcePath": "object/tech/cartoon-cable.svg",
+    "match": "exact"
+  },
+  "Cake": {
+    "sourcePath": "object/food/cartoon-cake.svg",
+    "match": "exact"
+  },
+  "Calendar": {
+    "sourcePath": "object/stationery/cartoon-calendar.svg",
+    "match": "exact"
+  },
+  "CalendarCheck": {
+    "sourcePath": "mark/icon/cartoon-calendar-check.svg",
+    "match": "exact"
+  },
+  "CalendarDays": {
+    "sourcePath": "mark/icon/cartoon-calendar-days.svg",
+    "match": "exact"
+  },
+  "Camera": {
+    "sourcePath": "object/travel/cartoon-camera.svg",
+    "match": "exact"
+  },
+  "Car": {
+    "sourcePath": "object/vehicle/cartoon-car.svg",
+    "match": "exact"
+  },
+  "CarFront": {
+    "sourcePath": "object/vehicle/cartoon-car-from-front.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Cast": {
+    "sourcePath": "object/health/cartoon-cast.svg",
+    "match": "exact"
+  },
+  "Cctv": {
+    "sourcePath": "object/security/cartoon-cctv.svg",
+    "match": "exact"
+  },
+  "Check": {
+    "sourcePath": "mark/status/cartoon-check.svg",
+    "match": "exact"
+  },
+  "CheckCircle": {
+    "sourcePath": "mark/icon/cartoon-circle-check.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "CheckCircle2": {
+    "sourcePath": "mark/icon/cartoon-circle-check.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Cherry": {
+    "sourcePath": "object/food/cartoon-cherry.svg",
+    "match": "exact"
+  },
+  "ChevronDown": {
+    "sourcePath": "mark/symbol/cartoon-chevron-down.svg",
+    "match": "exact"
+  },
+  "ChevronLeft": {
+    "sourcePath": "mark/icon/cartoon-chevron-left.svg",
+    "match": "exact"
+  },
+  "ChevronRight": {
+    "sourcePath": "mark/icon/cartoon-chevron-right.svg",
+    "match": "exact"
+  },
+  "ChevronUp": {
+    "sourcePath": "mark/symbol/cartoon-chevron-up.svg",
+    "match": "exact"
+  },
+  "CircuitBoard": {
+    "sourcePath": "object/tech/cartoon-circuit-board.svg",
+    "match": "exact"
+  },
+  "Citrus": {
+    "sourcePath": "object/food/cartoon-citrus.svg",
+    "match": "exact"
+  },
+  "Clapperboard": {
+    "sourcePath": "object/media/cartoon-clapperboard.svg",
+    "match": "exact"
+  },
+  "ClipboardPaste": {
+    "sourcePath": "mark/icon/cartoon-paste-clipboard.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a paste-clipboard glyph; there is no combined clipboard-paste filename."
+  },
+  "Clock": {
+    "sourcePath": "object/time/cartoon-clock.svg",
+    "match": "exact"
+  },
+  "Clock3": {
+    "sourcePath": "object/time/cartoon-clock.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Cloud": {
+    "sourcePath": "object/nature/cartoon-cloud.svg",
+    "match": "exact"
+  },
+  "CloudCog": {
+    "sourcePath": "mark/icon/cartoon-cloud-cog.svg",
+    "match": "exact"
+  },
+  "CloudDrizzle": {
+    "sourcePath": "mark/icon/cartoon-cloud-drizzle.svg",
+    "match": "exact"
+  },
+  "CloudFog": {
+    "sourcePath": "mark/icon/cartoon-cloud-fog.svg",
+    "match": "exact"
+  },
+  "CloudHail": {
+    "sourcePath": "mark/icon/cartoon-cloud-hail.svg",
+    "match": "exact"
+  },
+  "CloudLightning": {
+    "sourcePath": "mark/icon/cartoon-cloud-lightning.svg",
+    "match": "exact"
+  },
+  "CloudMoon": {
+    "sourcePath": "mark/icon/cartoon-cloud-moon.svg",
+    "match": "exact"
+  },
+  "CloudRain": {
+    "sourcePath": "mark/icon/cartoon-cloud-rain.svg",
+    "match": "exact"
+  },
+  "CloudSnow": {
+    "sourcePath": "mark/icon/cartoon-cloud-snow.svg",
+    "match": "exact"
+  },
+  "CloudSun": {
+    "sourcePath": "mark/icon/cartoon-cloud-sun.svg",
+    "match": "exact"
+  },
+  "CloudUpload": {
+    "sourcePath": "mark/icon/cartoon-cloud-upload.svg",
+    "match": "exact"
+  },
+  "Coffee": {
+    "sourcePath": "object/food/cartoon-coffee.svg",
+    "match": "exact"
+  },
+  "Columns2": {
+    "sourcePath": "mark/icon/cartoon-columns-view.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Columns3": {
+    "sourcePath": "mark/icon/cartoon-columns-view.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Compass": {
+    "sourcePath": "object/travel/cartoon-compass.svg",
+    "match": "exact"
+  },
+  "Cookie": {
+    "sourcePath": "object/food/cartoon-cookie.svg",
+    "match": "exact"
+  },
+  "CookingPot": {
+    "sourcePath": "object/food/cartoon-cooking-pot.svg",
+    "match": "exact"
+  },
+  "Copy": {
+    "sourcePath": "object/interface/cartoon-copy.svg",
+    "match": "exact"
+  },
+  "Cpu": {
+    "sourcePath": "object/tech/cartoon-cpu.svg",
+    "match": "exact"
+  },
+  "Crown": {
+    "sourcePath": "mark/icon/cartoon-crown-points.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Database": {
+    "sourcePath": "object/data/cartoon-database.svg",
+    "match": "exact"
+  },
+  "Disc": {
+    "sourcePath": "object/media/cartoon-disc.svg",
+    "match": "exact"
+  },
+  "Disc2": {
+    "sourcePath": "object/media/cartoon-disc.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Disc3": {
+    "sourcePath": "object/media/cartoon-disc.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "DiscAlbum": {
+    "sourcePath": "object/media/cartoon-disc-album.svg",
+    "match": "exact"
+  },
+  "DoorClosed": {
+    "sourcePath": "mark/icon/cartoon-door-closed.svg",
+    "match": "exact"
+  },
+  "DoorOpen": {
+    "sourcePath": "mark/icon/cartoon-door-open.svg",
+    "match": "exact"
+  },
+  "Download": {
+    "sourcePath": "object/interface/cartoon-download.svg",
+    "match": "exact"
+  },
+  "Droplet": {
+    "sourcePath": "mark/symbol/cartoon-droplet.svg",
+    "match": "exact"
+  },
+  "Droplets": {
+    "sourcePath": "object/misc/cartoon-droplets.svg",
+    "match": "exact"
+  },
+  "Dumbbell": {
+    "sourcePath": "object/sport/cartoon-dumbbell.svg",
+    "match": "exact"
+  },
+  "Edit2": {
+    "sourcePath": "object/content/cartoon-edit-pencil.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Edit3": {
+    "sourcePath": "object/content/cartoon-edit-pencil.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Egg": {
+    "sourcePath": "object/misc/cartoon-egg.svg",
+    "match": "exact"
+  },
+  "EthernetPort": {
+    "sourcePath": "object/tech/cartoon-ethernet-port.svg",
+    "match": "exact"
+  },
+  "ExternalLink": {
+    "sourcePath": "mark/icon/cartoon-external-link.svg",
+    "match": "exact"
+  },
+  "Eye": {
+    "sourcePath": "mark/icon/cartoon-eye-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses an open-eye glyph for the presence-sensor icon; no sensor-specific eye symbol was found."
+  },
+  "EyeOff": {
+    "sourcePath": "mark/icon/cartoon-eye-off.svg",
+    "match": "exact"
+  },
+  "Fan": {
+    "sourcePath": "object/fashion/cartoon-fan.svg",
+    "match": "exact"
+  },
+  "Fence": {
+    "sourcePath": "object/place/cartoon-fence.svg",
+    "match": "exact"
+  },
+  "Files": {
+    "sourcePath": "object/document/cartoon-files.svg",
+    "match": "exact"
+  },
+  "Film": {
+    "sourcePath": "object/media/cartoon-film.svg",
+    "match": "exact"
+  },
+  "FilterX": {
+    "sourcePath": "mark/icon/cartoon-filter-funnel.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the generic filter funnel; no filter-with-X variant was found."
+  },
+  "Fingerprint": {
+    "sourcePath": "mark/icon/cartoon-fingerprint-pattern.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Flag": {
+    "sourcePath": "mark/symbol/cartoon-flag.svg",
+    "match": "exact"
+  },
+  "Flame": {
+    "sourcePath": "object/misc/cartoon-flame.svg",
+    "match": "exact"
+  },
+  "FlameKindling": {
+    "sourcePath": "mark/icon/cartoon-flame-kindling.svg",
+    "match": "exact"
+  },
+  "Flashlight": {
+    "sourcePath": "object/tool/cartoon-flashlight.svg",
+    "match": "exact"
+  },
+  "FlashlightOff": {
+    "sourcePath": "mark/icon/cartoon-flashlight-off.svg",
+    "match": "exact"
+  },
+  "Flower": {
+    "sourcePath": "object/nature/cartoon-flower.svg",
+    "match": "exact"
+  },
+  "Flower2": {
+    "sourcePath": "object/nature/cartoon-flower.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Folder": {
+    "sourcePath": "mark/icon/cartoon-folder-outline.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "FolderOpen": {
+    "sourcePath": "object/file/cartoon-folder-open.svg",
+    "match": "exact"
+  },
+  "FolderPlus": {
+    "sourcePath": "object/workplace/cartoon-folder-new.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the folder-new illustration as the closest folder-add glyph."
+  },
+  "FolderTree": {
+    "sourcePath": "object/file/cartoon-folder-inside-folder.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a folder-inside-folder illustration for the folder hierarchy."
+  },
+  "Footprints": {
+    "sourcePath": "object/misc/cartoon-footprints.svg",
+    "match": "exact"
+  },
+  "Frame": {
+    "sourcePath": "object/home/cartoon-frame.svg",
+    "match": "exact"
+  },
+  "Frown": {
+    "sourcePath": "face/face/cartoon-frown.svg",
+    "match": "exact"
+  },
+  "Gamepad2": {
+    "sourcePath": "object/gaming/cartoon-gamepad.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Gauge": {
+    "sourcePath": "object/tool/cartoon-gauge.svg",
+    "match": "exact"
+  },
+  "Gem": {
+    "sourcePath": "object/misc/cartoon-gem.svg",
+    "match": "exact"
+  },
+  "Gift": {
+    "sourcePath": "object/misc/cartoon-gift.svg",
+    "match": "exact"
+  },
+  "GlassWater": {
+    "sourcePath": "object/food/cartoon-glass-water.svg",
+    "match": "exact"
+  },
+  "Globe": {
+    "sourcePath": "object/travel/cartoon-globe.svg",
+    "match": "exact"
+  },
+  "GraduationCap": {
+    "sourcePath": "object/education/cartoon-graduation-cap.svg",
+    "match": "exact"
+  },
+  "Grid": {
+    "sourcePath": "object/interface/cartoon-grid.svg",
+    "match": "exact"
+  },
+  "GripHorizontal": {
+    "sourcePath": "mark/icon/cartoon-grip-horizontal.svg",
+    "match": "exact"
+  },
+  "GripVertical": {
+    "sourcePath": "mark/icon/cartoon-grip-vertical.svg",
+    "match": "exact"
+  },
+  "Hammer": {
+    "sourcePath": "object/tool/cartoon-hammer.svg",
+    "match": "exact"
+  },
+  "Hand": {
+    "sourcePath": "object/hand/cartoon-hand-raised-stop.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "HardDrive": {
+    "sourcePath": "mark/icon/cartoon-hard-drive-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Headphones": {
+    "sourcePath": "object/media/cartoon-headphone.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Heart": {
+    "sourcePath": "object/symbol/cartoon-heart.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "HeartPulse": {
+    "sourcePath": "mark/icon/cartoon-heart-pulse.svg",
+    "match": "exact"
+  },
+  "Heater": {
+    "sourcePath": "object/home/cartoon-heater.svg",
+    "match": "exact"
+  },
+  "HelpCircle": {
+    "sourcePath": "mark/icon/cartoon-circle-question-mark.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Home": {
+    "sourcePath": "object/place/cartoon-house.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the house glyph as the closest Inkbrush match for Home."
+  },
+  "Hourglass": {
+    "sourcePath": "object/time/cartoon-hourglass.svg",
+    "match": "exact"
+  },
+  "House": {
+    "sourcePath": "object/place/cartoon-house.svg",
+    "match": "exact"
+  },
+  "HousePlug": {
+    "sourcePath": "mark/icon/cartoon-house-plug.svg",
+    "match": "exact"
+  },
+  "Image": {
+    "sourcePath": "object/file/cartoon-image-file.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Images": {
+    "sourcePath": "object/media/cartoon-images.svg",
+    "match": "exact"
+  },
+  "Info": {
+    "sourcePath": "mark/status/cartoon-info.svg",
+    "match": "exact"
+  },
+  "Key": {
+    "sourcePath": "object/everyday/cartoon-key.svg",
+    "match": "exact"
+  },
+  "KeyRound": {
+    "sourcePath": "mark/icon/cartoon-key-round.svg",
+    "match": "exact"
+  },
+  "KeySquare": {
+    "sourcePath": "mark/icon/cartoon-key-square.svg",
+    "match": "exact"
+  },
+  "Keyboard": {
+    "sourcePath": "mark/icon/cartoon-keyboard-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Lamp": {
+    "sourcePath": "object/home/cartoon-lamp.svg",
+    "match": "exact"
+  },
+  "LampCeiling": {
+    "sourcePath": "object/home/cartoon-lamp-ceiling.svg",
+    "match": "exact"
+  },
+  "LampDesk": {
+    "sourcePath": "object/home/cartoon-lamp-desk.svg",
+    "match": "exact"
+  },
+  "LampFloor": {
+    "sourcePath": "object/home/cartoon-lamp-floor.svg",
+    "match": "exact"
+  },
+  "LampWallDown": {
+    "sourcePath": "mark/icon/cartoon-lamp-wall-down.svg",
+    "match": "exact"
+  },
+  "LampWallUp": {
+    "sourcePath": "mark/icon/cartoon-lamp-wall-up.svg",
+    "match": "exact"
+  },
+  "Laptop": {
+    "sourcePath": "object/tech/cartoon-laptop.svg",
+    "match": "exact"
+  },
+  "Laugh": {
+    "sourcePath": "face/face/cartoon-laugh.svg",
+    "match": "exact"
+  },
+  "Layers": {
+    "sourcePath": "object/interface/cartoon-layers.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Layers3": {
+    "sourcePath": "object/interface/cartoon-layers.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "LayoutGrid": {
+    "sourcePath": "mark/icon/cartoon-grid-2x2.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a four-cell grid glyph for the layout-grid key."
+  },
+  "Leaf": {
+    "sourcePath": "object/nature/cartoon-leaf.svg",
+    "match": "exact"
+  },
+  "Lightbulb": {
+    "sourcePath": "object/science/cartoon-lightbulb.svg",
+    "match": "exact"
+  },
+  "LightbulbOff": {
+    "sourcePath": "mark/icon/cartoon-lightbulb-off.svg",
+    "match": "exact"
+  },
+  "Link2": {
+    "sourcePath": "object/interface/cartoon-link.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "ListMusic": {
+    "sourcePath": "mark/icon/cartoon-list-music.svg",
+    "match": "exact"
+  },
+  "Loader2": {
+    "sourcePath": "mark/icon/cartoon-loader-circle.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "LoaderCircle": {
+    "sourcePath": "mark/icon/cartoon-loader-circle.svg",
+    "match": "exact"
+  },
+  "Locate": {
+    "sourcePath": "mark/icon/cartoon-locate.svg",
+    "match": "exact"
+  },
+  "LocateFixed": {
+    "sourcePath": "mark/icon/cartoon-locate-fixed.svg",
+    "match": "exact"
+  },
+  "Lock": {
+    "sourcePath": "mark/symbol/cartoon-lock.svg",
+    "match": "exact"
+  },
+  "LockKeyhole": {
+    "sourcePath": "mark/icon/cartoon-lock-keyhole.svg",
+    "match": "exact"
+  },
+  "LockKeyholeOpen": {
+    "sourcePath": "mark/icon/cartoon-lock-keyhole-open.svg",
+    "match": "exact"
+  },
+  "LockOpen": {
+    "sourcePath": "mark/icon/cartoon-lock-open.svg",
+    "match": "exact"
+  },
+  "LogIn": {
+    "sourcePath": "mark/icon/cartoon-log-in.svg",
+    "match": "exact"
+  },
+  "LogOut": {
+    "sourcePath": "mark/icon/cartoon-log-out.svg",
+    "match": "exact"
+  },
+  "Magnet": {
+    "sourcePath": "object/science/cartoon-magnet.svg",
+    "match": "exact"
+  },
+  "Map": {
+    "sourcePath": "object/travel/cartoon-map.svg",
+    "match": "exact"
+  },
+  "MapPin": {
+    "sourcePath": "mark/icon/cartoon-map-pin.svg",
+    "match": "exact"
+  },
+  "Maximize": {
+    "sourcePath": "object/interface/cartoon-maximize.svg",
+    "match": "exact"
+  },
+  "Megaphone": {
+    "sourcePath": "object/communication/cartoon-megaphone.svg",
+    "match": "exact"
+  },
+  "MemoryStick": {
+    "sourcePath": "object/tech/cartoon-memory-stick.svg",
+    "match": "exact"
+  },
+  "Menu": {
+    "sourcePath": "object/hospitality/cartoon-menu.svg",
+    "match": "exact"
+  },
+  "Mic": {
+    "sourcePath": "object/media/cartoon-mic.svg",
+    "match": "exact"
+  },
+  "Microwave": {
+    "sourcePath": "object/home/cartoon-microwave.svg",
+    "match": "exact"
+  },
+  "Minimize2": {
+    "sourcePath": "object/interface/cartoon-minimize.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Minus": {
+    "sourcePath": "mark/symbol/cartoon-minus.svg",
+    "match": "exact"
+  },
+  "Monitor": {
+    "sourcePath": "object/tech/cartoon-monitor.svg",
+    "match": "exact"
+  },
+  "MonitorSmartphone": {
+    "sourcePath": "mark/icon/cartoon-monitor-smartphone.svg",
+    "match": "exact"
+  },
+  "Moon": {
+    "sourcePath": "object/nature/cartoon-moon.svg",
+    "match": "exact"
+  },
+  "Mountain": {
+    "sourcePath": "object/nature/cartoon-mountain.svg",
+    "match": "exact"
+  },
+  "Mouse": {
+    "sourcePath": "object/tech/cartoon-mouse-from-above.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "MousePointerClick": {
+    "sourcePath": "mark/icon/cartoon-mouse-pointer-click.svg",
+    "match": "exact"
+  },
+  "Music": {
+    "sourcePath": "object/entertainment/cartoon-music.svg",
+    "match": "exact"
+  },
+  "Music2": {
+    "sourcePath": "object/entertainment/cartoon-music.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Music3": {
+    "sourcePath": "object/entertainment/cartoon-music.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Navigation": {
+    "sourcePath": "object/tool/cartoon-navigation.svg",
+    "match": "exact"
+  },
+  "Network": {
+    "sourcePath": "object/tech/cartoon-network.svg",
+    "match": "exact"
+  },
+  "Orbit": {
+    "sourcePath": "object/science/cartoon-orbit.svg",
+    "match": "exact"
+  },
+  "Palette": {
+    "sourcePath": "object/concept/cartoon-paint-brush-palette.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a paintbrush-and-palette illustration."
+  },
+  "PanelLeft": {
+    "sourcePath": "mark/icon/cartoon-panel-left.svg",
+    "match": "exact"
+  },
+  "PanelLeftClose": {
+    "sourcePath": "mark/icon/cartoon-panel-left-close.svg",
+    "match": "exact"
+  },
+  "PanelRightClose": {
+    "sourcePath": "mark/icon/cartoon-panel-right-close.svg",
+    "match": "exact"
+  },
+  "PanelsTopLeft": {
+    "sourcePath": "mark/icon/cartoon-panels-top-left.svg",
+    "match": "exact"
+  },
+  "PartyPopper": {
+    "sourcePath": "mark/icon/cartoon-party-popper-drawn-lightly.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Pause": {
+    "sourcePath": "mark/symbol/cartoon-pause.svg",
+    "match": "exact"
+  },
+  "Pencil": {
+    "sourcePath": "object/workplace/cartoon-pencil.svg",
+    "match": "exact"
+  },
+  "PersonStanding": {
+    "sourcePath": "mark/icon/cartoon-person-standing-plainly.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Phone": {
+    "sourcePath": "object/telecom/cartoon-phone.svg",
+    "match": "exact"
+  },
+  "Pill": {
+    "sourcePath": "object/health/cartoon-pill.svg",
+    "match": "exact"
+  },
+  "Pipette": {
+    "sourcePath": "object/science/cartoon-pipette.svg",
+    "match": "exact"
+  },
+  "Pizza": {
+    "sourcePath": "object/food/cartoon-pizza.svg",
+    "match": "exact"
+  },
+  "Plane": {
+    "sourcePath": "object/aviation/cartoon-plane.svg",
+    "match": "exact"
+  },
+  "Play": {
+    "sourcePath": "mark/symbol/cartoon-play.svg",
+    "match": "exact"
+  },
+  "Plug": {
+    "sourcePath": "mark/icon/cartoon-plug-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Plug2": {
+    "sourcePath": "object/home/cartoon-plug-socket.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "PlugZap": {
+    "sourcePath": "mark/icon/cartoon-plug-zap.svg",
+    "match": "exact"
+  },
+  "Plus": {
+    "sourcePath": "mark/symbol/cartoon-plus.svg",
+    "match": "exact"
+  },
+  "Podcast": {
+    "sourcePath": "object/media/cartoon-podcast-microphone.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Power": {
+    "sourcePath": "mark/icon/cartoon-power-button-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "PowerOff": {
+    "sourcePath": "mark/icon/cartoon-power-off.svg",
+    "match": "exact"
+  },
+  "Printer": {
+    "sourcePath": "mark/icon/cartoon-printer-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Projector": {
+    "sourcePath": "object/workplace/cartoon-projector.svg",
+    "match": "exact"
+  },
+  "Radar": {
+    "sourcePath": "object/tech/cartoon-radar.svg",
+    "match": "exact"
+  },
+  "Radio": {
+    "sourcePath": "mark/icon/cartoon-radio-receiver.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "RadioTower": {
+    "sourcePath": "object/media/cartoon-radio-tower.svg",
+    "match": "exact"
+  },
+  "Rainbow": {
+    "sourcePath": "object/nature/cartoon-rainbow.svg",
+    "match": "exact"
+  },
+  "Redo2": {
+    "sourcePath": "mark/icon/cartoon-redo.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "RefreshCw": {
+    "sourcePath": "mark/icon/cartoon-refresh-cw.svg",
+    "match": "exact"
+  },
+  "Refrigerator": {
+    "sourcePath": "object/home/cartoon-refrigerator.svg",
+    "match": "exact"
+  },
+  "Repeat": {
+    "sourcePath": "object/misc/cartoon-repeat.svg",
+    "match": "exact"
+  },
+  "Rocket": {
+    "sourcePath": "object/science/cartoon-rocket.svg",
+    "match": "exact"
+  },
+  "RotateCcw": {
+    "sourcePath": "mark/icon/cartoon-rotate-ccw.svg",
+    "match": "exact"
+  },
+  "Router": {
+    "sourcePath": "object/communication/cartoon-router.svg",
+    "match": "exact"
+  },
+  "Rows2": {
+    "sourcePath": "mark/icon/cartoon-rows-view.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Ruler": {
+    "sourcePath": "object/tool/cartoon-ruler.svg",
+    "match": "exact"
+  },
+  "Salad": {
+    "sourcePath": "object/food/cartoon-salad.svg",
+    "match": "exact"
+  },
+  "Sandwich": {
+    "sourcePath": "object/food/cartoon-sandwich.svg",
+    "match": "exact"
+  },
+  "SatelliteDish": {
+    "sourcePath": "object/communication/cartoon-satellite-dish.svg",
+    "match": "exact"
+  },
+  "Save": {
+    "sourcePath": "mark/icon/cartoon-save-disk.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Scale": {
+    "sourcePath": "object/concept/cartoon-balance-scale.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a balance-scale illustration, semantically related to weighing/comparison but not an exact name match."
+  },
+  "ScanBarcode": {
+    "sourcePath": "object/commerce/cartoon-barcode.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "ScanEye": {
+    "sourcePath": "mark/icon/cartoon-scan-eye.svg",
+    "match": "exact"
+  },
+  "ScanFace": {
+    "sourcePath": "mark/icon/cartoon-scan-face.svg",
+    "match": "exact"
+  },
+  "Scissors": {
+    "sourcePath": "object/tool/cartoon-scissors.svg",
+    "match": "exact"
+  },
+  "Search": {
+    "sourcePath": "mark/symbol/cartoon-search.svg",
+    "match": "exact"
+  },
+  "Send": {
+    "sourcePath": "object/interface/cartoon-send.svg",
+    "match": "exact"
+  },
+  "Server": {
+    "sourcePath": "object/tech/cartoon-server.svg",
+    "match": "exact"
+  },
+  "Settings": {
+    "sourcePath": "object/interface/cartoon-settings.svg",
+    "match": "exact"
+  },
+  "Settings2": {
+    "sourcePath": "object/interface/cartoon-settings.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Share": {
+    "sourcePath": "object/interface/cartoon-share.svg",
+    "match": "exact"
+  },
+  "Share2": {
+    "sourcePath": "object/interface/cartoon-share.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Shield": {
+    "sourcePath": "mark/icon/cartoon-shield-check.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a shield-with-check glyph as the closest security-shield match."
+  },
+  "ShieldAlert": {
+    "sourcePath": "mark/icon/cartoon-shield-alert.svg",
+    "match": "exact"
+  },
+  "ShieldCheck": {
+    "sourcePath": "mark/icon/cartoon-shield-check.svg",
+    "match": "exact"
+  },
+  "ShieldOff": {
+    "sourcePath": "mark/icon/cartoon-shield-off.svg",
+    "match": "exact"
+  },
+  "ShieldQuestion": {
+    "sourcePath": "mark/icon/cartoon-shield-question-mark.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Shirt": {
+    "sourcePath": "object/fashion/cartoon-shirt.svg",
+    "match": "exact"
+  },
+  "ShowerHead": {
+    "sourcePath": "object/home/cartoon-shower-head.svg",
+    "match": "exact"
+  },
+  "Shuffle": {
+    "sourcePath": "mark/icon/cartoon-shuffle-arrows.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Signal": {
+    "sourcePath": "mark/icon/cartoon-signal-medium.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the medium-strength signal glyph for the generic Signal name."
+  },
+  "SignalHigh": {
+    "sourcePath": "mark/icon/cartoon-signal-high.svg",
+    "match": "exact"
+  },
+  "SignalLow": {
+    "sourcePath": "mark/icon/cartoon-signal-low.svg",
+    "match": "exact"
+  },
+  "Siren": {
+    "sourcePath": "object/tech/cartoon-alert-siren.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "SkipBack": {
+    "sourcePath": "mark/icon/cartoon-skip-back.svg",
+    "match": "exact"
+  },
+  "SkipForward": {
+    "sourcePath": "mark/icon/cartoon-skip-forward.svg",
+    "match": "exact"
+  },
+  "Sliders": {
+    "sourcePath": "mark/icon/cartoon-sliders-vertical.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "SlidersHorizontal": {
+    "sourcePath": "mark/icon/cartoon-sliders-horizontal.svg",
+    "match": "exact"
+  },
+  "SlidersVertical": {
+    "sourcePath": "mark/icon/cartoon-sliders-vertical.svg",
+    "match": "exact"
+  },
+  "Smartphone": {
+    "sourcePath": "object/telecom/cartoon-smartphone-signal-bars.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Smile": {
+    "sourcePath": "face/face/cartoon-smile.svg",
+    "match": "exact"
+  },
+  "SmilePlus": {
+    "sourcePath": "mark/icon/cartoon-smile-plus.svg",
+    "match": "exact"
+  },
+  "Snowflake": {
+    "sourcePath": "object/nature/cartoon-snowflake.svg",
+    "match": "exact"
+  },
+  "Sofa": {
+    "sourcePath": "object/home/cartoon-sofa.svg",
+    "match": "exact"
+  },
+  "Soup": {
+    "sourcePath": "object/food/cartoon-soup.svg",
+    "match": "exact"
+  },
+  "Sparkle": {
+    "sourcePath": "object/misc/cartoon-sparkle.svg",
+    "match": "exact"
+  },
+  "Sparkles": {
+    "sourcePath": "object/misc/cartoon-sparkles.svg",
+    "match": "exact"
+  },
+  "Speaker": {
+    "sourcePath": "mark/icon/cartoon-speaker-volume.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a speaker-with-volume glyph as the closest match for the generic Speaker icon."
+  },
+  "SprayCan": {
+    "sourcePath": "object/nature/cartoon-spray-bottle.svg",
+    "match": "closest-semantic-match",
+    "note": "Closest available spray glyph is a bottle; the source collection has no aerosol spray-can drawing in the indexed Inkbrush files."
+  },
+  "Sprout": {
+    "sourcePath": "object/nature/cartoon-sprout.svg",
+    "match": "exact"
+  },
+  "Square": {
+    "sourcePath": "object/misc/cartoon-square.svg",
+    "match": "exact"
+  },
+  "SquareStop": {
+    "sourcePath": "mark/icon/cartoon-square-stop.svg",
+    "match": "exact"
+  },
+  "Star": {
+    "sourcePath": "mark/icon/cartoon-filled-star-drawn-boldly.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Stethoscope": {
+    "sourcePath": "object/health/cartoon-stethoscope.svg",
+    "match": "exact"
+  },
+  "Sun": {
+    "sourcePath": "object/nature/cartoon-sun.svg",
+    "match": "exact"
+  },
+  "SunDim": {
+    "sourcePath": "mark/icon/cartoon-sun-dim.svg",
+    "match": "exact"
+  },
+  "SunMedium": {
+    "sourcePath": "mark/icon/cartoon-sun-medium.svg",
+    "match": "exact"
+  },
+  "SunMoon": {
+    "sourcePath": "mark/icon/cartoon-sun-moon.svg",
+    "match": "exact"
+  },
+  "SunSnow": {
+    "sourcePath": "mark/icon/cartoon-sun-snow.svg",
+    "match": "exact"
+  },
+  "Sunrise": {
+    "sourcePath": "object/nature/cartoon-sunrise.svg",
+    "match": "exact"
+  },
+  "Sunset": {
+    "sourcePath": "object/nature/cartoon-sunset.svg",
+    "match": "exact"
+  },
+  "Syringe": {
+    "sourcePath": "object/health/cartoon-syringe.svg",
+    "match": "exact"
+  },
+  "Tablet": {
+    "sourcePath": "mark/icon/cartoon-tablet-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Tag": {
+    "sourcePath": "mark/icon/cartoon-tag-outline.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Tent": {
+    "sourcePath": "object/place/cartoon-tent.svg",
+    "match": "exact"
+  },
+  "Thermometer": {
+    "sourcePath": "object/science/cartoon-thermometer.svg",
+    "match": "exact"
+  },
+  "ThermometerSnowflake": {
+    "sourcePath": "mark/icon/cartoon-thermometer-snowflake.svg",
+    "match": "exact"
+  },
+  "ThermometerSun": {
+    "sourcePath": "object/nature/cartoon-thermometer-sun.svg",
+    "match": "exact"
+  },
+  "ThumbsDown": {
+    "sourcePath": "object/workshop/cartoon-thumb-down-sticker.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "ThumbsUp": {
+    "sourcePath": "object/workshop/cartoon-thumb-up-sticker.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Timer": {
+    "sourcePath": "object/tool/cartoon-timer.svg",
+    "match": "exact"
+  },
+  "ToggleLeft": {
+    "sourcePath": "mark/icon/cartoon-toggle-left.svg",
+    "match": "exact"
+  },
+  "ToggleRight": {
+    "sourcePath": "mark/icon/cartoon-toggle-right.svg",
+    "match": "exact"
+  },
+  "Toilet": {
+    "sourcePath": "object/home/cartoon-toilet.svg",
+    "match": "exact"
+  },
+  "TrainFront": {
+    "sourcePath": "object/vehicle/cartoon-train-from-front.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Trash2": {
+    "sourcePath": "object/misc/cartoon-trash.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "TreePine": {
+    "sourcePath": "object/nature/cartoon-tree-pine.svg",
+    "match": "exact"
+  },
+  "Trees": {
+    "sourcePath": "object/nature/cartoon-trees.svg",
+    "match": "exact"
+  },
+  "TrendingDown": {
+    "sourcePath": "mark/icon/cartoon-trending-down.svg",
+    "match": "exact"
+  },
+  "TrendingUp": {
+    "sourcePath": "mark/icon/cartoon-trending-up.svg",
+    "match": "exact"
+  },
+  "Trophy": {
+    "sourcePath": "mark/icon/cartoon-trophy-drawn-lightly.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Tv": {
+    "sourcePath": "object/tech/cartoon-tv.svg",
+    "match": "exact"
+  },
+  "TvMinimal": {
+    "sourcePath": "mark/icon/cartoon-tv-minimal.svg",
+    "match": "exact"
+  },
+  "Umbrella": {
+    "sourcePath": "object/fashion/cartoon-umbrella.svg",
+    "match": "exact"
+  },
+  "Undo2": {
+    "sourcePath": "object/interface/cartoon-undo.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "Unlink": {
+    "sourcePath": "object/interface/cartoon-unlink.svg",
+    "match": "exact"
+  },
+  "Unlock": {
+    "sourcePath": "mark/symbol/cartoon-unlock.svg",
+    "match": "exact"
+  },
+  "Upload": {
+    "sourcePath": "object/interface/cartoon-upload.svg",
+    "match": "exact"
+  },
+  "Usb": {
+    "sourcePath": "object/tech/cartoon-usb.svg",
+    "match": "exact"
+  },
+  "UserPlus": {
+    "sourcePath": "mark/icon/cartoon-user-plus-add.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a user-plus-add glyph."
+  },
+  "UserRound": {
+    "sourcePath": "mark/icon/cartoon-person-standing-plainly.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Utensils": {
+    "sourcePath": "object/food/cartoon-utensils.svg",
+    "match": "exact"
+  },
+  "Vibrate": {
+    "sourcePath": "object/tech/cartoon-vibrate.svg",
+    "match": "exact"
+  },
+  "Video": {
+    "sourcePath": "object/media/cartoon-video.svg",
+    "match": "exact"
+  },
+  "Volleyball": {
+    "sourcePath": "object/sport/cartoon-volleyball.svg",
+    "match": "exact"
+  },
+  "Volume2": {
+    "sourcePath": "object/interface/cartoon-volume.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Cartoon glyph; the source filename differs from the project icon name."
+  },
+  "VolumeOff": {
+    "sourcePath": "mark/icon/cartoon-volume-off.svg",
+    "match": "exact"
+  },
+  "VolumeX": {
+    "sourcePath": "mark/icon/cartoon-volume-x.svg",
+    "match": "exact"
+  },
+  "Warehouse": {
+    "sourcePath": "object/logistics/cartoon-warehouse.svg",
+    "match": "exact"
+  },
+  "WashingMachine": {
+    "sourcePath": "object/home/cartoon-washing-machine.svg",
+    "match": "exact"
+  },
+  "Watch": {
+    "sourcePath": "object/time/cartoon-watch.svg",
+    "match": "exact"
+  },
+  "Waves": {
+    "sourcePath": "mark/icon/cartoon-waves-horizontal.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Webcam": {
+    "sourcePath": "mark/icon/cartoon-webcam-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Wifi": {
+    "sourcePath": "object/tech/cartoon-wifi.svg",
+    "match": "exact"
+  },
+  "WifiOff": {
+    "sourcePath": "mark/status/cartoon-wifi-off.svg",
+    "match": "exact"
+  },
+  "Wind": {
+    "sourcePath": "object/nature/cartoon-wind.svg",
+    "match": "exact"
+  },
+  "Workflow": {
+    "sourcePath": "object/misc/cartoon-workflow.svg",
+    "match": "exact"
+  },
+  "Wrench": {
+    "sourcePath": "object/tool/cartoon-wrench.svg",
+    "match": "exact"
+  },
+  "X": {
+    "sourcePath": "mark/symbol/cartoon-x.svg",
+    "match": "exact"
+  },
+  "XCircle": {
+    "sourcePath": "mark/icon/cartoon-circle-x.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Zap": {
+    "sourcePath": "object/mark/cartoon-zap.svg",
+    "match": "exact"
+  },
+  "ZapOff": {
+    "sourcePath": "mark/icon/cartoon-zap-off.svg",
+    "match": "exact"
+  },
+  "ZoomOut": {
+    "sourcePath": "mark/icon/cartoon-zoom-out-minus-lens.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a magnifying-glass-minus glyph."
+  },
+  "View": {
+    "sourcePath": "mark/icon/cartoon-eye-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Alias for the existing Eye glyph used by the View icon name."
+  },
+  "Search01": {
+    "sourcePath": "mark/symbol/cartoon-search.svg",
+    "match": "closest-semantic-match",
+    "note": "Alias for the existing Search glyph used by the Search01 icon name."
+  }
+}

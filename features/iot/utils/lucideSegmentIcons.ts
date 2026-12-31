@@ -230,7 +230,7 @@ import React from "react";
 import type { HugeIconComponent, HugeIconProps } from "@/components/ui/hugeicon-factory";
 import { FontAwesomeGlyph } from "@/components/ui/fontawesome-glyph";
 import { useActiveIconState } from "@/components/ui/icon-active-state";
-import { BlockprintIcon, InkbrushIcon } from "@/components/ui/inkbrush-icon";
+import { isKoboyoIconCollection, KoboyoIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import {
   type DashboardIconStyle,
@@ -484,20 +484,12 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       role,
     );
 
-    if (selectedIconStyle === "inkbrush") {
-      return React.createElement(InkbrushIcon, {
+    if (isKoboyoIconCollection(selectedIconStyle)) {
+      return React.createElement(KoboyoIcon, {
         ...sharedProps,
-        // SAFETY: The factory's public ref targets the span rendered by the Inkbrush wrapper.
+        // SAFETY: The factory's public ref targets the span rendered by the Koboyo wrapper.
         ref: ref as React.Ref<HTMLSpanElement>,
-        name: displayName,
-      });
-    }
-
-    if (selectedIconStyle === "blockprint") {
-      return React.createElement(BlockprintIcon, {
-        ...sharedProps,
-        // SAFETY: The factory's public ref targets the span rendered by the Blockprint wrapper.
-        ref: ref as React.Ref<HTMLSpanElement>,
+        collection: selectedIconStyle,
         name: displayName,
       });
     }

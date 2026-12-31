@@ -13,7 +13,7 @@ import { PIXELARTICONS_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-
 import { TABLER_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-tabler-icons";
 import { useActiveIconState } from "@/components/ui/icon-active-state";
 import { FontAwesomeGlyph } from "@/components/ui/fontawesome-glyph";
-import { BlockprintIcon, InkbrushIcon } from "@/components/ui/inkbrush-icon";
+import { isKoboyoIconCollection, KoboyoIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import {
   type DashboardIconStyle,
@@ -303,28 +303,16 @@ export function createHugeIcon(
       );
     }
 
-    if (selectedIconStyle === "inkbrush" && displayName) {
+    if (displayName && isKoboyoIconCollection(selectedIconStyle)) {
       return (
-        <InkbrushIcon
+        <KoboyoIcon
           {...spanProps}
           ref={spanRef}
+          collection={selectedIconStyle}
           name={displayName}
           size={Number(size) || 24}
           {...(props.color !== undefined ? { color: props.color } : {})}
-          className={styleClassName}
-        />
-      );
-    }
-
-    if (selectedIconStyle === "blockprint" && displayName) {
-      return (
-        <BlockprintIcon
-          {...spanProps}
-          ref={spanRef}
-          name={displayName}
-          size={Number(size) || 24}
-          {...(props.color !== undefined ? { color: props.color } : {})}
-          className={className}
+          className={selectedIconStyle === "inkbrush" ? styleClassName : className}
         />
       );
     }

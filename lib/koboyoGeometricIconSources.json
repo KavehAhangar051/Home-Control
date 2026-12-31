@@ -1,0 +1,1484 @@
+{
+  "Accessibility": {
+    "sourcePath": "object/misc/geometric-accessibility.svg",
+    "match": "exact"
+  },
+  "Activity": {
+    "sourcePath": "object/health/geometric-activity.svg",
+    "match": "exact"
+  },
+  "AirVent": {
+    "sourcePath": "object/home/geometric-air-vent.svg",
+    "match": "exact"
+  },
+  "Airplay": {
+    "sourcePath": "object/misc/geometric-airplay-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the collection’s AirPlay streaming glyph with a numbered source filename."
+  },
+  "AlarmClock": {
+    "sourcePath": "object/time/geometric-alarm-clock.svg",
+    "match": "exact"
+  },
+  "AlertTriangle": {
+    "sourcePath": "mark/icon/geometric-triangle-alert.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Antenna": {
+    "sourcePath": "object/communication/geometric-antenna-mast.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Aperture": {
+    "sourcePath": "object/media/geometric-aperture.svg",
+    "match": "exact"
+  },
+  "Apple": {
+    "sourcePath": "object/food/geometric-apple.svg",
+    "match": "exact"
+  },
+  "Armchair": {
+    "sourcePath": "object/home/geometric-armchair.svg",
+    "match": "exact"
+  },
+  "ArrowDown": {
+    "sourcePath": "mark/symbol/geometric-arrow-down.svg",
+    "match": "exact"
+  },
+  "ArrowRight": {
+    "sourcePath": "mark/symbol/geometric-arrow-right.svg",
+    "match": "exact"
+  },
+  "ArrowUp": {
+    "sourcePath": "mark/symbol/geometric-arrow-up.svg",
+    "match": "exact"
+  },
+  "ArrowUpDown": {
+    "sourcePath": "mark/icon/geometric-arrow-up-down.svg",
+    "match": "exact"
+  },
+  "ArrowUpLeft": {
+    "sourcePath": "mark/icon/geometric-arrow-up-left.svg",
+    "match": "exact"
+  },
+  "AudioLines": {
+    "sourcePath": "mark/icon/geometric-audio-lines.svg",
+    "match": "exact"
+  },
+  "AudioWaveform": {
+    "sourcePath": "mark/icon/geometric-audio-waveform.svg",
+    "match": "exact"
+  },
+  "Award": {
+    "sourcePath": "object/misc/geometric-award.svg",
+    "match": "exact"
+  },
+  "Baby": {
+    "sourcePath": "object/misc/geometric-baby.svg",
+    "match": "exact"
+  },
+  "Banana": {
+    "sourcePath": "object/food/geometric-banana.svg",
+    "match": "exact"
+  },
+  "Bath": {
+    "sourcePath": "object/misc/geometric-bath.svg",
+    "match": "exact"
+  },
+  "Battery": {
+    "sourcePath": "object/science/geometric-battery.svg",
+    "match": "exact"
+  },
+  "BatteryCharging": {
+    "sourcePath": "mark/icon/geometric-battery-charging-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "BatteryFull": {
+    "sourcePath": "mark/status/geometric-battery-full.svg",
+    "match": "exact"
+  },
+  "BatteryLow": {
+    "sourcePath": "mark/status/geometric-battery-low.svg",
+    "match": "exact"
+  },
+  "BatteryMedium": {
+    "sourcePath": "mark/icon/geometric-battery-medium.svg",
+    "match": "exact"
+  },
+  "BedDouble": {
+    "sourcePath": "object/home/geometric-bed-double.svg",
+    "match": "exact"
+  },
+  "BedSingle": {
+    "sourcePath": "object/home/geometric-bed-single.svg",
+    "match": "exact"
+  },
+  "Bell": {
+    "sourcePath": "mark/symbol/geometric-bell.svg",
+    "match": "exact"
+  },
+  "BellDot": {
+    "sourcePath": "mark/icon/geometric-bell-dot.svg",
+    "match": "exact"
+  },
+  "BellOff": {
+    "sourcePath": "mark/icon/geometric-bell-off.svg",
+    "match": "exact"
+  },
+  "BellPlus": {
+    "sourcePath": "mark/icon/geometric-bell-plus.svg",
+    "match": "exact"
+  },
+  "BellRing": {
+    "sourcePath": "mark/icon/geometric-bell-ring.svg",
+    "match": "exact"
+  },
+  "Blinds": {
+    "sourcePath": "object/misc/geometric-blinds.svg",
+    "match": "exact"
+  },
+  "Bluetooth": {
+    "sourcePath": "object/tech/geometric-bluetooth.svg",
+    "match": "exact"
+  },
+  "BluetoothConnected": {
+    "sourcePath": "mark/icon/geometric-bluetooth-connected.svg",
+    "match": "exact"
+  },
+  "Bolt": {
+    "sourcePath": "object/misc/geometric-bolt.svg",
+    "match": "exact"
+  },
+  "Book": {
+    "sourcePath": "mark/icon/geometric-book-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses an open-book glyph as the closest match for the generic Book icon."
+  },
+  "BookOpen": {
+    "sourcePath": "mark/icon/geometric-book-open.svg",
+    "match": "exact"
+  },
+  "Bookmark": {
+    "sourcePath": "mark/icon/geometric-bookmark-ribbon-hand-drawn.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Box": {
+    "sourcePath": "object/misc/geometric-box.svg",
+    "match": "exact"
+  },
+  "Boxes": {
+    "sourcePath": "object/misc/geometric-boxes.svg",
+    "match": "exact"
+  },
+  "Briefcase": {
+    "sourcePath": "object/workplace/geometric-briefcase.svg",
+    "match": "exact"
+  },
+  "Brush": {
+    "sourcePath": "object/misc/geometric-brush.svg",
+    "match": "exact"
+  },
+  "Building": {
+    "sourcePath": "object/place/geometric-office-block.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Building2": {
+    "sourcePath": "object/place/geometric-office-tower.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Bus": {
+    "sourcePath": "object/vehicle/geometric-bus.svg",
+    "match": "exact"
+  },
+  "Cable": {
+    "sourcePath": "object/misc/geometric-cable.svg",
+    "match": "exact"
+  },
+  "Cake": {
+    "sourcePath": "object/misc/geometric-cake.svg",
+    "match": "exact"
+  },
+  "Calendar": {
+    "sourcePath": "object/stationery/geometric-calendar.svg",
+    "match": "exact"
+  },
+  "CalendarCheck": {
+    "sourcePath": "mark/icon/geometric-calendar-check.svg",
+    "match": "exact"
+  },
+  "CalendarDays": {
+    "sourcePath": "mark/icon/geometric-calendar-days.svg",
+    "match": "exact"
+  },
+  "Camera": {
+    "sourcePath": "object/travel/geometric-camera.svg",
+    "match": "exact"
+  },
+  "Car": {
+    "sourcePath": "object/vehicle/geometric-car.svg",
+    "match": "exact"
+  },
+  "CarFront": {
+    "sourcePath": "object/vehicle/geometric-car-from-front.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Cast": {
+    "sourcePath": "object/media/geometric-cast.svg",
+    "match": "exact"
+  },
+  "Cctv": {
+    "sourcePath": "object/security/geometric-cctv.svg",
+    "match": "exact"
+  },
+  "Check": {
+    "sourcePath": "mark/status/geometric-check.svg",
+    "match": "exact"
+  },
+  "CheckCircle": {
+    "sourcePath": "mark/icon/geometric-circle-check.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "CheckCircle2": {
+    "sourcePath": "mark/icon/geometric-circle-check.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Cherry": {
+    "sourcePath": "object/food/geometric-cherry.svg",
+    "match": "exact"
+  },
+  "ChevronDown": {
+    "sourcePath": "mark/symbol/geometric-chevron-down.svg",
+    "match": "exact"
+  },
+  "ChevronLeft": {
+    "sourcePath": "mark/icon/geometric-chevron-left.svg",
+    "match": "exact"
+  },
+  "ChevronRight": {
+    "sourcePath": "mark/icon/geometric-chevron-right.svg",
+    "match": "exact"
+  },
+  "ChevronUp": {
+    "sourcePath": "mark/symbol/geometric-chevron-up.svg",
+    "match": "exact"
+  },
+  "CircuitBoard": {
+    "sourcePath": "object/tech/geometric-circuit-board.svg",
+    "match": "exact"
+  },
+  "Citrus": {
+    "sourcePath": "object/misc/geometric-citrus.svg",
+    "match": "exact"
+  },
+  "Clapperboard": {
+    "sourcePath": "object/media/geometric-clapperboard.svg",
+    "match": "exact"
+  },
+  "ClipboardPaste": {
+    "sourcePath": "mark/icon/geometric-paste-clipboard.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a paste-clipboard glyph; there is no combined clipboard-paste filename."
+  },
+  "Clock": {
+    "sourcePath": "mark/symbol/geometric-clock.svg",
+    "match": "exact"
+  },
+  "Clock3": {
+    "sourcePath": "mark/symbol/geometric-clock-3.svg",
+    "match": "exact"
+  },
+  "Cloud": {
+    "sourcePath": "object/nature/geometric-cloud.svg",
+    "match": "exact"
+  },
+  "CloudCog": {
+    "sourcePath": "mark/icon/geometric-cloud-cog.svg",
+    "match": "exact"
+  },
+  "CloudDrizzle": {
+    "sourcePath": "mark/icon/geometric-cloud-drizzle.svg",
+    "match": "exact"
+  },
+  "CloudFog": {
+    "sourcePath": "mark/icon/geometric-cloud-fog.svg",
+    "match": "exact"
+  },
+  "CloudHail": {
+    "sourcePath": "mark/icon/geometric-cloud-hail.svg",
+    "match": "exact"
+  },
+  "CloudLightning": {
+    "sourcePath": "mark/icon/geometric-cloud-lightning.svg",
+    "match": "exact"
+  },
+  "CloudMoon": {
+    "sourcePath": "mark/icon/geometric-cloud-moon.svg",
+    "match": "exact"
+  },
+  "CloudRain": {
+    "sourcePath": "mark/icon/geometric-cloud-rain.svg",
+    "match": "exact"
+  },
+  "CloudSnow": {
+    "sourcePath": "mark/icon/geometric-cloud-snow.svg",
+    "match": "exact"
+  },
+  "CloudSun": {
+    "sourcePath": "mark/icon/geometric-cloud-sun.svg",
+    "match": "exact"
+  },
+  "CloudUpload": {
+    "sourcePath": "mark/icon/geometric-cloud-upload.svg",
+    "match": "exact"
+  },
+  "Coffee": {
+    "sourcePath": "object/misc/geometric-coffee.svg",
+    "match": "exact"
+  },
+  "Columns2": {
+    "sourcePath": "mark/icon/geometric-columns-2.svg",
+    "match": "exact"
+  },
+  "Columns3": {
+    "sourcePath": "mark/icon/geometric-columns-3.svg",
+    "match": "exact"
+  },
+  "Compass": {
+    "sourcePath": "object/travel/geometric-compass.svg",
+    "match": "exact"
+  },
+  "Cookie": {
+    "sourcePath": "object/food/geometric-cookie.svg",
+    "match": "exact"
+  },
+  "CookingPot": {
+    "sourcePath": "object/food/geometric-cooking-pot.svg",
+    "match": "exact"
+  },
+  "Copy": {
+    "sourcePath": "object/misc/geometric-copy.svg",
+    "match": "exact"
+  },
+  "Cpu": {
+    "sourcePath": "object/tech/geometric-cpu.svg",
+    "match": "exact"
+  },
+  "Crown": {
+    "sourcePath": "mark/icon/geometric-crown-points.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Database": {
+    "sourcePath": "object/data/geometric-database.svg",
+    "match": "exact"
+  },
+  "Disc": {
+    "sourcePath": "object/media/geometric-disc.svg",
+    "match": "exact"
+  },
+  "Disc2": {
+    "sourcePath": "mark/icon/geometric-disc-2.svg",
+    "match": "exact"
+  },
+  "Disc3": {
+    "sourcePath": "mark/icon/geometric-disc-3.svg",
+    "match": "exact"
+  },
+  "DiscAlbum": {
+    "sourcePath": "object/media/geometric-disc-album.svg",
+    "match": "exact"
+  },
+  "DoorClosed": {
+    "sourcePath": "mark/icon/geometric-door-closed.svg",
+    "match": "exact"
+  },
+  "DoorOpen": {
+    "sourcePath": "mark/icon/geometric-door-open.svg",
+    "match": "exact"
+  },
+  "Download": {
+    "sourcePath": "object/misc/geometric-download.svg",
+    "match": "exact"
+  },
+  "Droplet": {
+    "sourcePath": "mark/symbol/geometric-droplet.svg",
+    "match": "exact"
+  },
+  "Droplets": {
+    "sourcePath": "object/misc/geometric-droplets.svg",
+    "match": "exact"
+  },
+  "Dumbbell": {
+    "sourcePath": "object/sport/geometric-dumbbell.svg",
+    "match": "exact"
+  },
+  "Edit2": {
+    "sourcePath": "object/content/geometric-edit-pencil-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Edit3": {
+    "sourcePath": "object/content/geometric-edit-pencil-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Egg": {
+    "sourcePath": "object/misc/geometric-egg.svg",
+    "match": "exact"
+  },
+  "EthernetPort": {
+    "sourcePath": "object/tech/geometric-ethernet-port.svg",
+    "match": "exact"
+  },
+  "ExternalLink": {
+    "sourcePath": "mark/icon/geometric-external-link.svg",
+    "match": "exact"
+  },
+  "Eye": {
+    "sourcePath": "mark/icon/geometric-eye-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses an open-eye glyph for the presence-sensor icon; no sensor-specific eye symbol was found."
+  },
+  "EyeOff": {
+    "sourcePath": "mark/icon/geometric-eye-off.svg",
+    "match": "exact"
+  },
+  "Fan": {
+    "sourcePath": "object/home/geometric-fan.svg",
+    "match": "exact"
+  },
+  "Fence": {
+    "sourcePath": "object/place/geometric-fence.svg",
+    "match": "exact"
+  },
+  "Files": {
+    "sourcePath": "object/misc/geometric-files.svg",
+    "match": "exact"
+  },
+  "Film": {
+    "sourcePath": "object/misc/geometric-film.svg",
+    "match": "exact"
+  },
+  "FilterX": {
+    "sourcePath": "mark/icon/geometric-filter-funnel.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the generic filter funnel; no filter-with-X variant was found."
+  },
+  "Fingerprint": {
+    "sourcePath": "mark/icon/geometric-fingerprint-pattern.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Flag": {
+    "sourcePath": "mark/symbol/geometric-flag.svg",
+    "match": "exact"
+  },
+  "Flame": {
+    "sourcePath": "object/misc/geometric-flame.svg",
+    "match": "exact"
+  },
+  "FlameKindling": {
+    "sourcePath": "mark/icon/geometric-flame-kindling.svg",
+    "match": "exact"
+  },
+  "Flashlight": {
+    "sourcePath": "object/misc/geometric-flashlight.svg",
+    "match": "exact"
+  },
+  "FlashlightOff": {
+    "sourcePath": "mark/icon/geometric-flashlight-off.svg",
+    "match": "exact"
+  },
+  "Flower": {
+    "sourcePath": "object/nature/geometric-flower.svg",
+    "match": "exact"
+  },
+  "Flower2": {
+    "sourcePath": "object/nature/geometric-flower-2.svg",
+    "match": "exact"
+  },
+  "Folder": {
+    "sourcePath": "mark/icon/geometric-folder-outline.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "FolderOpen": {
+    "sourcePath": "object/file/geometric-folder-open.svg",
+    "match": "exact"
+  },
+  "FolderPlus": {
+    "sourcePath": "object/workplace/geometric-folder-new.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the folder-new illustration as the closest folder-add glyph."
+  },
+  "FolderTree": {
+    "sourcePath": "object/file/geometric-folder-inside-folder.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a folder-inside-folder illustration for the folder hierarchy."
+  },
+  "Footprints": {
+    "sourcePath": "object/misc/geometric-footprints.svg",
+    "match": "exact"
+  },
+  "Frame": {
+    "sourcePath": "object/misc/geometric-frame.svg",
+    "match": "exact"
+  },
+  "Frown": {
+    "sourcePath": "face/face/geometric-frown.svg",
+    "match": "exact"
+  },
+  "Gamepad2": {
+    "sourcePath": "mark/icon/geometric-gamepad-2.svg",
+    "match": "exact"
+  },
+  "Gauge": {
+    "sourcePath": "object/business/geometric-gauge.svg",
+    "match": "exact"
+  },
+  "Gem": {
+    "sourcePath": "object/misc/geometric-gem.svg",
+    "match": "exact"
+  },
+  "Gift": {
+    "sourcePath": "object/misc/geometric-gift.svg",
+    "match": "exact"
+  },
+  "GlassWater": {
+    "sourcePath": "object/food/geometric-glass-water.svg",
+    "match": "exact"
+  },
+  "Globe": {
+    "sourcePath": "object/travel/geometric-globe.svg",
+    "match": "exact"
+  },
+  "GraduationCap": {
+    "sourcePath": "object/education/geometric-graduation-cap.svg",
+    "match": "exact"
+  },
+  "Grid": {
+    "sourcePath": "object/media/geometric-grid.svg",
+    "match": "exact"
+  },
+  "GripHorizontal": {
+    "sourcePath": "mark/icon/geometric-grip-horizontal.svg",
+    "match": "exact"
+  },
+  "GripVertical": {
+    "sourcePath": "mark/icon/geometric-grip-vertical.svg",
+    "match": "exact"
+  },
+  "Hammer": {
+    "sourcePath": "object/tool/geometric-hammer.svg",
+    "match": "exact"
+  },
+  "Hand": {
+    "sourcePath": "mark/icon/geometric-hand-raised-stop-hand.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a raised-hand illustration as the closest hand/pan control glyph."
+  },
+  "HardDrive": {
+    "sourcePath": "mark/icon/geometric-hard-drive-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Headphones": {
+    "sourcePath": "object/tech/geometric-headphones-3.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Heart": {
+    "sourcePath": "object/concept/geometric-heart-outline-3.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "HeartPulse": {
+    "sourcePath": "mark/icon/geometric-heart-pulse.svg",
+    "match": "exact"
+  },
+  "Heater": {
+    "sourcePath": "object/home/geometric-heater.svg",
+    "match": "exact"
+  },
+  "HelpCircle": {
+    "sourcePath": "mark/icon/geometric-circle-question-mark.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Home": {
+    "sourcePath": "object/place/geometric-house.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the house glyph as the closest Inkbrush match for Home."
+  },
+  "Hourglass": {
+    "sourcePath": "object/time/geometric-hourglass.svg",
+    "match": "exact"
+  },
+  "House": {
+    "sourcePath": "object/place/geometric-house.svg",
+    "match": "exact"
+  },
+  "HousePlug": {
+    "sourcePath": "mark/icon/geometric-house-plug.svg",
+    "match": "exact"
+  },
+  "Image": {
+    "sourcePath": "object/file/geometric-image-file.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Images": {
+    "sourcePath": "object/media/geometric-images.svg",
+    "match": "exact"
+  },
+  "Info": {
+    "sourcePath": "mark/status/geometric-info.svg",
+    "match": "exact"
+  },
+  "Key": {
+    "sourcePath": "object/everyday/geometric-key.svg",
+    "match": "exact"
+  },
+  "KeyRound": {
+    "sourcePath": "mark/icon/geometric-key-round.svg",
+    "match": "exact"
+  },
+  "KeySquare": {
+    "sourcePath": "mark/icon/geometric-key-square.svg",
+    "match": "exact"
+  },
+  "Keyboard": {
+    "sourcePath": "mark/icon/geometric-keyboard-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Lamp": {
+    "sourcePath": "object/home/geometric-lamp.svg",
+    "match": "exact"
+  },
+  "LampCeiling": {
+    "sourcePath": "object/home/geometric-lamp-ceiling.svg",
+    "match": "exact"
+  },
+  "LampDesk": {
+    "sourcePath": "object/home/geometric-lamp-desk.svg",
+    "match": "exact"
+  },
+  "LampFloor": {
+    "sourcePath": "object/home/geometric-lamp-floor.svg",
+    "match": "exact"
+  },
+  "LampWallDown": {
+    "sourcePath": "mark/icon/geometric-lamp-wall-down.svg",
+    "match": "exact"
+  },
+  "LampWallUp": {
+    "sourcePath": "mark/icon/geometric-lamp-wall-up.svg",
+    "match": "exact"
+  },
+  "Laptop": {
+    "sourcePath": "object/tech/geometric-laptop.svg",
+    "match": "exact"
+  },
+  "Laugh": {
+    "sourcePath": "mark/symbol/geometric-laugh.svg",
+    "match": "exact"
+  },
+  "Layers": {
+    "sourcePath": "mark/icon/geometric-layers-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Layers3": {
+    "sourcePath": "mark/icon/geometric-layers-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the available two-layer glyph for the generic layer-stack key."
+  },
+  "LayoutGrid": {
+    "sourcePath": "mark/icon/geometric-grid-2x2.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a four-cell grid glyph for the layout-grid key."
+  },
+  "Leaf": {
+    "sourcePath": "mark/symbol/geometric-leaf.svg",
+    "match": "exact"
+  },
+  "Lightbulb": {
+    "sourcePath": "object/science/geometric-lightbulb.svg",
+    "match": "exact"
+  },
+  "LightbulbOff": {
+    "sourcePath": "mark/icon/geometric-lightbulb-off.svg",
+    "match": "exact"
+  },
+  "Link2": {
+    "sourcePath": "mark/icon/geometric-link-2.svg",
+    "match": "exact"
+  },
+  "ListMusic": {
+    "sourcePath": "mark/icon/geometric-list-music.svg",
+    "match": "exact"
+  },
+  "Loader2": {
+    "sourcePath": "mark/icon/geometric-loader-circle.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "LoaderCircle": {
+    "sourcePath": "mark/icon/geometric-loader-circle.svg",
+    "match": "exact"
+  },
+  "Locate": {
+    "sourcePath": "object/misc/geometric-locate.svg",
+    "match": "exact"
+  },
+  "LocateFixed": {
+    "sourcePath": "mark/icon/geometric-locate-fixed.svg",
+    "match": "exact"
+  },
+  "Lock": {
+    "sourcePath": "mark/symbol/geometric-lock.svg",
+    "match": "exact"
+  },
+  "LockKeyhole": {
+    "sourcePath": "mark/icon/geometric-lock-keyhole.svg",
+    "match": "exact"
+  },
+  "LockKeyholeOpen": {
+    "sourcePath": "mark/icon/geometric-lock-keyhole-open.svg",
+    "match": "exact"
+  },
+  "LockOpen": {
+    "sourcePath": "mark/icon/geometric-lock-open.svg",
+    "match": "exact"
+  },
+  "LogIn": {
+    "sourcePath": "mark/icon/geometric-log-in.svg",
+    "match": "exact"
+  },
+  "LogOut": {
+    "sourcePath": "mark/icon/geometric-log-out.svg",
+    "match": "exact"
+  },
+  "Magnet": {
+    "sourcePath": "object/science/geometric-magnet.svg",
+    "match": "exact"
+  },
+  "Map": {
+    "sourcePath": "object/misc/geometric-map.svg",
+    "match": "exact"
+  },
+  "MapPin": {
+    "sourcePath": "mark/icon/geometric-map-pin.svg",
+    "match": "exact"
+  },
+  "Maximize": {
+    "sourcePath": "object/misc/geometric-maximize.svg",
+    "match": "exact"
+  },
+  "Megaphone": {
+    "sourcePath": "object/communication/geometric-megaphone.svg",
+    "match": "exact"
+  },
+  "MemoryStick": {
+    "sourcePath": "object/tech/geometric-memory-stick.svg",
+    "match": "exact"
+  },
+  "Menu": {
+    "sourcePath": "object/misc/geometric-menu.svg",
+    "match": "exact"
+  },
+  "Mic": {
+    "sourcePath": "object/misc/geometric-mic.svg",
+    "match": "exact"
+  },
+  "Microwave": {
+    "sourcePath": "object/food/geometric-microwave.svg",
+    "match": "exact"
+  },
+  "Minimize2": {
+    "sourcePath": "mark/icon/geometric-minimize-2.svg",
+    "match": "exact"
+  },
+  "Minus": {
+    "sourcePath": "mark/symbol/geometric-minus.svg",
+    "match": "exact"
+  },
+  "Monitor": {
+    "sourcePath": "object/tech/geometric-monitor.svg",
+    "match": "exact"
+  },
+  "MonitorSmartphone": {
+    "sourcePath": "mark/icon/geometric-monitor-smartphone.svg",
+    "match": "exact"
+  },
+  "Moon": {
+    "sourcePath": "object/nature/geometric-moon.svg",
+    "match": "exact"
+  },
+  "Mountain": {
+    "sourcePath": "object/nature/geometric-mountain.svg",
+    "match": "exact"
+  },
+  "Mouse": {
+    "sourcePath": "object/tech/geometric-mouse-from-above.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "MousePointerClick": {
+    "sourcePath": "mark/icon/geometric-mouse-pointer-click.svg",
+    "match": "exact"
+  },
+  "Music": {
+    "sourcePath": "object/misc/geometric-music.svg",
+    "match": "exact"
+  },
+  "Music2": {
+    "sourcePath": "mark/icon/geometric-music-2.svg",
+    "match": "exact"
+  },
+  "Music3": {
+    "sourcePath": "mark/icon/geometric-music-3.svg",
+    "match": "exact"
+  },
+  "Navigation": {
+    "sourcePath": "object/misc/geometric-navigation.svg",
+    "match": "exact"
+  },
+  "Network": {
+    "sourcePath": "object/misc/geometric-network.svg",
+    "match": "exact"
+  },
+  "Orbit": {
+    "sourcePath": "object/misc/geometric-orbit.svg",
+    "match": "exact"
+  },
+  "Palette": {
+    "sourcePath": "object/concept/geometric-paint-brush-palette.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a paintbrush-and-palette illustration."
+  },
+  "PanelLeft": {
+    "sourcePath": "mark/icon/geometric-panel-left.svg",
+    "match": "exact"
+  },
+  "PanelLeftClose": {
+    "sourcePath": "mark/icon/geometric-panel-left-close.svg",
+    "match": "exact"
+  },
+  "PanelRightClose": {
+    "sourcePath": "mark/icon/geometric-panel-right-close.svg",
+    "match": "exact"
+  },
+  "PanelsTopLeft": {
+    "sourcePath": "mark/icon/geometric-panels-top-left.svg",
+    "match": "exact"
+  },
+  "PartyPopper": {
+    "sourcePath": "mark/icon/geometric-party-popper-drawn-lightly.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Pause": {
+    "sourcePath": "mark/symbol/geometric-pause.svg",
+    "match": "exact"
+  },
+  "Pencil": {
+    "sourcePath": "object/workplace/geometric-pencil.svg",
+    "match": "exact"
+  },
+  "PersonStanding": {
+    "sourcePath": "mark/icon/geometric-person-standing-plainly.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Phone": {
+    "sourcePath": "object/misc/geometric-phone.svg",
+    "match": "exact"
+  },
+  "Pill": {
+    "sourcePath": "object/health/geometric-pill.svg",
+    "match": "exact"
+  },
+  "Pipette": {
+    "sourcePath": "object/science/geometric-pipette.svg",
+    "match": "exact"
+  },
+  "Pizza": {
+    "sourcePath": "object/food/geometric-pizza.svg",
+    "match": "exact"
+  },
+  "Plane": {
+    "sourcePath": "object/aviation/geometric-plane.svg",
+    "match": "exact"
+  },
+  "Play": {
+    "sourcePath": "mark/symbol/geometric-play.svg",
+    "match": "exact"
+  },
+  "Plug": {
+    "sourcePath": "mark/icon/geometric-plug-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Plug2": {
+    "sourcePath": "object/home/geometric-plug-socket.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "PlugZap": {
+    "sourcePath": "mark/icon/geometric-plug-zap.svg",
+    "match": "exact"
+  },
+  "Plus": {
+    "sourcePath": "mark/symbol/geometric-plus.svg",
+    "match": "exact"
+  },
+  "Podcast": {
+    "sourcePath": "object/media/geometric-podcast-microphone.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Power": {
+    "sourcePath": "mark/icon/geometric-power-button-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "PowerOff": {
+    "sourcePath": "mark/icon/geometric-power-off.svg",
+    "match": "exact"
+  },
+  "Printer": {
+    "sourcePath": "mark/icon/geometric-printer-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Projector": {
+    "sourcePath": "object/workplace/geometric-projector.svg",
+    "match": "exact"
+  },
+  "Radar": {
+    "sourcePath": "object/misc/geometric-radar.svg",
+    "match": "exact"
+  },
+  "Radio": {
+    "sourcePath": "mark/icon/geometric-radio-receiver.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "RadioTower": {
+    "sourcePath": "object/media/geometric-radio-tower.svg",
+    "match": "exact"
+  },
+  "Rainbow": {
+    "sourcePath": "object/nature/geometric-rainbow.svg",
+    "match": "exact"
+  },
+  "Redo2": {
+    "sourcePath": "mark/icon/geometric-redo-2.svg",
+    "match": "exact"
+  },
+  "RefreshCw": {
+    "sourcePath": "mark/icon/geometric-refresh-cw.svg",
+    "match": "exact"
+  },
+  "Refrigerator": {
+    "sourcePath": "object/home/geometric-refrigerator.svg",
+    "match": "exact"
+  },
+  "Repeat": {
+    "sourcePath": "object/misc/geometric-repeat.svg",
+    "match": "exact"
+  },
+  "Rocket": {
+    "sourcePath": "object/science/geometric-rocket.svg",
+    "match": "exact"
+  },
+  "RotateCcw": {
+    "sourcePath": "mark/icon/geometric-rotate-ccw.svg",
+    "match": "exact"
+  },
+  "Router": {
+    "sourcePath": "object/communication/geometric-router.svg",
+    "match": "exact"
+  },
+  "Rows2": {
+    "sourcePath": "mark/icon/geometric-rows-2.svg",
+    "match": "exact"
+  },
+  "Ruler": {
+    "sourcePath": "object/tool/geometric-ruler.svg",
+    "match": "exact"
+  },
+  "Salad": {
+    "sourcePath": "object/food/geometric-salad.svg",
+    "match": "exact"
+  },
+  "Sandwich": {
+    "sourcePath": "object/food/geometric-sandwich.svg",
+    "match": "exact"
+  },
+  "SatelliteDish": {
+    "sourcePath": "object/communication/geometric-satellite-dish.svg",
+    "match": "exact"
+  },
+  "Save": {
+    "sourcePath": "mark/icon/geometric-save-disk.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Scale": {
+    "sourcePath": "object/concept/geometric-balance-scale.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a balance-scale illustration, semantically related to weighing/comparison but not an exact name match."
+  },
+  "ScanBarcode": {
+    "sourcePath": "object/misc/geometric-barcode.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "ScanEye": {
+    "sourcePath": "mark/icon/geometric-scan-eye.svg",
+    "match": "exact"
+  },
+  "ScanFace": {
+    "sourcePath": "mark/icon/geometric-scan-face.svg",
+    "match": "exact"
+  },
+  "Scissors": {
+    "sourcePath": "object/tool/geometric-scissors.svg",
+    "match": "exact"
+  },
+  "Search": {
+    "sourcePath": "mark/symbol/geometric-search.svg",
+    "match": "exact"
+  },
+  "Send": {
+    "sourcePath": "object/misc/geometric-send.svg",
+    "match": "exact"
+  },
+  "Server": {
+    "sourcePath": "object/tech/geometric-server.svg",
+    "match": "exact"
+  },
+  "Settings": {
+    "sourcePath": "object/misc/geometric-settings.svg",
+    "match": "exact"
+  },
+  "Settings2": {
+    "sourcePath": "mark/icon/geometric-settings-2.svg",
+    "match": "exact"
+  },
+  "Share": {
+    "sourcePath": "object/misc/geometric-share.svg",
+    "match": "exact"
+  },
+  "Share2": {
+    "sourcePath": "mark/icon/geometric-share-2.svg",
+    "match": "exact"
+  },
+  "Shield": {
+    "sourcePath": "mark/icon/geometric-shield-check.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a shield-with-check glyph as the closest security-shield match."
+  },
+  "ShieldAlert": {
+    "sourcePath": "mark/icon/geometric-shield-alert.svg",
+    "match": "exact"
+  },
+  "ShieldCheck": {
+    "sourcePath": "mark/icon/geometric-shield-check.svg",
+    "match": "exact"
+  },
+  "ShieldOff": {
+    "sourcePath": "mark/icon/geometric-shield-off.svg",
+    "match": "exact"
+  },
+  "ShieldQuestion": {
+    "sourcePath": "mark/icon/geometric-shield-question-mark.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Shirt": {
+    "sourcePath": "object/fashion/geometric-shirt.svg",
+    "match": "exact"
+  },
+  "ShowerHead": {
+    "sourcePath": "object/home/geometric-shower-head.svg",
+    "match": "exact"
+  },
+  "Shuffle": {
+    "sourcePath": "mark/icon/geometric-shuffle-arrows.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Signal": {
+    "sourcePath": "mark/icon/geometric-signal-medium.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the medium-strength signal glyph for the generic Signal name."
+  },
+  "SignalHigh": {
+    "sourcePath": "mark/icon/geometric-signal-high.svg",
+    "match": "exact"
+  },
+  "SignalLow": {
+    "sourcePath": "mark/icon/geometric-signal-low.svg",
+    "match": "exact"
+  },
+  "Siren": {
+    "sourcePath": "object/tech/geometric-alert-siren.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "SkipBack": {
+    "sourcePath": "mark/icon/geometric-skip-back.svg",
+    "match": "exact"
+  },
+  "SkipForward": {
+    "sourcePath": "mark/icon/geometric-skip-forward.svg",
+    "match": "exact"
+  },
+  "Sliders": {
+    "sourcePath": "mark/icon/geometric-sliders-vertical.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "SlidersHorizontal": {
+    "sourcePath": "mark/icon/geometric-sliders-horizontal.svg",
+    "match": "exact"
+  },
+  "SlidersVertical": {
+    "sourcePath": "mark/icon/geometric-sliders-vertical.svg",
+    "match": "exact"
+  },
+  "Smartphone": {
+    "sourcePath": "object/communication/geometric-smartphone-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Smile": {
+    "sourcePath": "face/face/geometric-smile.svg",
+    "match": "exact"
+  },
+  "SmilePlus": {
+    "sourcePath": "mark/icon/geometric-smile-plus.svg",
+    "match": "exact"
+  },
+  "Snowflake": {
+    "sourcePath": "object/nature/geometric-snowflake.svg",
+    "match": "exact"
+  },
+  "Sofa": {
+    "sourcePath": "object/home/geometric-sofa.svg",
+    "match": "exact"
+  },
+  "Soup": {
+    "sourcePath": "object/food/geometric-soup.svg",
+    "match": "exact"
+  },
+  "Sparkle": {
+    "sourcePath": "object/misc/geometric-sparkle.svg",
+    "match": "exact"
+  },
+  "Sparkles": {
+    "sourcePath": "object/misc/geometric-sparkles.svg",
+    "match": "exact"
+  },
+  "Speaker": {
+    "sourcePath": "mark/icon/geometric-speaker-volume.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a speaker-with-volume glyph as the closest match for the generic Speaker icon."
+  },
+  "SprayCan": {
+    "sourcePath": "object/nature/geometric-spray-bottle.svg",
+    "match": "closest-semantic-match",
+    "note": "Closest available spray glyph is a bottle; the source collection has no aerosol spray-can drawing in the indexed Inkbrush files."
+  },
+  "Sprout": {
+    "sourcePath": "object/nature/geometric-sprout.svg",
+    "match": "exact"
+  },
+  "Square": {
+    "sourcePath": "object/misc/geometric-square.svg",
+    "match": "exact"
+  },
+  "SquareStop": {
+    "sourcePath": "mark/icon/geometric-square-stop.svg",
+    "match": "exact"
+  },
+  "Star": {
+    "sourcePath": "mark/symbol/geometric-star-filled-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Stethoscope": {
+    "sourcePath": "object/health/geometric-stethoscope.svg",
+    "match": "exact"
+  },
+  "Sun": {
+    "sourcePath": "object/nature/geometric-sun.svg",
+    "match": "exact"
+  },
+  "SunDim": {
+    "sourcePath": "mark/icon/geometric-sun-dim.svg",
+    "match": "exact"
+  },
+  "SunMedium": {
+    "sourcePath": "mark/icon/geometric-sun-medium.svg",
+    "match": "exact"
+  },
+  "SunMoon": {
+    "sourcePath": "mark/icon/geometric-sun-moon.svg",
+    "match": "exact"
+  },
+  "SunSnow": {
+    "sourcePath": "mark/icon/geometric-sun-snow.svg",
+    "match": "exact"
+  },
+  "Sunrise": {
+    "sourcePath": "object/nature/geometric-sunrise.svg",
+    "match": "exact"
+  },
+  "Sunset": {
+    "sourcePath": "object/nature/geometric-sunset.svg",
+    "match": "exact"
+  },
+  "Syringe": {
+    "sourcePath": "object/health/geometric-syringe.svg",
+    "match": "exact"
+  },
+  "Tablet": {
+    "sourcePath": "mark/icon/geometric-tablet-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Tag": {
+    "sourcePath": "mark/icon/geometric-tag-outline.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Tent": {
+    "sourcePath": "object/place/geometric-tent.svg",
+    "match": "exact"
+  },
+  "Thermometer": {
+    "sourcePath": "object/science/geometric-thermometer.svg",
+    "match": "exact"
+  },
+  "ThermometerSnowflake": {
+    "sourcePath": "mark/icon/geometric-thermometer-snowflake.svg",
+    "match": "exact"
+  },
+  "ThermometerSun": {
+    "sourcePath": "object/nature/geometric-thermometer-sun.svg",
+    "match": "exact"
+  },
+  "ThumbsDown": {
+    "sourcePath": "object/workshop/geometric-thumb-down-sticker.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "ThumbsUp": {
+    "sourcePath": "object/workshop/geometric-thumb-up-sticker.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Timer": {
+    "sourcePath": "object/tool/geometric-timer.svg",
+    "match": "exact"
+  },
+  "ToggleLeft": {
+    "sourcePath": "mark/icon/geometric-toggle-left.svg",
+    "match": "exact"
+  },
+  "ToggleRight": {
+    "sourcePath": "mark/icon/geometric-toggle-right.svg",
+    "match": "exact"
+  },
+  "Toilet": {
+    "sourcePath": "object/home/geometric-toilet.svg",
+    "match": "exact"
+  },
+  "TrainFront": {
+    "sourcePath": "object/vehicle/geometric-train-from-front.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Trash2": {
+    "sourcePath": "mark/icon/geometric-trash-2.svg",
+    "match": "exact"
+  },
+  "TreePine": {
+    "sourcePath": "object/nature/geometric-tree-pine.svg",
+    "match": "exact"
+  },
+  "Trees": {
+    "sourcePath": "object/nature/geometric-trees.svg",
+    "match": "exact"
+  },
+  "TrendingDown": {
+    "sourcePath": "mark/icon/geometric-trending-down.svg",
+    "match": "exact"
+  },
+  "TrendingUp": {
+    "sourcePath": "mark/icon/geometric-trending-up.svg",
+    "match": "exact"
+  },
+  "Trophy": {
+    "sourcePath": "mark/icon/geometric-trophy-drawn-lightly.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Tv": {
+    "sourcePath": "object/tech/geometric-tv.svg",
+    "match": "exact"
+  },
+  "TvMinimal": {
+    "sourcePath": "mark/icon/geometric-tv-minimal.svg",
+    "match": "exact"
+  },
+  "Umbrella": {
+    "sourcePath": "object/fashion/geometric-umbrella.svg",
+    "match": "exact"
+  },
+  "Undo2": {
+    "sourcePath": "mark/icon/geometric-undo-2.svg",
+    "match": "exact"
+  },
+  "Unlink": {
+    "sourcePath": "object/misc/geometric-unlink.svg",
+    "match": "exact"
+  },
+  "Unlock": {
+    "sourcePath": "mark/symbol/geometric-unlock.svg",
+    "match": "exact"
+  },
+  "Upload": {
+    "sourcePath": "object/misc/geometric-upload.svg",
+    "match": "exact"
+  },
+  "Usb": {
+    "sourcePath": "object/misc/geometric-usb.svg",
+    "match": "exact"
+  },
+  "UserPlus": {
+    "sourcePath": "mark/icon/geometric-user-plus-add.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a user-plus-add glyph."
+  },
+  "UserRound": {
+    "sourcePath": "mark/icon/geometric-person-standing-plainly.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Utensils": {
+    "sourcePath": "object/misc/geometric-utensils.svg",
+    "match": "exact"
+  },
+  "Vibrate": {
+    "sourcePath": "object/misc/geometric-vibrate.svg",
+    "match": "exact"
+  },
+  "Video": {
+    "sourcePath": "object/misc/geometric-video.svg",
+    "match": "exact"
+  },
+  "Volleyball": {
+    "sourcePath": "object/sport/geometric-volleyball.svg",
+    "match": "exact"
+  },
+  "Volume2": {
+    "sourcePath": "mark/icon/geometric-volume-2.svg",
+    "match": "exact"
+  },
+  "VolumeOff": {
+    "sourcePath": "mark/icon/geometric-volume-off.svg",
+    "match": "exact"
+  },
+  "VolumeX": {
+    "sourcePath": "mark/icon/geometric-volume-x.svg",
+    "match": "exact"
+  },
+  "Warehouse": {
+    "sourcePath": "object/place/geometric-warehouse.svg",
+    "match": "exact"
+  },
+  "WashingMachine": {
+    "sourcePath": "object/home/geometric-washing-machine.svg",
+    "match": "exact"
+  },
+  "Watch": {
+    "sourcePath": "object/time/geometric-watch.svg",
+    "match": "exact"
+  },
+  "Waves": {
+    "sourcePath": "mark/icon/geometric-waves-horizontal.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Webcam": {
+    "sourcePath": "mark/icon/geometric-webcam-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Wifi": {
+    "sourcePath": "object/tech/geometric-wifi.svg",
+    "match": "exact"
+  },
+  "WifiOff": {
+    "sourcePath": "mark/status/geometric-wifi-off.svg",
+    "match": "exact"
+  },
+  "Wind": {
+    "sourcePath": "object/misc/geometric-wind.svg",
+    "match": "exact"
+  },
+  "Workflow": {
+    "sourcePath": "object/misc/geometric-workflow.svg",
+    "match": "exact"
+  },
+  "Wrench": {
+    "sourcePath": "object/tool/geometric-wrench.svg",
+    "match": "exact"
+  },
+  "X": {
+    "sourcePath": "object/misc/geometric-x.svg",
+    "match": "exact"
+  },
+  "XCircle": {
+    "sourcePath": "mark/icon/geometric-circle-x.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Zap": {
+    "sourcePath": "object/misc/geometric-zap.svg",
+    "match": "exact"
+  },
+  "ZapOff": {
+    "sourcePath": "mark/icon/geometric-zap-off.svg",
+    "match": "exact"
+  },
+  "ZoomOut": {
+    "sourcePath": "mark/icon/geometric-zoom-out-minus-lens.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a magnifying-glass-minus glyph."
+  },
+  "View": {
+    "sourcePath": "mark/icon/geometric-eye-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Alias for the existing Eye glyph used by the View icon name."
+  },
+  "Search01": {
+    "sourcePath": "mark/symbol/geometric-search.svg",
+    "match": "closest-semantic-match",
+    "note": "Alias for the existing Search glyph used by the Search01 icon name."
+  }
+}
