@@ -10,7 +10,7 @@
 
 import DualSpatialCanvas from "@/components/spatial/DualSpatialCanvas";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { FilterX, Layers } from "@/components/ui/dashboard-direct-icons";
+import { FilterX } from "@/components/ui/dashboard-direct-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { IoTWorkspaceProps } from "@/features/iot/components/workspace/core/types";
@@ -21,7 +21,6 @@ import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers"
 import { filterVisibleBridgeGroups, isSegmentVisibleForBridgeUser } from "@/lib/authSessionBridge";
 import { endPerfumeMark, startPerfumeMark } from "@/lib/perfumeMonitor";
 import SpatialChromeBar from "./SpatialChromeBar";
-import Real2SimSceneViewer from "./Real2SimSceneViewer";
 import { SpatialGroupHtmlCard, SpatialSegmentHtmlCard } from "./SpatialNodeHtml";
 import SpatialWebGLFallback, { type SpatialWebGLFailureReason } from "./SpatialWebGLFallback";
 import { spatialGroupNodeId, spatialSegmentNodeId } from "./spatialGeometry";
@@ -110,7 +109,6 @@ export default function SpatialWorkspace({
 
   const [webglFailure, setWebglFailure] = useState<SpatialWebGLFailureReason | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
-  const [isReal2SimOpen, setIsReal2SimOpen] = useState(false);
 
   const {
     settings,
@@ -209,8 +207,8 @@ export default function SpatialWorkspace({
 
   // Mount Three.js WebGL engine once (or on explicit retry) and dispose cleanly on unmount
   useEffect(() => {
-    // Recreate the WebGL engine when switching between the spatial editor and the AHa-3D viewer.
-    if (retryNonce < 0 || isReal2SimOpen) return;
+    // Reference retryNonce so clicking Retry re-initializes the engine cleanly
+    if (retryNonce < 0) return;
 
     const capability = detectWebGLSupport();
 
@@ -279,7 +277,7 @@ export default function SpatialWorkspace({
       engineRef.current = null;
       engine.dispose();
     };
-  }, [retryNonce, isReal2SimOpen]);
+  }, [retryNonce]);
 
   // Sync nodes & visibility into 3D scene
   useEffect(() => {
@@ -367,10 +365,6 @@ export default function SpatialWorkspace({
     );
   }
 
-  if (isReal2SimOpen) {
-    return <Real2SimSceneViewer onClose={() => setIsReal2SimOpen(false)} segments={permittedSegments} />;
-  }
-
   return (
     <section
       ref={interactionRef}
@@ -383,15 +377,6 @@ export default function SpatialWorkspace({
       }}
       className="relative size-full min-h-0 flex-1 overflow-clip border-0 bg-bg-main"
     >
-      <button
-        type="button"
-        onClick={() => setIsReal2SimOpen(true)}
-        className="absolute end-3 top-3 z-30 inline-flex min-h-9 items-center gap-2 rounded-xl border border-border-color bg-card-bg-solid/95 px-3 text-xs font-semibold text-text-primary shadow-lg transition-colors hover:bg-secondary"
-      >
-        <Layers className="size-3.5" aria-hidden="true" />
-        <span>مدل واقعی خانه</span>
-      </button>
-
       {/* Dedicated WebGL Canvas Mount Container (isolated from React children) */}
       <div ref={canvasMountRef} className="absolute inset-0 z-0 size-full overflow-hidden" />
 
