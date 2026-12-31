@@ -80,6 +80,7 @@
         "@fortawesome/free-solid-svg-icons": "7.3.1",
         "@hugeicons/core-free-icons": "4.5.2",
         "@hugeicons/react": "1.1.11",
+        "@icons-d2/react": "0.1.1",
         "@phosphor-icons/react": "2.1.10",
         "@tabler/icons-react": "3.62.0",
         "@types/three": "^0.188.0",
@@ -217,6 +218,8 @@
     "@hugeicons/core-free-icons": ["@hugeicons/core-free-icons@4.5.1", "", {}, "sha512-tufgZAhqSRbGedE6mFWB1lCWwsYa+qnKty6k78H8wJ/fNaAlY64YqP5i8eT9Mnm1I/JJGNRg93ILRmgsgKEMYA=="],
 
     "@hugeicons/react": ["@hugeicons/react@1.1.11", "", { "peerDependencies": { "react": ">=16.0.0" } }, "sha512-Y5Ric97LUUqLG90nGruzqRtmZqid1V2QvvCaTZ7bHRs8ahmHLBCVBPc01mhwNaGSiyuAwv33DMd9kkuKmHut3Q=="],
+
+    "@icons-d2/react": ["@icons-d2/react@0.1.1", "", { "peerDependencies": { "react": ">=18" } }, "sha512-13DlEjc8yfk3qFlU7RqYG8ZoS3KduYsubedJsFBGJIsOSnVcYOw+GyGPbvPVjXYcMAiYqPHD8dn5iG0NHG7glQ=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 
