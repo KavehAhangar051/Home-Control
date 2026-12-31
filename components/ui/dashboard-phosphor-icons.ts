@@ -13,8 +13,8 @@ import {
   Car,
   CaretDown,
   CaretLeft,
-  Check,
   CheckCircle,
+  CheckFat,
   Clock,
   Cloud,
   CloudArrowUp,
@@ -160,7 +160,7 @@ interface PhosphorIconRegistry extends Readonly<Record<string, PhosphorIcon>> {}
 /** Phosphor equivalents keyed by stable Hugeicons names used throughout the dashboard. */
 export const PHOSPHOR_ICONS_BY_HUGEICON_NAME: PhosphorIconRegistry = {
   Activity: Pulse,
-  Check: Check,
+  Check: CheckFat,
   Edit2: PencilSimple,
   Power: Power,
   Radio: Radio,
