@@ -230,7 +230,7 @@ import type { HugeIconComponent, HugeIconProps } from "@/components/ui/hugeicon-
 import { useActiveIconState } from "@/components/ui/icon-active-state";
 import { BlockprintIcon, InkbrushIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
-import { type DashboardIconStyle, isLineDashboardIconStyle } from "@/lib/dashboardIconStyles";
+import { type DashboardIconStyle, resolvePhosphorIconWeight } from "@/lib/dashboardIconStyles";
 import { isJsonBoolean, isJsonString } from "@/lib/json";
 
 function createSegmentIconPackLoader<T>(
@@ -343,15 +343,13 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     role,
   }: HugeIconProps) => {
     const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
+    const dashboardIconVariant = usePreferencesStore((state) => state.dashboardIconVariant);
     const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
     const [isActiveControl, registerActiveIcon] = useActiveIconState();
-    const isFilled =
-      (activeOverride ?? isActiveControl) && isLineDashboardIconStyle(selectedIconStyle);
     const needsPhosphorGlyph = selectedIconStyle === "phosphor";
 
     const styleClassName =
       selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
-    const fillClassName = isFilled ? `${styleClassName} dashboard-icon-filled` : styleClassName;
 
     const setSvgRef = React.useCallback(
       (node: SVGSVGElement | null) => {
@@ -364,7 +362,6 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     );
 
     const [TablerIcon, setTablerIcon] = React.useState<TablerIcon | null>(null);
-    const [TablerFilledIcon, setTablerFilledIcon] = React.useState<TablerIcon | null>(null);
     const [hugeiconsGlyph, setHugeiconsGlyph] = React.useState<IconSvgElement | null>(null);
 
     const [LoadedPhosphorIcon, setPhosphorIcon] = React.useState<PhosphorIconComponent | null>(
@@ -378,7 +375,6 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
 
       if (selectedIconStyle !== "tabler") {
         setTablerIcon(null);
-        setTablerFilledIcon(null);
       }
 
       let cancelled = false;
@@ -401,20 +397,13 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
           });
       } else if (selectedIconStyle === "tabler") {
         void loadTablerSegmentIcons()
-          .then(({ getTablerFilledSegmentIcon, getTablerSegmentIcon }) => {
+          .then(({ getTablerSegmentIcon }) => {
             const icon = getTablerSegmentIcon(displayName);
-            const filledIcon = getTablerFilledSegmentIcon(displayName);
 
-            if (!cancelled) {
-              setTablerIcon(() => icon ?? null);
-              setTablerFilledIcon(() => filledIcon ?? null);
-            }
+            if (!cancelled) setTablerIcon(() => icon ?? null);
           })
           .catch(() => {
-            if (!cancelled) {
-              setTablerIcon(null);
-              setTablerFilledIcon(null);
-            }
+            if (!cancelled) setTablerIcon(null);
           });
       }
 
@@ -454,28 +443,21 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       return React.createElement(LoadedPhosphorIcon, {
         ...sharedProps,
         ref: setSvgRef,
-        weight: isFilled ? "fill" : "regular",
+        weight: resolvePhosphorIconWeight(dashboardIconVariant, activeOverride ?? isActiveControl),
       });
     }
 
-    if (selectedIconStyle === "tabler") {
-      const NativeFilled = isFilled ? TablerFilledIcon : null;
-      const ResolvedTablerIcon = NativeFilled ?? TablerIcon;
-
-      if (ResolvedTablerIcon) {
-        return React.createElement(ResolvedTablerIcon, {
-          ...sharedProps,
-          className: NativeFilled ? sharedProps.className : fillClassName,
-          ref: setSvgRef,
-          stroke: strokeWidth,
-        });
-      }
+    if (selectedIconStyle === "tabler" && TablerIcon) {
+      return React.createElement(TablerIcon, {
+        ...sharedProps,
+        ref: setSvgRef,
+        stroke: strokeWidth,
+      });
     }
 
     if (selectedIconStyle === "hugeicons" && hugeiconsGlyph) {
       return React.createElement(HugeiconsIcon, {
         ...sharedProps,
-        className: fillClassName,
         icon: hugeiconsGlyph,
         ref: setSvgRef,
         strokeWidth: Number(strokeWidth) || 2,
@@ -485,7 +467,6 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     // Lucide is this catalog's native glyph set and the fallback when Hugeicons has no equivalent.
     return React.createElement(Icon, {
       ...sharedProps,
-      className: fillClassName,
       ref: setSvgRef,
       strokeWidth,
     });

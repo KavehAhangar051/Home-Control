@@ -244,6 +244,7 @@ export default function ColorsSection() {
   const resetFont = useIoTStore((state) => state.resetFont);
   const resetSliderStyle = usePreferencesStore((state) => state.resetSliderStyle);
   const resetDashboardIconStyle = usePreferencesStore((state) => state.resetDashboardIconStyle);
+  const resetDashboardIconVariant = usePreferencesStore((state) => state.resetDashboardIconVariant);
   const resetDashboardTheme = usePreferencesStore((state) => state.resetDashboardTheme);
   const themeTransitionVariant = usePreferencesStore((state) => state.themeTransitionVariant);
   const setThemeTransitionVariant = usePreferencesStore((state) => state.setThemeTransitionVariant);
@@ -306,6 +307,7 @@ export default function ColorsSection() {
     resetFont();
     resetSliderStyle();
     resetDashboardIconStyle();
+    resetDashboardIconVariant();
     resetThemeTransitionVariant();
     setThemePreset(DEFAULT_THEME_PRESET_ID);
     resetDashboardTheme();
