@@ -227,17 +227,23 @@ import {
   ZapOff,
 } from "lucide-react";
 import React from "react";
-import type { HugeIconComponent, HugeIconProps } from "@/components/ui/hugeicon-factory";
 import { FontAwesomeGlyph } from "@/components/ui/fontawesome-glyph";
+import type { HugeIconComponent, HugeIconProps } from "@/components/ui/hugeicon-factory";
 import { useActiveIconState } from "@/components/ui/icon-active-state";
 import { isKoboyoIconCollection, KoboyoIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { isD2IconPackId } from "@/lib/d2IconPacks";
 import {
   type DashboardIconStyle,
   resolveFontAwesomeIconStyle,
   resolvePhosphorIconWeight,
 } from "@/lib/dashboardIconStyles";
 import { isJsonBoolean, isJsonString } from "@/lib/json";
+import {
+  type D2SegmentIconComponent,
+  loadD2SegmentIcon,
+  preloadD2SegmentIconPack,
+} from "./d2SegmentIcons";
 import type { PixelartIconComponent } from "./pixelarticonsSegmentIcons";
 
 function createSegmentIconPackLoader<T>(
@@ -290,6 +296,11 @@ const loadPixelarticonsSegmentIcons = createSegmentIconPackLoader(
  * Lucide glyph first.
  */
 export function preloadSegmentIconPack(style: DashboardIconStyle): void {
+  if (isD2IconPackId(style)) {
+    preloadD2SegmentIconPack(style);
+    return;
+  }
+
   let loader: Promise<unknown> | null = null;
 
   switch (style) {
@@ -371,6 +382,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     const [isActiveControl, registerActiveIcon] = useActiveIconState();
     const needsPhosphorGlyph = selectedIconStyle === "phosphor";
     const needsFontAwesomeGlyph = selectedIconStyle === "fontawesome";
+    const needsD2Glyph = isD2IconPackId(selectedIconStyle);
 
     const styleClassName =
       selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
@@ -395,6 +407,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     const [LoadedFontAwesomeRegularIcon, setFontAwesomeRegularIcon] =
       React.useState<IconDefinition | null>(null);
     const [PixelartIcon, setPixelartIcon] = React.useState<PixelartIconComponent | null>(null);
+    const [LoadedD2Icon, setD2Icon] = React.useState<D2SegmentIconComponent | null>(null);
 
     React.useEffect(() => {
       if (!needsPhosphorGlyph) setPhosphorIcon(null);
@@ -413,6 +426,8 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       if (selectedIconStyle !== "pixelarticons") {
         setPixelartIcon(null);
       }
+
+      if (!needsD2Glyph) setD2Icon(null);
 
       let cancelled = false;
 
@@ -468,12 +483,20 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
           .catch(() => {
             if (!cancelled) setPixelartIcon(null);
           });
+      } else if (isD2IconPackId(selectedIconStyle)) {
+        void loadD2SegmentIcon(selectedIconStyle, displayName)
+          .then((icon) => {
+            if (!cancelled) setD2Icon(() => icon);
+          })
+          .catch(() => {
+            if (!cancelled) setD2Icon(null);
+          });
       }
 
       return () => {
         cancelled = true;
       };
-    }, [selectedIconStyle, needsPhosphorGlyph, needsFontAwesomeGlyph]);
+    }, [selectedIconStyle, needsPhosphorGlyph, needsFontAwesomeGlyph, needsD2Glyph]);
 
     const sharedProps = buildSharedIconProps(
       size,
@@ -492,6 +515,15 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
         collection: selectedIconStyle,
         name: displayName,
       });
+    }
+
+    if (needsD2Glyph && LoadedD2Icon) {
+      const d2Props = {
+        ...sharedProps,
+        ref: setSvgRef,
+      } as unknown as React.ComponentProps<typeof LoadedD2Icon>;
+
+      return React.createElement(LoadedD2Icon, d2Props);
     }
 
     if (needsPhosphorGlyph && LoadedPhosphorIcon) {

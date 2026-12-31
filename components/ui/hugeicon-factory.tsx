@@ -3,6 +3,7 @@
 import type { IconProps } from "@animate-ui/react/icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import React from "react";
+import { getD2DashboardIcon } from "@/components/ui/dashboard-d2-icons";
 import {
   FONTAWESOME_ICONS_BY_HUGEICON_NAME,
   FONTAWESOME_REGULAR_ICONS_BY_HUGEICON_NAME,
@@ -11,10 +12,11 @@ import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-lucide-
 import { PHOSPHOR_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-phosphor-icons";
 import { PIXELARTICONS_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-pixelarticons-icons";
 import { TABLER_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-tabler-icons";
-import { useActiveIconState } from "@/components/ui/icon-active-state";
 import { FontAwesomeGlyph } from "@/components/ui/fontawesome-glyph";
+import { useActiveIconState } from "@/components/ui/icon-active-state";
 import { isKoboyoIconCollection, KoboyoIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { isD2IconPackId } from "@/lib/d2IconPacks";
 import {
   type DashboardIconStyle,
   resolveFontAwesomeIconStyle,
@@ -288,6 +290,22 @@ export function createHugeIcon(
       } as unknown as React.ComponentPropsWithRef<typeof PhosphorIcon>;
 
       return <PhosphorIcon {...phosphorProps} />;
+    }
+
+    if (displayName && isD2IconPackId(selectedIconStyle)) {
+      const D2Icon = getD2DashboardIcon(selectedIconStyle, displayName);
+
+      if (D2Icon) {
+        // SAFETY: Props originate from HugeIconProps and are narrowed to the selected D2 icon's contract.
+        const d2Props = {
+          ...props,
+          ref: setRefs,
+          size: Number(size) || 24,
+          className: styleClassName,
+        } as unknown as React.ComponentPropsWithRef<typeof D2Icon>;
+
+        return <D2Icon {...d2Props} />;
+      }
     }
 
     if (resolveHugeiconsGlyph && selectedIconStyle === "hugeicons" && registeredHugeiconsGlyph) {
