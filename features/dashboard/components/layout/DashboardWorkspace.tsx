@@ -155,7 +155,7 @@ const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
     );
   }
 
-  if (segmentsLength === 0) {
+  if (segmentsLength === 0 && workspaceDisplayMode !== "spatial") {
     return <WelcomePortal />;
   }
 
@@ -256,7 +256,7 @@ export default function DashboardWorkspace() {
 
   // Preload the active workspace engine chunk only when configured segments exist.
   React.useEffect(() => {
-    if (safeWorkspaceView !== "home" || segmentsLength === 0) return;
+    if (safeWorkspaceView !== "home" || (segmentsLength === 0 && workspaceDisplayMode !== "spatial")) return;
 
     preloadWorkspaceEngine(workspaceDisplayMode);
   }, [safeWorkspaceView, segmentsLength, workspaceDisplayMode]);
@@ -269,7 +269,7 @@ export default function DashboardWorkspace() {
     (displayedDisplayMode === "trellis" ||
       displayedDisplayMode === "canvas" ||
       displayedDisplayMode === "spatial") &&
-    (isCheckingCloudConfig || segmentsLength > 0);
+    (isCheckingCloudConfig || segmentsLength > 0 || displayedDisplayMode === "spatial");
 
   const isFullHeightWorkspace =
     safeWorkspaceView === "easy_setup" || (safeWorkspaceView === "home" && isTrellisMode);
