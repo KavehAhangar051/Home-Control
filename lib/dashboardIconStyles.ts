@@ -45,8 +45,8 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
   },
 ] as const;
 
-/** Fill rendering choices for the selected icon pack. */
-export type DashboardIconVariant = "auto" | "line" | "fill" | "duotone";
+/** Rendering choices for the selected icon pack. */
+export type DashboardIconVariant = "auto" | "thin" | "light" | "line" | "bold" | "fill" | "duotone";
 
 export interface DashboardIconVariantOption {
   id: DashboardIconVariant;
@@ -63,9 +63,24 @@ export const DASHBOARD_ICON_VARIANT_OPTIONS: readonly DashboardIconVariantOption
     description: "معمولی خطی، انتخاب‌شده توپر",
   },
   {
+    id: "thin",
+    title: "نازک",
+    description: "همهٔ آیکون‌ها با خط نازک",
+  },
+  {
+    id: "light",
+    title: "سبک",
+    description: "همهٔ آیکون‌ها با خط سبک‌تر",
+  },
+  {
     id: "line",
     title: "خطی",
     description: "همهٔ آیکون‌ها خطی",
+  },
+  {
+    id: "bold",
+    title: "ضخیم",
+    description: "همهٔ آیکون‌ها با خط ضخیم‌تر",
   },
   {
     id: "fill",
@@ -83,25 +98,32 @@ export const DASHBOARD_ICON_VARIANT_OPTIONS: readonly DashboardIconVariantOption
 export function resolveDashboardIconVariant(
   value: string | null | undefined,
 ): DashboardIconVariant {
-  if (value === "auto" || value === "line" || value === "fill" || value === "duotone") {
+  if (
+    value === "auto" ||
+    value === "thin" ||
+    value === "light" ||
+    value === "line" ||
+    value === "bold" ||
+    value === "fill" ||
+    value === "duotone"
+  ) {
     return value;
   }
 
   return DEFAULT_DASHBOARD_ICON_VARIANT;
 }
 
-type PhosphorWeight = "regular" | "fill" | "duotone";
+type PhosphorWeight = "thin" | "light" | "regular" | "bold" | "fill" | "duotone";
 
 /** Picks the native Phosphor weight for the selected variant; `auto` fills active controls. */
 export function resolvePhosphorIconWeight(
   variant: DashboardIconVariant,
   isActive: boolean,
 ): PhosphorWeight {
+  if (variant === "auto") return isActive ? "fill" : "regular";
   if (variant === "line") return "regular";
-  if (variant === "fill") return "fill";
-  if (variant === "duotone") return "duotone";
 
-  return isActive ? "fill" : "regular";
+  return variant;
 }
 
 /** Resolves persisted dashboard icon styles safely. */

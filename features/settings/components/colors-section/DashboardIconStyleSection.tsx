@@ -116,7 +116,7 @@ export default function DashboardIconStyleSection() {
           <div className="space-y-1">
             <h4 className="text-xs font-semibold text-text-primary">حالت نمایش آیکون‌ها</h4>
             <p id={`${groupId}-variant-description`} className="text-xs leading-5 text-text-muted">
-              حالت توپر و دو رنگ برای پک‌هایی اعمال می‌شود که این نسخه‌ها را دارند (مثل Phosphor).
+              انتخاب وزن آیکون‌ها فقط روی پک Phosphor اعمال می‌شود.
             </p>
           </div>
 
