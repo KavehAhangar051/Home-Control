@@ -1,6 +1,13 @@
 /** Available icon packs for the dashboard appearance preference. */
 export type DashboardIconStyle =
-  "hugeicons" | "lucide" | "tabler" | "phosphor" | "inkbrush" | "blockprint";
+  | "hugeicons"
+  | "lucide"
+  | "tabler"
+  | "phosphor"
+  | "fontawesome"
+  | "pixelarticons"
+  | "inkbrush"
+  | "blockprint";
 
 export interface DashboardIconStyleOption {
   id: DashboardIconStyle;
@@ -32,6 +39,16 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
     title: "Phosphor",
     description: "مجموعهٔ متن‌باز آیکون‌های Phosphor",
     isDefault: true,
+  },
+  {
+    id: "fontawesome",
+    title: "Font Awesome",
+    description: "آیکون‌های رایگان Font Awesome با استایل Solid و Regular",
+  },
+  {
+    id: "pixelarticons",
+    title: "Pixelarticons",
+    description: "آیکون‌های پیکسلی متن‌باز Pixelarticons",
   },
   {
     id: "inkbrush",
@@ -113,6 +130,29 @@ export function resolveDashboardIconVariant(
   return DEFAULT_DASHBOARD_ICON_VARIANT;
 }
 
+/** Picks the rendering choices that the selected pack can actually render. */
+export function getDashboardIconVariantOptions(
+  style: DashboardIconStyle,
+): readonly DashboardIconVariantOption[] {
+  if (style === "phosphor") return DASHBOARD_ICON_VARIANT_OPTIONS;
+  if (style === "fontawesome") {
+    return DASHBOARD_ICON_VARIANT_OPTIONS.filter(
+      (option) => option.id === "auto" || option.id === "line" || option.id === "fill",
+    );
+  }
+  return [];
+}
+
+/** Maps a stored variant to the choice the selected pack shows as active. */
+export function resolveDashboardIconVariantForStyle(
+  style: DashboardIconStyle,
+  variant: DashboardIconVariant,
+): DashboardIconVariant {
+  return getDashboardIconVariantOptions(style).some((option) => option.id === variant)
+    ? variant
+    : DEFAULT_DASHBOARD_ICON_VARIANT;
+}
+
 type PhosphorWeight = "thin" | "light" | "regular" | "bold" | "fill" | "duotone";
 
 /** Picks the native Phosphor weight for the selected variant; `auto` fills active controls. */
@@ -126,6 +166,22 @@ export function resolvePhosphorIconWeight(
   return variant;
 }
 
+export type FontAwesomeIconStyle = "solid" | "regular";
+
+/** Picks the native Font Awesome Free style; `auto` outlines inactive controls and fills active ones. */
+export function resolveFontAwesomeIconStyle(
+  variant: DashboardIconVariant,
+  isActive: boolean,
+  hasRegular: boolean,
+): FontAwesomeIconStyle {
+  const effectiveVariant =
+    variant === "line" || variant === "fill" ? variant : DEFAULT_DASHBOARD_ICON_VARIANT;
+
+  if (!hasRegular || effectiveVariant === "fill") return "solid";
+  if (effectiveVariant === "line") return "regular";
+  return isActive ? "solid" : "regular";
+}
+
 /** Resolves persisted dashboard icon styles safely. */
 export function resolveDashboardIconStyle(value: string | null | undefined): DashboardIconStyle {
   if (
@@ -133,6 +189,8 @@ export function resolveDashboardIconStyle(value: string | null | undefined): Das
     value === "lucide" ||
     value === "tabler" ||
     value === "phosphor" ||
+    value === "fontawesome" ||
+    value === "pixelarticons" ||
     value === "inkbrush" ||
     value === "blockprint"
   ) {

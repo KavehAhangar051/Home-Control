@@ -6,7 +6,8 @@ import { House } from "@/components/ui/hugeicons-groups/navigation";
 import { usePreferencesStore } from "@/features/iot";
 import {
   DASHBOARD_ICON_STYLE_OPTIONS,
-  DASHBOARD_ICON_VARIANT_OPTIONS,
+  getDashboardIconVariantOptions,
+  resolveDashboardIconVariantForStyle,
   type DashboardIconStyle,
   type DashboardIconVariant,
 } from "@/lib/dashboardIconStyles";
@@ -29,6 +30,8 @@ export default function DashboardIconStyleSection() {
   const setDashboardIconStyle = usePreferencesStore((state) => state.setDashboardIconStyle);
   const selectedVariant = usePreferencesStore((state) => state.dashboardIconVariant);
   const setDashboardIconVariant = usePreferencesStore((state) => state.setDashboardIconVariant);
+  const variantOptions = getDashboardIconVariantOptions(selectedStyle);
+  const activeVariant = resolveDashboardIconVariantForStyle(selectedStyle, selectedVariant);
 
   const handleSelect = (style: DashboardIconStyle) => {
     if (selectedStyle === style) return;
@@ -57,7 +60,7 @@ export default function DashboardIconStyleSection() {
 
       <fieldset aria-describedby={`${groupId}-description`} className="min-w-0">
         <legend className="sr-only">انتخاب سبک آیکون داشبورد</legend>
-        <div className="grid min-w-0 grid-cols-1 gap-2 @sm/settings-card:grid-cols-6">
+        <div className="grid min-w-0 grid-cols-1 gap-2 @sm/settings-card:grid-cols-4">
           {DASHBOARD_ICON_STYLE_OPTIONS.map((option) => {
             const isSelected = selectedStyle === option.id;
             const inputId = `${groupId}-${option.id}`;
@@ -111,20 +114,22 @@ export default function DashboardIconStyleSection() {
         </div>
       </fieldset>
 
-      {selectedStyle === "phosphor" && (
+      {variantOptions.length > 0 && (
         <div className="space-y-2 pt-1">
           <div className="space-y-1">
             <h4 className="text-xs font-semibold text-text-primary">حالت نمایش آیکون‌ها</h4>
             <p id={`${groupId}-variant-description`} className="text-xs leading-5 text-text-muted">
-              انتخاب وزن آیکون‌ها فقط روی پک Phosphor اعمال می‌شود.
+              {selectedStyle === "fontawesome"
+                ? "انتخاب استایل آیکون‌ها فقط روی پک Font Awesome اعمال می‌شود؛ نسخهٔ رایگان فقط حالت خطی (Regular) و توپر (Solid) را دارد."
+                : "انتخاب وزن آیکون‌ها فقط روی پک Phosphor اعمال می‌شود."}
             </p>
           </div>
 
           <fieldset aria-describedby={`${groupId}-variant-description`} className="min-w-0">
             <legend className="sr-only">انتخاب حالت نمایش آیکون داشبورد</legend>
             <div className="grid min-w-0 grid-cols-2 gap-2 @sm/settings-card:grid-cols-4">
-              {DASHBOARD_ICON_VARIANT_OPTIONS.map((option) => {
-                const isSelected = selectedVariant === option.id;
+              {variantOptions.map((option) => {
+                const isSelected = activeVariant === option.id;
                 const inputId = `${groupId}-variant-${option.id}`;
 
                 return (

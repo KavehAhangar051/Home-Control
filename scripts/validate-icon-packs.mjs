@@ -34,6 +34,16 @@ const DASHBOARD_PACKS = [
     file: "components/ui/dashboard-phosphor-icons.ts",
     exportName: "PHOSPHOR_ICONS_BY_HUGEICON_NAME",
   },
+  {
+    id: "fontawesome",
+    file: "components/ui/dashboard-fontawesome-icons.ts",
+    exportName: "FONTAWESOME_ICONS_BY_HUGEICON_NAME",
+  },
+  {
+    id: "pixelarticons",
+    file: "components/ui/dashboard-pixelarticons-icons.ts",
+    exportName: "PIXELARTICONS_ICONS_BY_HUGEICON_NAME",
+  },
   { id: "inkbrush", file: "lib/koboyoInkbrushIcons.ts", exportName: "KOBYO_INKBRUSH_ICON_PATHS" },
   {
     id: "blockprint",
@@ -52,6 +62,16 @@ const SEGMENT_PACKS = [
     id: "phosphor",
     file: "features/iot/utils/phosphorSegmentIcons.ts",
     exportName: "PHOSPHOR_SEGMENT_ICONS",
+  },
+  {
+    id: "fontawesome",
+    file: "features/iot/utils/fontawesomeSegmentIcons.ts",
+    exportName: "FONTAWESOME_SEGMENT_ICONS",
+  },
+  {
+    id: "pixelarticons",
+    file: "features/iot/utils/pixelarticonsSegmentIcons.ts",
+    exportName: "PIXELARTICONS_SEGMENT_ICONS",
   },
   { id: "inkbrush", file: "lib/koboyoInkbrushIcons.ts", exportName: "KOBYO_INKBRUSH_ICON_PATHS" },
   {
@@ -76,6 +96,11 @@ const DIRECT_IMPORT_PATTERNS = [
   { pack: "lucide", pattern: /from\s+"lucide-react"/ },
   { pack: "tabler", pattern: /from\s+"@tabler\/icons-react"/ },
   { pack: "phosphor", pattern: /from\s+"@phosphor-icons\/react"/ },
+  {
+    pack: "fontawesome",
+    pattern: /from\s+"@fortawesome\/free-(solid|regular|brands)-svg-icons"/,
+  },
+  { pack: "pixelarticons", pattern: /from\s+"pixelarticons\/react"/ },
 ];
 const SCAN_ROOTS = ["app", "components", "features", "lib"];
 
