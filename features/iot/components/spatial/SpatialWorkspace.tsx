@@ -10,7 +10,7 @@
 
 import DualSpatialCanvas from "@/components/spatial/DualSpatialCanvas";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { FilterX } from "@/components/ui/dashboard-direct-icons";
+import { Box, FilterX } from "@/components/ui/dashboard-direct-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { IoTWorkspaceProps } from "@/features/iot/components/workspace/core/types";
@@ -21,6 +21,7 @@ import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers"
 import { filterVisibleBridgeGroups, isSegmentVisibleForBridgeUser } from "@/lib/authSessionBridge";
 import { endPerfumeMark, startPerfumeMark } from "@/lib/perfumeMonitor";
 import SpatialChromeBar from "./SpatialChromeBar";
+import SpatialModelViewer from "./SpatialModelViewer";
 import { SpatialGroupHtmlCard, SpatialSegmentHtmlCard } from "./SpatialNodeHtml";
 import SpatialWebGLFallback, { type SpatialWebGLFailureReason } from "./SpatialWebGLFallback";
 import { spatialGroupNodeId, spatialSegmentNodeId } from "./spatialGeometry";
@@ -109,6 +110,8 @@ export default function SpatialWorkspace({
 
   const [webglFailure, setWebglFailure] = useState<SpatialWebGLFailureReason | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
+  const [isModelViewerOpen, setIsModelViewerOpen] = useState(false);
+  const handleCloseModelViewer = useCallback(() => setIsModelViewerOpen(false), []);
 
   const {
     settings,
@@ -377,6 +380,17 @@ export default function SpatialWorkspace({
       }}
       className="relative size-full min-h-0 flex-1 overflow-clip border-0 bg-bg-main"
     >
+      <button
+        type="button"
+        onClick={() => setIsModelViewerOpen(true)}
+        aria-label="بارگذاری و نمایش مدل سه‌بعدی GLB"
+        className="absolute right-3 top-3 z-30 inline-flex min-h-10 items-center gap-2 rounded-xl border border-border-color bg-card-bg-solid px-3 text-xs font-semibold text-text-primary shadow-md transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+      >
+        <Box className="size-4" aria-hidden="true" />
+        <span>مدل سه‌بعدی خانه</span>
+      </button>
+      {isModelViewerOpen && <SpatialModelViewer onClose={handleCloseModelViewer} />}
+
       {/* Dedicated WebGL Canvas Mount Container (isolated from React children) */}
       <div ref={canvasMountRef} className="absolute inset-0 z-0 size-full overflow-hidden" />
 
