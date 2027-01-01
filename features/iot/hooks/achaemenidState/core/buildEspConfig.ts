@@ -248,7 +248,7 @@ export function persistLocalEspConfigSnapshot(): Promise<boolean> {
   cancelIdleStorageWrite(STORAGE_KEYS.CACHED_ESP_CONFIG);
 
   try {
-    return writeKvSync(STORAGE_KEYS.CACHED_ESP_CONFIG, signature);
+    return writeKvSync(STORAGE_KEYS.CACHED_ESP_CONFIG, signature).catch(() => false);
   } catch {
     return Promise.resolve(false);
   }
@@ -353,9 +353,9 @@ export async function persistStoreConfigToCloudflare(
         if (FEATURE_FLAGS.configLocalCache && globalThis.window !== undefined) {
           scheduleIdleStorageWrite(STORAGE_KEYS.CACHED_ESP_CONFIG, () => signature);
         }
-      }
 
-      useIoTStore.getState().showToast(options?.successToast || result.message, "success");
+        useIoTStore.getState().showToast(options?.successToast || result.message, "success");
+      }
     } else if (myGeneration === persistGeneration) {
       useIoTStore.getState().showToast(options?.errorToast || result.message, "error");
     }

@@ -184,10 +184,24 @@ export function ToastProvider({
         sonnerIdsRef.current.set(id, sonnerToast(options.title, toastOptions));
     }
 
+    const toastLimit = Math.max(1, Math.trunc(max));
+
+    while (sonnerIdsRef.current.size > toastLimit) {
+      const oldestId = sonnerIdsRef.current.keys().next().value;
+
+      if (oldestId === undefined) break;
+
+      const oldestSonnerId = sonnerIdsRef.current.get(oldestId);
+      sonnerIdsRef.current.delete(oldestId);
+
+      if (oldestSonnerId !== undefined) sonnerToast.dismiss(oldestSonnerId);
+      if (lastToastRef.current?.id === oldestId) lastToastRef.current = null;
+    }
+
     lastToastRef.current = { signature, id, createdAt: Date.now() };
 
     return id;
-  }, []);
+  }, [max]);
 
   const clear = useCallback(() => {
     sonnerToast.dismiss();

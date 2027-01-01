@@ -39,6 +39,8 @@ const CONFIG_SEGMENT_FIELDS = [
   "icon",
   "stateLabels",
   "mode",
+  "digitalInputSource",
+  "digitalSensorModel",
   "auto_off",
   "pwmResolution",
   "pwmFrequency",

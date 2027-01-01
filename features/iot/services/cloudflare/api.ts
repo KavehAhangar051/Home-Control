@@ -6,11 +6,7 @@ import {
   notifyAuthSessionExpired,
 } from "@/lib/authSessionBridge";
 import { isJsonObject, type JsonObject, type JsonValue } from "@/lib/json";
-import {
-  CircuitBreaker,
-  CircuitOpenError,
-  retryWithBackoff,
-} from "@/lib/resilience";
+import { CircuitBreaker, CircuitOpenError, retryWithBackoff } from "@/lib/resilience";
 import {
   getCloudflareWorkerUrl,
   isCloudflareEnabled,
@@ -51,6 +47,10 @@ export interface CloudflareRequestOptions {
   circuitBreaker?: CircuitBreaker;
   retryAttempts?: number;
 }
+
+const MUTATION_RETRY_ATTEMPTS = 2;
+const MUTATION_RETRY_BASE_DELAY_MS = 250;
+const MUTATION_RETRY_MAX_DELAY_MS = 1200;
 
 class HttpStatusError extends Error {
   public readonly status: number;
@@ -347,17 +347,27 @@ async function postWorkerJson(
   const executeFetch = options?.fetchFn ?? globalThis.fetch;
   const breaker = options?.circuitBreaker ?? cloudflareCircuitBreaker;
   const timeoutMs = options?.timeoutMs ?? REQUEST_TIMEOUT_MS;
+  const retryAttempts = options?.retryAttempts ?? MUTATION_RETRY_ATTEMPTS;
 
   try {
     return await breaker.execute(
       () =>
-        sendWorkerPostOnce(
-          `${baseUrl}${endpoint}`,
-          payload,
-          defaultSuccessMessage,
-          errorContextLabel,
-          executeFetch,
-          timeoutMs,
+        retryWithBackoff(
+          () =>
+            sendWorkerPostOnce(
+              `${baseUrl}${endpoint}`,
+              payload,
+              defaultSuccessMessage,
+              errorContextLabel,
+              executeFetch,
+              timeoutMs,
+            ),
+          {
+            maxAttempts: retryAttempts,
+            baseDelayMs: MUTATION_RETRY_BASE_DELAY_MS,
+            maxDelayMs: MUTATION_RETRY_MAX_DELAY_MS,
+            isRetryable: isRetryableCloudflareError,
+          },
         ),
       { shouldCountFailure: isRetryableCloudflareError },
     );

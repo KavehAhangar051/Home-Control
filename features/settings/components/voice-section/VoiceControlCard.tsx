@@ -80,18 +80,18 @@ export default function VoiceControlCard() {
 
   return (
     <div className="min-w-0 space-y-3 rounded-2xl border border-border-color bg-card-bg-solid p-3 sm:p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-col gap-2 @min-[24rem]/settings-card:flex-row @min-[24rem]/settings-card:items-center @min-[24rem]/settings-card:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold",
+              "inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold",
               statusBadge.className,
             )}
           >
             <span className={cn("size-1.5 rounded-full", statusBadge.dotClassName)} />
             {statusBadge.label}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-border-color bg-bg-primary px-2.5 py-1 text-text-secondary">
+          <span className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-border-color bg-bg-primary px-2.5 py-1 text-text-secondary">
             <PlatformIcon icon={Zap} className="size-3.5 text-accent3" />
             <span>بیدارباش:</span>
             <strong className="font-semibold text-text-primary">«{VOICE_WAKE_WORD}»</strong>
@@ -105,7 +105,7 @@ export default function VoiceControlCard() {
             size="sm"
             onClick={handleImport}
             disabled={importing}
-            className="min-h-9 text-xs font-semibold"
+            className="min-h-9 w-full text-xs font-semibold @min-[24rem]/settings-card:w-auto"
           >
             <PlatformIcon
               icon={RefreshCw}

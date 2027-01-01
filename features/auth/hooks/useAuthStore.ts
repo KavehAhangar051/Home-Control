@@ -285,6 +285,7 @@ function postAuthSyncMessage(type: "auth-logout" | "auth-signed-in" | "auth-gues
 // A slower boot, sign-in or Worker response must not undo logout or a more recent operation.
 let authRevision = 0;
 let hasHydratedInitialWorkerUrl = false;
+let sessionRestoreRetryCount = 0;
 
 function endDeviceGuestSession(broadcast = true): Promise<void> {
   authRevision++;
@@ -366,6 +367,25 @@ async function signIn(
     });
   }
 
+  const previousStatus = useAuthStore.getState().status;
+
+  if (
+    !("workspaceName" in input) &&
+    session.backend === "cloudflare" &&
+    previousStatus?.backend !== "cloudflare"
+  ) {
+    useAuthStore.setState({
+      status: {
+        authEnabled: true,
+        initialized: true,
+        workspaceName: previousStatus?.workspaceName || "خانه هوشمند",
+        requiresSetupKey: false,
+        backend: "cloudflare",
+      },
+    });
+  }
+
+  sessionRestoreRetryCount = 0;
   useAuthStore.setState({ session, isSubmitting: false, authError: null });
   postAuthSyncMessage("auth-signed-in");
   triggerCloudflareConfigRefresh();
@@ -404,7 +424,7 @@ export const useAuthStore = create<AuthStoreState>()(
             authError: null,
           });
         }
-      }, 3000);
+      }, 30000);
 
       await hydrateLocalStorageVault();
 
@@ -447,16 +467,30 @@ export const useAuthStore = create<AuthStoreState>()(
             : "بررسی نشست ممکن نشد؛ اتصال سرور را دوباره بررسی کن.",
         });
 
+        if (ticket && sessionRestoreRetryCount < 2) {
+          sessionRestoreRetryCount += 1;
+          globalThis.setTimeout(() => {
+            const state = useAuthStore.getState();
+
+            if (state.session || state.isSubmitting || state.isCheckingStatus) return;
+
+            void state.initializeAuthStatus();
+          }, 2500);
+        }
+
         return;
       }
 
       if (ticket && !restored) {
+        sessionRestoreRetryCount = 0;
         await saveTabSession(null);
 
         if (revision !== authRevision) return;
       }
 
       if (restored) {
+        sessionRestoreRetryCount = 0;
+
         if (
           ticket &&
           restored.backend === ticket.backend &&
@@ -477,7 +511,24 @@ export const useAuthStore = create<AuthStoreState>()(
         syncSessionToBridge(restored);
       }
 
-      set({ status, session: restored, isCheckingStatus: false });
+      const restoredCloudflareStatus =
+        restored?.backend === "cloudflare" && status.backend !== "cloudflare"
+          ? {
+              authEnabled: true,
+              initialized: true,
+              workspaceName: status.workspaceName || "خانه هوشمند",
+              requiresSetupKey: false,
+              backend: "cloudflare" as const,
+            }
+          : null;
+
+      if (restoredCloudflareStatus) clearAuthBackendCache(workerUrl);
+
+      set({
+        status: restoredCloudflareStatus ?? status,
+        session: restored,
+        isCheckingStatus: false,
+      });
 
       if (restored) triggerCloudflareConfigRefresh();
     },
