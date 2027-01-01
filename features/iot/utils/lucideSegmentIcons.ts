@@ -233,7 +233,9 @@ import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { isD2IconPackId } from "@/lib/d2IconPacks";
 import {
   type DashboardIconStyle,
+  type DashboardIconVariant,
   resolvePhosphorIconWeight,
+  resolveSolarIconStyle,
 } from "@/lib/dashboardIconStyles";
 import { isJsonBoolean, isJsonString } from "@/lib/json";
 import {
@@ -287,9 +289,12 @@ const loadPixelarticonsSegmentIcons = createSegmentIconPackLoader(
  * segment cards mount keeps a non-Lucide pack (Phosphor is the default) from painting a
  * Lucide glyph first.
  */
-export function preloadSegmentIconPack(style: DashboardIconStyle): void {
+export function preloadSegmentIconPack(
+  style: DashboardIconStyle,
+  variant: DashboardIconVariant = "auto",
+): void {
   if (isD2IconPackId(style)) {
-    preloadD2SegmentIconPack(style);
+    preloadD2SegmentIconPack(style, resolveSolarIconStyle(variant));
     return;
   }
 
@@ -371,6 +376,8 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     const [isActiveControl, registerActiveIcon] = useActiveIconState();
     const needsPhosphorGlyph = selectedIconStyle === "phosphor";
     const needsD2Glyph = isD2IconPackId(selectedIconStyle);
+    const solarStyle =
+      selectedIconStyle === "solar" ? resolveSolarIconStyle(dashboardIconVariant) : "linear";
 
     const styleClassName =
       selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
@@ -448,7 +455,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
             if (!cancelled) setPixelartIcon(null);
           });
       } else if (isD2IconPackId(selectedIconStyle)) {
-        void loadD2SegmentIcon(selectedIconStyle, displayName)
+        void loadD2SegmentIcon(selectedIconStyle, displayName, solarStyle)
           .then((icon) => {
             if (!cancelled) setD2Icon(() => icon);
           })
@@ -460,7 +467,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       return () => {
         cancelled = true;
       };
-    }, [selectedIconStyle, needsPhosphorGlyph, needsD2Glyph]);
+    }, [selectedIconStyle, needsPhosphorGlyph, needsD2Glyph, solarStyle]);
 
     const sharedProps = buildSharedIconProps(
       size,

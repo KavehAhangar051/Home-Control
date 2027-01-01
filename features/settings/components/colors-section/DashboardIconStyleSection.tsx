@@ -119,7 +119,9 @@ export default function DashboardIconStyleSection() {
           <div className="space-y-1">
             <h4 className="text-xs font-semibold text-text-primary">حالت نمایش آیکون‌ها</h4>
             <p id={`${groupId}-variant-description`} className="text-xs leading-5 text-text-muted">
-              انتخاب وزن آیکون‌ها فقط روی پک Phosphor اعمال می‌شود.
+              {selectedStyle === "solar"
+                ? "انتخاب مدل آیکون‌ها فقط روی پک Solar اعمال می‌شود."
+                : "انتخاب وزن آیکون‌ها فقط روی پک Phosphor اعمال می‌شود."}
             </p>
           </div>
 
