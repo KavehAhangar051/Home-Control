@@ -35,11 +35,6 @@ const DASHBOARD_PACKS = [
     exportName: "PHOSPHOR_ICONS_BY_HUGEICON_NAME",
   },
   {
-    id: "fontawesome",
-    file: "components/ui/dashboard-fontawesome-icons.ts",
-    exportName: "FONTAWESOME_ICONS_BY_HUGEICON_NAME",
-  },
-  {
     id: "pixelarticons",
     file: "components/ui/dashboard-pixelarticons-icons.ts",
     exportName: "PIXELARTICONS_ICONS_BY_HUGEICON_NAME",
@@ -70,19 +65,9 @@ const DASHBOARD_PACKS = [
     exportName: "SOLAR_LINE_DUOTONE_ICONS_BY_HUGEICON_NAME",
   },
   {
-    id: "solar-line-dual",
-    file: "components/ui/dashboard-solar-line-dual-icons.ts",
-    exportName: "SOLAR_LINE_DUAL_ICONS_BY_HUGEICON_NAME",
-  },
-  {
     id: "solar-broken",
     file: "components/ui/dashboard-solar-broken-icons.ts",
     exportName: "SOLAR_BROKEN_ICONS_BY_HUGEICON_NAME",
-  },
-  {
-    id: "solar-outline",
-    file: "components/ui/dashboard-solar-outline-icons.ts",
-    exportName: "SOLAR_OUTLINE_ICONS_BY_HUGEICON_NAME",
   },
   {
     id: "solar-bold",
@@ -118,11 +103,6 @@ const SEGMENT_PACKS = [
     exportName: "PHOSPHOR_SEGMENT_ICONS",
   },
   {
-    id: "fontawesome",
-    file: "features/iot/utils/fontawesomeSegmentIcons.ts",
-    exportName: "FONTAWESOME_SEGMENT_ICONS",
-  },
-  {
     id: "pixelarticons",
     file: "features/iot/utils/pixelarticonsSegmentIcons.ts",
     exportName: "PIXELARTICONS_SEGMENT_ICONS",
@@ -153,19 +133,9 @@ const SEGMENT_PACKS = [
     exportName: "SOLAR_LINE_DUOTONE_SEGMENT_ICONS",
   },
   {
-    id: "solar-line-dual",
-    file: "features/iot/utils/solarLineDualSegmentIcons.ts",
-    exportName: "SOLAR_LINE_DUAL_SEGMENT_ICONS",
-  },
-  {
     id: "solar-broken",
     file: "features/iot/utils/solarBrokenSegmentIcons.ts",
     exportName: "SOLAR_BROKEN_SEGMENT_ICONS",
-  },
-  {
-    id: "solar-outline",
-    file: "features/iot/utils/solarOutlineSegmentIcons.ts",
-    exportName: "SOLAR_OUTLINE_SEGMENT_ICONS",
   },
   {
     id: "solar-bold",
@@ -206,10 +176,6 @@ const DIRECT_IMPORT_PATTERNS = [
   { pack: "lucide", pattern: /from\s+"lucide-react"/ },
   { pack: "tabler", pattern: /from\s+"@tabler\/icons-react"/ },
   { pack: "phosphor", pattern: /from\s+"@phosphor-icons\/react"/ },
-  {
-    pack: "fontawesome",
-    pattern: /from\s+"@fortawesome\/free-(solid|regular|brands)-svg-icons"/,
-  },
   { pack: "pixelarticons", pattern: /from\s+"pixelarticons\/react"/ },
   { pack: "d2", pattern: /from\s+"@icons-d2\/react(?:\/[^"]*)?"/ },
 ];
