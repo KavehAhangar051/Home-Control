@@ -107,7 +107,16 @@ extern const char *lwip_strerr(err_t err);
 #endif /* LWIP_DEBUG */
 
 #if !NO_SYS
-int err_to_errno(err_t err);
+#include "lwip/errno.h"
+extern const int err_to_errno_table[17];
+static inline int
+err_to_errno(err_t err)
+{
+  if ((err > 0) || (-err >= 17)) {
+    return EIO;
+  }
+  return err_to_errno_table[-err];
+}
 #endif /* !NO_SYS */
 
 #ifdef __cplusplus

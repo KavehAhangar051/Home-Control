@@ -71,7 +71,11 @@ extern void wifi_pm_sleep_lock_release(void);
 IRAM_ATTR void *wifi_malloc(size_t size)
 {
 #if CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP
-    return heap_caps_malloc_prefer(size, 2, MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+    void *p = heap_caps_malloc(size, MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
+    if (__builtin_expect(p == NULL, 0)) {
+        p = heap_caps_malloc(size, MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+    }
+    return p;
 #else
     return malloc(size);
 #endif
@@ -84,7 +88,11 @@ IRAM_ATTR void *wifi_malloc(size_t size)
 IRAM_ATTR void *wifi_realloc(void *ptr, size_t size)
 {
 #if CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP
-    return heap_caps_realloc_prefer(ptr, size, 2, MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+    void *p = heap_caps_realloc(ptr, size, MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
+    if (__builtin_expect(p == NULL && size != 0, 0)) {
+        p = heap_caps_realloc(ptr, size, MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+    }
+    return p;
 #else
     return realloc(ptr, size);
 #endif
@@ -97,7 +105,11 @@ IRAM_ATTR void *wifi_realloc(void *ptr, size_t size)
 IRAM_ATTR void *wifi_calloc(size_t n, size_t size)
 {
 #if CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP
-    return heap_caps_calloc_prefer(n, size, 2, MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+    void *p = heap_caps_calloc(n, size, MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
+    if (__builtin_expect(p == NULL, 0)) {
+        p = heap_caps_calloc(n, size, MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+    }
+    return p;
 #else
     return calloc(n, size);
 #endif
