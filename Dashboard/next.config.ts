@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
     process.env["GITHUB_PAGES"] === "true" || process.env["CAPACITOR_BUILD"] === "true"
       ? "export"
       : "standalone",
+  basePath: process.env["GITHUB_PAGES"] === "true" ? "/Home-Control-Dashboard" : undefined,
   reactCompiler: true,
   images: {
     unoptimized: true,
