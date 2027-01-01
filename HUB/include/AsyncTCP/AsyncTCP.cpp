@@ -34,6 +34,7 @@ extern "C" {
 #include "lwip/inet.h"
 #include "lwip/dns.h"
 #include "lwip/err.h"
+#include "lwip/tcpip.h"
 }
 #if CONFIG_ASYNC_TCP_USE_WDT
 #include "esp_task_wdt.h"
@@ -377,11 +378,21 @@ static esp_err_t _tcp_output(tcp_pcb* pcb, int8_t closed_slot) {
   if (UNLIKELY(!pcb)) {
     return ERR_CONN;
   }
+#if LWIP_TCPIP_CORE_LOCKING
+  err_t err = ERR_CONN;
+  LOCK_TCPIP_CORE();
+  if (LIKELY(_slot_matches_pcb(closed_slot, pcb))) {
+    err = tcp_output(pcb);
+  }
+  UNLOCK_TCPIP_CORE();
+  return err;
+#else
   tcp_api_call_t msg;
   msg.pcb = pcb;
   msg.closed_slot = closed_slot;
   tcpip_api_call(_tcp_output_api, &msg.call);
   return msg.err;
+#endif
 }
 
 ASYNCTCP_S3_IRAM static err_t _tcp_write_api(struct tcpip_api_call_data* api_call_msg) {
@@ -397,6 +408,15 @@ static esp_err_t _tcp_write(tcp_pcb* pcb, int8_t closed_slot, const char* data, 
   if (UNLIKELY(!pcb)) {
     return ERR_CONN;
   }
+#if LWIP_TCPIP_CORE_LOCKING
+  err_t err = ERR_CONN;
+  LOCK_TCPIP_CORE();
+  if (LIKELY(_slot_matches_pcb(closed_slot, pcb))) {
+    err = tcp_write(pcb, data, size, apiflags);
+  }
+  UNLOCK_TCPIP_CORE();
+  return err;
+#else
   tcp_api_call_t msg;
   msg.pcb = pcb;
   msg.closed_slot = closed_slot;
@@ -405,6 +425,7 @@ static esp_err_t _tcp_write(tcp_pcb* pcb, int8_t closed_slot, const char* data, 
   msg.write.apiflags = apiflags;
   tcpip_api_call(_tcp_write_api, &msg.call);
   return msg.err;
+#endif
 }
 
 // Combined Atomic Write & Output API (Cuts 50% of IPC round-trips)
@@ -425,6 +446,18 @@ static esp_err_t _tcp_write_and_output(tcp_pcb* pcb, int8_t closed_slot, const c
   if (UNLIKELY(!pcb)) {
     return ERR_CONN;
   }
+#if LWIP_TCPIP_CORE_LOCKING
+  err_t err = ERR_CONN;
+  LOCK_TCPIP_CORE();
+  if (LIKELY(_slot_matches_pcb(closed_slot, pcb))) {
+    err = tcp_write(pcb, data, size, apiflags);
+    if (LIKELY(err == ERR_OK)) {
+      err = tcp_output(pcb);
+    }
+  }
+  UNLOCK_TCPIP_CORE();
+  return err;
+#else
   tcp_api_call_t msg;
   msg.pcb = pcb;
   msg.closed_slot = closed_slot;
@@ -433,16 +466,17 @@ static esp_err_t _tcp_write_and_output(tcp_pcb* pcb, int8_t closed_slot, const c
   msg.write.apiflags = apiflags;
   tcpip_api_call(_tcp_write_and_output_api, &msg.call);
   return msg.err;
+#endif
 }
 
 ASYNCTCP_CORE0_IRAM static void _tcp_slot_async_cb(void* ctx) {
   AsyncSlotEntry* slot = reinterpret_cast<AsyncSlotEntry*>(ctx);
-  portENTER_CRITICAL(&s_slots_mux);
+  const uint32_t ps = uniuno::asynctcp_detail::fast_crit_enter(&s_slots_mux);
   slot->ack_scheduled = 0U;
   if (UNLIKELY(slot->closed_gen != 0U || slot->pcb == nullptr)) {
     slot->pending_recved = 0U;
     slot->nodelay_pending = 0U;
-    portEXIT_CRITICAL(&s_slots_mux);
+    uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps);
     return;
   }
   tcp_pcb* pcb = slot->pcb;
@@ -450,7 +484,7 @@ ASYNCTCP_CORE0_IRAM static void _tcp_slot_async_cb(void* ctx) {
   const uint8_t nodelay_cmd = slot->nodelay_pending;
   slot->pending_recved = 0U;
   slot->nodelay_pending = 0U;
-  portEXIT_CRITICAL(&s_slots_mux);
+  uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps);
 
   if (UNLIKELY((nodelay_cmd & 0x01U) != 0U)) {
     if ((nodelay_cmd & 0x02U) != 0U) {
@@ -508,9 +542,9 @@ ASYNCTCP_S3_IRAM static esp_err_t _tcp_recved(tcp_pcb* pcb, int8_t closed_slot, 
   }
   if (LIKELY(static_cast<uint32_t>(closed_slot) < static_cast<uint32_t>(_number_of_closed_slots))) {
     AsyncSlotEntry& slot = s_slots[closed_slot];
-    portENTER_CRITICAL(&s_slots_mux);
+    const uint32_t ps1 = uniuno::asynctcp_detail::fast_crit_enter(&s_slots_mux);
     if (UNLIKELY(slot.closed_gen != 0U || slot.pcb != pcb)) {
-      portEXIT_CRITICAL(&s_slots_mux);
+      uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps1);
       return ERR_CONN;
     }
     slot.pending_recved += static_cast<uint32_t>(len);
@@ -518,15 +552,15 @@ ASYNCTCP_S3_IRAM static esp_err_t _tcp_recved(tcp_pcb* pcb, int8_t closed_slot, 
     if (need_schedule) {
       slot.ack_scheduled = 1U;
     }
-    portEXIT_CRITICAL(&s_slots_mux);
+    uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps1);
 
     if (need_schedule) {
       if (UNLIKELY(tcpip_try_callback(_tcp_slot_async_cb, &slot) != ERR_OK)) {
-        portENTER_CRITICAL(&s_slots_mux);
+        const uint32_t ps2 = uniuno::asynctcp_detail::fast_crit_enter(&s_slots_mux);
         const uint32_t flush_bytes = slot.pending_recved;
         slot.pending_recved = 0U;
         slot.ack_scheduled = 0U;
-        portEXIT_CRITICAL(&s_slots_mux);
+        uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps2);
         if (flush_bytes > 0U) {
           tcp_api_call_t msg;
           msg.pcb = pcb;
@@ -565,7 +599,7 @@ static err_t _tcp_close_api(struct tcpip_api_call_data* api_call_msg) {
 
     uint32_t rem = 0U;
     if (static_cast<uint32_t>(msg->closed_slot) < static_cast<uint32_t>(_number_of_closed_slots)) {
-      portENTER_CRITICAL(&s_slots_mux);
+      const uint32_t ps = uniuno::asynctcp_detail::fast_crit_enter(&s_slots_mux);
       AsyncSlotEntry& slot = s_slots[msg->closed_slot];
       if (slot.closed_gen == 0U && slot.pcb == pcb) {
         rem = slot.pending_recved;
@@ -573,7 +607,7 @@ static err_t _tcp_close_api(struct tcpip_api_call_data* api_call_msg) {
         slot.nodelay_pending = 0U;
         slot.pcb = nullptr;
       }
-      portEXIT_CRITICAL(&s_slots_mux);
+      uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps);
     }
     if (!is_listen) {
       while (rem > 0U) {
@@ -618,14 +652,14 @@ static err_t _tcp_abort_api(struct tcpip_api_call_data* api_call_msg) {
       tcp_poll(pcb, NULL, 0);
     }
     if (static_cast<uint32_t>(msg->closed_slot) < static_cast<uint32_t>(_number_of_closed_slots)) {
-      portENTER_CRITICAL(&s_slots_mux);
+      const uint32_t ps = uniuno::asynctcp_detail::fast_crit_enter(&s_slots_mux);
       AsyncSlotEntry& slot = s_slots[msg->closed_slot];
       if (slot.pcb == pcb) {
         slot.pending_recved = 0U;
         slot.nodelay_pending = 0U;
         slot.pcb = nullptr;
       }
-      portEXIT_CRITICAL(&s_slots_mux);
+      uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps);
     }
     tcp_abort(pcb);
     msg->err = ERR_ABRT;
@@ -661,9 +695,9 @@ static err_t _tcp_connect_api(struct tcpip_api_call_data* api_call_msg) {
 
   __atomic_store_n(msg->connect.client_pcb, pcb, __ATOMIC_RELEASE);
   if (static_cast<uint32_t>(msg->closed_slot) < static_cast<uint32_t>(_number_of_closed_slots)) {
-    portENTER_CRITICAL(&s_slots_mux);
+    const uint32_t ps = uniuno::asynctcp_detail::fast_crit_enter(&s_slots_mux);
     s_slots[msg->closed_slot].pcb = pcb;
-    portEXIT_CRITICAL(&s_slots_mux);
+    uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps);
   }
 
   const err_t err = tcp_connect(pcb, msg->connect.addr, msg->connect.port, msg->connect.cb);
@@ -675,9 +709,9 @@ static err_t _tcp_connect_api(struct tcpip_api_call_data* api_call_msg) {
     tcp_poll(pcb, NULL, 0);
     __atomic_store_n(msg->connect.client_pcb, static_cast<tcp_pcb*>(nullptr), __ATOMIC_RELEASE);
     if (static_cast<uint32_t>(msg->closed_slot) < static_cast<uint32_t>(_number_of_closed_slots)) {
-      portENTER_CRITICAL(&s_slots_mux);
+      const uint32_t ps = uniuno::asynctcp_detail::fast_crit_enter(&s_slots_mux);
       s_slots[msg->closed_slot].pcb = nullptr;
-      portEXIT_CRITICAL(&s_slots_mux);
+      uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps);
     }
     if (tcp_close(pcb) != ERR_OK) {
       tcp_abort(pcb);
@@ -1017,10 +1051,10 @@ int8_t AsyncClient::_close() {
 }
 
 void AsyncClient::_allocate_closed_slot() {
-  portENTER_CRITICAL(&s_slots_mux);
+  const uint32_t ps = uniuno::asynctcp_detail::fast_crit_enter(&s_slots_mux);
   if (_closed_slot >= 0 && _closed_slot < _number_of_closed_slots && s_slots[_closed_slot].closed_gen == 0U) {
     s_slots[_closed_slot].pcb = _pcb;
-    portEXIT_CRITICAL(&s_slots_mux);
+    uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps);
     return;
   }
   _closed_slot = -1;
@@ -1039,14 +1073,14 @@ void AsyncClient::_allocate_closed_slot() {
     s_slots[_closed_slot].pending_recved = 0U;
     s_slots[_closed_slot].nodelay_pending = 0U;
   }
-  portEXIT_CRITICAL(&s_slots_mux);
+  uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps);
 }
 
 void AsyncClient::_free_closed_slot() {
   if (_closed_slot == -1) {
     return;
   }
-  portENTER_CRITICAL(&s_slots_mux);
+  const uint32_t ps = uniuno::asynctcp_detail::fast_crit_enter(&s_slots_mux);
   const int8_t slot = _closed_slot;
   if (static_cast<uint32_t>(slot) < static_cast<uint32_t>(_number_of_closed_slots)) {
     s_slots[slot].closed_gen = _closed_index++;
@@ -1058,7 +1092,7 @@ void AsyncClient::_free_closed_slot() {
     s_slots[slot].nodelay_pending = 0U;
     _closed_slot = -1;
   }
-  portEXIT_CRITICAL(&s_slots_mux);
+  uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps);
 }
 
 /*
@@ -1281,9 +1315,9 @@ void AsyncClient::setNoDelay(bool nodelay) {
   const int8_t slot_idx = _closed_slot;
   if (LIKELY(static_cast<uint32_t>(slot_idx) < static_cast<uint32_t>(_number_of_closed_slots))) {
     AsyncSlotEntry& slot = s_slots[slot_idx];
-    portENTER_CRITICAL(&s_slots_mux);
+    const uint32_t ps1 = uniuno::asynctcp_detail::fast_crit_enter(&s_slots_mux);
     if (UNLIKELY(slot.closed_gen != 0U || slot.pcb != pcb)) {
-      portEXIT_CRITICAL(&s_slots_mux);
+      uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps1);
       return;
     }
     slot.nodelay_pending = static_cast<uint8_t>(0x01U | (nodelay ? 0x02U : 0x00U));
@@ -1291,7 +1325,7 @@ void AsyncClient::setNoDelay(bool nodelay) {
     if (need_schedule) {
       slot.ack_scheduled = 1U;
     }
-    portEXIT_CRITICAL(&s_slots_mux);
+    uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps1);
 
     if (!need_schedule) {
       return;
@@ -1299,12 +1333,12 @@ void AsyncClient::setNoDelay(bool nodelay) {
     if (LIKELY(tcpip_try_callback(_tcp_slot_async_cb, &slot) == ERR_OK)) {
       return;
     }
-    portENTER_CRITICAL(&s_slots_mux);
+    const uint32_t ps2 = uniuno::asynctcp_detail::fast_crit_enter(&s_slots_mux);
     const uint32_t flush_bytes = slot.pending_recved;
     slot.pending_recved = 0U;
     slot.nodelay_pending = 0U;
     slot.ack_scheduled = 0U;
-    portEXIT_CRITICAL(&s_slots_mux);
+    uniuno::asynctcp_detail::fast_crit_exit(&s_slots_mux, ps2);
     if (UNLIKELY(flush_bytes > 0U)) {
       tcp_api_call_t ack_msg;
       ack_msg.pcb = pcb;

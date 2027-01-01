@@ -18,6 +18,7 @@
 #include "lwip/mem.h"
 #include "lwip/esp_pbuf_ref.h"
 #include "esp_netif_net_stack.h"
+#include "esp_netif_lwip_internal.h"
 
 /**
  * @brief Specific pbuf structure for pbufs allocated by ESP netif
@@ -82,6 +83,16 @@ static inline IRAM_ATTR esp_custom_pbuf_t *esp_pbuf_slab_alloc(void)
     return (slot != NULL) ? &slot->item : NULL;
 }
 
+static __attribute__((noinline)) esp_custom_pbuf_t *esp_pbuf_alloc_fallback(void)
+{
+    return (esp_custom_pbuf_t *)mem_malloc(sizeof(esp_custom_pbuf_t));
+}
+
+static __attribute__((noinline)) void esp_pbuf_free_fallback(esp_custom_pbuf_t *ptr)
+{
+    mem_free(ptr);
+}
+
 static inline IRAM_ATTR void esp_pbuf_slab_free(esp_custom_pbuf_t *ptr)
 {
     uintptr_t addr = (uintptr_t)ptr;
@@ -103,7 +114,7 @@ static inline IRAM_ATTR void esp_pbuf_slab_free(esp_custom_pbuf_t *ptr)
 #endif
         return;
     }
-    mem_free(ptr);
+    esp_pbuf_free_fallback(ptr);
 }
 
 /**
@@ -115,16 +126,17 @@ static inline IRAM_ATTR void esp_pbuf_slab_free(esp_custom_pbuf_t *ptr)
 static void IRAM_ATTR esp_pbuf_free(struct pbuf *pbuf)
 {
     esp_custom_pbuf_t* esp_pbuf = (esp_custom_pbuf_t*)pbuf;
-    esp_netif_free_rx_buffer(esp_pbuf->esp_netif, esp_pbuf->l2_buf);
+    esp_netif_t *esp_netif = esp_pbuf->esp_netif;
+    esp_netif->driver_free_rx_buffer(esp_netif->driver_handle, esp_pbuf->l2_buf);
     esp_pbuf_slab_free(esp_pbuf);
 }
 
 /**
- * @brief Allocate custom pbuf for supplied sp_netif
+ * @brief Allocate custom pbuf for supplied esp_netif
  * @param esp_netif esp-netif handle
  * @param buffer Buffer to allocate
  * @param len Size of the buffer
- * @param l2_buff External l2 buffe
+ * @param l2_buff External l2 buffer
  * @return Custom pbuf pointer on success; NULL if no free heap
  */
 struct pbuf* IRAM_ATTR esp_pbuf_allocate(esp_netif_t *esp_netif, void *buffer, size_t len, void *l2_buff)
@@ -133,7 +145,7 @@ struct pbuf* IRAM_ATTR esp_pbuf_allocate(esp_netif_t *esp_netif, void *buffer, s
 
     esp_custom_pbuf_t* esp_pbuf = esp_pbuf_slab_alloc();
     if (__builtin_expect(esp_pbuf == NULL, 0)) {
-        esp_pbuf = mem_malloc(sizeof(esp_custom_pbuf_t));
+        esp_pbuf = esp_pbuf_alloc_fallback();
         if (esp_pbuf == NULL) {
             return NULL;
         }
@@ -141,10 +153,15 @@ struct pbuf* IRAM_ATTR esp_pbuf_allocate(esp_netif_t *esp_netif, void *buffer, s
     esp_pbuf->p.custom_free_function = esp_pbuf_free;
     esp_pbuf->esp_netif = esp_netif;
     esp_pbuf->l2_buf = l2_buff;
-    p = pbuf_alloced_custom(PBUF_RAW, len, PBUF_REF, &esp_pbuf->p, buffer, len);
-    if (__builtin_expect(p == NULL, 0)) {
-        esp_pbuf_slab_free(esp_pbuf);
-        return NULL;
-    }
+    /* Inline equivalent of pbuf_alloced_custom(PBUF_RAW, len, PBUF_REF, ...). */
+    p = &esp_pbuf->p.pbuf;
+    p->next = NULL;
+    p->payload = buffer;
+    p->tot_len = (u16_t)len;
+    p->len = (u16_t)len;
+    p->type_internal = (u8_t)PBUF_REF;
+    p->flags = PBUF_FLAG_IS_CUSTOM;
+    p->ref = 1;
+    p->if_idx = NETIF_NO_INDEX;
     return p;
 }

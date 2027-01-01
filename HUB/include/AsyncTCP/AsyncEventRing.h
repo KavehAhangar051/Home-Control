@@ -16,6 +16,9 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/portmacro.h"
+#if defined(__XTENSA__) && !defined(__ASSEMBLER__)
+#include "freertos/xtensa_rtos_fastpath.h"
+#endif
 #include "Optimization/CompilerTraits.h"
 #include "Optimization/XtensaMemAsm.h"
 
@@ -105,9 +108,28 @@ static_assert(offsetof(lwip_event_packet_t, connected) +
                   (kHotPacketWords * sizeof(uint32_t)),
               "connected payload exceeds kHotPacketWords");
 
+FORCE_INLINE uint32_t fast_crit_enter(portMUX_TYPE* mux) {
+#if defined(__XTENSA__) && !defined(__ASSEMBLER__)
+  uint32_t prev_ps = XTOS_SET_INTLEVEL(XCHAL_EXCM_LEVEL);
+  rtos_spinlock_acquire_masked(mux, SPINLOCK_WAIT_FOREVER, xt_utils_get_raw_core_id());
+  return prev_ps;
+#else
+  portENTER_CRITICAL(mux);
+  return 0U;
+#endif
+}
+
+FORCE_INLINE void fast_crit_exit(portMUX_TYPE* mux, uint32_t prev_ps) {
+#if defined(__XTENSA__) && !defined(__ASSEMBLER__)
+  rtos_spinlock_release_masked(mux);
+  rtos_restore_intlevel_safe(prev_ps);
+#else
+  (void)prev_ps;
+  portEXIT_CRITICAL(mux);
+#endif
+}
+
 struct alignas(32) AsyncEventRingState {
-  lwip_event_packet_t* norm_ring;
-  lwip_event_packet_t* high_ring;
   uint32_t norm_head;
   uint32_t norm_tail;
   uint32_t high_head;
@@ -119,14 +141,16 @@ struct alignas(32) AsyncEventRingState {
   portMUX_TYPE mux;
 };
 
-static AsyncEventRingState s_ring = {
-    nullptr, nullptr, 0U, 0U, 0U, 0U, nullptr, 0U, 0U, false, portMUX_INITIALIZER_UNLOCKED};
+static DRAM_ATTR lwip_event_packet_t s_norm_ring_buf[kNormRingCap];
+static DRAM_ATTR lwip_event_packet_t s_high_ring_buf[kHighRingCap];
+static AsyncEventRingState s_ring = {0U, 0U, 0U, 0U, nullptr, 0U, 0U, false, portMUX_INITIALIZER_UNLOCKED};
 
 /**
  * @brief Copies only the live payload words of an event packet (5 unrolled words for
  *        99.99% of events; full struct only for LWIP_TCP_DNS) to minimize interrupt-disabled time.
  */
-FORCE_INLINE void copy_event_packet(lwip_event_packet_t* __restrict__ dst, const lwip_event_packet_t* __restrict__ src) {
+FORCE_INLINE void copy_event_packet(lwip_event_packet_t* __restrict__ dst,
+                                    const lwip_event_packet_t* __restrict__ src) {
   uint32_t* __restrict__ d = reinterpret_cast<uint32_t*>(dst);
   const uint32_t* __restrict__ s = reinterpret_cast<const uint32_t*>(src);
   if (LIKELY(src->event != LWIP_TCP_DNS)) {
@@ -146,45 +170,10 @@ FORCE_INLINE void copy_event_packet(lwip_event_packet_t* __restrict__ dst, const
 }
 
 /**
- * @brief Lazily allocates normal (256) and high-priority (32) event rings in internal 8-bit DRAM.
- * @return true if both rings are ready for use.
+ * @brief Ring buffers are statically allocated in internal DRAM (zero malloc, zero null-check on hot path).
  */
-inline bool init_event_rings() {
-  if (LIKELY(s_ring.norm_ring != nullptr && s_ring.high_ring != nullptr)) {
-    return true;
-  }
-  lwip_event_packet_t* norm = nullptr;
-  lwip_event_packet_t* high = nullptr;
-
-  portENTER_CRITICAL(&s_ring.mux);
-  const bool need_norm = (s_ring.norm_ring == nullptr);
-  const bool need_high = (s_ring.high_ring == nullptr);
-  portEXIT_CRITICAL(&s_ring.mux);
-
-  if (need_norm) {
-    norm = static_cast<lwip_event_packet_t*>(
-        heap_caps_malloc(sizeof(lwip_event_packet_t) * kNormRingCap, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-  }
-  if (need_high) {
-    high = static_cast<lwip_event_packet_t*>(
-        heap_caps_malloc(sizeof(lwip_event_packet_t) * kHighRingCap, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-  }
-
-  portENTER_CRITICAL(&s_ring.mux);
-  if (s_ring.norm_ring == nullptr && norm != nullptr) {
-    s_ring.norm_ring = norm;
-    norm = nullptr;
-  }
-  if (s_ring.high_ring == nullptr && high != nullptr) {
-    s_ring.high_ring = high;
-    high = nullptr;
-  }
-  const bool ready = (s_ring.norm_ring != nullptr && s_ring.high_ring != nullptr);
-  portEXIT_CRITICAL(&s_ring.mux);
-
-  if (UNLIKELY(norm != nullptr)) heap_caps_free(norm);
-  if (UNLIKELY(high != nullptr)) heap_caps_free(high);
-  return ready;
+FORCE_INLINE bool init_event_rings() {
+  return true;
 }
 
 /**
@@ -193,25 +182,19 @@ inline bool init_event_rings() {
  * @return true on enqueue, false immediately if the target ring is full.
  */
 FORCE_INLINE bool try_push_event(const lwip_event_packet_t& ev, bool high_prio, TaskHandle_t service_task) {
-  if (UNLIKELY(s_ring.norm_ring == nullptr || s_ring.high_ring == nullptr)) {
-    if (!init_event_rings()) {
-      return false;
-    }
-  }
-
   bool pushed = false;
   bool wake = false;
 
-  portENTER_CRITICAL(&s_ring.mux);
+  const uint32_t prev_ps = fast_crit_enter(&s_ring.mux);
   if (UNLIKELY(high_prio)) {
     if (LIKELY((s_ring.high_head - s_ring.high_tail) < kHighRingCap)) {
-      copy_event_packet(&s_ring.high_ring[s_ring.high_head & kHighRingMask], &ev);
+      copy_event_packet(&s_high_ring_buf[s_ring.high_head & kHighRingMask], &ev);
       s_ring.high_head++;
       pushed = true;
     }
   } else {
     if (LIKELY((s_ring.norm_head - s_ring.norm_tail) < kNormRingCap)) {
-      copy_event_packet(&s_ring.norm_ring[s_ring.norm_head & kNormRingMask], &ev);
+      copy_event_packet(&s_norm_ring_buf[s_ring.norm_head & kNormRingMask], &ev);
       s_ring.norm_head++;
       pushed = true;
     }
@@ -220,7 +203,7 @@ FORCE_INLINE bool try_push_event(const lwip_event_packet_t& ev, bool high_prio, 
     s_ring.task_sleeping = false;
     wake = true;
   }
-  portEXIT_CRITICAL(&s_ring.mux);
+  fast_crit_exit(&s_ring.mux, prev_ps);
 
   if (UNLIKELY(wake) && LIKELY(service_task != nullptr)) {
     xTaskNotifyGive(service_task);
@@ -256,18 +239,18 @@ inline bool push_event(const lwip_event_packet_t& ev, bool high_prio, TaskHandle
  */
 FORCE_INLINE uint32_t pop_events_batch(lwip_event_packet_t* out_batch, uint32_t max_count) {
   uint32_t count = 0U;
-  portENTER_CRITICAL(&s_ring.mux);
+  const uint32_t prev_ps = fast_crit_enter(&s_ring.mux);
   s_ring.active_batch = nullptr;
   s_ring.active_idx = 0U;
   s_ring.active_cnt = 0U;
 
   while (UNLIKELY(s_ring.high_head != s_ring.high_tail) && count < max_count) {
-    copy_event_packet(&out_batch[count], &s_ring.high_ring[s_ring.high_tail & kHighRingMask]);
+    copy_event_packet(&out_batch[count], &s_high_ring_buf[s_ring.high_tail & kHighRingMask]);
     s_ring.high_tail++;
     ++count;
   }
   while (s_ring.norm_head != s_ring.norm_tail && count < max_count) {
-    copy_event_packet(&out_batch[count], &s_ring.norm_ring[s_ring.norm_tail & kNormRingMask]);
+    copy_event_packet(&out_batch[count], &s_norm_ring_buf[s_ring.norm_tail & kNormRingMask]);
     s_ring.norm_tail++;
     ++count;
   }
@@ -279,7 +262,7 @@ FORCE_INLINE uint32_t pop_events_batch(lwip_event_packet_t* out_batch, uint32_t 
   } else {
     s_ring.task_sleeping = true;
   }
-  portEXIT_CRITICAL(&s_ring.mux);
+  fast_crit_exit(&s_ring.mux, prev_ps);
   return count;
 }
 
@@ -303,20 +286,20 @@ FORCE_INLINE bool pop_event(lwip_event_packet_t& out_ev) {
  * @param service_task Worker task handle to wake if invalidated RECV pbufs need freeing.
  */
 inline void clear_events_for_arg(void* arg, TaskHandle_t service_task) {
-  if (UNLIKELY(arg == nullptr || s_ring.norm_ring == nullptr)) {
+  if (UNLIKELY(arg == nullptr)) {
     return;
   }
   bool wake_for_pbuf = false;
 
-  portENTER_CRITICAL(&s_ring.mux);
+  const uint32_t prev_ps = fast_crit_enter(&s_ring.mux);
   for (uint32_t i = s_ring.high_tail; i != s_ring.high_head; ++i) {
-    lwip_event_packet_t& pkt = s_ring.high_ring[i & kHighRingMask];
+    lwip_event_packet_t& pkt = s_high_ring_buf[i & kHighRingMask];
     if (pkt.arg == arg) {
       pkt.arg = nullptr;
     }
   }
   for (uint32_t i = s_ring.norm_tail; i != s_ring.norm_head; ++i) {
-    lwip_event_packet_t& pkt = s_ring.norm_ring[i & kNormRingMask];
+    lwip_event_packet_t& pkt = s_norm_ring_buf[i & kNormRingMask];
     if (pkt.arg == arg) {
       pkt.arg = nullptr;
       if (pkt.event == LWIP_TCP_RECV && pkt.recv.pb != nullptr && s_ring.task_sleeping) {
@@ -335,7 +318,7 @@ inline void clear_events_for_arg(void* arg, TaskHandle_t service_task) {
       }
     }
   }
-  portEXIT_CRITICAL(&s_ring.mux);
+  fast_crit_exit(&s_ring.mux, prev_ps);
 
   if (wake_for_pbuf && service_task != nullptr) {
     xTaskNotifyGive(service_task);

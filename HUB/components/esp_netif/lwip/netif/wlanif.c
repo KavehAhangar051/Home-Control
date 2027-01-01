@@ -22,6 +22,7 @@
 #include "esp_netif.h"
 #include "esp_netif_net_stack.h"
 #include "lwip/esp_netif_net_stack.h"
+#include "esp_netif_lwip_internal.h"
 #include "esp_compiler.h"
 #include "lwip/esp_pbuf_ref.h"
 #include "esp_netif_types.h"
@@ -88,9 +89,12 @@ static err_t low_level_output(struct netif *netif, struct pbuf *p)
     esp_err_t netif_ret = ESP_FAIL;
     err_t ret = ERR_IF;
 
-    if(q->next == NULL) {
+    if (likely(q->next == NULL)) {
+#ifdef CONFIG_ESP_NETIF_REPORT_DATA_TRAFFIC
         netif_ret = esp_netif_transmit_wrap(esp_netif, q->payload, q->len, q);
-
+#else
+        netif_ret = esp_netif->driver_transmit_wrap(esp_netif->driver_handle, q->payload, q->len, q);
+#endif
     } else {
         LWIP_DEBUGF(PBUF_DEBUG, ("low_level_output: pbuf is a list, application may has bug"));
         q = pbuf_alloc(PBUF_RAW_TX, p->tot_len, PBUF_RAM);
@@ -99,17 +103,21 @@ static err_t low_level_output(struct netif *netif, struct pbuf *p)
         } else {
             return ERR_MEM;
         }
+#ifdef CONFIG_ESP_NETIF_REPORT_DATA_TRAFFIC
         netif_ret = esp_netif_transmit_wrap(esp_netif, q->payload, q->len, q);
+#else
+        netif_ret = esp_netif->driver_transmit_wrap(esp_netif->driver_handle, q->payload, q->len, q);
+#endif
 
         pbuf_free(q);
     }
 
+    if (likely(netif_ret == ESP_OK)) {
+        return ERR_OK;
+    }
+
     /* translate netif_ret to lwip supported return value */
     switch (netif_ret) {
-
-    case ESP_OK:
-        ret = ERR_OK;
-        break;
 
     case ESP_ERR_NO_MEM:
         ret = ERR_MEM;
@@ -151,7 +159,7 @@ esp_err_t wlanif_input(void *h, void *buffer, size_t len, void* l2_buff)
 
     if(unlikely(!buffer || !netif_is_up(netif))) {
         if (l2_buff) {
-            esp_netif_free_rx_buffer(esp_netif, l2_buff);
+            esp_netif->driver_free_rx_buffer(esp_netif->driver_handle, l2_buff);
         }
         return ESP_FAIL;
     }
@@ -159,15 +167,15 @@ esp_err_t wlanif_input(void *h, void *buffer, size_t len, void* l2_buff)
 #ifdef CONFIG_LWIP_L2_TO_L3_COPY
     p = pbuf_alloc(PBUF_RAW, len, PBUF_RAM);
     if (p == NULL) {
-        esp_netif_free_rx_buffer(esp_netif, l2_buff);
+        esp_netif->driver_free_rx_buffer(esp_netif->driver_handle, l2_buff);
         return ESP_ERR_NO_MEM;
     }
     memcpy(p->payload, buffer, len);
-    esp_netif_free_rx_buffer(esp_netif, l2_buff);
+    esp_netif->driver_free_rx_buffer(esp_netif->driver_handle, l2_buff);
 #else
     p = esp_pbuf_allocate(esp_netif, buffer, len, l2_buff);
-    if (p == NULL) {
-        esp_netif_free_rx_buffer(esp_netif, l2_buff);
+    if (unlikely(p == NULL)) {
+        esp_netif->driver_free_rx_buffer(esp_netif->driver_handle, l2_buff);
         return ESP_ERR_NO_MEM;
     }
 
