@@ -253,7 +253,7 @@ export function createHugeIcon(
     }
 
     if (displayName && isD2IconPackId(selectedIconStyle)) {
-      const D2Icon = getD2DashboardIcon(selectedIconStyle, displayName);
+      const D2Icon = getD2DashboardIcon(selectedIconStyle, displayName, dashboardIconVariant);
 
       if (D2Icon) {
         // SAFETY: Props originate from HugeIconProps and are narrowed to the selected D2 icon's contract.

@@ -1,4 +1,4 @@
-import { type D2IconPackId, isD2IconPackId } from "@/lib/d2IconPacks";
+import { type D2IconPackId, isD2IconPackId, type SolarIconStyle } from "@/lib/d2IconPacks";
 
 /** Available icon packs for the dashboard appearance preference. */
 export type DashboardIconStyle =
@@ -53,29 +53,9 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
     description: "آیکون‌های پیکسلی متن‌باز Pixelarticons",
   },
   {
-    id: "solar-linear",
-    title: "Solar Linear",
-    description: "آیکون‌های خطی Solar",
-  },
-  {
-    id: "solar-line-duotone",
-    title: "Solar Line Duotone",
-    description: "آیکون‌های خطی دولایهٔ Solar",
-  },
-  {
-    id: "solar-broken",
-    title: "Solar Broken",
-    description: "آیکون‌های خطی شکستهٔ Solar",
-  },
-  {
-    id: "solar-bold",
-    title: "Solar Bold",
-    description: "آیکون‌های ضخیم Solar",
-  },
-  {
-    id: "solar-bold-duotone",
-    title: "Solar Bold Duotone",
-    description: "آیکون‌های ضخیم دولایهٔ Solar",
+    id: "solar",
+    title: "Solar",
+    description: "آیکون‌های متن‌باز Solar",
   },
   {
     id: "sticker",
@@ -125,7 +105,16 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
 ] as const;
 
 /** Rendering choices for the selected icon pack. */
-export type DashboardIconVariant = "auto" | "thin" | "light" | "line" | "bold" | "fill" | "duotone";
+export type DashboardIconVariant =
+  | "auto"
+  | "thin"
+  | "light"
+  | "line"
+  | "bold"
+  | "fill"
+  | "duotone"
+  | "broken"
+  | "bold-duotone";
 
 export interface DashboardIconVariantOption {
   id: DashboardIconVariant;
@@ -173,6 +162,34 @@ export const DASHBOARD_ICON_VARIANT_OPTIONS: readonly DashboardIconVariantOption
   },
 ] as const;
 
+export const SOLAR_ICON_VARIANT_OPTIONS: readonly DashboardIconVariantOption[] = [
+  {
+    id: "line",
+    title: "خطی",
+    description: "آیکون‌های خطی Solar (Linear)",
+  },
+  {
+    id: "duotone",
+    title: "خطی دولایه",
+    description: "آیکون‌های خطی دولایهٔ Solar (Line Duotone)",
+  },
+  {
+    id: "broken",
+    title: "خطی شکسته",
+    description: "آیکون‌های خطی شکستهٔ Solar (Broken)",
+  },
+  {
+    id: "bold",
+    title: "ضخیم",
+    description: "آیکون‌های ضخیم Solar (Bold)",
+  },
+  {
+    id: "bold-duotone",
+    title: "ضخیم دولایه",
+    description: "آیکون‌های ضخیم دولایهٔ Solar (Bold Duotone)",
+  },
+] as const;
+
 /** Resolves persisted icon variant values safely. */
 export function resolveDashboardIconVariant(
   value: string | null | undefined,
@@ -184,7 +201,9 @@ export function resolveDashboardIconVariant(
     value === "line" ||
     value === "bold" ||
     value === "fill" ||
-    value === "duotone"
+    value === "duotone" ||
+    value === "broken" ||
+    value === "bold-duotone"
   ) {
     return value;
   }
@@ -197,6 +216,7 @@ export function getDashboardIconVariantOptions(
   style: DashboardIconStyle,
 ): readonly DashboardIconVariantOption[] {
   if (style === "phosphor") return DASHBOARD_ICON_VARIANT_OPTIONS;
+  if (style === "solar") return SOLAR_ICON_VARIANT_OPTIONS;
   return [];
 }
 
@@ -205,9 +225,11 @@ export function resolveDashboardIconVariantForStyle(
   style: DashboardIconStyle,
   variant: DashboardIconVariant,
 ): DashboardIconVariant {
-  return getDashboardIconVariantOptions(style).some((option) => option.id === variant)
+  const options = getDashboardIconVariantOptions(style);
+
+  return options.some((option) => option.id === variant)
     ? variant
-    : DEFAULT_DASHBOARD_ICON_VARIANT;
+    : (options[0]?.id ?? DEFAULT_DASHBOARD_ICON_VARIANT);
 }
 
 type PhosphorWeight = "thin" | "light" | "regular" | "bold" | "fill" | "duotone";
@@ -218,13 +240,48 @@ export function resolvePhosphorIconWeight(
   isActive: boolean,
 ): PhosphorWeight {
   if (variant === "auto") return isActive ? "fill" : "regular";
-  if (variant === "line") return "regular";
+  if (
+    variant === "thin" ||
+    variant === "light" ||
+    variant === "bold" ||
+    variant === "fill" ||
+    variant === "duotone"
+  ) {
+    return variant;
+  }
 
-  return variant;
+  return "regular";
+}
+
+/** Picks the native Solar style for the selected variant; unknown variants use Linear. */
+export function resolveSolarIconStyle(variant: DashboardIconVariant): SolarIconStyle {
+  if (variant === "duotone") return "line-duotone";
+  if (variant === "broken" || variant === "bold" || variant === "bold-duotone") return variant;
+
+  return "linear";
+}
+
+const LEGACY_SOLAR_STYLE_VARIANTS: Readonly<Record<string, DashboardIconVariant>> = {
+  "solar-linear": "line",
+  "solar-line-duotone": "duotone",
+  "solar-broken": "broken",
+  "solar-bold": "bold",
+  "solar-bold-duotone": "bold-duotone",
+};
+
+/** Maps the old per-style Solar pack ids to the variant of the unified Solar pack. */
+export function resolveLegacySolarIconVariant(
+  value: string | null | undefined,
+): DashboardIconVariant | undefined {
+  return typeof value === "string" ? LEGACY_SOLAR_STYLE_VARIANTS[value] : undefined;
 }
 
 /** Resolves persisted dashboard icon styles safely. */
 export function resolveDashboardIconStyle(value: string | null | undefined): DashboardIconStyle {
+  if (typeof value === "string" && resolveLegacySolarIconVariant(value) !== undefined) {
+    return "solar";
+  }
+
   if (
     value === "hugeicons" ||
     value === "lucide" ||
