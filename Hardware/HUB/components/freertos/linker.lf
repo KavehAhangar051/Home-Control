@@ -39,6 +39,8 @@ entries:
         if FREERTOS_PLACE_ISR_FUNCTIONS_INTO_FLASH = n:
             list:vListInsertEnd (noflash_text)
             list:uxListRemove (noflash_text)
+        # Keep sorted delayed-list insertion in IRAM (only ~50 B after memw removal)
+        list:vListInsert (noflash_text)
 
         # --------------------------------------------------------------------------------------------------------------
         # queue.c
@@ -99,6 +101,9 @@ entries:
         tasks:xTaskGenericNotify (noflash_text)
         tasks:xTaskGenericNotifyWait (noflash_text)
         tasks:ulTaskGenericNotifyTake (noflash_text)
+        tasks:prvAddCurrentTaskToDelayedList (noflash_text)
+        tasks:vTaskDelay (noflash_text)
+        tasks:xTaskResumeAll (noflash_text)
         if FREERTOS_PLACE_ISR_FUNCTIONS_INTO_FLASH = n:
             if FREERTOS_UNICORE = n:
                 tasks:prvIsYieldRequiredSMP (noflash_text)

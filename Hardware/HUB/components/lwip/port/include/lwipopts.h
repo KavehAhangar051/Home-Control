@@ -51,8 +51,8 @@ extern "C" {
 #else
 #define LWIP_TCPIP_CORE_LOCKING_INPUT   0
 #endif
-#define LOCK_TCPIP_CORE()     do { sys_mutex_lock(&lock_tcpip_core); sys_thread_tcpip(LWIP_CORE_LOCK_MARK_HOLDER); } while(0)
-#define UNLOCK_TCPIP_CORE()   do { sys_thread_tcpip(LWIP_CORE_LOCK_UNMARK_HOLDER); sys_mutex_unlock(&lock_tcpip_core);  } while(0)
+#define LOCK_TCPIP_CORE()     do { sys_mutex_lock(&lock_tcpip_core); g_lwip_core_lock_holder = (sys_thread_t)xTaskGetCurrentTaskHandle(); } while(0)
+#define UNLOCK_TCPIP_CORE()   do { g_lwip_core_lock_holder = NULL; sys_mutex_unlock(&lock_tcpip_core); } while(0)
 #ifdef CONFIG_LWIP_CHECK_THREAD_SAFETY
 #define LWIP_ASSERT_CORE_LOCKED() do { LWIP_ASSERT("Required to lock TCPIP core functionality!", sys_thread_tcpip(LWIP_CORE_LOCK_QUERY_HOLDER)); } while(0)
 #endif /* CONFIG_LWIP_CHECK_THREAD_SAFETY */
@@ -1238,6 +1238,15 @@ static inline uint32_t timeout_from_offered(uint32_t lease, uint32_t min)
 #endif
 
 /**
+ * CHECKSUM_CHECK_TCP==1: Check checksums in software for incoming TCP packets.
+ */
+#ifdef CONFIG_LWIP_CHECKSUM_CHECK_TCP
+#define CHECKSUM_CHECK_TCP              1
+#else
+#define CHECKSUM_CHECK_TCP              0
+#endif
+
+/**
  * LWIP_CHECKSUM_ON_COPY==1: Compute TCP/UDP payload checksum in a single pass
  * while copying from application buffers into pbufs (eliminates 2nd memory pass).
  */
@@ -1800,28 +1809,38 @@ static inline uint32_t timeout_from_offered(uint32_t lease, uint32_t min)
 
 static inline void *esp_lwip_malloc(size_t size)
 {
+    void *p;
     if (size <= ESP_LWIP_INTERNAL_ALLOC_THRESHOLD) {
-        return heap_caps_malloc_prefer(size, 2,
-                                       MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL,
-                                       MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
+        p = heap_caps_malloc(size, MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+        if (__builtin_expect(p == NULL, 0)) {
+            p = heap_caps_malloc(size, MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
+        }
+        return p;
     }
-    return heap_caps_malloc_prefer(size, 2,
-                                   MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM,
-                                   MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+    p = heap_caps_malloc(size, MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
+    if (__builtin_expect(p == NULL, 0)) {
+        p = heap_caps_malloc(size, MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+    }
+    return p;
 }
 
 static inline void *esp_lwip_calloc(size_t n, size_t size)
 {
+    void *p;
     if (n <= ESP_LWIP_INTERNAL_ALLOC_THRESHOLD &&
         size <= ESP_LWIP_INTERNAL_ALLOC_THRESHOLD &&
         (n * size) <= ESP_LWIP_INTERNAL_ALLOC_THRESHOLD) {
-        return heap_caps_calloc_prefer(n, size, 2,
-                                       MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL,
-                                       MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
+        p = heap_caps_calloc(n, size, MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+        if (__builtin_expect(p == NULL, 0)) {
+            p = heap_caps_calloc(n, size, MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
+        }
+        return p;
     }
-    return heap_caps_calloc_prefer(n, size, 2,
-                                   MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM,
-                                   MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+    p = heap_caps_calloc(n, size, MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
+    if (__builtin_expect(p == NULL, 0)) {
+        p = heap_caps_calloc(n, size, MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+    }
+    return p;
 }
 
 #define mem_clib_malloc(size)    esp_lwip_malloc(size)

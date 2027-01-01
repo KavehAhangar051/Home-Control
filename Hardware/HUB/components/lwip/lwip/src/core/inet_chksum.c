@@ -990,6 +990,78 @@ lwip_chksum_copy(void *dst, const void *src, u16_t len)
     s16 = (const lwip_u16_alias_t *)(const void *)s;
     d16 = (lwip_u16_alias_t *)(void *)d;
 
+#if defined(__XTENSA__) && defined(__GNUC__)
+    /* Align dst to 4 bytes while keeping (s - 2) strictly in-bounds so every
+     * load/store in the main loop is 32-bit aligned (Xtensa SRC funnel shift). */
+    if ((((mem_ptr_t)d16 & 3) != 0) && (len >= 2)) {
+      u16_t h = *s16++;
+      *d16++ = h;
+      sum += h;
+      len = (u16_t)(len - 2);
+    } else if (len >= 20) {
+      u16_t h0 = s16[0];
+      u16_t h1 = s16[1];
+      d16[0] = h0;
+      d16[1] = h1;
+      sum += (u32_t)h0 + (u32_t)h1;
+      s16 += 2;
+      d16 += 2;
+      len = (u16_t)(len - 4);
+    }
+
+    if ((((mem_ptr_t)d16 & 3) == 0) && (len >= 18)) {
+      /* blocks * 16 <= len - 2, so max read at sa[4] is s + 16*blocks + 1 <= s + len - 1. */
+      u32_t blocks = (u32_t)(len - 2) >> 4;
+      const u32_t *sa = (const u32_t *)(const void *)((const u8_t *)s16 - 2);
+      u32_t *da = (u32_t *)(void *)d16;
+      u32_t r0, r1, r2, w, lo, hi;
+      __asm__ __volatile__(
+        "l32i    %[r0], %[sa], 0        \n\t"
+        "ssai    16                     \n\t"
+        "loopnez %[cnt], 1f             \n\t"
+        "l32i    %[r1], %[sa], 4        \n\t"
+        "l32i    %[r2], %[sa], 8        \n\t"
+        "src     %[w],  %[r1], %[r0]    \n\t"
+        "s32i    %[w],  %[da], 0        \n\t"
+        "extui   %[lo], %[w],  0, 16    \n\t"
+        "extui   %[hi], %[w],  16, 16   \n\t"
+        "add     %[sum], %[sum], %[lo]  \n\t"
+        "add     %[sum], %[sum], %[hi]  \n\t"
+        "src     %[w],  %[r2], %[r1]    \n\t"
+        "s32i    %[w],  %[da], 4        \n\t"
+        "extui   %[lo], %[w],  0, 16    \n\t"
+        "extui   %[hi], %[w],  16, 16   \n\t"
+        "l32i    %[r1], %[sa], 12       \n\t"
+        "add     %[sum], %[sum], %[lo]  \n\t"
+        "l32i    %[r0], %[sa], 16       \n\t"
+        "add     %[sum], %[sum], %[hi]  \n\t"
+        "src     %[w],  %[r1], %[r2]    \n\t"
+        "s32i    %[w],  %[da], 8        \n\t"
+        "extui   %[lo], %[w],  0, 16    \n\t"
+        "extui   %[hi], %[w],  16, 16   \n\t"
+        "add     %[sum], %[sum], %[lo]  \n\t"
+        "add     %[sum], %[sum], %[hi]  \n\t"
+        "src     %[w],  %[r0], %[r1]    \n\t"
+        "s32i    %[w],  %[da], 12       \n\t"
+        "extui   %[lo], %[w],  0, 16    \n\t"
+        "extui   %[hi], %[w],  16, 16   \n\t"
+        "addi    %[sa], %[sa], 16       \n\t"
+        "addi    %[da], %[da], 16       \n\t"
+        "add     %[sum], %[sum], %[lo]  \n\t"
+        "add     %[sum], %[sum], %[hi]  \n\t"
+        "1:                             \n\t"
+        : [sa] "+&a"(sa), [da] "+&a"(da), [sum] "+&a"(sum),
+          [r0] "=&a"(r0), [r1] "=&a"(r1), [r2] "=&a"(r2),
+          [w] "=&a"(w), [lo] "=&a"(lo), [hi] "=&a"(hi)
+        : [cnt] "a"(blocks)
+        : "memory"
+      );
+      s16 += (blocks << 3);
+      d16 = (lwip_u16_alias_t *)(void *)da;
+      len = (u16_t)(len - (blocks << 4));
+    }
+#endif
+
     while (len >= 8) {
       u16_t h0 = s16[0];
       u16_t h1 = s16[1];

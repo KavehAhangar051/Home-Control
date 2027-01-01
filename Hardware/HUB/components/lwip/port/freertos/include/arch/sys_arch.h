@@ -84,6 +84,13 @@ typedef enum {
 bool
 sys_thread_tcpip(sys_thread_core_lock_t type);
 
+#ifdef CONFIG_LWIP_TCPIP_CORE_LOCKING
+/** Current task holding `lock_tcpip_core` (NULL when unlocked).
+ * Updated directly by LOCK/UNLOCK_TCPIP_CORE() to avoid switch-dispatch overhead
+ * while keeping `sys_thread_tcpip(LWIP_CORE_LOCK_QUERY_HOLDER)` accurate for esp_netif. */
+extern sys_thread_t g_lwip_core_lock_holder;
+#endif
+
 #ifdef __cplusplus
 }
 #endif

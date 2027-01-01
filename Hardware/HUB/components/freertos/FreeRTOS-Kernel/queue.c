@@ -55,22 +55,31 @@
  * correct privileged Vs unprivileged linkage and placement. */
 #undef MPU_WRAPPERS_INCLUDED_FROM_API_FILE /*lint !e961 !e750 !e9021. */
 
-/* Fast inline copy for 4-byte aligned items (LwIP sys_mbox pointers, uint32_t messages).
- * Inlined directly into IRAM queue copy helpers to eliminate call8 memcpy overhead inside critical sections. */
+/* Include modular Xtensa C/ASM fast-path primitives */
+#include "freertos/xtensa_rtos_fastpath.h"
+
+/* Cold out-of-line copier for queue items > 4 bytes (keeps IRAM fast paths compact). */
+static __attribute__( ( noinline ) ) void prvCopyQueueItemLarge( void * const pvDest,
+                                                                   const void * const pvSrc,
+                                                                   const UBaseType_t uxItemSize )
+{
+    rtos_queue_copy_large_inline( pvDest, pvSrc, ( size_t ) uxItemSize );
+}
+
+/* Fast inline copy for 4-byte aligned items (dominant LwIP/RTOS case).
+ * Larger items branch out-of-line to prvCopyQueueItemLarge() to save IRAM. */
 static inline __attribute__( ( always_inline ) ) void prvCopyQueueItem( void * const pvDest,
                                                                         const void * const pvSrc,
                                                                         const UBaseType_t uxItemSize )
 {
-    if( __builtin_expect( ( uxItemSize == sizeof( uint32_t ) ) &&
-                          ( ( ( ( uintptr_t ) pvDest | ( uintptr_t ) pvSrc ) & ( sizeof( uint32_t ) - 1U ) ) == 0U ), 1 ) )
+    if( RTOS_LIKELY( ( uxItemSize == sizeof( uint32_t ) ) &&
+                     ( ( ( ( uintptr_t ) pvDest | ( uintptr_t ) pvSrc ) & ( sizeof( uint32_t ) - 1U ) ) == 0U ) ) )
     {
-        ( void ) __builtin_memcpy( __builtin_assume_aligned( pvDest, sizeof( uint32_t ) ),
-                                   __builtin_assume_aligned( pvSrc, sizeof( uint32_t ) ),
-                                   sizeof( uint32_t ) );
+        *( ( uint32_t * ) pvDest ) = *( ( const uint32_t * ) pvSrc );
     }
     else
     {
-        ( void ) memcpy( pvDest, pvSrc, ( size_t ) uxItemSize );
+        prvCopyQueueItemLarge( pvDest, pvSrc, uxItemSize );
     }
 }
 
@@ -1039,7 +1048,17 @@ BaseType_t xQueueGenericSend( QueueHandle_t xQueue,
                 }
                 #else /* configUSE_QUEUE_SETS */
                 {
-                    xYieldRequired = prvCopyDataToQueue( pxQueue, pvItemToQueue, xCopyPosition );
+                    if( RTOS_UNLIKELY( ( pxQueue->uxItemSize == ( UBaseType_t ) 0U ) &&
+                                       ( pxQueue->uxQueueType != queueQUEUE_IS_MUTEX ) ) )
+                    {
+                        /* Fast path for binary/counting semaphores: skip prvCopyDataToQueue() call. */
+                        pxQueue->uxMessagesWaiting = pxQueue->uxMessagesWaiting + ( UBaseType_t ) 1U;
+                        xYieldRequired = pdFALSE;
+                    }
+                    else
+                    {
+                        xYieldRequired = prvCopyDataToQueue( pxQueue, pvItemToQueue, xCopyPosition );
+                    }
 
                     /* If there was a task waiting for data to arrive on the
                      * queue then unblock it now. */
@@ -2485,9 +2504,13 @@ static BaseType_t prvCopyDataToQueue( Queue_t * const pxQueue,
         {
             if( pxQueue->uxQueueType == queueQUEUE_IS_MUTEX )
             {
-                /* The mutex is no longer being held. */
-                xReturn = xTaskPriorityDisinherit( pxQueue->u.xSemaphore.xMutexHolder );
-                pxQueue->u.xSemaphore.xMutexHolder = NULL;
+                TaskHandle_t const xHolder = pxQueue->u.xSemaphore.xMutexHolder;
+                if( RTOS_LIKELY( xHolder != NULL ) )
+                {
+                    /* The mutex is no longer being held. */
+                    xReturn = xTaskPriorityDisinherit( xHolder );
+                    pxQueue->u.xSemaphore.xMutexHolder = NULL;
+                }
             }
             else
             {

@@ -55,6 +55,7 @@
 #include "esp_heap_caps.h"
 #include "esp_rom_sys.h"
 #include "esp_system.h"             /* required by esp_get_...() functions in portable.h. [refactor-todo] Update portable.h */
+#include "freertos/xtensa_rtos_fastpath.h"
 #include "portbenchmark.h"
 #include <limits.h>
 
@@ -544,7 +545,7 @@ static inline UBaseType_t __attribute__((always_inline)) xPortSetInterruptMaskFr
 static inline void __attribute__((always_inline)) vPortClearInterruptMaskFromISR(UBaseType_t prev_level)
 {
     portbenchmarkINTERRUPT_RESTORE(prev_level);
-    XTOS_RESTORE_JUST_INTLEVEL((int) prev_level);
+    rtos_restore_intlevel_safe((uint32_t) prev_level);
 }
 
 // ------------------ Critical Sections --------------------
