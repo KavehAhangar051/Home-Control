@@ -131,7 +131,15 @@ export default function CloudflareIntegration() {
       }
 
       // A different Worker first needs its own authenticated session. Sign-in triggers /config.
-      if (urlChanged) return;
+      if (urlChanged) {
+        toast.show({
+          title: "نشانی Worker تغییر کرد؛ برای امنیت دوباره وارد حساب شو.",
+          message: "پس از ورود، تنظیمات از Worker جدید دریافت می‌شود.",
+          tone: "info",
+        });
+
+        return;
+      }
 
       const refreshed = await requestRemoteConfigSync();
 

@@ -41,7 +41,23 @@ import type { TabSession } from "./tabSession";
 import { readWorkerPrincipal, readWorkerSession } from "./workerSession";
 
 const AUTH_REQUEST_TIMEOUT_MS = 8000;
-const STATUS_PROBE_TIMEOUT_MS = 2500;
+const STATUS_PROBE_TIMEOUT_MS = 7000;
+const SESSION_RESTORE_TIMEOUT_MS = 7000;
+const RETRY_DELAYS_MS = [500, 1200] as const;
+
+function isTransientHttpStatus(status: number): boolean {
+  return status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
+function waitForRetry(attempt: number, maxAttempts: number): Promise<void> {
+  if (attempt >= maxAttempts - 1) return Promise.resolve();
+
+  const delay = RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)] ?? 0;
+
+  return new Promise((resolve) => {
+    globalThis.setTimeout(resolve, delay);
+  });
+}
 
 interface BackendResolution {
   backend: AuthBackendKind;
@@ -445,7 +461,9 @@ async function requestWorkerJson(request: WorkerRequest): Promise<AuthActionResu
       return {
         ok: false,
         error: err.error,
-        ...(err.retryAfterSeconds !== undefined ? { retryAfterSeconds: err.retryAfterSeconds } : {}),
+        ...(err.retryAfterSeconds !== undefined
+          ? { retryAfterSeconds: err.retryAfterSeconds }
+          : {}),
       };
     }
 
@@ -508,46 +526,64 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
     );
   }
 
-  try {
-    const res = await fetchWithTimeout(
-      `${baseUrl}/auth/status`,
-      {
-        method: "GET",
-        headers: buildAuthHeaders(false, null),
-        redirect: "manual",
-      },
-      STATUS_PROBE_TIMEOUT_MS,
-    );
+  const maxAttempts = 2;
 
-    if (isCaptivePortalResponse(res)) {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const res = await fetchWithTimeout(
+        `${baseUrl}/auth/status`,
+        {
+          method: "GET",
+          headers: buildAuthHeaders(false, null),
+          redirect: "manual",
+        },
+        STATUS_PROBE_TIMEOUT_MS,
+      );
+
+      if (isCaptivePortalResponse(res)) {
+        return (
+          resolveOfflineAuthFallback(baseUrl, "captive_portal") ??
+          resolveLocalAuthFallback(baseUrl, "captive_portal")
+        );
+      }
+
+      if (res.status === 404 || res.status === 501) {
+        return resolveLocalAuthFallback(baseUrl, "server_unavailable");
+      }
+
+      if (!res.ok) {
+        if (isTransientHttpStatus(res.status) && attempt < maxAttempts - 1) {
+          await waitForRetry(attempt, maxAttempts);
+          continue;
+        }
+
+        // Auth/status may be unavailable or protected by an upstream access policy. That
+        // must never block the device-local workspace or make local control require Worker auth.
+        return (
+          resolveOfflineAuthFallback(baseUrl, "server_unavailable") ??
+          resolveLocalAuthFallback(baseUrl, "server_unavailable")
+        );
+      }
+
+      // SAFETY: the Worker payload is validated before it becomes the backend status.
+      const json = (await res.json()) as JsonValue;
+
+      return resolveAuthStatusResponse(baseUrl, json);
+    } catch (error) {
+      if (attempt < maxAttempts - 1) {
+        await waitForRetry(attempt, maxAttempts);
+        continue;
+      }
+
+      const reason: AuthOfflineReason = isAbortError(error) ? "timeout" : "server_unavailable";
+
       return (
-        resolveOfflineAuthFallback(baseUrl, "captive_portal") ??
-        resolveLocalAuthFallback(baseUrl, "captive_portal")
+        resolveOfflineAuthFallback(baseUrl, reason) ?? resolveLocalAuthFallback(baseUrl, reason)
       );
     }
-
-    if (res.status === 404 || res.status === 501) {
-      return resolveLocalAuthFallback(baseUrl, "server_unavailable");
-    }
-
-    if (!res.ok) {
-      // Auth/status may be unavailable or protected by an upstream access policy. That
-      // must never block the device-local workspace or make local control require Worker auth.
-      return (
-        resolveOfflineAuthFallback(baseUrl, "server_unavailable") ??
-        resolveLocalAuthFallback(baseUrl, "server_unavailable")
-      );
-    }
-
-    // SAFETY: the Worker payload is validated before it becomes the backend status.
-    const json = (await res.json()) as JsonValue;
-
-    return resolveAuthStatusResponse(baseUrl, json);
-  } catch (error) {
-    const reason: AuthOfflineReason = isAbortError(error) ? "timeout" : "server_unavailable";
-
-    return resolveOfflineAuthFallback(baseUrl, reason) ?? resolveLocalAuthFallback(baseUrl, reason);
   }
+
+  return resolveLocalAuthFallback(baseUrl, "server_unavailable");
 }
 
 function getActiveBackendKind(): AuthBackendKind {
@@ -556,6 +592,61 @@ function getActiveBackendKind(): AuthBackendKind {
   const baseUrl = getCloudflareWorkerUrl();
 
   return getActiveAuthBackend() ?? resolvedBackendCache.get(baseUrl) ?? "local";
+}
+
+interface WorkerPrincipalRestoreResult {
+  status: "ok" | "invalid" | "unavailable";
+  user?: AuthUser;
+  expiresAt?: number;
+}
+
+async function readWorkerPrincipalForRestore(
+  baseUrl: string,
+  accessToken: string,
+): Promise<WorkerPrincipalRestoreResult> {
+  const maxAttempts = globalThis.navigator?.onLine === false ? 1 : 2;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const response = await fetchWithTimeout(
+        `${baseUrl}/me`,
+        { method: "GET", headers: buildAuthHeaders(false, accessToken), redirect: "error" },
+        SESSION_RESTORE_TIMEOUT_MS,
+        true,
+      );
+
+      if (response.status === 401) return { status: "invalid" };
+
+      if (!response.ok) {
+        if (isTransientHttpStatus(response.status) && attempt < maxAttempts - 1) {
+          await waitForRetry(attempt, maxAttempts);
+          continue;
+        }
+
+        // A proxy/challenge/5xx/deployment error is not proof that the token was revoked.
+        return { status: "unavailable" };
+      }
+
+      const principal = await readWorkerPrincipal(response);
+
+      if (!principal) return { status: "unavailable" };
+
+      return {
+        status: "ok",
+        user: principal.user,
+        ...(principal.expiresAt !== undefined ? { expiresAt: principal.expiresAt } : {}),
+      };
+    } catch {
+      if (attempt < maxAttempts - 1) {
+        await waitForRetry(attempt, maxAttempts);
+        continue;
+      }
+
+      return { status: "unavailable" };
+    }
+  }
+
+  return { status: "unavailable" };
 }
 
 /** Validate the original token (or restore offline access for an enrolled cached user when unreachable). */
@@ -568,67 +659,47 @@ export async function restoreAuthSession(
 
   if (baseUrl !== getCloudflareWorkerUrl()) return null;
 
-  // A local fallback with an offline/error reason means the configured Worker did not
-  // authoritatively answer /auth/status. Keep a Worker ticket for a later retry rather than
-  // treating the temporary fallback backend as proof that the account/session was revoked.
-  if (
-    backend === "cloudflare" &&
-    status.backend !== "cloudflare" &&
-    status.offlineReason &&
-    !status.offlineFallback
-  ) {
-    return "unavailable";
-  }
-
-  if (expiresAt <= Date.now() || !status.initialized || !status.authEnabled) return null;
-
-  if (backend === "cloudflare" && status.offlineFallback) {
-    return (await getRemoteOfflineAuthVault(baseUrl).restoreCachedSession(userId)) ?? "unavailable";
-  }
-
-  if (backend !== status.backend) return null;
+  if (expiresAt <= Date.now()) return null;
 
   let user: AuthUser | null = null;
   let nextExpiresAt = expiresAt;
 
-  if (backend === "local") {
+  if (backend === "cloudflare") {
+    if (status.backend === "cloudflare" && (!status.initialized || !status.authEnabled))
+      return null;
+
+    if (!baseUrl || isMixedContentWorkerUrl(baseUrl)) return null;
+
+    const principal = await readWorkerPrincipalForRestore(baseUrl, accessToken);
+
+    if (principal.status === "invalid") return null;
+
+    if (principal.status === "unavailable" || !principal.user) {
+      if (status.offlineFallback) {
+        return (
+          (await getRemoteOfflineAuthVault(baseUrl).restoreCachedSession(userId)) ?? "unavailable"
+        );
+      }
+
+      return "unavailable";
+    }
+
+    user = principal.user;
+    nextExpiresAt =
+      principal.expiresAt && principal.expiresAt > expiresAt ? principal.expiresAt : expiresAt;
+  } else {
+    if (status.backend !== "local") return null;
+
+    if (!status.initialized || !status.authEnabled) return null;
+
     const vault = status.offlineFallback
       ? getRemoteOfflineAuthVault(baseUrl)
       : defaultLocalAuthVault;
-
     const result = await vault.restoreSession(accessToken);
 
     if (result.ok && result.data) {
       user = result.data.user;
       nextExpiresAt = result.data.expiresAt;
-    }
-  } else {
-    if (!baseUrl || isMixedContentWorkerUrl(baseUrl)) return null;
-
-    try {
-      const response = await fetchWithTimeout(
-        `${baseUrl}/me`,
-        { method: "GET", headers: buildAuthHeaders(false, accessToken), redirect: "error" },
-        STATUS_PROBE_TIMEOUT_MS,
-        true,
-      );
-
-      if (response.status === 408 || response.status === 429 || response.status >= 500) {
-        return "unavailable";
-      }
-
-      if (!response.ok) return null;
-
-      const principal = await readWorkerPrincipal(response);
-
-      if (!principal) return null;
-
-      user = principal.user;
-      nextExpiresAt =
-        principal.expiresAt && principal.expiresAt > expiresAt ? principal.expiresAt : expiresAt;
-    } catch {
-      // A network failure is not a successful login or a revocation. Allow offline fallback or retry.
-      return "unavailable";
     }
   }
 
@@ -659,12 +730,134 @@ export async function restoreAuthSession(
   return session;
 }
 
+type WorkerSignInOutcome =
+  | { kind: "session"; session: AuthSession }
+  | { kind: "rejected"; result: AuthActionResult<AuthSession> }
+  | { kind: "unavailable" };
+
+async function authenticateWithWorker(
+  baseUrl: string,
+  input: LoginInput | BootstrapOwnerInput,
+  bootstrap: boolean,
+): Promise<WorkerSignInOutcome> {
+  const maxAttempts = 2;
+  const fallback = bootstrap
+    ? "راه‌اندازی حساب رئیس سامانه ناموفق بود."
+    : "نام کاربری یا رمز عبور نادرست است.";
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const res = await fetchWithTimeout(
+        `${baseUrl}/auth/${bootstrap ? "bootstrap" : "login"}`,
+        {
+          method: "POST",
+          headers: buildAuthHeaders(true, null),
+          body: JSON.stringify(input),
+        },
+        AUTH_REQUEST_TIMEOUT_MS,
+      );
+
+      if (!res.ok) {
+        if (res.status === 404 || res.status === 405 || res.status === 501) {
+          return { kind: "unavailable" };
+        }
+
+        if (isTransientHttpStatus(res.status) && attempt < maxAttempts - 1) {
+          try {
+            await res.body?.cancel();
+          } catch {
+            // The retry only needs the status code, not the discarded body.
+          }
+          await waitForRetry(attempt, maxAttempts);
+          continue;
+        }
+
+        const err = await readWorkerError(res, fallback, false);
+
+        return {
+          kind: "rejected",
+          result: {
+            ok: false,
+            error: err.error,
+            ...(err.retryAfterSeconds !== undefined
+              ? { retryAfterSeconds: err.retryAfterSeconds }
+              : {}),
+          },
+        };
+      }
+
+      const session = await readWorkerSession(res);
+
+      if (!session) {
+        return {
+          kind: "rejected",
+          result: { ok: false, error: "پاسخ سرور برای نشست کاربری معتبر نیست." },
+        };
+      }
+
+      return { kind: "session", session };
+    } catch {
+      if (attempt < maxAttempts - 1) {
+        await waitForRetry(attempt, maxAttempts);
+        continue;
+      }
+
+      return { kind: "unavailable" };
+    }
+  }
+
+  return { kind: "unavailable" };
+}
+
 export async function signInAccount(
   input: LoginInput | BootstrapOwnerInput,
 ): Promise<AuthActionResult<AuthSession>> {
   const baseUrl = getCloudflareWorkerUrl();
-  const probe = await probeAuthStatus();
   const bootstrap = "workspaceName" in input;
+  const localOnlyMode = defaultLocalAuthVault.getStatus().localOnly;
+  const preferWorker =
+    isCloudflareEnabled() &&
+    !localOnlyMode &&
+    baseUrl !== "" &&
+    globalThis.navigator?.onLine !== false;
+
+  if (preferWorker) {
+    const outcome = await authenticateWithWorker(baseUrl, input, bootstrap);
+
+    if (baseUrl !== getCloudflareWorkerUrl()) {
+      return { ok: false, error: "نشانی سرور تغییر کرد؛ دوباره وارد شو." };
+    }
+
+    if (outcome.kind === "session") {
+      clearAuthBackendCache(baseUrl);
+
+      try {
+        const offlineVault = getRemoteOfflineAuthVault(baseUrl);
+        const workspaceName =
+          ("workspaceName" in input ? input.workspaceName.trim() : "") ||
+          offlineVault.getStatus().workspaceName ||
+          "خانه هوشمند";
+
+        await offlineVault.cacheRemoteAccount(input, outcome.session.user, workspaceName);
+      } catch {
+        // Online sign-in remains successful even when local storage is unavailable.
+      }
+
+      return { ok: true, data: outcome.session };
+    }
+
+    if (outcome.kind === "rejected") return outcome.result;
+
+    if (!bootstrap) {
+      const offline = await getRemoteOfflineAuthVault(baseUrl).login(input);
+
+      if (offline.ok) return offline;
+
+      return { ok: false, error: "خطا در برقراری ارتباط با سرور برای ورود." };
+    }
+  }
+
+  const probe = await probeAuthStatus();
 
   if (!probe.ok || !probe.data) {
     return { ok: false, error: probe.error || "خطا در بررسی وضعیت سامانه." };
@@ -715,7 +908,9 @@ export async function signInAccount(
       return {
         ok: false,
         error: err.error,
-        ...(err.retryAfterSeconds !== undefined ? { retryAfterSeconds: err.retryAfterSeconds } : {}),
+        ...(err.retryAfterSeconds !== undefined
+          ? { retryAfterSeconds: err.retryAfterSeconds }
+          : {}),
       };
     }
 
@@ -1007,10 +1202,10 @@ export async function saveOwnUserPreferences(
       });
 
       return result.ok
-      ? { ok: true }
-      : result.error !== undefined
-        ? { ok: false, error: result.error }
-        : { ok: false };
+        ? { ok: true }
+        : result.error !== undefined
+          ? { ok: false, error: result.error }
+          : { ok: false };
     },
   );
 }
@@ -1224,7 +1419,9 @@ export async function fetchBackgroundPushConfig(): Promise<BackgroundPushConfigR
     return { ok: false, error: "پاسخ تنظیمات اعلان از سرور معتبر نیست." };
   }
 
-  const webPublicKey = isJsonString(result.data["webPublicKey"]) ? result.data["webPublicKey"] : null;
+  const webPublicKey = isJsonString(result.data["webPublicKey"])
+    ? result.data["webPublicKey"]
+    : null;
   return {
     ok: true,
     data: {

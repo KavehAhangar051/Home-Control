@@ -187,7 +187,7 @@ export default function VoiceCommandsEditor() {
             slide={{ direction: "up", offset: 6 }}
             transition={{ duration: 0.18, ease: EASE_OUT }}
           >
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-border-color p-4">
+            <div className="flex items-start justify-between gap-3 rounded-2xl border border-dashed border-border-color p-3 @min-[24rem]/settings-card:items-center @min-[24rem]/settings-card:p-4">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-bg-primary text-accent3">
                   <Mic className="size-4" aria-hidden="true" />
@@ -209,8 +209,8 @@ export default function VoiceCommandsEditor() {
               const validActions = cmd.actions.filter((a) => a.targetPin);
               return (
                 <li key={cmd.id}>
-                  <article className="flex flex-col gap-2.5 rounded-2xl border border-border-color bg-card-bg-solid p-3 transition-colors hover:border-border-color/90 sm:p-3.5">
-                    <div className="flex items-start justify-between gap-2">
+                  <article className="flex min-w-0 flex-col gap-2.5 rounded-2xl border border-border-color bg-card-bg-solid p-3 transition-colors hover:border-border-color/90 sm:p-3.5">
+                    <div className="flex min-w-0 flex-col gap-2 @min-[24rem]/settings-card:flex-row @min-[24rem]/settings-card:items-start @min-[24rem]/settings-card:justify-between">
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="heading-item break-words text-text-primary">
@@ -222,7 +222,7 @@ export default function VoiceCommandsEditor() {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1.5">
+                      <div className="flex w-full shrink-0 flex-wrap items-center justify-end gap-1.5 @min-[24rem]/settings-card:w-auto">
                         <Button
                           type="button"
                           variant="outline"
@@ -252,7 +252,7 @@ export default function VoiceCommandsEditor() {
                           return (
                             <li
                               key={`${cmd.id}-${pin}`}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-border-color bg-bg-primary px-2 py-1 text-xs"
+                              className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-border-color bg-bg-primary px-2 py-1 text-xs"
                             >
                               <span
                                 className={cn(
@@ -260,7 +260,9 @@ export default function VoiceCommandsEditor() {
                                   action.actionOn ? "bg-emerald-400" : "bg-rose-400",
                                 )}
                               />
-                              <span className="font-medium text-text-primary">{label}</span>
+                              <span className="min-w-0 break-words font-medium text-text-primary">
+                                {label}
+                              </span>
                               <span
                                 className={cn(
                                   "text-[11px] font-semibold",

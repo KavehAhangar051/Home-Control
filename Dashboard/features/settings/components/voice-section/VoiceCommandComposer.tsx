@@ -204,7 +204,7 @@ export default function VoiceCommandComposer({
                   <div
                     key={seg.pin}
                     className={cn(
-                      "flex items-center justify-between gap-2 rounded-xl border p-2 transition-colors",
+                      "flex min-w-0 flex-col gap-2 rounded-xl border p-2 transition-colors @min-[22rem]/settings-card:flex-row @min-[22rem]/settings-card:items-center @min-[22rem]/settings-card:justify-between",
                       selected
                         ? "border-accent3/60 bg-accent3/8"
                         : "border-border-color bg-bg-primary/60 hover:border-border-color/90",
@@ -242,7 +242,7 @@ export default function VoiceCommandComposer({
 
                     <fieldset
                       aria-label={`حالت ${seg.title || seg.pin}`}
-                      className="m-0 inline-flex shrink-0 rounded-lg border border-border-color bg-bg-main p-0.5"
+                      className="m-0 inline-flex shrink-0 self-start rounded-lg border border-border-color bg-bg-main p-0.5 @min-[22rem]/settings-card:self-auto"
                     >
                       <button
                         type="button"
@@ -286,7 +286,7 @@ export default function VoiceCommandComposer({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-fluid-xs border-t border-border-color/80 pt-3 sm:flex sm:justify-end">
+        <div className="grid grid-cols-1 gap-fluid-xs border-t border-border-color/80 pt-3 @min-[22rem]/settings-card:grid-cols-2 sm:flex sm:justify-end">
           <Button
             type="submit"
             variant="accent"

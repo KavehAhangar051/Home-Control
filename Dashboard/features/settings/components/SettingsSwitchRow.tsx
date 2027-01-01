@@ -46,7 +46,7 @@ export default function SettingsSwitchRow({
     >
       <span className="min-w-0 flex-1 space-y-1">
         <span
-          className={`flex items-center gap-1.5 text-sm font-semibold ${pressed ? "text-accent3" : "text-text-primary"}`}
+          className={`flex min-w-0 items-center gap-1.5 break-words text-sm font-semibold ${pressed ? "text-accent3" : "text-text-primary"}`}
         >
           {Icon && (
             <Icon aria-hidden="true" animateOnHover={!reduceMotion} className="size-4 shrink-0" />

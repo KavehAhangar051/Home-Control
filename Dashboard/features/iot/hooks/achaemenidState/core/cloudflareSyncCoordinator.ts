@@ -106,7 +106,7 @@ export async function executeCloudflareInitSync(
   const maxAttempts = Math.max(1, deps.maxAttempts ?? 2);
   const hydrateCache = options?.hydrateCache ?? true;
   const preserveCurrentStateOnFailure = options?.preserveCurrentStateOnFailure ?? false;
-  const firstAttemptTimeoutMs = options?.requestTimeoutMs ?? 3000;
+  const firstAttemptTimeoutMs = options?.requestTimeoutMs ?? 7000;
   const silent = options?.silent ?? false;
 
   const sleep =
@@ -192,7 +192,8 @@ export async function executeCloudflareInitSync(
     }
 
     try {
-      const timeoutMs = attemptCount === 1 ? firstAttemptTimeoutMs : 1800;
+      const timeoutMs =
+        attemptCount === 1 ? firstAttemptTimeoutMs : Math.max(firstAttemptTimeoutMs, 7000);
       const localSignatureBeforeFetch = deps.getLocalConfigSignature?.();
       let cfConfig = await deps.fetchConfig(timeoutMs);
 
