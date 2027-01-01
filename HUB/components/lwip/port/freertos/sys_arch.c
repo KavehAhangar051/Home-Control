@@ -13,6 +13,9 @@
 #include "freertos/task.h"
 #include "freertos/semphr.h"
 #include "freertos/queue.h"
+#if defined(__XTENSA__) && !defined(__ASSEMBLER__)
+#include "freertos/xtensa_rtos_fastpath.h"
+#endif
 #include "lwip/debug.h"
 #include "lwip/def.h"
 #include "lwip/sys.h"
@@ -27,7 +30,13 @@
 
 static const char* TAG = "lwip_arch";
 
+#if LWIP_TCPIP_CORE_LOCKING
+/* Recursive spinlock for short SYS_ARCH_PROTECT() regions (audited: non-blocking when core locking is on). */
+static portMUX_TYPE g_lwip_protect_mux = portMUX_INITIALIZER_UNLOCKED;
+sys_thread_t g_lwip_core_lock_holder = NULL;
+#else
 static sys_mutex_t g_lwip_protect_mutex = NULL;
+#endif
 
 static pthread_key_t sys_thread_sem_key;
 static void sys_thread_sem_free(void* data);
@@ -420,11 +429,13 @@ sys_thread_new(const char *name, lwip_thread_fn thread, void *arg, int stacksize
 void
 sys_init(void)
 {
+#if !LWIP_TCPIP_CORE_LOCKING
   if (!g_lwip_protect_mutex) {
     if (ERR_OK != sys_mutex_new(&g_lwip_protect_mutex)) {
       ESP_LOGE(TAG, "sys_init: failed to init lwip protect mutex");
     }
   }
+#endif
 
   // Create the pthreads key for the per-thread semaphore storage
   pthread_key_create(&sys_thread_sem_key, sys_thread_sem_free);
@@ -464,10 +475,21 @@ sys_now(void)
 sys_prot_t
 sys_arch_protect(void)
 {
+#if LWIP_TCPIP_CORE_LOCKING
+#if defined(__XTENSA__)
+  uint32_t prev_ps = XTOS_SET_INTLEVEL(XCHAL_EXCM_LEVEL);
+  rtos_spinlock_acquire_masked(&g_lwip_protect_mux, SPINLOCK_WAIT_FOREVER, xt_utils_get_raw_core_id());
+  return (sys_prot_t)prev_ps;
+#else
+  portENTER_CRITICAL(&g_lwip_protect_mux);
+  return (sys_prot_t)1;
+#endif
+#else
   /* g_lwip_protect_mutex is created once in sys_init(); avoid null-check branching on hot path. */
   LWIP_ASSERT("lwip protect mutex not initialized", g_lwip_protect_mutex != NULL);
   sys_mutex_lock(&g_lwip_protect_mutex);
   return (sys_prot_t) 1;
+#endif
 }
 
 /**
@@ -478,8 +500,18 @@ sys_arch_protect(void)
 void
 sys_arch_unprotect(sys_prot_t pval)
 {
+#if LWIP_TCPIP_CORE_LOCKING
+#if defined(__XTENSA__)
+  rtos_spinlock_release_masked(&g_lwip_protect_mux);
+  rtos_restore_intlevel_safe((uint32_t)pval);
+#else
+  LWIP_UNUSED_ARG(pval);
+  portEXIT_CRITICAL(&g_lwip_protect_mux);
+#endif
+#else
   LWIP_UNUSED_ARG(pval);
   sys_mutex_unlock(&g_lwip_protect_mutex);
+#endif
 }
 
 /*
@@ -565,9 +597,6 @@ bool
 sys_thread_tcpip(sys_thread_core_lock_t type)
 {
     static sys_thread_t lwip_task = NULL;
-#if LWIP_TCPIP_CORE_LOCKING
-    static sys_thread_t core_lock_holder = NULL;
-#endif
     switch (type) {
         default:
             return false;
@@ -579,12 +608,12 @@ sys_thread_tcpip(sys_thread_core_lock_t type)
             return true;
 #if LWIP_TCPIP_CORE_LOCKING
         case LWIP_CORE_LOCK_QUERY_HOLDER:
-            return lwip_task ? core_lock_holder == (sys_thread_t) xTaskGetCurrentTaskHandle() : true;
+            return lwip_task ? g_lwip_core_lock_holder == (sys_thread_t) xTaskGetCurrentTaskHandle() : true;
         case LWIP_CORE_LOCK_MARK_HOLDER:
-            core_lock_holder = (sys_thread_t) xTaskGetCurrentTaskHandle();
+            g_lwip_core_lock_holder = (sys_thread_t) xTaskGetCurrentTaskHandle();
             return true;
         case LWIP_CORE_LOCK_UNMARK_HOLDER:
-            core_lock_holder = NULL;
+            g_lwip_core_lock_holder = NULL;
             return true;
 #else
         case LWIP_CORE_LOCK_QUERY_HOLDER:

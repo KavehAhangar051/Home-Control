@@ -104,7 +104,11 @@
 #define configUSE_MUTEXES                        1
 #define configUSE_RECURSIVE_MUTEXES              1
 #define configUSE_COUNTING_SEMAPHORES            1
-#define configUSE_QUEUE_SETS                     1
+#ifdef CONFIG_FREERTOS_USE_QUEUE_SETS
+    #define configUSE_QUEUE_SETS                 1
+#else
+    #define configUSE_QUEUE_SETS                 0
+#endif
 #define configQUEUE_REGISTRY_SIZE                CONFIG_FREERTOS_QUEUE_REGISTRY_SIZE
 #define configUSE_TASK_NOTIFICATIONS             1
 #define configTASK_NOTIFICATION_ARRAY_ENTRIES    CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES
@@ -129,7 +133,11 @@
 #else /* CONFIG_FREERTOS_ENABLE_BACKWARD_COMPATIBILITY */
     #define configENABLE_BACKWARD_COMPATIBILITY        0
 #endif /* CONFIG_FREERTOS_ENABLE_BACKWARD_COMPATIBILITY */
-#define configASSERT( a )    assert( a )
+#ifdef CONFIG_FREERTOS_DISABLE_ASSERTS
+    #define configASSERT( a )    ( ( void ) 0 )
+#else
+    #define configASSERT( a )    assert( a )
+#endif
 
 /* ----------------------- Memory  ------------------------- */
 
@@ -195,7 +203,10 @@
 
 /* ------------------------ List --------------------------- */
 
-#define configLIST_VOLATILE    volatile                     /* We define List elements as volatile to prevent the compiler from optimizing out essential code */
+/* List links are mutated exclusively under kernel/queue spinlocks or masked interrupts;
+ * leaving configLIST_VOLATILE empty eliminates redundant Xtensa `memw` pipeline stalls
+ * in list.c/tasks.c/queue.c while keeping List_t.uxNumberOfItems volatile for lockless reads. */
+#define configLIST_VOLATILE
 
 /* -------------------- API Includes ----------------------- */
 

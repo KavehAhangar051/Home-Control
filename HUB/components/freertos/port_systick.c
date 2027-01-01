@@ -25,6 +25,7 @@
 #endif /* CONFIG_FREERTOS_SYSTICK_USES_CCOUNT */
 
 BaseType_t xPortSysTickHandler(void);
+static inline BaseType_t __attribute__((always_inline)) xPortSysTickHandlerForCore(uint32_t cpuid);
 
 /* --------------------------------------------- SYSTIMER Implementation -----------------------------------------------
  * Implementation of a tick interrupt using the SYSTIMER perpiheral
@@ -146,7 +147,7 @@ void SysTickIsrHandler(void *arg)
         if (now >= (uint64_t)period) {
             s_alarm_period_ticks[cpuid] = period;
             s_next_tick_cnt[cpuid] = (now / (uint64_t)period + 1ULL) * (uint64_t)period;
-            xPortSysTickHandler();
+            xPortSysTickHandlerForCore(cpuid);
         }
         if (!systimer_ll_is_alarm_int_fired(systimer_hal->dev, alarm_id)) {
 #ifdef CONFIG_PM_TRACE
@@ -171,7 +172,7 @@ void SysTickIsrHandler(void *arg)
             if (__builtin_expect(now < next_after, 1)) {
                 /* Fast path: single tick elapsed — zero 64-bit division. */
                 s_next_tick_cnt[cpuid] = next_after;
-                xPortSysTickHandler();
+                xPortSysTickHandlerForCore(cpuid);
             } else {
                 /* Rare catch-up path when ISR service was delayed across multiple ticks. */
                 uint32_t diff = 1U;
@@ -182,7 +183,7 @@ void SysTickIsrHandler(void *arg)
                 }
                 s_next_tick_cnt[cpuid] = next;
                 do {
-                    xPortSysTickHandler();
+                    xPortSysTickHandlerForCore(cpuid);
                 } while (--diff);
             }
         }
@@ -225,7 +226,7 @@ void vPortSetupTimer(void)
  *  - SysTickIsrHandler for xtensa with CONFIG_FREERTOS_SYSTICK_USES_SYSTIMER
  *  - SysTickIsrHandler for riscv
  */
-BaseType_t xPortSysTickHandler(void)
+static inline BaseType_t __attribute__((always_inline)) xPortSysTickHandlerForCore(uint32_t cpuid)
 {
 #if configBENCHMARK
     portbenchmarkIntLatency();
@@ -242,12 +243,13 @@ BaseType_t xPortSysTickHandler(void)
     UBaseType_t uxSavedStatus = taskENTER_CRITICAL_FROM_ISR();
     // Amazon SMP FreeRTOS requires that only core 0 calls xTaskIncrementTick()
 #if ( configNUM_CORES > 1 )
-    if (portGET_CORE_ID() == 0) {
+    if (cpuid == 0U) {
         xSwitchRequired = xTaskIncrementTick();
     } else {
         xSwitchRequired = pdFALSE;
     }
 #else /* configNUM_CORES > 1 */
+    (void) cpuid;
     xSwitchRequired = xTaskIncrementTick();
 #endif /* configNUM_CORES > 1 */
     taskEXIT_CRITICAL_FROM_ISR(uxSavedStatus);
@@ -258,12 +260,13 @@ BaseType_t xPortSysTickHandler(void)
         - core 0 calls xTaskIncrementTick()
         - core 1 calls xTaskIncrementTickOtherCores()
     */
-    if (xPortGetCoreID() == 0) {
+    if (cpuid == 0U) {
         xSwitchRequired = xTaskIncrementTick();
     } else {
         xSwitchRequired = xTaskIncrementTickOtherCores();
     }
 #else /* configNUM_CORES > 1 */
+    (void) cpuid;
     /*
     Vanilla (single core) FreeRTOS expects that xTaskIncrementTick() cannot be interrupted (i.e., no nested
     interrupts). Thus we have to disable interrupts before calling it.
@@ -281,4 +284,9 @@ BaseType_t xPortSysTickHandler(void)
         traceISR_EXIT();
     }
     return xSwitchRequired;
+}
+
+BaseType_t xPortSysTickHandler(void)
+{
+    return xPortSysTickHandlerForCore((uint32_t) xPortGetCoreID());
 }

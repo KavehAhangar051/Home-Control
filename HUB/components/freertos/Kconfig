@@ -234,6 +234,21 @@ menu "FreeRTOS"
                 Set the timer task's command queue length (see configTIMER_QUEUE_LENGTH documentation for more
                 details).
 
+        config FREERTOS_DISABLE_ASSERTS
+            bool "Disable FreeRTOS configASSERT() checks (Release speed mode)"
+            default n
+            help
+                Compiles configASSERT() away to ((void)0). Eliminates ~198 assert checks and
+                24 xTaskGetSchedulerState() calls (each with rsil + prid + memw) from hot
+                kernel paths. Enable only for verified release builds.
+
+        config FREERTOS_USE_QUEUE_SETS
+            bool "configUSE_QUEUE_SETS"
+            default n
+            help
+                Enable FreeRTOS Queue Sets support. Disabling saves 4 bytes per queue/mutex/semaphore,
+                removes prvNotifyQueueSetContainer() from IRAM, and drops a branch in every send/give.
+
         config FREERTOS_QUEUE_REGISTRY_SIZE
             int "configQUEUE_REGISTRY_SIZE"
             range 0 20

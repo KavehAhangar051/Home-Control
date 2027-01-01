@@ -155,9 +155,16 @@ _frxt_int_enter:
     beqz    a2,  1f
     s32i    a1,  a2, TOPOFSTACK_OFFS    /* pxCurrentTCBs->pxTopOfStack = SP */
     movi    a1,  port_IntStack+configISR_STACK_SIZE   /* a1 = top of intr stack for CPU 0  */
+#if configNUM_CORES == 2
+    beqz    a4,  .L_isr_stk_done
+    movi    a2,  configISR_STACK_SIZE
+    add     a1,  a1, a2                 /* core 1 stack top without hardware mull */
+.L_isr_stk_done:
+#elif configNUM_CORES > 2
     movi    a2,  configISR_STACK_SIZE   /* add configISR_STACK_SIZE * cpu_num to arrive at top of stack for cpu_num */
     mull    a2,  a4, a2
     add     a1,  a1, a2                 /* for current proc */
+#endif
 
     #if CONFIG_FREERTOS_FPU_IN_ISR && XCHAL_CP_NUM > 0
     rsr     a3, CPENABLE                /* Restore thread scope CPENABLE */
@@ -455,12 +462,11 @@ _frxt_dispatch:
     #endif
     l32i    a3,  a2, 0
     l32i    sp,  a3, TOPOFSTACK_OFFS     /* SP = next_TCB->pxTopOfStack;  */
-    s32i    a3,  a2, 0
 
 #if ( configNUM_CORES > 1 )
     /* Indicate that this CPU has completed startup. */
-    movi    a2, port_uxCoreStartupDone  /* a2 = &port_uxCoreStartupDone */
     getcoreid a3
+    movi    a2, port_uxCoreStartupDone  /* a2 = &port_uxCoreStartupDone */
     addx4   a2, a3, a2                  /* a2 = &port_uxCoreStartupDone[coreid] */
     movi    a3, 1                       /* a3 = 1 */
     s32i    a3, a2, 0                   /* port_uxCoreStartupDone[coreid] = 1 */
