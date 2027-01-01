@@ -38,8 +38,20 @@ sys_thread_t g_lwip_core_lock_holder = NULL;
 static sys_mutex_t g_lwip_protect_mutex = NULL;
 #endif
 
+#if (CONFIG_FREERTOS_THREAD_LOCAL_STORAGE_POINTERS >= 2) && defined(CONFIG_FREERTOS_TLSP_DELETION_CALLBACKS)
+#define LWIP_USE_DIRECT_FREERTOS_TLS 1
+#define LWIP_THREAD_SEM_TLS_INDEX    1
+static void sys_thread_sem_free(void* data);
+static void sys_thread_sem_tls_del_cb(int index, void *data)
+{
+  (void)index;
+  sys_thread_sem_free(data);
+}
+#else
+#define LWIP_USE_DIRECT_FREERTOS_TLS 0
 static pthread_key_t sys_thread_sem_key;
 static void sys_thread_sem_free(void* data);
+#endif
 
 #if !LWIP_COMPAT_MUTEX
 
@@ -437,8 +449,10 @@ sys_init(void)
   }
 #endif
 
+#if !LWIP_USE_DIRECT_FREERTOS_TLS
   // Create the pthreads key for the per-thread semaphore storage
   pthread_key_create(&sys_thread_sem_key, sys_thread_sem_free);
+#endif
 
   esp_vfs_lwip_sockets_register();
 }
@@ -520,9 +534,13 @@ sys_arch_unprotect(sys_prot_t pval)
 sys_sem_t*
 sys_thread_sem_get(void)
 {
+#if LWIP_USE_DIRECT_FREERTOS_TLS
+  sys_sem_t *sem = (sys_sem_t *)pvTaskGetThreadLocalStoragePointer(NULL, LWIP_THREAD_SEM_TLS_INDEX);
+#else
   sys_sem_t *sem = pthread_getspecific(sys_thread_sem_key);
+#endif
 
-  if (!sem) {
+  if (__builtin_expect(!sem, 0)) {
       sem = sys_thread_sem_init();
   }
   LWIP_DEBUGF(SYS_DEBUG, ("sem_get s=%p\n", sem));
@@ -573,18 +591,30 @@ sys_thread_sem_init(void)
     return 0;
   }
 
+#if LWIP_USE_DIRECT_FREERTOS_TLS
+  vTaskSetThreadLocalStoragePointerAndDelCallback(NULL, LWIP_THREAD_SEM_TLS_INDEX, sem, sys_thread_sem_tls_del_cb);
+#else
   pthread_setspecific(sys_thread_sem_key, sem);
+#endif
   return sem;
 }
 
 void
 sys_thread_sem_deinit(void)
 {
+#if LWIP_USE_DIRECT_FREERTOS_TLS
+  sys_sem_t *sem = (sys_sem_t *)pvTaskGetThreadLocalStoragePointer(NULL, LWIP_THREAD_SEM_TLS_INDEX);
+  if (sem != NULL) {
+    sys_thread_sem_free(sem);
+    vTaskSetThreadLocalStoragePointerAndDelCallback(NULL, LWIP_THREAD_SEM_TLS_INDEX, NULL, NULL);
+  }
+#else
   sys_sem_t *sem = pthread_getspecific(sys_thread_sem_key);
   if (sem != NULL) {
     sys_thread_sem_free(sem);
     pthread_setspecific(sys_thread_sem_key, NULL);
   }
+#endif
 }
 
 void

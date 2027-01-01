@@ -37,6 +37,12 @@ extern "C" {
 #ifndef ntohl
 #define ntohl(x) __builtin_bswap32(x)
 #endif
+#ifndef lwip_htons
+#define lwip_htons(x) __builtin_bswap16(x)
+#endif
+#ifndef lwip_htonl
+#define lwip_htonl(x) __builtin_bswap32(x)
+#endif
 
 #ifndef CONFIG_LWIP_ESP_LWIP_ASSERT
 #define LWIP_NOASSERT 1

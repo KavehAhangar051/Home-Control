@@ -11,6 +11,9 @@
 
 #include <stdint.h>
 #include "freertos/FreeRTOS.h"
+#if defined(__XTENSA__) && !defined(__ASSEMBLER__)
+#include "freertos/xtensa_rtos_fastpath.h"
+#endif
 #include "esp_attr.h"
 #include "lwip/mem.h"
 #include "lwip/esp_pbuf_ref.h"
@@ -59,12 +62,23 @@ __attribute__((constructor)) static void esp_pbuf_slab_init(void)
 static inline IRAM_ATTR esp_custom_pbuf_t *esp_pbuf_slab_alloc(void)
 {
     esp_pbuf_slab_slot_t *slot;
+#if defined(__XTENSA__)
+    uint32_t prev_ps = XTOS_SET_INTLEVEL(XCHAL_EXCM_LEVEL);
+    rtos_spinlock_acquire_masked(&s_esp_pbuf_slab_mux, SPINLOCK_WAIT_FOREVER, xt_utils_get_raw_core_id());
+    slot = s_esp_pbuf_free_head;
+    if (__builtin_expect(slot != NULL, 1)) {
+        s_esp_pbuf_free_head = slot->next;
+    }
+    rtos_spinlock_release_masked(&s_esp_pbuf_slab_mux);
+    rtos_restore_intlevel_safe(prev_ps);
+#else
     portENTER_CRITICAL(&s_esp_pbuf_slab_mux);
     slot = s_esp_pbuf_free_head;
     if (__builtin_expect(slot != NULL, 1)) {
         s_esp_pbuf_free_head = slot->next;
     }
     portEXIT_CRITICAL(&s_esp_pbuf_slab_mux);
+#endif
     return (slot != NULL) ? &slot->item : NULL;
 }
 
@@ -74,10 +88,19 @@ static inline IRAM_ATTR void esp_pbuf_slab_free(esp_custom_pbuf_t *ptr)
     uintptr_t base = (uintptr_t)s_esp_pbuf_slab;
     if (__builtin_expect((addr - base) < sizeof(s_esp_pbuf_slab), 1)) {
         esp_pbuf_slab_slot_t *slot = (esp_pbuf_slab_slot_t *)(void *)ptr;
+#if defined(__XTENSA__)
+        uint32_t prev_ps = XTOS_SET_INTLEVEL(XCHAL_EXCM_LEVEL);
+        rtos_spinlock_acquire_masked(&s_esp_pbuf_slab_mux, SPINLOCK_WAIT_FOREVER, xt_utils_get_raw_core_id());
+        slot->next = s_esp_pbuf_free_head;
+        s_esp_pbuf_free_head = slot;
+        rtos_spinlock_release_masked(&s_esp_pbuf_slab_mux);
+        rtos_restore_intlevel_safe(prev_ps);
+#else
         portENTER_CRITICAL(&s_esp_pbuf_slab_mux);
         slot->next = s_esp_pbuf_free_head;
         s_esp_pbuf_free_head = slot;
         portEXIT_CRITICAL(&s_esp_pbuf_slab_mux);
+#endif
         return;
     }
     mem_free(ptr);

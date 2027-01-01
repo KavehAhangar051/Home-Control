@@ -45,7 +45,7 @@
 #if !NO_SYS
 /** Table to quickly map an lwIP error (err_t) to a socket error
   * by using -err as an index */
-static const int err_to_errno_table[] = {
+const int err_to_errno_table[17] = {
   0,             /* ERR_OK          0      No error, everything OK. */
   ENOMEM,        /* ERR_MEM        -1      Out of memory error.     */
   ENOBUFS,       /* ERR_BUF        -2      Buffer error.            */
@@ -64,15 +64,6 @@ static const int err_to_errno_table[] = {
   ENOTCONN,      /* ERR_CLSD       -15     Connection closed.       */
   EIO            /* ERR_ARG        -16     Illegal argument.        */
 };
-
-int
-err_to_errno(err_t err)
-{
-  if ((err > 0) || (-err >= (err_t)LWIP_ARRAYSIZE(err_to_errno_table))) {
-    return EIO;
-  }
-  return err_to_errno_table[-err];
-}
 #endif /* !NO_SYS */
 
 #ifdef LWIP_DEBUG
