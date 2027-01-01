@@ -20,13 +20,20 @@ export default function DashboardClientEntry() {
     const warmSegmentIconPack = async () => {
       const { preloadSegmentIconPack } = await import("@/features/iot/public/preloadSegmentIconPack");
 
-      if (!cancelled) preloadSegmentIconPack(usePreferencesStore.getState().dashboardIconStyle);
+      if (!cancelled) {
+        const state = usePreferencesStore.getState();
+
+        preloadSegmentIconPack(state.dashboardIconStyle, state.dashboardIconVariant);
+      }
     };
 
     void warmSegmentIconPack().catch(() => undefined);
 
     const unsubscribeIconPack = usePreferencesStore.subscribe((state, previousState) => {
-      if (state.dashboardIconStyle !== previousState.dashboardIconStyle) {
+      if (
+        state.dashboardIconStyle !== previousState.dashboardIconStyle ||
+        state.dashboardIconVariant !== previousState.dashboardIconVariant
+      ) {
         void warmSegmentIconPack().catch(() => undefined);
       }
     });

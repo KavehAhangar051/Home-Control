@@ -5,7 +5,12 @@ const nextConfig: NextConfig = {
     process.env["GITHUB_PAGES"] === "true" || process.env["CAPACITOR_BUILD"] === "true"
       ? "export"
       : "standalone",
+  ...(process.env["GITHUB_PAGES"] === "true" ? { basePath: "/Home-Control-Dashboard" } : {}),
   reactCompiler: true,
+  env: {
+    NEXT_PUBLIC_DASHBOARD_BASE_PATH:
+      process.env["GITHUB_PAGES"] === "true" ? "/Home-Control-Dashboard" : "",
+  },
   images: {
     unoptimized: true,
     remotePatterns: [
@@ -27,6 +32,7 @@ const nextConfig: NextConfig = {
       "@tabler/icons-react",
       "@hugeicons/core-free-icons",
       "lucide-react",
+      "pixelarticons/react",
     ],
   },
 };

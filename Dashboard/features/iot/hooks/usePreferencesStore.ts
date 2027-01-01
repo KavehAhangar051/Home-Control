@@ -36,8 +36,12 @@ import {
 } from "@/lib/fonts";
 import {
   DEFAULT_DASHBOARD_ICON_STYLE,
+  DEFAULT_DASHBOARD_ICON_VARIANT,
   resolveDashboardIconStyle,
+  resolveDashboardIconVariant,
+  resolveLegacySolarIconVariant,
   type DashboardIconStyle,
+  type DashboardIconVariant,
 } from "@/lib/dashboardIconStyles";
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
 import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
@@ -184,6 +188,9 @@ export interface PreferencesStoreState extends VoicePreferences {
   dashboardIconStyle: DashboardIconStyle;
   setDashboardIconStyle: (style: DashboardIconStyle) => void;
   resetDashboardIconStyle: () => void;
+  dashboardIconVariant: DashboardIconVariant;
+  setDashboardIconVariant: (variant: DashboardIconVariant) => void;
+  resetDashboardIconVariant: () => void;
   resetSliderStyle: () => void;
   userProfile: UserProfile;
   ensureUserProfileId: () => string;
@@ -370,6 +377,7 @@ function readPersistedPreferences(raw: DecodedJson): Partial<JsonRecord> {
     wakeLockEnabled: record["wakeLockEnabled"],
     sliderStyle: record["sliderStyle"],
     dashboardIconStyle: record["dashboardIconStyle"] ?? record["dockIconStyle"],
+    dashboardIconVariant: record["dashboardIconVariant"],
     userProfile: record["userProfile"],
     dailyIconAssignmentsByProfile: record["dailyIconAssignmentsByProfile"],
     dailyIconsEnabledByProfile: record["dailyIconsEnabledByProfile"],
@@ -468,6 +476,11 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           setDashboardIconStyle: (style) =>
             set({ dashboardIconStyle: resolveDashboardIconStyle(style) }),
           resetDashboardIconStyle: () => set({ dashboardIconStyle: DEFAULT_DASHBOARD_ICON_STYLE }),
+          dashboardIconVariant: DEFAULT_DASHBOARD_ICON_VARIANT,
+          setDashboardIconVariant: (variant) =>
+            set({ dashboardIconVariant: resolveDashboardIconVariant(variant) }),
+          resetDashboardIconVariant: () =>
+            set({ dashboardIconVariant: DEFAULT_DASHBOARD_ICON_VARIANT }),
 
           setVoicePreference: (key, value) => {
             writingVoicePreference = true;
@@ -663,7 +676,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 18,
+          version: 19,
           migrate: (persistedState, version) => {
             const persisted = readPersistedPreferences(
               isDecodedJson(persistedState) ? persistedState : {},
@@ -743,6 +756,11 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             const selectedFont = isJsonString(persisted["selectedFont"])
               ? resolveDashboardFontId(persisted["selectedFont"])
               : getStoredDashboardFont();
+
+            const persistedIconStyle = isJsonString(persisted["dashboardIconStyle"])
+              ? resolveMigratedIconStyle(persisted["dashboardIconStyle"], version)
+              : undefined;
+            const migratedSolarVariant = resolveLegacySolarIconVariant(persistedIconStyle);
 
             // SAFETY: Zustand persist supplies the stored partial snapshot here; merging it over current defaults reconstructs every required PreferencesStoreState field.
             return {
@@ -833,11 +851,14 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               sliderStyle: resolveSliderStyle(
                 isJsonString(persisted["sliderStyle"]) ? persisted["sliderStyle"] : undefined,
               ),
-              dashboardIconStyle: resolveDashboardIconStyle(
-                isJsonString(persisted["dashboardIconStyle"])
-                  ? resolveMigratedIconStyle(persisted["dashboardIconStyle"], version)
-                  : undefined,
-              ),
+              dashboardIconStyle: resolveDashboardIconStyle(persistedIconStyle),
+              dashboardIconVariant:
+                migratedSolarVariant ??
+                resolveDashboardIconVariant(
+                  isJsonString(persisted["dashboardIconVariant"])
+                    ? persisted["dashboardIconVariant"]
+                    : undefined,
+                ),
             } as Partial<PreferencesStoreState>;
           },
           storage: idlePreferenceStorage,
@@ -871,6 +892,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             wakeLockEnabled: state.wakeLockEnabled,
             sliderStyle: state.sliderStyle,
             dashboardIconStyle: state.dashboardIconStyle,
+            dashboardIconVariant: state.dashboardIconVariant,
             userProfile: state.userProfile,
             dailyIconAssignmentsByProfile: state.dailyIconAssignmentsByProfile,
             dailyIconsEnabledByProfile: state.dailyIconsEnabledByProfile,

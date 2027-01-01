@@ -3,16 +3,19 @@
 import type { IconProps } from "@animate-ui/react/icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import React from "react";
+import { getD2DashboardIcon } from "@/components/ui/dashboard-d2-icons";
 import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-lucide-icons";
 import { PHOSPHOR_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-phosphor-icons";
-import {
-  TABLER_FILLED_ICONS_BY_HUGEICON_NAME,
-  TABLER_ICONS_BY_HUGEICON_NAME,
-} from "@/components/ui/dashboard-tabler-icons";
+import { PIXELARTICONS_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-pixelarticons-icons";
+import { TABLER_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-tabler-icons";
 import { useActiveIconState } from "@/components/ui/icon-active-state";
-import { BlockprintIcon, InkbrushIcon } from "@/components/ui/inkbrush-icon";
+import { isKoboyoIconCollection, KoboyoIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
-import { type DashboardIconStyle, isLineDashboardIconStyle } from "@/lib/dashboardIconStyles";
+import { isD2IconPackId } from "@/lib/d2IconPacks";
+import {
+  type DashboardIconStyle,
+  resolvePhosphorIconWeight,
+} from "@/lib/dashboardIconStyles";
 
 export interface HugeIconProps
   extends Omit<IconProps<never>, "size" | "animate" | "animateOnHover" | "ref"> {
@@ -162,14 +165,12 @@ export function createHugeIcon(
     ...props
   }: HugeIconProps) => {
     const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
+    const dashboardIconVariant = usePreferencesStore((state) => state.dashboardIconVariant);
     const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
     const [isActiveControl, registerActiveIcon] = useActiveIconState();
-    const isFilled =
-      (activeOverride ?? isActiveControl) && isLineDashboardIconStyle(selectedIconStyle);
 
     const styleClassName =
       selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
-    const cssFillClassName = isFilled ? `${styleClassName} dashboard-icon-filled` : styleClassName;
 
     const localRef = React.useRef<SVGSVGElement | null>(null);
 
@@ -244,11 +245,27 @@ export function createHugeIcon(
         ...props,
         ref: setRefs,
         size: Number(size) || 24,
-        weight: isFilled ? "fill" : "regular",
+        weight: resolvePhosphorIconWeight(dashboardIconVariant, activeOverride ?? isActiveControl),
         className: styleClassName,
       } as unknown as React.ComponentPropsWithRef<typeof PhosphorIcon>;
 
       return <PhosphorIcon {...phosphorProps} />;
+    }
+
+    if (displayName && isD2IconPackId(selectedIconStyle)) {
+      const D2Icon = getD2DashboardIcon(selectedIconStyle, displayName, dashboardIconVariant);
+
+      if (D2Icon) {
+        // SAFETY: Props originate from HugeIconProps and are narrowed to the selected D2 icon's contract.
+        const d2Props = {
+          ...props,
+          ref: setRefs,
+          size: Number(size) || 24,
+          className: styleClassName,
+        } as unknown as React.ComponentPropsWithRef<typeof D2Icon>;
+
+        return <D2Icon {...d2Props} />;
+      }
     }
 
     if (resolveHugeiconsGlyph && selectedIconStyle === "hugeicons" && registeredHugeiconsGlyph) {
@@ -259,62 +276,66 @@ export function createHugeIcon(
           icon={registeredHugeiconsGlyph}
           size={Number(size) || 24}
           strokeWidth={Number(strokeWidth) || 2}
-          className={cssFillClassName}
-        />
-      );
-    }
-
-    if (selectedIconStyle === "inkbrush" && displayName) {
-      return (
-        <InkbrushIcon
-          {...spanProps}
-          ref={spanRef}
-          name={displayName}
-          size={Number(size) || 24}
-          {...(props.color !== undefined ? { color: props.color } : {})}
           className={styleClassName}
         />
       );
     }
 
-    if (selectedIconStyle === "blockprint" && displayName) {
+    if (displayName && isKoboyoIconCollection(selectedIconStyle)) {
       return (
-        <BlockprintIcon
+        <KoboyoIcon
           {...spanProps}
           ref={spanRef}
+          collection={selectedIconStyle}
           name={displayName}
           size={Number(size) || 24}
           {...(props.color !== undefined ? { color: props.color } : {})}
-          className={className}
+          className={selectedIconStyle === "inkbrush" ? styleClassName : className}
         />
       );
     }
 
     const LucideIcon = displayName ? LUCIDE_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
 
+    const PixelartIcon = displayName
+      ? PIXELARTICONS_ICONS_BY_HUGEICON_NAME[displayName]
+      : undefined;
+
+    if (selectedIconStyle === "pixelarticons" && PixelartIcon) {
+      const pixelartProps = {
+        ...props,
+        ref: setRefs,
+        width: Number(size) || 24,
+        height: Number(size) || 24,
+        className: styleClassName,
+      };
+
+      // SAFETY: pixelarticons renders an SVG element that accepts the forwarded DOM props.
+      const normalizedPixelartProps = pixelartProps as unknown as React.ComponentProps<
+        typeof PixelartIcon
+      >;
+
+      return <PixelartIcon {...normalizedPixelartProps} />;
+    }
+
     if (selectedIconStyle === "tabler") {
       const TablerIcon = displayName ? TABLER_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
-      const TablerFilledIcon = displayName
-        ? TABLER_FILLED_ICONS_BY_HUGEICON_NAME[displayName]
-        : undefined;
-      const NativeFilled = isFilled && TablerFilledIcon ? TablerFilledIcon : undefined;
-      const ResolvedTablerIcon = NativeFilled ?? TablerIcon;
 
-      if (ResolvedTablerIcon) {
+      if (TablerIcon) {
         const tablerProps = {
           ...props,
           ref: setRefs,
           size: Number(size) || 24,
           stroke: strokeWidth,
-          className: NativeFilled ? styleClassName : cssFillClassName,
+          className: styleClassName,
         };
 
         // SAFETY: tablerProps adds only the ref, size, stroke, and class name expected by Tabler's icon contract.
         const normalizedTablerProps = tablerProps as unknown as React.ComponentProps<
-          typeof ResolvedTablerIcon
+          typeof TablerIcon
         >;
 
-        return <ResolvedTablerIcon {...normalizedTablerProps} />;
+        return <TablerIcon {...normalizedTablerProps} />;
       }
     }
 
@@ -324,7 +345,7 @@ export function createHugeIcon(
         ref: setRefs,
         size: Number(size) || 24,
         strokeWidth,
-        className: cssFillClassName,
+        className: styleClassName,
       };
 
       // SAFETY: lucideProps adds only the ref, size, stroke width, and class name expected by the Lucide icon contract.
@@ -343,7 +364,7 @@ export function createHugeIcon(
       ref: setRefs,
       size: Number(size) || 24,
       strokeWidth,
-      className: cssFillClassName,
+      className: styleClassName,
       ...(resolvedAnimate && typeof resolvedAnimate !== "boolean"
         ? { animate: resolvedAnimate }
         : {}),

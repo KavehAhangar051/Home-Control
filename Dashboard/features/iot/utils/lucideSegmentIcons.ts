@@ -228,10 +228,22 @@ import {
 import React from "react";
 import type { HugeIconComponent, HugeIconProps } from "@/components/ui/hugeicon-factory";
 import { useActiveIconState } from "@/components/ui/icon-active-state";
-import { BlockprintIcon, InkbrushIcon } from "@/components/ui/inkbrush-icon";
+import { isKoboyoIconCollection, KoboyoIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
-import { type DashboardIconStyle, isLineDashboardIconStyle } from "@/lib/dashboardIconStyles";
+import { isD2IconPackId } from "@/lib/d2IconPacks";
+import {
+  type DashboardIconStyle,
+  type DashboardIconVariant,
+  resolvePhosphorIconWeight,
+  resolveSolarIconStyle,
+} from "@/lib/dashboardIconStyles";
 import { isJsonBoolean, isJsonString } from "@/lib/json";
+import {
+  type D2SegmentIconComponent,
+  loadD2SegmentIcon,
+  preloadD2SegmentIconPack,
+} from "./d2SegmentIcons";
+import type { PixelartIconComponent } from "./pixelarticonsSegmentIcons";
 
 function createSegmentIconPackLoader<T>(
   load: () => Promise<T>,
@@ -266,18 +278,34 @@ const loadPhosphorSegmentIcons = createSegmentIconPackLoader(
   "بارگذاری آیکون‌های Phosphor ناموفق بود.",
 );
 
+const loadPixelarticonsSegmentIcons = createSegmentIconPackLoader(
+  () => import("./pixelarticonsSegmentIcons"),
+  "بارگذاری آیکون‌های Pixelarticons ناموفق بود.",
+);
+
 /**
  * Warms the segment-icon registry of the selected pack. Segment glyphs resolve through a
  * lazy chunk with a Lucide base as the loading fallback, so starting the fetch before the
  * segment cards mount keeps a non-Lucide pack (Phosphor is the default) from painting a
  * Lucide glyph first.
  */
-export function preloadSegmentIconPack(style: DashboardIconStyle): void {
+export function preloadSegmentIconPack(
+  style: DashboardIconStyle,
+  variant: DashboardIconVariant = "auto",
+): void {
+  if (isD2IconPackId(style)) {
+    preloadD2SegmentIconPack(style, resolveSolarIconStyle(variant));
+    return;
+  }
+
   let loader: Promise<unknown> | null = null;
 
   switch (style) {
     case "phosphor":
       loader = loadPhosphorSegmentIcons();
+      break;
+    case "pixelarticons":
+      loader = loadPixelarticonsSegmentIcons();
       break;
     case "tabler":
       loader = loadTablerSegmentIcons();
@@ -343,15 +371,16 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     role,
   }: HugeIconProps) => {
     const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
+    const dashboardIconVariant = usePreferencesStore((state) => state.dashboardIconVariant);
     const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
     const [isActiveControl, registerActiveIcon] = useActiveIconState();
-    const isFilled =
-      (activeOverride ?? isActiveControl) && isLineDashboardIconStyle(selectedIconStyle);
     const needsPhosphorGlyph = selectedIconStyle === "phosphor";
+    const needsD2Glyph = isD2IconPackId(selectedIconStyle);
+    const solarStyle =
+      selectedIconStyle === "solar" ? resolveSolarIconStyle(dashboardIconVariant) : "linear";
 
     const styleClassName =
       selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
-    const fillClassName = isFilled ? `${styleClassName} dashboard-icon-filled` : styleClassName;
 
     const setSvgRef = React.useCallback(
       (node: SVGSVGElement | null) => {
@@ -364,12 +393,13 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     );
 
     const [TablerIcon, setTablerIcon] = React.useState<TablerIcon | null>(null);
-    const [TablerFilledIcon, setTablerFilledIcon] = React.useState<TablerIcon | null>(null);
     const [hugeiconsGlyph, setHugeiconsGlyph] = React.useState<IconSvgElement | null>(null);
 
     const [LoadedPhosphorIcon, setPhosphorIcon] = React.useState<PhosphorIconComponent | null>(
       null,
     );
+    const [PixelartIcon, setPixelartIcon] = React.useState<PixelartIconComponent | null>(null);
+    const [LoadedD2Icon, setD2Icon] = React.useState<D2SegmentIconComponent | null>(null);
 
     React.useEffect(() => {
       if (!needsPhosphorGlyph) setPhosphorIcon(null);
@@ -378,8 +408,13 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
 
       if (selectedIconStyle !== "tabler") {
         setTablerIcon(null);
-        setTablerFilledIcon(null);
       }
+
+      if (selectedIconStyle !== "pixelarticons") {
+        setPixelartIcon(null);
+      }
+
+      if (!needsD2Glyph) setD2Icon(null);
 
       let cancelled = false;
 
@@ -401,27 +436,38 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
           });
       } else if (selectedIconStyle === "tabler") {
         void loadTablerSegmentIcons()
-          .then(({ getTablerFilledSegmentIcon, getTablerSegmentIcon }) => {
+          .then(({ getTablerSegmentIcon }) => {
             const icon = getTablerSegmentIcon(displayName);
-            const filledIcon = getTablerFilledSegmentIcon(displayName);
 
+            if (!cancelled) setTablerIcon(() => icon ?? null);
+          })
+          .catch(() => {
+            if (!cancelled) setTablerIcon(null);
+          });
+      } else if (selectedIconStyle === "pixelarticons") {
+        void loadPixelarticonsSegmentIcons()
+          .then(({ PIXELARTICONS_SEGMENT_ICONS }) => {
             if (!cancelled) {
-              setTablerIcon(() => icon ?? null);
-              setTablerFilledIcon(() => filledIcon ?? null);
+              setPixelartIcon(() => PIXELARTICONS_SEGMENT_ICONS[displayName] ?? null);
             }
           })
           .catch(() => {
-            if (!cancelled) {
-              setTablerIcon(null);
-              setTablerFilledIcon(null);
-            }
+            if (!cancelled) setPixelartIcon(null);
+          });
+      } else if (isD2IconPackId(selectedIconStyle)) {
+        void loadD2SegmentIcon(selectedIconStyle, displayName, solarStyle)
+          .then((icon) => {
+            if (!cancelled) setD2Icon(() => icon);
+          })
+          .catch(() => {
+            if (!cancelled) setD2Icon(null);
           });
       }
 
       return () => {
         cancelled = true;
       };
-    }, [selectedIconStyle, needsPhosphorGlyph]);
+    }, [selectedIconStyle, needsPhosphorGlyph, needsD2Glyph, solarStyle]);
 
     const sharedProps = buildSharedIconProps(
       size,
@@ -432,50 +478,56 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       role,
     );
 
-    if (selectedIconStyle === "inkbrush") {
-      return React.createElement(InkbrushIcon, {
+    if (isKoboyoIconCollection(selectedIconStyle)) {
+      return React.createElement(KoboyoIcon, {
         ...sharedProps,
-        // SAFETY: The factory's public ref targets the span rendered by the Inkbrush wrapper.
+        // SAFETY: The factory's public ref targets the span rendered by the Koboyo wrapper.
         ref: ref as React.Ref<HTMLSpanElement>,
+        collection: selectedIconStyle,
         name: displayName,
       });
     }
 
-    if (selectedIconStyle === "blockprint") {
-      return React.createElement(BlockprintIcon, {
+    if (needsD2Glyph && LoadedD2Icon) {
+      const d2Props = {
         ...sharedProps,
-        // SAFETY: The factory's public ref targets the span rendered by the Blockprint wrapper.
-        ref: ref as React.Ref<HTMLSpanElement>,
-        name: displayName,
-      });
+        ref: setSvgRef,
+      } as unknown as React.ComponentProps<typeof LoadedD2Icon>;
+
+      return React.createElement(LoadedD2Icon, d2Props);
     }
 
     if (needsPhosphorGlyph && LoadedPhosphorIcon) {
       return React.createElement(LoadedPhosphorIcon, {
         ...sharedProps,
         ref: setSvgRef,
-        weight: isFilled ? "fill" : "regular",
+        weight: resolvePhosphorIconWeight(dashboardIconVariant, activeOverride ?? isActiveControl),
       });
     }
 
-    if (selectedIconStyle === "tabler") {
-      const NativeFilled = isFilled ? TablerFilledIcon : null;
-      const ResolvedTablerIcon = NativeFilled ?? TablerIcon;
+    if (selectedIconStyle === "pixelarticons" && PixelartIcon) {
+      const { size: _size, ...pixelartSharedProps } = sharedProps;
+      const pixelartProps = {
+        ...pixelartSharedProps,
+        ref: setSvgRef,
+        width: Number(size) || 24,
+        height: Number(size) || 24,
+      } as unknown as React.ComponentProps<typeof PixelartIcon>;
 
-      if (ResolvedTablerIcon) {
-        return React.createElement(ResolvedTablerIcon, {
-          ...sharedProps,
-          className: NativeFilled ? sharedProps.className : fillClassName,
-          ref: setSvgRef,
-          stroke: strokeWidth,
-        });
-      }
+      return React.createElement(PixelartIcon, pixelartProps);
+    }
+
+    if (selectedIconStyle === "tabler" && TablerIcon) {
+      return React.createElement(TablerIcon, {
+        ...sharedProps,
+        ref: setSvgRef,
+        stroke: strokeWidth,
+      });
     }
 
     if (selectedIconStyle === "hugeicons" && hugeiconsGlyph) {
       return React.createElement(HugeiconsIcon, {
         ...sharedProps,
-        className: fillClassName,
         icon: hugeiconsGlyph,
         ref: setSvgRef,
         strokeWidth: Number(strokeWidth) || 2,
@@ -485,7 +537,6 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     // Lucide is this catalog's native glyph set and the fallback when Hugeicons has no equivalent.
     return React.createElement(Icon, {
       ...sharedProps,
-      className: fillClassName,
       ref: setSvgRef,
       strokeWidth,
     });

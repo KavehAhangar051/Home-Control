@@ -230,3 +230,9 @@ bun run dev
 
 </details>
 
+---
+
+## Icon credits
+
+Solar icons by [480 Design](https://www.figma.com/community/file/1166831539721848736), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified by [icons-d2](https://icons.d2studio.dev). Sticker icons by Evergrow and Vadivam icons by Praveen Juge are MIT licensed.
+

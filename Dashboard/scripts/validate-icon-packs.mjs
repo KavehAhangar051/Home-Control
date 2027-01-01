@@ -9,7 +9,7 @@
  * appears again, and when a component imports a pack directly instead of going
  * through the factory.
  */
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -34,11 +34,60 @@ const DASHBOARD_PACKS = [
     file: "components/ui/dashboard-phosphor-icons.ts",
     exportName: "PHOSPHOR_ICONS_BY_HUGEICON_NAME",
   },
+  {
+    id: "pixelarticons",
+    file: "components/ui/dashboard-pixelarticons-icons.ts",
+    exportName: "PIXELARTICONS_ICONS_BY_HUGEICON_NAME",
+  },
   { id: "inkbrush", file: "lib/koboyoInkbrushIcons.ts", exportName: "KOBYO_INKBRUSH_ICON_PATHS" },
   {
     id: "blockprint",
     file: "lib/koboyoBlockprintIcons.ts",
     exportName: "KOBYO_BLOCKPRINT_ICON_PATHS",
+  },
+  { id: "original", file: "lib/koboyoOriginalIcons.ts", exportName: "KOBYO_ORIGINAL_ICON_PATHS" },
+  {
+    id: "geometric",
+    file: "lib/koboyoGeometricIcons.ts",
+    exportName: "KOBYO_GEOMETRIC_ICON_PATHS",
+  },
+  { id: "stick", file: "lib/koboyoStickIcons.ts", exportName: "KOBYO_STICK_ICON_PATHS" },
+  { id: "cartoon", file: "lib/koboyoCartoonIcons.ts", exportName: "KOBYO_CARTOON_ICON_PATHS" },
+  { id: "solid", file: "lib/koboyoSolidIcons.ts", exportName: "KOBYO_SOLID_ICON_PATHS" },
+  {
+    id: "solar-linear",
+    file: "components/ui/dashboard-solar-linear-icons.ts",
+    exportName: "SOLAR_LINEAR_ICONS_BY_HUGEICON_NAME",
+  },
+  {
+    id: "solar-line-duotone",
+    file: "components/ui/dashboard-solar-line-duotone-icons.ts",
+    exportName: "SOLAR_LINE_DUOTONE_ICONS_BY_HUGEICON_NAME",
+  },
+  {
+    id: "solar-broken",
+    file: "components/ui/dashboard-solar-broken-icons.ts",
+    exportName: "SOLAR_BROKEN_ICONS_BY_HUGEICON_NAME",
+  },
+  {
+    id: "solar-bold",
+    file: "components/ui/dashboard-solar-bold-icons.ts",
+    exportName: "SOLAR_BOLD_ICONS_BY_HUGEICON_NAME",
+  },
+  {
+    id: "solar-bold-duotone",
+    file: "components/ui/dashboard-solar-bold-duotone-icons.ts",
+    exportName: "SOLAR_BOLD_DUOTONE_ICONS_BY_HUGEICON_NAME",
+  },
+  {
+    id: "sticker",
+    file: "components/ui/dashboard-sticker-icons.ts",
+    exportName: "STICKER_ICONS_BY_HUGEICON_NAME",
+  },
+  {
+    id: "vadivam",
+    file: "components/ui/dashboard-vadivam-icons.ts",
+    exportName: "VADIVAM_ICONS_BY_HUGEICON_NAME",
   },
 ];
 
@@ -53,11 +102,60 @@ const SEGMENT_PACKS = [
     file: "features/iot/utils/phosphorSegmentIcons.ts",
     exportName: "PHOSPHOR_SEGMENT_ICONS",
   },
+  {
+    id: "pixelarticons",
+    file: "features/iot/utils/pixelarticonsSegmentIcons.ts",
+    exportName: "PIXELARTICONS_SEGMENT_ICONS",
+  },
   { id: "inkbrush", file: "lib/koboyoInkbrushIcons.ts", exportName: "KOBYO_INKBRUSH_ICON_PATHS" },
   {
     id: "blockprint",
     file: "lib/koboyoBlockprintIcons.ts",
     exportName: "KOBYO_BLOCKPRINT_ICON_PATHS",
+  },
+  { id: "original", file: "lib/koboyoOriginalIcons.ts", exportName: "KOBYO_ORIGINAL_ICON_PATHS" },
+  {
+    id: "geometric",
+    file: "lib/koboyoGeometricIcons.ts",
+    exportName: "KOBYO_GEOMETRIC_ICON_PATHS",
+  },
+  { id: "stick", file: "lib/koboyoStickIcons.ts", exportName: "KOBYO_STICK_ICON_PATHS" },
+  { id: "cartoon", file: "lib/koboyoCartoonIcons.ts", exportName: "KOBYO_CARTOON_ICON_PATHS" },
+  { id: "solid", file: "lib/koboyoSolidIcons.ts", exportName: "KOBYO_SOLID_ICON_PATHS" },
+  {
+    id: "solar-linear",
+    file: "features/iot/utils/solarLinearSegmentIcons.ts",
+    exportName: "SOLAR_LINEAR_SEGMENT_ICONS",
+  },
+  {
+    id: "solar-line-duotone",
+    file: "features/iot/utils/solarLineDuotoneSegmentIcons.ts",
+    exportName: "SOLAR_LINE_DUOTONE_SEGMENT_ICONS",
+  },
+  {
+    id: "solar-broken",
+    file: "features/iot/utils/solarBrokenSegmentIcons.ts",
+    exportName: "SOLAR_BROKEN_SEGMENT_ICONS",
+  },
+  {
+    id: "solar-bold",
+    file: "features/iot/utils/solarBoldSegmentIcons.ts",
+    exportName: "SOLAR_BOLD_SEGMENT_ICONS",
+  },
+  {
+    id: "solar-bold-duotone",
+    file: "features/iot/utils/solarBoldDuotoneSegmentIcons.ts",
+    exportName: "SOLAR_BOLD_DUOTONE_SEGMENT_ICONS",
+  },
+  {
+    id: "sticker",
+    file: "features/iot/utils/stickerSegmentIcons.ts",
+    exportName: "STICKER_SEGMENT_ICONS",
+  },
+  {
+    id: "vadivam",
+    file: "features/iot/utils/vadivamSegmentIcons.ts",
+    exportName: "VADIVAM_SEGMENT_ICONS",
   },
 ];
 
@@ -68,7 +166,9 @@ const ALLOWED_DIRECT_IMPORTERS = new Set([
   // Registries the factory reads from: the Lucide-backed base set and the three
   // per-pack icon pickers (each one lists the glyphs of its own pack only).
   "components/ui/dashboard-direct-icons.tsx",
+  "components/ui/dashboard-d2-icons.ts",
   "features/iot/utils/lucideSegmentIcons.ts",
+  "features/iot/utils/d2SegmentIcons.ts",
   "features/iot/utils/tablerSegmentIcons.ts",
   "features/iot/utils/phosphorSegmentIcons.ts",
 ]);
@@ -76,6 +176,8 @@ const DIRECT_IMPORT_PATTERNS = [
   { pack: "lucide", pattern: /from\s+"lucide-react"/ },
   { pack: "tabler", pattern: /from\s+"@tabler\/icons-react"/ },
   { pack: "phosphor", pattern: /from\s+"@phosphor-icons\/react"/ },
+  { pack: "pixelarticons", pattern: /from\s+"pixelarticons\/react"/ },
+  { pack: "d2", pattern: /from\s+"@icons-d2\/react(?:\/[^"]*)?"/ },
 ];
 const SCAN_ROOTS = ["app", "components", "features", "lib"];
 
