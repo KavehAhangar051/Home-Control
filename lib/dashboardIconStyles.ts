@@ -6,7 +6,6 @@ export type DashboardIconStyle =
   | "lucide"
   | "tabler"
   | "phosphor"
-  | "fontawesome"
   | "pixelarticons"
   | "inkbrush"
   | "blockprint"
@@ -49,11 +48,6 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
     isDefault: true,
   },
   {
-    id: "fontawesome",
-    title: "Font Awesome",
-    description: "آیکون‌های رایگان Font Awesome با استایل Solid و Regular",
-  },
-  {
     id: "pixelarticons",
     title: "Pixelarticons",
     description: "آیکون‌های پیکسلی متن‌باز Pixelarticons",
@@ -69,19 +63,9 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
     description: "آیکون‌های خطی دولایهٔ Solar",
   },
   {
-    id: "solar-line-dual",
-    title: "Solar Line Dual",
-    description: "آیکون‌های خطی دورنگ Solar",
-  },
-  {
     id: "solar-broken",
     title: "Solar Broken",
     description: "آیکون‌های خطی شکستهٔ Solar",
-  },
-  {
-    id: "solar-outline",
-    title: "Solar Outline",
-    description: "آیکون‌های دورخطی Solar",
   },
   {
     id: "solar-bold",
@@ -213,11 +197,6 @@ export function getDashboardIconVariantOptions(
   style: DashboardIconStyle,
 ): readonly DashboardIconVariantOption[] {
   if (style === "phosphor") return DASHBOARD_ICON_VARIANT_OPTIONS;
-  if (style === "fontawesome") {
-    return DASHBOARD_ICON_VARIANT_OPTIONS.filter(
-      (option) => option.id === "auto" || option.id === "line" || option.id === "fill",
-    );
-  }
   return [];
 }
 
@@ -244,22 +223,6 @@ export function resolvePhosphorIconWeight(
   return variant;
 }
 
-export type FontAwesomeIconStyle = "solid" | "regular";
-
-/** Picks the native Font Awesome Free style; `auto` outlines inactive controls and fills active ones. */
-export function resolveFontAwesomeIconStyle(
-  variant: DashboardIconVariant,
-  isActive: boolean,
-  hasRegular: boolean,
-): FontAwesomeIconStyle {
-  const effectiveVariant =
-    variant === "line" || variant === "fill" ? variant : DEFAULT_DASHBOARD_ICON_VARIANT;
-
-  if (!hasRegular || effectiveVariant === "fill") return "solid";
-  if (effectiveVariant === "line") return "regular";
-  return isActive ? "solid" : "regular";
-}
-
 /** Resolves persisted dashboard icon styles safely. */
 export function resolveDashboardIconStyle(value: string | null | undefined): DashboardIconStyle {
   if (
@@ -267,7 +230,6 @@ export function resolveDashboardIconStyle(value: string | null | undefined): Das
     value === "lucide" ||
     value === "tabler" ||
     value === "phosphor" ||
-    value === "fontawesome" ||
     value === "pixelarticons" ||
     value === "inkbrush" ||
     value === "blockprint" ||

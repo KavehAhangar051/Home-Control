@@ -2,9 +2,7 @@
 export const D2_ICON_PACK_IDS = [
   "solar-linear",
   "solar-line-duotone",
-  "solar-line-dual",
   "solar-broken",
-  "solar-outline",
   "solar-bold",
   "solar-bold-duotone",
   "sticker",

@@ -12,12 +12,8 @@ const D2_SEGMENT_LOADERS: Record<D2IconPackId, () => Promise<D2SegmentIconRegist
     import("./solarLineDuotoneSegmentIcons").then(
       (module) => module.SOLAR_LINE_DUOTONE_SEGMENT_ICONS,
     ),
-  "solar-line-dual": () =>
-    import("./solarLineDualSegmentIcons").then((module) => module.SOLAR_LINE_DUAL_SEGMENT_ICONS),
   "solar-broken": () =>
     import("./solarBrokenSegmentIcons").then((module) => module.SOLAR_BROKEN_SEGMENT_ICONS),
-  "solar-outline": () =>
-    import("./solarOutlineSegmentIcons").then((module) => module.SOLAR_OUTLINE_SEGMENT_ICONS),
   "solar-bold": () =>
     import("./solarBoldSegmentIcons").then((module) => module.SOLAR_BOLD_SEGMENT_ICONS),
   "solar-bold-duotone": () =>

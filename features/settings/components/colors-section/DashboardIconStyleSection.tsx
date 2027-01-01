@@ -119,9 +119,7 @@ export default function DashboardIconStyleSection() {
           <div className="space-y-1">
             <h4 className="text-xs font-semibold text-text-primary">حالت نمایش آیکون‌ها</h4>
             <p id={`${groupId}-variant-description`} className="text-xs leading-5 text-text-muted">
-              {selectedStyle === "fontawesome"
-                ? "انتخاب استایل آیکون‌ها فقط روی پک Font Awesome اعمال می‌شود؛ نسخهٔ رایگان فقط حالت خطی (Regular) و توپر (Solid) را دارد."
-                : "انتخاب وزن آیکون‌ها فقط روی پک Phosphor اعمال می‌شود."}
+              انتخاب وزن آیکون‌ها فقط روی پک Phosphor اعمال می‌شود.
             </p>
           </div>
 
