@@ -216,8 +216,34 @@ static void wifi_thread_semphr_free(void* data)
     }
 }
 
+#if (CONFIG_FREERTOS_THREAD_LOCAL_STORAGE_POINTERS >= 3) && defined(CONFIG_FREERTOS_TLSP_DELETION_CALLBACKS)
+#define WIFI_USE_DIRECT_FREERTOS_TLS 1
+#define WIFI_THREAD_SEM_TLS_INDEX    2
+static void wifi_thread_semphr_free(void* data);
+static void wifi_thread_semphr_tls_del_cb(int index, void *data)
+{
+    (void)index;
+    wifi_thread_semphr_free(data);
+}
+#else
+#define WIFI_USE_DIRECT_FREERTOS_TLS 0
+static void wifi_thread_semphr_free(void* data);
+#endif
+
 static void * wifi_thread_semphr_get_wrapper(void)
 {
+#if WIFI_USE_DIRECT_FREERTOS_TLS
+    SemaphoreHandle_t sem = (SemaphoreHandle_t)pvTaskGetThreadLocalStoragePointer(NULL, WIFI_THREAD_SEM_TLS_INDEX);
+    if (__builtin_expect(!sem, 0)) {
+        sem = xSemaphoreCreateCounting(1, 0);
+        if (sem) {
+            vTaskSetThreadLocalStoragePointerAndDelCallback(NULL, WIFI_THREAD_SEM_TLS_INDEX, sem, wifi_thread_semphr_tls_del_cb);
+            ESP_LOGV(TAG, "thread sem create: sem=%p", sem);
+        }
+    }
+    ESP_LOGV(TAG, "thread sem get: sem=%p", sem);
+    return (void*)sem;
+#else
     static bool s_wifi_thread_sem_key_init = false;
     static pthread_key_t s_wifi_thread_sem_key;
     SemaphoreHandle_t sem = NULL;
@@ -240,6 +266,7 @@ static void * wifi_thread_semphr_get_wrapper(void)
 
     ESP_LOGV(TAG, "thread sem get: sem=%p", sem);
     return (void*)sem;
+#endif
 }
 
 static void * recursive_mutex_create_wrapper(void)
@@ -271,9 +298,12 @@ static void * queue_create_wrapper(uint32_t queue_len, uint32_t item_size)
 {
     /* Wi-Fi driver queues carry FreeRTOS spinlocks and list pointers touched on every packet;
      * prefer zero-wait-state internal SRAM first and only spill to PSRAM under memory pressure. */
-    StaticQueue_t *queue_buffer = heap_caps_malloc_prefer(sizeof(StaticQueue_t) + (queue_len * item_size), 2,
-                                                          MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT,
-                                                          MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
+    StaticQueue_t *queue_buffer = heap_caps_malloc(sizeof(StaticQueue_t) + (queue_len * item_size),
+                                                   MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (__builtin_expect(!queue_buffer, 0)) {
+        queue_buffer = heap_caps_malloc(sizeof(StaticQueue_t) + (queue_len * item_size),
+                                        MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
+    }
     if (!queue_buffer) {
         return NULL;
     }

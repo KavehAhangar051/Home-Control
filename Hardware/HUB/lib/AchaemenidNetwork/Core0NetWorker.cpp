@@ -46,9 +46,12 @@ void Core0NetWorker::stop() {
 }
 
 void Core0NetWorker::notify() const {
-  TaskHandle_t handle = taskHandle_.load(std::memory_order_acquire);
-  if (handle != nullptr) {
-    xTaskNotifyGive(handle);
+  pending_.store(true, std::memory_order_seq_cst);
+  if (sleeping_.exchange(false, std::memory_order_seq_cst)) {
+    TaskHandle_t handle = taskHandle_.load(std::memory_order_acquire);
+    if (handle != nullptr) {
+      xTaskNotifyGive(handle);
+    }
   }
 }
 
@@ -63,17 +66,21 @@ void Core0NetWorker::taskEntry(void* param) {
 
 void Core0NetWorker::runLoop() {
   while (!stopRequested_.load(std::memory_order_acquire)) {
+    pending_.store(false, std::memory_order_release);
     uint32_t sleepMs = kMaxIdleSleepMs;
-    for (uint8_t i = 0U; i < clientCount_; ++i) {
-      if (clients_[i].fn != nullptr) {
-        const uint32_t suggested = clients_[i].fn(clients_[i].ctx);
-        if (suggested < sleepMs) {
-          sleepMs = suggested;
-        }
+    const uint8_t count = clientCount_;
+    for (uint8_t i = 0U; i < count; ++i) {
+      const uint32_t suggested = clients_[i].fn(clients_[i].ctx);
+      if (suggested < sleepMs) {
+        sleepMs = suggested;
       }
     }
     if (sleepMs > 0U && !stopRequested_.load(std::memory_order_acquire)) {
-      ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(sleepMs));
+      sleeping_.store(true, std::memory_order_seq_cst);
+      if (!pending_.load(std::memory_order_seq_cst) && !stopRequested_.load(std::memory_order_acquire)) {
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(sleepMs));
+      }
+      sleeping_.store(false, std::memory_order_relaxed);
     }
   }
 }

@@ -58,6 +58,8 @@ private:
   ClientEntry clients_[kMaxClients]{};
   uint8_t clientCount_ = 0U;
   std::atomic<bool> stopRequested_{false};
+  mutable std::atomic<bool> sleeping_{false};
+  mutable std::atomic<bool> pending_{false};
 };
 
 } // namespace uniuno

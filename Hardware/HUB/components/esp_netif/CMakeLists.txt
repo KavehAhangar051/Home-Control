@@ -1,10 +1,16 @@
 set(srcs_lwip
         "lwip/esp_netif_lwip.c"
-        "lwip/esp_netif_sntp.c"
         "lwip/esp_netif_lwip_defaults.c"
         "lwip/netif/wlanif.c"
-        "lwip/netif/ethernetif.c"
         "lwip/netif/esp_pbuf_ref.c")
+
+if(CONFIG_LWIP_SNTP_MAX_SERVERS)
+    list(APPEND srcs_lwip "lwip/esp_netif_sntp.c")
+endif()
+
+if(CONFIG_ETH_ENABLED)
+    list(APPEND srcs_lwip "lwip/netif/ethernetif.c")
+endif()
 
 
 set(srcs
